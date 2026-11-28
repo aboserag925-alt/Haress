@@ -470,6 +470,20 @@ function createMediaLibrary(options) {
     if (update?.callback_query) await processCallback(update.callback_query);
   }
 
+  // One failing update must not block the ones after it: log, skip it, move the offset on.
+  async function processBatch(updates, ignoreRunning) {
+    for (const update of updates) {
+      if (!running && !ignoreRunning) break;
+      try {
+        await processUpdate(update);
+      } catch (error) {
+        console.error('Telegram media update ' + update.update_id + ' skipped: ' + error.message);
+      }
+      offset = update.update_id + 1;
+      await save();
+    }
+  }
+
   async function pollLoop() {
     while (running) {
       try {
@@ -478,12 +492,7 @@ function createMediaLibrary(options) {
           timeout: 25,
           allowed_updates: ['message', 'callback_query']
         }, pollAbortController.signal);
-        for (const update of updates) {
-          if (!running) break;
-          await processUpdate(update);
-          offset = update.update_id + 1;
-          await save();
-        }
+        await processBatch(updates);
       } catch (error) {
         if (!running) break;
         console.error('Telegram media polling failed: ' + error.message);
@@ -581,6 +590,7 @@ function createMediaLibrary(options) {
     getApprovedFile: getApprovedFile,
     listApproved: listApproved,
     processUpdate: processUpdate,
+    processBatch: processBatch,
     start: start,
     stop: stop
   };

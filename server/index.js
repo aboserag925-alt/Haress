@@ -415,7 +415,14 @@ function createServer(options) {
     response.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     response.setHeader('X-Frame-Options', 'DENY');
 
-    const requestUrl = new URL(request.url, 'http://localhost');
+    let requestUrl;
+    try {
+      requestUrl = new URL(request.url, 'http://localhost');
+    } catch {
+      response.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+      response.end(JSON.stringify({ error: 'bad_request' }));
+      return;
+    }
     if (requestUrl.pathname.startsWith('/api/')) {
       if (!applyCorsHeaders(request, response, env)) {
         sendJson(response, 403, { error: 'مصدر الطلب غير مسموح.' });

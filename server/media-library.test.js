@@ -616,3 +616,15 @@ test('Supabase storage: works when storage directory is unwritable (Railway EACC
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('a failing update is skipped and later updates are still processed', async function () {
+  await withLibrary(async function (context) {
+    const good = { update_id: 11, message: { chat: { id: -100123 }, date: 1793500000, document: {
+      file_id: 'ok', file_unique_id: 'ok', file_name: 'a.pdf', mime_type: 'application/pdf', file_size: 11 } } };
+    const bad = { update_id: 10, message: { chat: { id: -100123 }, get document() { throw new Error('boom'); } } };
+    await context.library.processBatch([bad, good], true);
+    const index = JSON.parse(await fs.readFile(path.join(context.storageDirectory, 'media-index.json'), 'utf8'));
+    assert.equal(index.items.length, 1);
+    assert.equal(index.offset, 12);
+  });
+});
