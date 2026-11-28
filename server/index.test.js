@@ -739,3 +739,15 @@ test('serves the /v3/ page and the files it requests from outside /v3/', async f
     }
   });
 });
+
+test('a bare // request path returns 400 instead of crashing the server', async function () {
+  await withServer({ env: {} }, async function (base) {
+    const port = new URL(base).port;
+    const status = await new Promise(function (resolve, reject) {
+      http.get({ host: '127.0.0.1', port: port, path: '//' }, function (res) { res.resume(); resolve(res.statusCode); }).on('error', reject);
+    });
+    assert.equal(status, 400);
+    const health = await fetch(base + '/api/health');
+    assert.equal(health.status, 200);
+  });
+});
