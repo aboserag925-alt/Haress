@@ -442,6 +442,12 @@
     state.libraryPromise = (async function () {
       try {
         state.media = await window.HaressLibraryMedia.fetchList(window.fetch.bind(window), api('/api/library'));
+        try {
+          var archiveResponse = await window.fetch('/v3/archive-audio.json', { credentials: 'omit', headers: { Accept: 'application/json' } });
+          if (archiveResponse && archiveResponse.ok) {
+            state.media = state.media.concat(window.HaressLibraryMedia.archiveAudioItems(await archiveResponse.json()));
+          }
+        } catch (archiveError) { /* the archive index is optional */ }
         renderLibraryFilters(); renderLibrary();
       } catch (error) {
         state.media = []; state.libraryLoadError = true;
@@ -461,7 +467,7 @@
     if (!state.media.length) { status('mediaStatus', 'لا توجد مواد منشورة في المكتبة حتى الآن.'); return; }
     if (!items.length) { status('mediaStatus', 'لا توجد نتائج مطابقة لبحثك أو عوامل التصفية.'); return; }
     status('mediaStatus', 'عدد مواد المكتبة: ' + items.length);
-    items.forEach(function (item) {
+    function buildCard(item) {
       var article = document.createElement('article'); article.className = 'v3-library-entry';
       var title = document.createElement('h3'); title.textContent = item.title || 'مادة علمية';
       var type = H.mediaType(item);
@@ -471,15 +477,24 @@
       if (type === 'audio' || type === 'video') {
         var play = document.createElement('button'); play.type = 'button'; play.className = 'gold-action library-play-action';
         play.textContent = type === 'audio' ? 'تشغيل الصوت' : 'تشغيل الفيديو';
-        play.addEventListener('click', function () { openMediaPlayer(item, api(item.url), type); });
+        play.addEventListener('click', function () { openMediaPlayer(item, /^https:\/\//.test(item.url) ? item.url : api(item.url), type); });
         article.appendChild(play);
       } else {
-        var link = document.createElement('a'); link.className = 'outline-action'; link.href = H.safeUrl(api(item.url));
+        var link = document.createElement('a'); link.className = 'outline-action'; link.href = H.safeUrl(/^https:\/\//.test(item.url) ? item.url : api(item.url));
         link.textContent = 'فتح / تحميل المادة'; link.target = '_blank'; link.rel = 'noopener noreferrer';
         article.appendChild(link);
       }
       if (item.uploadedAt) { var date = document.createElement('time'); date.dateTime = item.uploadedAt; date.textContent = new Intl.DateTimeFormat('ar-EG', { dateStyle: 'medium' }).format(new Date(item.uploadedAt)); article.appendChild(date); }
-      host.appendChild(article);
+      return article;
+    }
+    items.filter(function (item) { return !item.group; }).forEach(function (item) { host.appendChild(buildCard(item)); });
+    H.groupItems(items).forEach(function (group) {
+      var section = document.createElement('section'); section.className = 'v3-library-group';
+      var heading = document.createElement('h3'); heading.className = 'v3-library-group-title';
+      heading.textContent = group.name + ' (' + group.items.length + ')';
+      section.appendChild(heading);
+      group.items.forEach(function (item) { section.appendChild(buildCard(item)); });
+      host.appendChild(section);
     });
   }
 
