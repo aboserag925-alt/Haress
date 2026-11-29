@@ -60,8 +60,9 @@ window.ahlAuth = {
   signIn: function (email, password) {
     return requireClient().auth.signInWithPassword({ email: email, password: password });
   },
-  signUp: function (email, password) {
-    return requireClient().auth.signUp({ email: email, password: password });
+  signUp: function (email, password, captchaToken) {
+    const options = captchaToken ? { captchaToken: captchaToken } : undefined;
+    return requireClient().auth.signUp({ email: email, password: password, options: options });
   },
   getAccessToken: async function () {
     const result = await requireClient().auth.getSession();
