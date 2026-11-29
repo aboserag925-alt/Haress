@@ -7,7 +7,7 @@
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   var state = { location: null, prayerTimes: null, compass: null, period: 'morning',
-    media: [], lectures: [], lectureLoadError: false, libraryLoadError: false, libraryFilters: { query: '', category: 'all', sheikh: 'all', sort: 'newest' }, mediaCategory: 'all', libraryPromise: null, lecturePromise: null, activePlayer: null, archivePromise: null, prayerAudioLoaded: false, turnstileId: null, suggestionTurnstileId: null, turnstilePromise: null,
+    media: [], lectures: [], lectureLoadError: false, libraryLoadError: false, libraryFilters: { query: '', category: 'all', sheikh: 'all', sort: 'newest' }, mediaCategory: 'all', libraryPromise: null, lecturePromise: null, activePlayer: null, archivePromise: null, prayerAudioLoaded: false, turnstileId: null, suggestionTurnstileId: null, signupTurnstileId: null, turnstilePromise: null,
     installPrompt: null, account: null, syncTimer: null, nextPrayer: null,
     nextPrayerName: '', radioTimer: null, radioMuted: false };
 
@@ -573,6 +573,20 @@
     });
     return state.turnstilePromise;
   }
+  async function prepareSignupTurnstile() {
+    if(!siteKey())return true;
+    $('signupTurnstile').hidden=false;$('signupTurnstileStatus').hidden=false;
+    try{
+      await loadTurnstile();
+      if(state.signupTurnstileId===null)state.signupTurnstileId=window.turnstile.render($('signupTurnstile'),{
+        sitekey:siteKey(),theme:'light',language:'ar',
+        callback:function(){status('signupTurnstileStatus','اكتمل التحقق الأمني.');},
+        'expired-callback':function(){status('signupTurnstileStatus','انتهت صلاحية التحقق. أعد التحقق.');},
+        'error-callback':function(){status('signupTurnstileStatus','تعذر إكمال التحقق الأمني.',true);}
+      });
+      return true;
+    }catch(e){status('signupTurnstileStatus','تعذر تحميل التحقق الأمني. حاول مجددًا.',true);return false;}
+  }
   async function prepareTurnstile() {
     if (!siteKey()) return false;
     $('questionTurnstile').hidden=false; $('questionTurnstileStatus').hidden=false;
@@ -703,12 +717,20 @@
     });
     $('signUpBtn').addEventListener('click',async function(){
       if(!$('authForm').reportValidity())return;
+      if(!$('signupConsent').checked){status('authMessage','وافق على الخصوصية والشروط أولًا لإنشاء الحساب.',true);$('signupConsent').focus();return;}
+      var captcha='';
+      if(siteKey()){
+        if(!await prepareSignupTurnstile())return;
+        captcha=window.turnstile.getResponse(state.signupTurnstileId)||'';
+        if(!captcha){status('authMessage','أكمل التحقق الأمني أولًا.',true);return;}
+      }
       $('signInBtn').disabled=true;$('signUpBtn').disabled=true;status('authMessage','جارٍ إنشاء الحساب…');
-      try{var result=await window.ahlAuth.signUp($('authEmail').value.trim(),$('authPassword').value);if(result.error)throw result.error;
+      try{var result=await window.ahlAuth.signUp($('authEmail').value.trim(),$('authPassword').value,captcha);if(result.error)throw result.error;
         status('authMessage',result.data.session?'تم إنشاء الحساب وتسجيل الدخول.':'تم إنشاء الحساب. افتح رسالة البريد لتأكيد العنوان ثم سجّل الدخول.');}
       catch(e){status('authMessage','تعذر إنشاء الحساب: '+e.message,true);}
-      finally{$('signInBtn').disabled=false;$('signUpBtn').disabled=false;}
+      finally{$('signInBtn').disabled=false;$('signUpBtn').disabled=false;if(window.turnstile&&state.signupTurnstileId!==null)window.turnstile.reset(state.signupTurnstileId);}
     });
+    $('signupConsent').addEventListener('change',function(){if(this.checked&&siteKey())prepareSignupTurnstile();});
     $('resetPasswordBtn').addEventListener('click',async function(){
       var email=$('authEmail').value.trim();
       if(!email||!$('authEmail').checkValidity()){status('authMessage','أدخل بريدك الإلكتروني الصحيح أولًا.',true);$('authEmail').focus();return;}
