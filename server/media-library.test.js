@@ -628,3 +628,52 @@ test('a failing update is skipped and later updates are still processed', async 
     assert.equal(index.offset, 12);
   });
 });
+
+function forumMessage(threadId, extra) {
+  return Object.assign({
+    chat: { id: -100123 },
+    date: 1793500000,
+    message_thread_id: threadId,
+    is_topic_message: !!threadId,
+    document: {
+      file_id: 'f-' + threadId,
+      file_unique_id: 'u-' + threadId,
+      file_name: 'book.pdf',
+      mime_type: 'application/pdf',
+      file_size: 11
+    }
+  }, extra || {});
+}
+
+test('forum topic map: topic decides category, unmapped topics are ignored, replies stay in the topic', async function () {
+  const topicMap = { 12: 'audio', 15: 'books' };
+  await withLibrary(async function (context) {
+    // unmapped topic (e.g. links/chat): nothing stored, nothing sent
+    await context.library.processUpdate({ update_id: 1, message: forumMessage(99) });
+    assert.equal(context.calls.filter(function (c) { return c.url.includes('/sendMessage'); }).length, 0);
+
+    // mapped topic 15 -> books, review message goes back into topic 15
+    await context.library.processUpdate({ update_id: 2, message: forumMessage(15) });
+    // mapped topic 12 -> audio even though the file is a pdf
+    await context.library.processUpdate({ update_id: 3, message: forumMessage(12) });
+    // caption hashtag still wins over the topic
+    await context.library.processUpdate({ update_id: 4, message: forumMessage(15, { caption: 'x #صوتيات', document: {
+      file_id: 'f-c', file_unique_id: 'u-c', file_name: 'c.pdf', mime_type: 'application/pdf', file_size: 11 } }) });
+
+    const index = JSON.parse(await fs.readFile(path.join(context.storageDirectory, 'media-index.json'), 'utf8'));
+    assert.deepEqual(index.items.map(function (i) { return i.category; }), ['books', 'audio', 'audio']);
+
+    const sends = context.calls.filter(function (c) { return c.url.includes('/sendMessage'); })
+      .map(function (c) { return JSON.parse(c.options.body); });
+    assert.deepEqual(sends.map(function (m) { return m.message_thread_id; }), [15, 12, 15]);
+  }, undefined, { topicMap: topicMap });
+});
+
+test('without a topic map the library behaves as before (no thread filter)', async function () {
+  await withLibrary(async function (context) {
+    await context.library.processUpdate({ update_id: 1, message: forumMessage(99) });
+    const index = JSON.parse(await fs.readFile(path.join(context.storageDirectory, 'media-index.json'), 'utf8'));
+    assert.equal(index.items.length, 1);
+    assert.equal(index.items[0].category, 'books');
+  });
+});
