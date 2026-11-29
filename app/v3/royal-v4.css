@@ -64,3 +64,5 @@ body.library-player-open{padding-bottom:260px}
   .library-player-controls{gap:7px}
   .library-player-controls button{font-size:12px;padding:6px}
 }
+
+.v3-library-group{grid-column:1/-1;display:grid;gap:14px;margin-top:20px}.v3-library-group-title{font-size:18px;font-weight:500;color:var(--forest);margin:0;padding-bottom:8px;border-bottom:1px solid var(--line-soft)}

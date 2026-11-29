@@ -328,6 +328,48 @@ async function liveStatusRoute(request, fetchImpl) {
   return new Response(JSON.stringify({ channelId: LIVE_CHANNEL_ID, checkedAt: new Date().toISOString(), ...body }), { status: 200, headers });
 }
 
+// Link-only list of books (documents) and audio posts from a public Telegram channel.
+// Reads the public web preview (t.me/s/<channel>); no files are copied or hosted.
+const TELEGRAM_LIBRARY_CHANNEL = 'horaselsona96'; // candidate, not yet confirmed as the books channel
+function decodeTelegramText(value) {
+  return String(value || '').replace(/<br\s*\/?>/g, ' ').replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'")
+    .replace(/\s+/g, ' ').trim().slice(0, 200);
+}
+export function parseTelegramLibrary(html, channel = TELEGRAM_LIBRARY_CHANNEL) {
+  const items = [];
+  const posts = String(html || '').split('tgme_widget_message_wrap').slice(1);
+  for (const post of posts) {
+    const id = (post.match(/data-post="([A-Za-z0-9_]+)\/(\d+)"/) || [])[2];
+    if (!id) continue;
+    const text = decodeTelegramText((post.match(/tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>/) || [])[1]);
+    const doc = post.match(/tgme_widget_message_document_title[^>]*>([^<]*)</);
+    const audio = post.match(/tgme_widget_message_audio_title[^>]*>([^<]*)</);
+    const voice = /tgme_widget_message_voice/.test(post);
+    let type = '';
+    let title = '';
+    if (doc) { type = /\.pdf\s*$/i.test(doc[1].trim()) ? 'book' : 'file'; title = decodeTelegramText(doc[1]); }
+    else if (audio) { type = 'audio'; title = decodeTelegramText(audio[1]); }
+    else if (voice) { type = 'audio'; title = text || 'تسجيل صوتي'; }
+    if (!type || type === 'file') continue;
+    items.push({ id: Number(id), type, title: title || text || 'بدون عنوان', note: text && text !== title ? text : '', url: `https://t.me/${channel}/${id}` });
+  }
+  return items.reverse();
+}
+async function telegramLibraryRoute(request, fetchImpl) {
+  const url = new URL(request.url);
+  if (url.pathname !== '/api/telegram-library') return null;
+  const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' };
+  if (request.method !== 'GET') return new Response(JSON.stringify({ error: 'method' }), { status: 405, headers });
+  let items = [];
+  let ok = false;
+  try {
+    const res = await fetchImpl(`https://t.me/s/${TELEGRAM_LIBRARY_CHANNEL}`, { headers: { 'Accept-Language': 'ar,en' }, signal: AbortSignal.timeout(5000) });
+    if (res.ok) { items = parseTelegramLibrary(await res.text()); ok = true; }
+  } catch { /* leave empty */ }
+  return new Response(JSON.stringify({ channel: TELEGRAM_LIBRARY_CHANNEL, ok, items }), { status: 200, headers });
+}
+
 export async function handleRequest(request, env, fetchImpl = globalThis.fetch) {
   const discovery = await publicDiscovery(request, env);
   if (discovery) return discovery;
@@ -349,6 +391,8 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch) 
   // Railway service. They drop credentials and never receive the proxy secret.
   const liveStatus = await liveStatusRoute(request, fetchImpl);
   if (liveStatus) return liveStatus;
+  const telegramLibrary = await telegramLibraryRoute(request, fetchImpl);
+  if (telegramLibrary) return telegramLibrary;
 
   const libraryPublic = await proxyPublicLibraryRoutes(request, env, fetchImpl, entryUrl);
   if (libraryPublic) return libraryPublic;

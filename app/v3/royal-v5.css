@@ -1,0 +1,11 @@
+/* Accessibility pass: readable text sizes and contrast on the cream cards. */
+.discovery-card small,.wordmark small,.aside-note small{font-size:12px}
+.discovery-card p,.v3-timeline-slots p,.next-label{font-size:13px}
+.v3-timeline-slots time{font-size:13px;color:#7a5412}
+.next-label,.eyebrow,.index-caption,.side-nav-caption{color:#7a5412}
+.discovery-card b{color:#0b2766}
+.discovery-card small{color:#4a5675}
+@media(max-width:680px){
+  .discovery-card small,.wordmark small{font-size:12px}
+  .discovery-card p,.v3-timeline-slots p,.v3-timeline-slots time{font-size:13px}
+}

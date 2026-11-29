@@ -51,15 +51,16 @@ test('V3 native runtime owns required feature entry points', () => {
 
 test('Reference-led identity loads one active stylesheet and preserves accessible themes', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  const css = fs.readFileSync(path.join(root, 'identity.css'), 'utf8');
-  assert.match(html, /href="\/v3\/identity\.css\?v=\d+"/);
+  const css = fs.readFileSync(path.join(root, 'site.css'), 'utf8');
+  assert.match(html, /href="\/v3\/site\.css\?v=[\w-]+"/);
   assert.doesNotMatch(html, /href="\/v3\/v3\.css"/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
   assert.match(css, /focus-visible/);
   assert.match(css, /:root\[data-theme=dark\]/);
   assert.match(css, /\.discovery-grid\{display:grid;grid-template-columns:repeat\(2,/);
   assert.match(html, /<html lang="ar" dir="rtl"/);
-  assert.match(html, /src="\/v3\/hero-featured\.jpg\?v=\d+"/);
+  assert.match(html, /<img src="\/v3\/hero-featured\.jpg\?v=\d+"/);
+  assert.match(html, /hero-featured-400\.avif/);
   for (const target of ['sched','prayers','qibla','adhkar','media','q','about','account']) {
     assert.ok(html.includes('data-v3-target="' + target + '"'));
     assert.ok(html.includes('id="' + target + '"'));
@@ -68,9 +69,9 @@ test('Reference-led identity loads one active stylesheet and preserves accessibl
 
 test('Identity offline shell caches the active stylesheet and project image', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(sw, /'\/v3\/identity\.css\?v=\d+'/);
-  assert.match(sw, /'\/v3\/royal-v4\.css\?v=20261128-library1'/);
-  assert.match(sw, /'\/v3\/library-media\.js\?v=20261128-library1'/);
+  assert.match(sw, /'\/v3\/site\.css\?v=[\w-]+'/);
+  assert.match(sw, /'\/v3\/royal-v4\.css\?v=20261128-library2'/);
+  assert.match(sw, /'\/v3\/library-media\.js\?v=20261128-library2'/);
   assert.match(sw, /'\/v3\/council\.jpg\?v=\d+'/);
   assert.doesNotMatch(sw, /'\/v3\/v3\.css'/);
   assert.match(sw, /library-v1-20261128/);

@@ -64,6 +64,51 @@
     if (!result || !Array.isArray(result.items)) throw new Error('Invalid public list response');
     return result.items;
   }
+  // Static index of audio hosted on archive.org (the site stores no audio). Nothing is shown
+  // unless the file says "published": true, which stays false until the sheikh approves publishing.
+  var ARCHIVE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{2,99}$/;
+  function archiveAudioItems(data) {
+    if (!data || data.published !== true || !Array.isArray(data.items)) return [];
+    var items = [];
+    data.items.forEach(function (entry) {
+      if (!entry || typeof entry !== 'object') return;
+      var identifier = String(entry.identifier || ''), file = String(entry.file || '');
+      var title = String(entry.title || '').trim();
+      if (!ARCHIVE_ID.test(identifier) || !title || !/^[^/\\]+\.(mp3|m4a|ogg|opus|wav|flac)$/i.test(file)) return;
+      var parts = [entry.book, entry.part].filter(Boolean).map(String);
+      var duration = Number(entry.durationSeconds);
+      items.push({
+        id: 'archive:' + identifier + '/' + file,
+        title: title,
+        sheikh: entry.sheikh ? String(entry.sheikh) : '',
+        category: 'audio',
+        group: entry.group ? String(entry.group).trim() : '',
+        number: Number(entry.number) > 0 ? Number(entry.number) : 0,
+        description: parts.join(' · '),
+        kind: 'audio',
+        mimeType: 'audio/mpeg',
+        url: 'https://archive.org/download/' + identifier + '/' + encodeURIComponent(file),
+        detailsUrl: 'https://archive.org/details/' + identifier,
+        durationSeconds: Number.isFinite(duration) && duration > 0 ? duration : 0,
+        uploadedAt: entry.date || ''
+      });
+    });
+    return items;
+  }
+  // Items that carry a group (book/series), grouped, groups A-Z (Arabic), items by number inside each group.
+  function groupItems(items) {
+    var map = new Map();
+    items.forEach(function (item) {
+      var name = item.group || '';
+      if (!name) return;
+      if (!map.has(name)) map.set(name, []);
+      map.get(name).push(item);
+    });
+    return Array.from(map.keys()).sort(function (a, b) { return a.localeCompare(b, 'ar'); }).map(function (name) {
+      var list = map.get(name).slice().sort(function (a, b) { return (a.number || 0) - (b.number || 0); });
+      return { name: name, items: list };
+    });
+  }
   function progressKey(id) { return 'haress-media-progress-v1:' + String(id || ''); }
   function safeUrl(value) {
     try {
@@ -72,7 +117,7 @@
     } catch (error) { return ''; }
   }
   var api = { text: text, unique: unique, search: search, filterSort: filterSort,
-    mediaType: mediaType, durationLabel: durationLabel, progressKey: progressKey, safeUrl: safeUrl, fetchList: fetchList };
+    mediaType: mediaType, durationLabel: durationLabel, archiveAudioItems: archiveAudioItems, groupItems: groupItems, progressKey: progressKey, safeUrl: safeUrl, fetchList: fetchList };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.HaressLibraryMedia = api;
 })(typeof window !== 'undefined' ? window : globalThis);

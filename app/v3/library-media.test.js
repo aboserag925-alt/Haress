@@ -55,3 +55,34 @@ test('public GET list accepts an empty list and rejects API failures or invalid 
   await assert.rejects(() => media.fetchList(async () => new Response('{}', { status: 503 }), '/api/lectures'));
   await assert.rejects(() => media.fetchList(async () => new Response(JSON.stringify({ data: [] }), { status: 200 }), '/api/library'));
 });
+
+test('archive audio index: hidden until published is true, links point at archive.org download URLs', () => {
+  const entry = { identifier: 'sharh-sahih-muslim-01', file: 'majlis 01.mp3', title: 'شرح صحيح مسلم - المجلس 1', sheikh: 'د. خالد الحارس', book: 'صحيح مسلم', part: 'الجزء 1', durationSeconds: 7200 };
+  assert.deepEqual(media.archiveAudioItems({ published: false, items: [entry] }), []);
+  assert.deepEqual(media.archiveAudioItems({ items: [entry] }), []);
+  assert.deepEqual(media.archiveAudioItems(null), []);
+  const out = media.archiveAudioItems({ published: true, items: [entry] });
+  assert.equal(out.length, 1);
+  assert.equal(out[0].url, 'https://archive.org/download/sharh-sahih-muslim-01/majlis%2001.mp3');
+  assert.equal(out[0].detailsUrl, 'https://archive.org/details/sharh-sahih-muslim-01');
+  assert.equal(media.mediaType(out[0]), 'audio');
+  assert.equal(out[0].description, 'صحيح مسلم · الجزء 1');
+  assert.equal(media.durationLabel(out[0]), '120:00');
+});
+
+test('archive audio index: rejects bad identifiers, paths and non-audio files', () => {
+  const bad = [
+    { identifier: '../x', file: 'a.mp3', title: 't' },
+    { identifier: 'ok-id', file: '../a.mp3', title: 't' },
+    { identifier: 'ok-id', file: 'a.exe', title: 't' },
+    { identifier: 'ok-id', file: 'a.mp3', title: '' },
+    { identifier: 'ok-id/evil', file: 'a.mp3', title: 't' }
+  ];
+  assert.deepEqual(media.archiveAudioItems({ published: true, items: bad }), []);
+});
+
+test('shipped archive index is unpublished and empty', () => {
+  const data = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'archive-audio.json'), 'utf8'));
+  assert.equal(data.published, false);
+  assert.deepEqual(media.archiveAudioItems(data), []);
+});
