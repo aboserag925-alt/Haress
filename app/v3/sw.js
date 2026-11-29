@@ -4,7 +4,7 @@ var CACHE_NAME = CACHE_NAMESPACE + 'library-v1-20261128';
 var SHELL = [
   '/v3/',
   '/v3/index.html',
-  '/v3/site.css?v=20261129-perf2',
+  '/v3/site.css?v=20261129-compact2',
   '/v3/hero-featured-400.webp',
   '/v3/council.jpg?v=20261128',
   '/v3/v3.js?v=20261128',

@@ -135,7 +135,7 @@
     return state.archivePromise;
   }
   function navigate(id) {
-    var ids = ['sched','prayers','qibla','adhkar','media','archive','q','about','account','suggestions'];
+    var ids = ['sched','prayers','qibla','adhkar','media','archive','q','about','account','suggestions','mybooks'];
     if (ids.indexOf(id) < 0) return;
     ids.forEach(function (key) { var el = $(key); if (el) el.hidden = key !== id; });
     var scheduleView = id === 'sched';
@@ -735,9 +735,19 @@
   window.copySupportNumber = async function(button) {
     var number=button&&button.getAttribute('data-support-number');if(!number)return;
     var feedback=button.parentElement&&button.parentElement.parentElement.querySelector('.copy-feedback');
-    try{await navigator.clipboard.writeText(number);if(feedback)feedback.textContent='تم نسخ رقم فودافون كاش.';}
+    try{await navigator.clipboard.writeText(number);if(feedback)feedback.textContent='تم نسخ رقم إنستا باي.';}
     catch(e){if(feedback)feedback.textContent='تعذر النسخ. يمكنك نسخ الرقم يدويًا.';}
   };
+  document.addEventListener('click', function (event) {
+    var btn = event.target.closest && event.target.closest('[data-reveal-number]'); if (!btn) return;
+    var scope = btn.parentElement, target = scope.querySelector('.reveal-target');
+    var box = btn.nextElementSibling && btn.nextElementSibling.classList.contains('reveal-box') ? btn.nextElementSibling : scope;
+    target = box.querySelector('.reveal-target'); if (!target) return;
+    target.textContent = btn.getAttribute('data-reveal-number'); target.hidden = false;
+    box.querySelectorAll('[hidden]').forEach(function (n) { n.hidden = false; });
+    if (box.hidden) box.hidden = false;
+    btn.setAttribute('aria-expanded', 'true'); btn.hidden = true;
+  });
   window.copyQ = async function() {
     var value=$('qt').value;if(!value){status('qm','اكتب سؤالك أولًا.');return;}
     try{await navigator.clipboard.writeText(value);status('qm','تم نسخ السؤال.');}

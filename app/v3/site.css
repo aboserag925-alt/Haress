@@ -423,3 +423,37 @@ body.library-player-open{padding-bottom:260px}
   .discovery-card small,.wordmark small{font-size:12px}
   .discovery-card p,.v3-timeline-slots p,.v3-timeline-slots time{font-size:13px}
 }
+
+/* Compact sections grid, collapsed empty library groups, payment reveal. */
+.discovery-grid{gap:10px}
+.discovery-card{padding:14px 16px;gap:12px;align-items:center}
+.discovery-icon{width:36px;height:36px;font-size:18px}
+.discovery-card b{font-size:16px}
+.discovery-card p{display:none}
+.library-results:has(> .editorial-library:empty){padding:8px 0;margin:0}
+.library-results:has(> .editorial-library:empty) h3{font-size:15px;margin:0 0 2px}
+.library-results:has(> .editorial-library:empty) > p:not(.status){display:none}
+.library-results:has(> .editorial-library:empty) .status{margin:0;font-size:13px}
+.book-shop{display:grid;gap:12px}
+.book-shop-item{border:1px solid rgba(200,147,42,.45);border-radius:var(--r-card,18px);background:var(--cream,#fffbf0);padding:16px}
+.book-shop-item h3{margin:0 0 4px;font-size:18px}
+.book-shop-item p{margin:0 0 10px;font-size:14px}
+.reveal-box{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
+.reveal-box b,.wallet-number .reveal-target{font-size:20px;letter-spacing:1px}
+@media(max-width:680px){
+  .discovery{padding:4px 0 14px}
+  .discovery-heading{margin-bottom:10px}
+  .discovery-grid{grid-template-columns:1fr 1fr;gap:8px}
+  .discovery-card{padding:10px 10px;gap:8px;flex-direction:row}
+  .discovery-card small,.discovery-card i{display:none}
+  .discovery-icon{width:30px;height:30px;font-size:15px;flex:none}
+  .discovery-card b{font-size:14px;line-height:1.4}
+}
+
+/* Library search: compact collapsed dropdown instead of a large block. */
+.library-fold{margin:0 0 12px;border:1px solid rgba(200,147,42,.45);border-radius:14px;background:var(--cream,#fffbf0)}
+.library-fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:9px 14px;font-weight:700;font-size:15px;color:#0b2766;min-height:44px}
+.library-fold>summary::-webkit-details-marker{display:none}
+.library-fold>summary::after{content:"▾";margin-inline-start:auto;color:#7a5412;transition:transform .2s}
+.library-fold[open]>summary::after{transform:rotate(180deg)}
+.library-fold .library-controls{padding:4px 14px 14px;margin:0;border:0;box-shadow:none;background:none}
