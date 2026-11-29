@@ -328,6 +328,40 @@ async function liveStatusRoute(request, fetchImpl) {
   return new Response(JSON.stringify({ channelId: LIVE_CHANNEL_ID, checkedAt: new Date().toISOString(), ...body }), { status: 200, headers });
 }
 
+// Latest videos of the sheikh's YouTube channel from its public Atom feed (no API key, no quota).
+// Links and thumbnails only; no video files are copied or hosted.
+function decodeXml(value) {
+  return String(value || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&');
+}
+export function parseYouTubeFeed(xml) {
+  const items = [];
+  const entries = String(xml || '').match(/<entry>[\s\S]*?<\/entry>/g) || [];
+  for (const entry of entries) {
+    const id = (entry.match(/<yt:videoId>([A-Za-z0-9_-]{11})<\/yt:videoId>/) || [])[1];
+    const title = decodeXml((entry.match(/<title>([\s\S]*?)<\/title>/) || [])[1]).trim();
+    const published = (entry.match(/<published>([^<]+)<\/published>/) || [])[1] || '';
+    if (!id || !title) continue;
+    items.push({ id, title, published, url: `https://www.youtube.com/watch?v=${id}` });
+  }
+  return items;
+}
+async function youtubeVideosRoute(request, fetchImpl) {
+  const url = new URL(request.url);
+  if (url.pathname !== '/api/youtube-videos') return null;
+  const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=600', 'X-Content-Type-Options': 'nosniff' };
+  if (request.method !== 'GET') return new Response(JSON.stringify({ error: 'method' }), { status: 405, headers });
+  let items = [];
+  let ok = false;
+  try {
+    const res = await fetchImpl(`https://www.youtube.com/feeds/videos.xml?channel_id=${LIVE_CHANNEL_ID}`, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; HaressVideoList/1.0)' },
+      signal: AbortSignal.timeout(5000)
+    });
+    if (res.ok) { items = parseYouTubeFeed(await res.text()).slice(0, 15); ok = true; }
+  } catch { /* leave empty */ }
+  return new Response(JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok, items }), { status: 200, headers: ok ? headers : { ...headers, 'Cache-Control': 'no-store' } });
+}
+
 // Link-only list of books (documents) and audio posts from a public Telegram channel.
 // Reads the public web preview (t.me/s/<channel>); no files are copied or hosted.
 const TELEGRAM_LIBRARY_CHANNEL = 'horaselsona96'; // candidate, not yet confirmed as the books channel
@@ -391,6 +425,8 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch) 
   // Railway service. They drop credentials and never receive the proxy secret.
   const liveStatus = await liveStatusRoute(request, fetchImpl);
   if (liveStatus) return liveStatus;
+  const youtubeVideos = await youtubeVideosRoute(request, fetchImpl);
+  if (youtubeVideos) return youtubeVideos;
   const telegramLibrary = await telegramLibraryRoute(request, fetchImpl);
   if (telegramLibrary) return telegramLibrary;
 
