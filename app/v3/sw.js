@@ -16,7 +16,7 @@ var SHELL = [
   '/v3/manifest.json?v=20261128'
 ];
 // Files the page loads from outside /v3/. adhan is required for prayer times offline.
-var EXTERNAL = ['/vendor/adhan.umd.min.js?v=20261128', '/supabase-config.js', '/runtime-config.js', '/turnstile-config.js', '/auth-client.js?v=20261128'];
+var EXTERNAL = ['/vendor/adhan.umd.min.js?v=20261128', '/supabase-config.js', '/runtime-config.js', '/turnstile-config.js', '/onesignal-config.js', '/auth-client.js?v=20261128'];
 function isExternal(pathname) { return EXTERNAL.some(function (url) { return url.split('?')[0] === pathname; }); }
 self.addEventListener('install', function (event) {
   event.waitUntil((async function () {
