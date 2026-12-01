@@ -60,3 +60,23 @@ test('page wires the assistant script and form, and the module has no AI or secr
   const fetched = [...src.matchAll(/fetchJson\('([^']+)'\)/g)].map((m) => m[1]);
   fetched.forEach((u) => assert.match(u, /^\//));
 });
+test('prefixed article: بالتوحيد والصلاة للصلاة فالصلاة وبالتوحيد reduce to the bare word', () => {
+  assert.deepEqual(A.tokens('بالتوحيد'), A.tokens('التوحيد'));
+  assert.deepEqual(A.tokens('والصلاة'), A.tokens('الصلاة'));
+  assert.deepEqual(A.tokens('للصلاة'), A.tokens('الصلاة'));
+  assert.deepEqual(A.tokens('فالصلاة'), A.tokens('الصلاة'));
+  assert.deepEqual(A.tokens('وبالتوحيد'), A.tokens('التوحيد'));
+});
+test('stem change does not touch ordinary words', () => {
+  ['بالله', 'فقه', 'علم', 'لغة', 'وفاة', 'بلد'].forEach((w) => assert.equal(A.tokens(w).length, 1));
+  assert.deepEqual(A.tokens('فقه'), ['فقه']);
+});
+test('questions with prefixed words find the book', () => {
+  const idx2 = A.buildIndex({ books: [{ title: 'كتاب التوحيد', parts: [{ file: '/x.pdf' }] }, { title: 'فضل الصلاة', parts: [{ file: '/y.pdf' }] }] });
+  ['بالتوحيد', 'والصلاة', 'للصلاة', 'التوحيد', 'الصلاة'].forEach((q) => assert.equal(A.answer(q, idx2).found, true, q));
+});
+test('Telegram channel items are not used by the assistant', () => {
+  const idx3 = A.buildIndex({ telegram: { items: [{ title: 'ملف تجريبي', url: 'https://t.me/x/1', type: 'book' }] } });
+  assert.equal(idx3.length, 0);
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, 'assistant.js'), 'utf8'), /fetchJson\('\/api\/telegram-library'\)/);
+});

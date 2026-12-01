@@ -17,6 +17,9 @@
   var STOPSET = {};
   STOP.forEach(function (w) { STOPSET[norm(w)] = true; });
   function stem(w) {
+    /* Prefixed article: و/ف + ب/ك/ل + ال + word (بالتوحيد, والصلاة), and للصلاة (ل + ال merged). The word left must have 3+ letters. */
+    var m = w.match(/^[وف]?[بكل]?ال(.{3,})$/) || w.match(/^[وف]?لل(.{3,})$/);
+    if (m && w.indexOf('ال') !== 0) return m[1];
     if (w.length > 4 && w.indexOf('ال') === 0) w = w.slice(2);
     if (w.length > 4 && /^[وبلفك]/.test(w) && w.length > 5) w = w.slice(1);
     return w;
@@ -66,9 +69,7 @@
     if (src.youtube && Array.isArray(src.youtube.items)) {
       src.youtube.items.forEach(function (v) { add(v.title, v.url, 'فيديو', 'قناة الشيخ على يوتيوب'); });
     }
-    if (src.telegram && Array.isArray(src.telegram.items)) {
-      src.telegram.items.forEach(function (t) { add(t.title, t.url, t.type === 'book' ? 'كتاب' : 'صوت', 'قناة تليجرام', t.note || ''); });
-    }
+    /* Telegram channel items are not used: the channel is not confirmed as the sheikh's. */
     return out;
   }
 
@@ -113,8 +114,8 @@
     if (!indexPromise) {
       indexPromise = Promise.all([
         fetchJson('/v3/archive/archive-data.json'), fetchJson('/books.json'), fetchJson('/api/library'),
-        fetchJson('/api/youtube-videos'), fetchJson('/api/telegram-library')
-      ]).then(function (r) { return buildIndex({ archive: r[0], books: r[1], library: r[2], youtube: r[3], telegram: r[4] }); });
+        fetchJson('/api/youtube-videos')
+      ]).then(function (r) { return buildIndex({ archive: r[0], books: r[1], library: r[2], youtube: r[3] }); });
     }
     return indexPromise;
   }

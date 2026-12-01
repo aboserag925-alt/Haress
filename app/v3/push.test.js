@@ -27,3 +27,17 @@ test('soft prompt only when permission is default and not recently dismissed', (
   global.Notification.permission = 'denied';
   assert.equal(p.shouldPrompt(), false);
 });
+test('OneSignal is initialised once even when subscribe runs several times', async () => {
+  global.AHL_ONESIGNAL_APP_ID = 'b52ffced-1b5b-4d67-909b-c8fd1fc3aac0';
+  Object.defineProperty(global, 'navigator', { value: { serviceWorker: {} }, configurable: true });
+  global.Notification = { permission: 'default' };
+  let inits = 0;
+  const fake = { init: async () => { inits += 1; }, Notifications: { requestPermission: async () => {}, permission: true } };
+  global.OneSignalDeferred = { push: (fn) => fn(fake) };
+  global.__ahlOsLoaded = true;
+  delete global.__ahlOsInit;
+  delete require.cache[require.resolve('./push.js')];
+  const p = require('./push.js');
+  await p.subscribe(); await p.subscribe(); await p.subscribe();
+  assert.equal(inits, 1);
+});
