@@ -345,13 +345,51 @@ export function parseYouTubeFeed(xml) {
   }
   return items;
 }
-async function youtubeVideosRoute(request, fetchImpl) {
+// Optional: with the YOUTUBE_API_KEY secret set, list up to 50 uploads per page from the channel's
+// uploads playlist (YouTube Data API v3, playlistItems, 1 quota unit per call). The key is only read
+// from the env var, sent to googleapis.com, and never returned or logged. Any failure falls back to the feed.
+export function parseYouTubeApiItems(json) {
+  const items = [];
+  const rows = json && Array.isArray(json.items) ? json.items : [];
+  for (const row of rows) {
+    const sn = row && row.snippet;
+    const id = sn && sn.resourceId && sn.resourceId.videoId;
+    const title = sn && typeof sn.title === 'string' ? sn.title.trim() : '';
+    if (!/^[A-Za-z0-9_-]{11}$/.test(id || '') || !title || /^(Private|Deleted) video$/i.test(title)) continue;
+    items.push({ id, title, published: sn.publishedAt || '', url: `https://www.youtube.com/watch?v=${id}` });
+  }
+  return items;
+}
+async function youtubeApiList(env, fetchImpl, pageToken) {
+  const key = env && typeof env.YOUTUBE_API_KEY === 'string' ? env.YOUTUBE_API_KEY.trim() : '';
+  if (!key) return null;
+  const api = new URL('https://www.googleapis.com/youtube/v3/playlistItems');
+  api.searchParams.set('part', 'snippet');
+  api.searchParams.set('maxResults', '50');
+  api.searchParams.set('playlistId', 'UU' + LIVE_CHANNEL_ID.slice(2));
+  if (/^[A-Za-z0-9_-]{1,100}$/.test(pageToken || '')) api.searchParams.set('pageToken', pageToken);
+  api.searchParams.set('key', key);
+  try {
+    const res = await fetchImpl(api.href, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const items = parseYouTubeApiItems(json);
+    if (!items.length) return null;
+    const next = typeof json.nextPageToken === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(json.nextPageToken) ? json.nextPageToken : '';
+    return { items, nextPageToken: next };
+  } catch { return null; }
+}
+async function youtubeVideosRoute(request, fetchImpl, env) {
   const url = new URL(request.url);
   if (url.pathname !== '/api/youtube-videos') return null;
   const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=600', 'X-Content-Type-Options': 'nosniff' };
   if (request.method !== 'GET') return new Response(JSON.stringify({ error: 'method' }), { status: 405, headers });
   let items = [];
   let ok = false;
+  const viaApi = await youtubeApiList(env, fetchImpl, url.searchParams.get('page'));
+  if (viaApi) {
+    return new Response(JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: true, source: 'api', items: viaApi.items, nextPageToken: viaApi.nextPageToken }), { status: 200, headers });
+  }
   try {
     const res = await fetchImpl(`https://www.youtube.com/feeds/videos.xml?channel_id=${LIVE_CHANNEL_ID}`, {
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; HaressVideoList/1.0)' },
@@ -425,7 +463,7 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch) 
   // Railway service. They drop credentials and never receive the proxy secret.
   const liveStatus = await liveStatusRoute(request, fetchImpl);
   if (liveStatus) return liveStatus;
-  const youtubeVideos = await youtubeVideosRoute(request, fetchImpl);
+  const youtubeVideos = await youtubeVideosRoute(request, fetchImpl, env);
   if (youtubeVideos) return youtubeVideos;
   const telegramLibrary = await telegramLibraryRoute(request, fetchImpl);
   if (telegramLibrary) return telegramLibrary;
