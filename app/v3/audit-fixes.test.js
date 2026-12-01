@@ -109,3 +109,13 @@ test('OneSignal: concurrent calls add one script, and a failed script is removed
     delete global.__ahlOsPromise; delete global.__ahlOsLoaded;
   }
 });
+
+test('Search Console verification tag is in the head of /v3/ only, not in the legal pages', () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
+  const tag = '<meta name="google-site-verification" content="3WmdEXww4fvFgJbJudDQi6TNPHqFNrZ0HfjLHl3Ob8U" />';
+  const idx = read('index.html');
+  const head = idx.slice(idx.indexOf('<head>'), idx.indexOf('</head>'));
+  assert.ok(head.includes(tag));
+  assert.equal(idx.split('google-site-verification').length - 1, 1);
+  ['about.html', 'contact.html', 'terms.html', 'privacy.html', 'refund.html'].forEach((f) => assert.doesNotMatch(read(f), /google-site-verification/, f));
+});
