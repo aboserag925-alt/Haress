@@ -1,5 +1,5 @@
 /* "عظماء الإسلام" PREVIEW. Hidden unless the page is opened with ?greats=preview.
-   Public YouTube videos from the sheikh's own channel. No lock, no storage, no API calls. */
+   Public YouTube videos from the sheikh's own channel, shown as a list of buttons. No lock, no storage, no API calls. */
 (function () {
   'use strict';
   var EPISODES = [
@@ -51,38 +51,20 @@
   function enabled() {
     try { return new URLSearchParams(location.search).get('greats') === 'preview'; } catch (e) { return false; }
   }
-  function card(item) {
-    var el = document.createElement('article');
-    el.className = 'yt-card';
-    var stage = document.createElement('button');
-    stage.type = 'button'; stage.className = 'live-stage yt-stage';
-    stage.setAttribute('aria-label', 'تشغيل: ' + item.title);
-    var img = document.createElement('img');
-    img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
-    img.src = 'https://i.ytimg.com/vi/' + item.id + '/mqdefault.jpg';
-    var play = document.createElement('span');
-    play.className = 'live-play yt-play'; play.setAttribute('aria-hidden', 'true');
-    stage.appendChild(img); stage.appendChild(play);
-    stage.addEventListener('click', function () {
-      var f = document.createElement('iframe');
-      f.src = 'https://www.youtube-nocookie.com/embed/' + item.id + '?rel=0&autoplay=1';
-      f.title = item.title;
-      f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-      f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
-      stage.replaceWith(f);
-    });
-    var title = document.createElement('a');
-    title.className = 'yt-title'; title.href = 'https://www.youtube.com/watch?v=' + item.id; title.target = '_blank'; title.rel = 'noopener noreferrer';
-    title.textContent = item.title;
-    el.appendChild(stage); el.appendChild(title);
-    return el;
+  function button(item) {
+    var a = document.createElement('a');
+    a.className = 'outline-action greats-btn';
+    a.href = 'https://www.youtube.com/watch?v=' + item.id;
+    a.target = '_blank'; a.rel = 'noopener noreferrer';
+    a.textContent = item.title + ' \u2197';
+    return a;
   }
   function init() {
     if (!enabled()) return;
     var nav = document.getElementById('t11'), sec = document.getElementById('greats'), grid = document.getElementById('greatsItems');
     if (!nav || !sec || !grid) return;
     nav.hidden = false;
-    EPISODES.forEach(function (e) { grid.appendChild(card(e)); });
+    EPISODES.forEach(function (e) { grid.appendChild(button(e)); });
     document.getElementById('greatsCount').textContent = EPISODES.length;
     var open = function () { nav.click(); };
     if (document.readyState === 'complete') open(); else window.addEventListener('load', open);
