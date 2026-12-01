@@ -54,3 +54,15 @@ describe('telegram library paging', () => {
     assert.equal(n, 15);
   });
 });
+
+describe('telegram library channel', () => {
+  it('reads the recordings channel horaseosona and links to it', async () => {
+    const urls = [];
+    const f = async (u) => { urls.push(String(u)); return new Response(page(7, '<i class="tgme_widget_message_voice"></i><div class="tgme_widget_message_text">مجلس 7</div>'), { status: 200 }); };
+    const out = await (await handleRequest(new Request('https://x.test/api/telegram-library?type=audio'), {}, f)).json();
+    assert.equal(out.channel, 'horaseosona');
+    assert.equal(urls[0], 'https://t.me/s/horaseosona');
+    assert.equal(out.items[0].url, 'https://t.me/horaseosona/7');
+  });
+});
+

@@ -402,7 +402,7 @@ async function youtubeVideosRoute(request, fetchImpl, env) {
 
 // Link-only list of books (documents) and audio posts from a public Telegram channel.
 // Reads the public web preview (t.me/s/<channel>); no files are copied or hosted.
-const TELEGRAM_LIBRARY_CHANNEL = 'horaselsona96'; // public channel given by the owner on Dec 1
+const TELEGRAM_LIBRARY_CHANNEL = 'horaseosona'; // recordings channel given by the owner on Dec 1 (public, verified)
 function decodeTelegramText(value) {
   return String(value || '').replace(/<br\s*\/?>/g, ' ').replace(/<[^>]+>/g, '')
     .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'")
