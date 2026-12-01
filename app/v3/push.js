@@ -1,5 +1,5 @@
 /* Opt-in web push through OneSignal. Fully off until AHL_ONESIGNAL_APP_ID is set.
-   Nothing loads and no prompt shows until the visitor taps the button. */
+   A small soft prompt (allow / later) shows after a short delay; nothing from OneSignal loads and no browser prompt shows until the visitor taps allow. Dismissal is remembered for 14 days. */
 (function (root) {
   'use strict';
   var SDK = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
@@ -16,27 +16,67 @@
     });
   }
   function withOneSignal(fn) { root.OneSignalDeferred.push(fn); }
+  async function subscribe() {
+    await loadSdk();
+    return new Promise(function (resolve, reject) {
+      withOneSignal(async function (OneSignal) {
+        try {
+          await OneSignal.init({ appId: appId(), serviceWorkerPath: '/OneSignalSDK.sw.js', serviceWorkerParam: { scope: '/' }, allowLocalhostAsSecureOrigin: false });
+          await OneSignal.Notifications.requestPermission();
+          resolve(!!OneSignal.Notifications.permission);
+        } catch (e) { reject(e); }
+      });
+    });
+  }
+  var DISMISS_KEY = 'ahl_push_dismissed', DISMISS_DAYS = 14, PROMPT_DELAY_MS = 8000;
+  function dismissedRecently() {
+    try {
+      var t = Number(root.localStorage.getItem(DISMISS_KEY) || 0);
+      return t > 0 && (Date.now() - t) < DISMISS_DAYS * 86400000;
+    } catch (e) { return false; }
+  }
+  function rememberDismiss() { try { root.localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch (e) {} }
+  function shouldPrompt() {
+    return !!appId() && supported() && root.Notification.permission === 'default' && !dismissedRecently();
+  }
+  function showSoftPrompt() {
+    if (!shouldPrompt() || document.getElementById('pushSoft')) return;
+    var bar = document.createElement('div');
+    bar.id = 'pushSoft'; bar.setAttribute('role', 'dialog'); bar.setAttribute('aria-label', 'تنبيهات الدروس والبث'); bar.dir = 'rtl';
+    bar.style.cssText = 'position:fixed;z-index:50;inset-inline:12px;bottom:12px;max-width:420px;margin-inline:auto;padding:12px 14px;border-radius:14px;background:#fff;color:#1f2a24;box-shadow:0 6px 24px rgba(0,0,0,.22);font:15px/1.6 inherit;display:flex;gap:10px;align-items:center;flex-wrap:wrap';
+    var msg = document.createElement('span');
+    msg.textContent = 'تحب يوصلك تنبيه بالدروس الجديدة والبث؟'; msg.style.cssText = 'flex:1 1 180px';
+    var ok = document.createElement('button'); ok.type = 'button'; ok.textContent = 'تفعيل';
+    ok.style.cssText = 'padding:8px 16px;border:0;border-radius:10px;background:#1f5d3a;color:#fff;font:inherit;cursor:pointer';
+    var no = document.createElement('button'); no.type = 'button'; no.textContent = 'لاحقًا';
+    no.style.cssText = 'padding:8px 12px;border:0;border-radius:10px;background:transparent;color:#555;font:inherit;cursor:pointer';
+    function close() { if (bar.parentNode) bar.parentNode.removeChild(bar); }
+    no.addEventListener('click', function () { rememberDismiss(); close(); });
+    ok.addEventListener('click', function () {
+      ok.disabled = true;
+      subscribe().then(function (granted) { if (!granted) rememberDismiss(); close(); }, function () { rememberDismiss(); close(); });
+    });
+    bar.appendChild(msg); bar.appendChild(ok); bar.appendChild(no);
+    document.body.appendChild(bar);
+  }
   function init() {
     var btn = document.getElementById('pushBtn');
-    if (!btn || !appId() || !supported()) return;
-    btn.hidden = false;
-    btn.addEventListener('click', async function () {
-      btn.disabled = true;
-      try {
-        await loadSdk();
-        withOneSignal(async function (OneSignal) {
-          try {
-            await OneSignal.init({ appId: appId(), serviceWorkerPath: '/OneSignalSDK.sw.js', serviceWorkerParam: { scope: '/' }, allowLocalhostAsSecureOrigin: false });
-            await OneSignal.Notifications.requestPermission();
-            btn.textContent = OneSignal.Notifications.permission ? 'التنبيهات مفعّلة ✓' : 'تنبيهات الدروس والبث';
-          } catch (e) { btn.textContent = 'تعذر تفعيل التنبيهات'; }
-          btn.disabled = false;
-        });
-      } catch (e) { btn.textContent = 'تعذر تحميل التنبيهات'; btn.disabled = false; }
-    });
+    if (!appId() || !supported()) return;
+    if (btn) {
+      btn.hidden = false;
+      btn.addEventListener('click', async function () {
+        btn.disabled = true;
+        try {
+          var granted = await subscribe();
+          btn.textContent = granted ? 'التنبيهات مفعّلة ✓' : 'تنبيهات الدروس والبث';
+        } catch (e) { btn.textContent = 'تعذر تفعيل التنبيهات'; }
+        btn.disabled = false;
+      });
+    }
+    if (shouldPrompt()) setTimeout(showSoftPrompt, PROMPT_DELAY_MS);
   }
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   }
-  if (typeof module !== 'undefined') module.exports = { appId: appId, supported: supported };
+  if (typeof module !== 'undefined') module.exports = { appId: appId, supported: supported, dismissedRecently: dismissedRecently, shouldPrompt: shouldPrompt };
 })(typeof window !== 'undefined' ? window : globalThis);
