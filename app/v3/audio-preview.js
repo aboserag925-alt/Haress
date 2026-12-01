@@ -16,6 +16,23 @@
       return { title: i.title, by: typeof i.by === 'string' ? i.by.slice(0, 80) : '', url: i.url, duration: /^(\d{1,2}:)?\d{1,2}:\d{2}$/.test(i.duration || '') ? i.duration : '' };
     });
   }
+  function majlisNo(title) {
+    var t = String(title || '').replace(/[\u0660-\u0669]/g, function (d) { return d.charCodeAt(0) - 1632; });
+    if (!/(مسلم|المجلس|مجلس|محلس)/.test(t) || /البخاري/.test(t)) return null;
+    var m = t.match(/(\d{1,3})(?!.*\d)/);
+    return m ? parseInt(m[1], 10) : null;
+  }
+  function postId(i) { var m = /\/(\d+)$/.exec(i.url || ''); return m ? parseInt(m[1], 10) : 0; }
+  /* Majlis number ascending (ties by post order); titles without one follow, in post order. */
+  function sortItems(items) {
+    return items.slice().sort(function (a, b) {
+      var x = majlisNo(a.title), y = majlisNo(b.title);
+      if (x !== null && y !== null) return x - y || postId(a) - postId(b);
+      if (x !== null) return -1;
+      if (y !== null) return 1;
+      return postId(a) - postId(b);
+    });
+  }
   function row(item) {
     var el = document.createElement('div');
     el.className = 'tga-row';
@@ -53,7 +70,7 @@
     fetch('/api/telegram-library?type=audio&pages=15', { headers: { Accept: 'application/json' } })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
-        var items = safeItems(data);
+        var items = sortItems(safeItems(data));
         if (count) count.textContent = items.length;
         if (!items.length) { list.textContent = 'لا توجد تسجيلات صوتية بعد.'; return; }
         items.forEach(function (i) { list.appendChild(row(i)); });
@@ -63,5 +80,5 @@
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   }
-  if (typeof module !== 'undefined') module.exports = { safeItems: safeItems, isPublished: function () { return PUBLISHED; } };
+  if (typeof module !== 'undefined') module.exports = { safeItems: safeItems, sortItems: sortItems, majlisNo: majlisNo, isPublished: function () { return PUBLISHED; } };
 })();

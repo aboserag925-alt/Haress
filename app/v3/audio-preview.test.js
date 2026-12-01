@@ -25,3 +25,9 @@ test('links only: no audio element, no storage, no payment code', () => {
   assert.doesNotMatch(src, /<audio|new Audio|localStorage|sessionStorage|supabase|paymob/i);
   assert.match(src, /noopener noreferrer/);
 });
+
+test('sortItems: majlis number first, others in post order', () => {
+  const mk = (id, title) => ({ title, by: '', duration: '', url: 'https://t.me/a/' + id });
+  const out = A.sortItems([mk(5, 'تسجيل صوتي رقم 5'), mk(9, 'مجلس قراءة صحيح مسلم 10'), mk(3, 'مجلس صحيح مسلم ٢'), mk(8, 'مجلس قراءة صحيح مسلم 10'), mk(2, 'مجلس قراءة صحيح البخاري 147'), mk(1, 'تسجيل صوتي رقم 1')]);
+  assert.deepEqual(out.map((i) => i.url.split('/').pop()), ['3', '8', '9', '1', '2', '5']);
+});
