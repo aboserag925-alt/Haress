@@ -440,21 +440,23 @@
     state.libraryLoadError = false;
     status('mediaStatus', 'جارٍ تحميل المكتبة…');
     state.libraryPromise = (async function () {
-      try {
-        state.media = await window.HaressLibraryMedia.fetchList(window.fetch.bind(window), api('/api/library'));
-        try {
-          var archiveResponse = await window.fetch('/v3/archive-audio.json', { credentials: 'omit', headers: { Accept: 'application/json' } });
-          if (archiveResponse && archiveResponse.ok) {
-            state.media = state.media.concat(window.HaressLibraryMedia.archiveAudioItems(await archiveResponse.json()));
-          }
-        } catch (archiveError) { /* the archive index is optional */ }
-        renderLibraryFilters(); renderLibrary();
-      } catch (error) {
-        state.media = []; state.libraryLoadError = true;
-        if ($('mediaItems')) $('mediaItems').replaceChildren();
-        status('mediaStatus', 'تعذر تحميل المكتبة الآن. تحقق من الاتصال ثم أعد المحاولة.', true);
-        state.libraryPromise = null;
-      }
+      var H = window.HaressLibraryMedia;
+      var sources = await Promise.allSettled([
+        H.fetchList(window.fetch.bind(window), api('/api/library')),
+        (async function () {
+          var response = await window.fetch('/v3/archive-audio.json', {
+            credentials: 'omit', headers: { Accept: 'application/json' },
+            signal: AbortSignal.timeout(12000)
+          });
+          return response.ok ? H.archiveAudioItems(await response.json()) : [];
+        })()
+      ]);
+      var primary = sources[0], archive = sources[1];
+      var archiveItems = archive.status === 'fulfilled' ? archive.value : [];
+      state.media = (primary.status === 'fulfilled' ? primary.value : []).concat(archiveItems);
+      state.libraryLoadError = primary.status === 'rejected' && !archiveItems.length;
+      renderLibraryFilters(); renderLibrary();
+      if (primary.status === 'rejected') state.libraryPromise = null;
     })();
     return state.libraryPromise;
   }
