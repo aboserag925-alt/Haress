@@ -27,16 +27,20 @@ test('pages link to each other and carry no price, IBAN or payment number', () =
     assert.doesNotMatch(h, /iban|01001965665|٢٤٩|249/i);
   });
 });
-test('footer links all five pages and shows local Visa and Mastercard SVGs', () => {
+test('footer links all five pages; card logos stay out of the footer until card payments work', () => {
   const html = read('index.html');
   pages.forEach((p) => assert.ok(html.includes('href="/v3/' + p + '"'), p));
-  assert.match(html, /src="\/v3\/pay-visa\.svg"/);
-  assert.match(html, /src="\/v3\/pay-mastercard\.svg"/);
+  assert.doesNotMatch(html, /pay-visa|pay-mastercard|footer-pay/);
   ['pay-visa.svg', 'pay-mastercard.svg'].forEach((f) => {
     const s = read(f);
     assert.match(s, /^<svg /);
     assert.doesNotMatch(s, /href="http|<script|<image/i);
   });
+});
+test('no draft notes and no "temporary" label are shown on public pages', () => {
+  assert.doesNotMatch(read('refund.html'), /مسودة|تنتظر اعتماد/);
+  assert.doesNotMatch(read('contact.html'), /مؤقتة/);
+  assert.match(read('contact.html'), /<h2>تليجرام<\/h2>/);
 });
 test('price appears only inside the hidden subscription preview section', () => {
   const html = read('index.html');

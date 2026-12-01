@@ -80,3 +80,18 @@ test('Telegram channel items are not used by the assistant', () => {
   assert.equal(idx3.length, 0);
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname, 'assistant.js'), 'utf8'), /fetchJson\('\/api\/telegram-library'\)/);
 });
+
+test('prefixed and plain article forms stem the same and find the same items', () => {
+  assert.deepEqual(A.tokens('والكفارات'), A.tokens('الكفارات'));
+  assert.deepEqual(A.tokens('الكفارات'), ['كفارات']);
+  const idx3 = A.buildIndex({ books: [{ id: 'k1', title: 'كتاب الكفارات', parts: [{ file: '/x.pdf' }] }, { id: 'k2', title: 'فضل الصلاة', parts: [{ file: '/y.pdf' }] }] });
+  assert.equal(A.answer('الكفارات', idx3).found, true);
+  assert.equal(A.answer('والكفارات', idx3).found, true);
+  assert.equal(JSON.stringify(A.answer('والكفارات', idx3)), JSON.stringify(A.answer('الكفارات', idx3)));
+});
+test('book results open the in-site reader, not the raw PDF', () => {
+  const idx3 = A.buildIndex({ books: [{ id: 'k1', title: 'كتاب الكفارات', parts: [{ file: '/books/k1-part-1.pdf' }] }] });
+  const s = JSON.stringify(idx3);
+  assert.match(s, /\/books-reader\.html\?id=k1/);
+  assert.doesNotMatch(s, /k1-part-1\.pdf/);
+});
