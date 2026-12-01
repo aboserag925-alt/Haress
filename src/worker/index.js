@@ -433,7 +433,9 @@ export function parseTelegramLibrary(html, channel = TELEGRAM_LIBRARY_CHANNEL) {
     else if (audio) { type = 'audio'; title = decodeTelegramText(audio[1]); duration = lenOf(extra); }
     else if (voice) { type = 'audio'; title = text || 'تسجيل صوتي'; duration = lenOf(voiceLen); }
     if (!type || type === 'file') continue;
-    items.push({ id: Number(id), type, title: title || text || 'بدون عنوان', note: text && text !== title ? text : '', duration, url: `https://t.me/${channel}/${id}` });
+    const by = type === 'audio' && !duration && extra && !/^[\d.,]+\s?(B|KB|MB|GB)$/i.test(extra.trim()) ? decodeTelegramText(extra) : '';
+    if (type === 'audio' && !title && !text) title = 'تسجيل صوتي رقم ' + id;
+    items.push({ id: Number(id), type, title: title || text || 'بدون عنوان', note: text && text !== title ? text : '', duration, by, url: `https://t.me/${channel}/${id}` });
   }
   return items.reverse();
 }

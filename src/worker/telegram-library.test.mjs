@@ -85,3 +85,13 @@ describe('telegram audio documents (real preview shape)', () => {
   });
 });
 
+describe('telegram audio: performer line and untitled posts', () => {
+  const d = (id, title, extra) => page(id, `<a class="tgme_widget_message_document_wrap"><div class="tgme_widget_message_document_icon accent_bg audio"></div><div class="tgme_widget_message_document"><div class="tgme_widget_message_document_title" dir="auto">${title}</div><div class="tgme_widget_message_document_extra" dir="auto">${extra}</div></div></a>`);
+  it('keeps the performer, drops file sizes, and names untitled posts by number', () => {
+    const by = Object.fromEntries(parseTelegramLibrary(d(5, 'مجلس 53', 'إستراحة اهل الأثر') + d(6, 'Audio', '') + d(7, 'مجلس 54.mp3', '45.2 MB'), 'chan').map((i) => [i.id, i]));
+    assert.equal(by[5].by, 'إستراحة اهل الأثر');
+    assert.equal(by[6].title, 'تسجيل صوتي رقم 6');
+    assert.equal(by[7].by, '');
+  });
+});
+
