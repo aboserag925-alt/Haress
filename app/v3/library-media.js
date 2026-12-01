@@ -14,13 +14,24 @@
     });
   }
   function search(items, query) {
-    var needle = text(query);
-    if (!needle) return items.slice();
+    var terms = searchText(query).split(/\s+/).filter(Boolean);
+    if (!terms.length) return items.slice();
     return items.filter(function (item) {
-      return [item.title, item.sheikh, item.lecturer, item.author,
-        item.description, item.category, item.categoryName]
-        .some(function (value) { return text(value).includes(needle); });
+      var fields = [item.title, item.sheikh, item.lecturer, item.author,
+        item.description, item.category, item.categoryName, item.group, item.number]
+        .map(searchText);
+      return terms.every(function (term) {
+        return fields.some(function (field) { return field.includes(term); });
+      });
     });
+  }
+  function searchText(value) {
+    return text(value)
+      .replace(/[\u0660-\u0669\u06F0-\u06F9]/g, function (digit) {
+        return String(digit.charCodeAt(0) & 15);
+      })
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .trim();
   }
   function filterSort(items, filters) {
     filters = filters || {};
