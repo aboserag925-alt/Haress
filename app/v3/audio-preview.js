@@ -1,5 +1,6 @@
 /* Telegram audio list (links only, no hosting). Hidden unless PUBLISHED is true (needs the sheikh's approval)
-   or the page is opened with ?audio=preview. Reads /api/telegram-library?type=audio&pages=12 and shows buttons that open Telegram. */
+   or the page is opened with ?audio=preview. Reads /api/telegram-library?type=audio&pages=12 and shows a dropdown
+   of rows: title, duration (when Telegram shows it) and a round play button that opens the post in Telegram. */
 (function () {
   'use strict';
   var PUBLISHED = false;
@@ -11,19 +12,36 @@
     var list = data && Array.isArray(data.items) ? data.items : [];
     return list.filter(function (i) {
       return i && i.type === 'audio' && typeof i.title === 'string' && i.title && /^https:\/\/t\.me\/[A-Za-z0-9_]+\/\d+$/.test(i.url || '');
+    }).map(function (i) {
+      return { title: i.title, url: i.url, duration: /^(\d{1,2}:)?\d{1,2}:\d{2}$/.test(i.duration || '') ? i.duration : '' };
     });
   }
-  function button(item) {
-    var a = document.createElement('a');
-    a.className = 'outline-action greats-btn';
-    a.href = item.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
-    a.textContent = item.title + ' \u2197';
-    return a;
+  function row(item) {
+    var el = document.createElement('div');
+    el.className = 'tga-row';
+    el.style.cssText = 'display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(0,0,0,.08)';
+    var info = document.createElement('div');
+    info.style.cssText = 'flex:1;min-width:0';
+    var t = document.createElement('div');
+    t.className = 'tga-title'; t.style.fontWeight = '600'; t.textContent = item.title;
+    info.appendChild(t);
+    if (item.duration) {
+      var d = document.createElement('div');
+      d.className = 'tga-dur'; d.style.opacity = '.7'; d.textContent = item.duration;
+      info.appendChild(d);
+    }
+    var play = document.createElement('a');
+    play.className = 'tga-play'; play.href = item.url; play.target = '_blank'; play.rel = 'noopener noreferrer';
+    play.setAttribute('aria-label', 'تشغيل في تليجرام: ' + item.title);
+    play.textContent = '\u25B6';
+    play.style.cssText = 'flex:none;width:44px;height:44px;border-radius:50%;background:#3f8fd2;color:#fff;display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:18px';
+    el.appendChild(info); el.appendChild(play);
+    return el;
   }
   function init() {
     if (!enabled()) return;
-    var nav = document.getElementById('t12'), sec = document.getElementById('tgaudio'), grid = document.getElementById('tgaudioItems'), count = document.getElementById('tgaudioCount');
-    if (!nav || !sec || !grid) return;
+    var nav = document.getElementById('t12'), sec = document.getElementById('tgaudio'), list = document.getElementById('tgaudioItems'), count = document.getElementById('tgaudioCount');
+    if (!nav || !sec || !list) return;
     nav.hidden = false;
     var open = function () { nav.click(); };
     if (document.readyState === 'complete') open(); else window.addEventListener('load', open);
@@ -32,10 +50,10 @@
       .then(function (data) {
         var items = safeItems(data);
         if (count) count.textContent = items.length;
-        if (!items.length) { grid.textContent = 'لا توجد تسجيلات صوتية بعد.'; return; }
-        items.forEach(function (i) { grid.appendChild(button(i)); });
+        if (!items.length) { list.textContent = 'لا توجد تسجيلات صوتية بعد.'; return; }
+        items.forEach(function (i) { list.appendChild(row(i)); });
       })
-      .catch(function () { grid.textContent = 'تعذّر تحميل القائمة الآن.'; });
+      .catch(function () { list.textContent = 'تعذّر تحميل القائمة الآن.'; });
   }
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
