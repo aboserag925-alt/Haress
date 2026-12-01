@@ -21,6 +21,8 @@ test('preview has no payment, network or storage code and no invented prices', (
   assert.doesNotMatch(src, /fetch\(|XMLHttpRequest|localStorage|sessionStorage|supabase|stripe|paymob/i);
   const section = html.slice(html.indexOf('id="subscribe"'), html.indexOf('id="subProposed"'));
   assert.doesNotMatch(section, /\d+\s*(دولار|جنيه|USD|EGP|\$)/);
+  assert.match(section, /٢٤٩ جنيهًا شهريًا<\/b> \(سعر مقترح، لم يعتمده الشيخ بعد\)/);
+  assert.equal((section.match(/[٠-٩]{2,}/g) || []).length, 1);
   assert.match(section, /disabled>إرسال التأكيد/);
 });
 test('four proposed texts are present, contact is a visible placeholder', () => {
