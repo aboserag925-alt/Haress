@@ -1,4 +1,4 @@
-/* "عظماء الإسلام" PREVIEW. Hidden unless the page is opened with ?greats=preview.
+/* "عظماء الإسلام". Shown to all visitors; ?greats=preview also opens it on load.
    Public YouTube videos from the sheikh's own channel, shown as a list of buttons. No lock, no storage, no API calls. */
 (function () {
   'use strict';
@@ -48,7 +48,8 @@
     "title": "عظماء الإسلام: أورانج زايب عالم قير"
   }
 ];
-  function enabled() {
+  function enabled() { return true; }
+  function previewFlag() {
     try { return new URLSearchParams(location.search).get('greats') === 'preview'; } catch (e) { return false; }
   }
   function button(item) {
@@ -67,7 +68,7 @@
     EPISODES.forEach(function (e) { grid.appendChild(button(e)); });
     document.getElementById('greatsCount').textContent = EPISODES.length;
     var open = function () { nav.click(); };
-    if (document.readyState === 'complete') open(); else window.addEventListener('load', open);
+    if (previewFlag()) { if (document.readyState === 'complete') open(); else window.addEventListener('load', open); }
   }
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

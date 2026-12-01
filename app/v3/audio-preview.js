@@ -1,9 +1,9 @@
-/* Telegram audio list (links only, no hosting). Hidden unless PUBLISHED is true (needs the sheikh's approval)
-   or the page is opened with ?audio=preview. Reads /api/telegram-library?type=audio&pages=15 and shows a dropdown
+/* Telegram audio list (links only, no hosting). Section is shown to all visitors (PUBLISHED is true).
+   ?audio=preview still opens the section on load. Reads /api/telegram-library?type=audio&pages=15 and shows a dropdown
    of rows: title, duration (when Telegram shows it) and a round play button that opens the post in Telegram. */
 (function () {
   'use strict';
-  var PUBLISHED = false;
+  var PUBLISHED = true;
   function enabled() {
     if (PUBLISHED) return true;
     try { return new URLSearchParams(location.search).get('audio') === 'preview'; } catch (e) { return false; }
@@ -66,7 +66,9 @@
     if (!nav || !sec || !list) return;
     nav.hidden = false;
     var open = function () { nav.click(); };
-    if (document.readyState === 'complete') open(); else window.addEventListener('load', open);
+    var preview = false;
+    try { preview = new URLSearchParams(location.search).get('audio') === 'preview'; } catch (e) { preview = false; }
+    if (preview) { if (document.readyState === 'complete') open(); else window.addEventListener('load', open); }
     fetch('/api/telegram-library?type=audio&pages=15', { headers: { Accept: 'application/json' } })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {

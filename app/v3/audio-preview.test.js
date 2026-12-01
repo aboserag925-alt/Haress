@@ -6,8 +6,8 @@ const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const src = fs.readFileSync(path.join(__dirname, 'audio-preview.js'), 'utf8');
 const runtime = fs.readFileSync(path.join(__dirname, 'v3-runtime.js'), 'utf8');
 const A = require('./audio-preview.js');
-test('not published by default, section and nav hidden and wired', () => {
-  assert.equal(A.isPublished(), false);
+test('published, section hidden until script shows it, wired', () => {
+  assert.equal(A.isPublished(), true);
   assert.match(html, /<section id="tgaudio" hidden/);
   assert.match(html, /id="t12"[^>]*hidden/);
   assert.match(html, /<details id="tgaudioBox"/);
