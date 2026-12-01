@@ -468,6 +468,8 @@ async function telegramLibraryRoute(request, fetchImpl) {
   return new Response(JSON.stringify({ channel: TELEGRAM_LIBRARY_CHANNEL, ok, items }), { status: 200, headers });
 }
 
+import { paytabsRoute } from './paytabs.js';
+
 export async function handleRequest(request, env, fetchImpl = globalThis.fetch) {
   const discovery = await publicDiscovery(request, env);
   if (discovery) return discovery;
@@ -491,6 +493,8 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch) 
   if (liveStatus) return liveStatus;
   const youtubeVideos = await youtubeVideosRoute(request, fetchImpl, env);
   if (youtubeVideos) return youtubeVideos;
+  const paytabs = await paytabsRoute(request, env, fetchImpl);
+  if (paytabs) return paytabs;
   const telegramLibrary = await telegramLibraryRoute(request, fetchImpl);
   if (telegramLibrary) return telegramLibrary;
 
