@@ -19,7 +19,7 @@ test('screen is wired but hidden by default, and the nav entry is hidden', () =>
 });
 test('preview has no payment, network or storage code and no invented prices', () => {
   assert.doesNotMatch(src, /fetch\(|XMLHttpRequest|localStorage|sessionStorage|supabase|stripe|paymob/i);
-  const section = html.slice(html.indexOf('id="subscribe"'), html.indexOf('id="about"'));
+  const section = html.slice(html.indexOf('id="subscribe"'), html.indexOf('id="subProposed"'));
   assert.doesNotMatch(section, /\d+\s*(دولار|جنيه|USD|EGP|\$)/);
   assert.match(section, /disabled>إرسال التأكيد/);
 });
@@ -32,4 +32,10 @@ test('four proposed texts are present, contact is a visible placeholder', () => 
   assert.match(section, /رسالة رفض الطلب/);
   assert.ok((section.match(/sub-contact-ph/g) || []).length >= 3);
   assert.doesNotMatch(section, /@|t\.me|wa\.me/);
+});
+test('proposed price table is marked as not approved and separate from plan cards', () => {
+  const card = html.slice(html.indexOf('id="subProposed"'), html.indexOf('id="about"'));
+  assert.match(card, /مقترح غير معتمد من الشيخ/);
+  assert.equal((card.match(/<tbody>[\s\S]*<\/tbody>/)[0].match(/<tr>/g) || []).length, 3);
+  assert.match(card, /٢٤٩ ج\.م/);
 });
