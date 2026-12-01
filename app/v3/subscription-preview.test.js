@@ -23,3 +23,13 @@ test('preview has no payment, network or storage code and no invented prices', (
   assert.doesNotMatch(section, /\d+\s*(دولار|جنيه|USD|EGP|\$)/);
   assert.match(section, /disabled>إرسال التأكيد/);
 });
+test('four proposed texts are present, contact is a visible placeholder', () => {
+  const section = html.slice(html.indexOf('id="subscribe"'), html.indexOf('id="about"'));
+  assert.equal((section.match(/class="sub-text"/g) || []).length, 4);
+  assert.match(section, /شروط الاستخدام/);
+  assert.match(section, /سياسة الاسترجاع والإلغاء/);
+  assert.match(section, /رسالة تأكيد التفعيل/);
+  assert.match(section, /رسالة رفض الطلب/);
+  assert.ok((section.match(/sub-contact-ph/g) || []).length >= 3);
+  assert.doesNotMatch(section, /@|t\.me|wa\.me/);
+});
