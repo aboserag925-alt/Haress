@@ -16,7 +16,7 @@ test('11 verified episodes with valid unique YouTube ids', () => {
 test('section and nav entry are hidden by default and wired', () => {
   assert.match(html, /<section id="greats" hidden/);
   assert.match(html, /id="t11"[^>]*hidden/);
-  assert.match(runtime, /'greats'\]/);
+  assert.match(runtime, /'greats','tgaudio'\]/);
   assert.match(html, /greats-preview\.js\?v=/);
 });
 test('no network, storage, lock or payment code', () => {

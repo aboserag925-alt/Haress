@@ -28,10 +28,11 @@
 <script defer src="/v3/assistant.js?v=as2"></script>
 <script defer src="/v3/subscription-preview.js?v=sp1"></script>
 <script defer src="/v3/greats-preview.js?v=gp2"></script>
+<script defer src="/v3/audio-preview.js?v=ap1"></script>
 <script defer src="/auth-client.js?v=20261128"></script>
 <script defer src="/v3/v3.js?v=20261128"></script>
 <script defer src="/v3/library-media.js?v=20261128-library2"></script>
-<script defer src="/v3/v3-runtime.js?v=20261201-bundle1"></script>
+<script defer src="/v3/v3-runtime.js?v=20261201-bundle2"></script>
 <script defer src="/v3/live-now.js?v=20261128-live1"></script>
 <script defer src="/v3/library-youtube.js?v=20261129-yt1"></script>
 <script defer src="/v3/v3-books.js?v=20261128-library2"></script>
@@ -113,6 +114,7 @@
         <button class="nav-item" id="t9" type="button" data-v3-target="suggestions" aria-pressed="false"><i>09</i><span>اقتراحات</span></button>
         <button class="nav-item" id="t10" type="button" data-v3-target="subscribe" aria-pressed="false" hidden><i>10</i><span>الاشتراك (معاينة)</span></button>
         <button class="nav-item" id="t11" type="button" data-v3-target="greats" aria-pressed="false" hidden><i>11</i><span>عظماء الإسلام (معاينة)</span></button>
+        <button class="nav-item" id="t12" type="button" data-v3-target="tgaudio" aria-pressed="false" hidden><i>12</i><span>التسجيلات الصوتية (معاينة)</span></button>
         <span class="index-caption">اختر بابًا للقراءة</span>
       </aside>
       <div class="content-stage">
@@ -283,6 +285,11 @@
           <div class="scene-card"><p class="notice" role="note">نسخة معاينة: الحلقات المعروضة <b id="greatsCount">11</b> حلقة وُجدت على قناة الشيخ، والقائمة قد لا تكون كاملة. الفيديوهات عامة على يوتيوب ولا قفل عليها.</p>
             <div id="greatsItems" class="greats-list" style="display:grid;gap:10px;margin:14px 0"></div>
             <a class="outline-action yt-all" href="https://www.youtube.com/@Khaled_Najm/search?query=%D8%B9%D8%B8%D9%85%D8%A7%D8%A1+%D8%A7%D9%84%D8%A5%D8%B3%D9%84%D8%A7%D9%85" target="_blank" rel="noopener noreferrer">كل حلقات السلسلة على يوتيوب ↗</a></div>
+        </section>
+        <section id="tgaudio" hidden tabindex="-1" class="scene" aria-labelledby="tgaudioTitle">
+          <header class="scene-heading"><p class="eyebrow">مجالس صوتية</p><h2 id="tgaudioTitle">التسجيلات الصوتية <em>(معاينة)</em></h2><p>روابط إلى القناة العامة على تليجرام. لا نخزّن الصوت في الموقع.</p></header>
+          <div class="scene-card"><p class="notice" role="note">عدد التسجيلات: <b id="tgaudioCount">0</b>. تُفتح في تليجرام. لا تُنشر للجمهور قبل موافقة الشيخ.</p>
+            <div id="tgaudioItems" class="greats-list" style="display:grid;gap:10px;margin:14px 0"></div></div>
         </section>
         <section id="about" hidden tabindex="-1" class="scene">
           <header class="scene-heading"><p class="eyebrow">رسالة المجلس</p><h2>علمٌ يُورث <em>العمل</em></h2><p>مجلس لتدارس العلم والأدب، في دروس الحديث والعقيدة والتفسير والفقه.</p></header>
