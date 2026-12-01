@@ -444,6 +444,10 @@ async function telegramLibraryRoute(request, fetchImpl) {
   if (url.pathname !== '/api/telegram-library') return null;
   const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' };
   if (request.method !== 'GET') return new Response(JSON.stringify({ error: 'method' }), { status: 405, headers });
+  const cacheStore = typeof caches !== 'undefined' && caches && caches.default ? caches.default : null;
+  if (cacheStore) {
+    try { const hit = await cacheStore.match(new Request(url.toString(), { method: 'GET' })); if (hit) return hit; } catch { /* no cache */ }
+  }
   let items = [];
   let ok = false;
   // ?pages=N reads up to N preview pages (about 20 posts each, newest first), capped at 15.
@@ -467,7 +471,11 @@ async function telegramLibraryRoute(request, fetchImpl) {
   } catch { /* keep what was read */ }
   const seen = new Set();
   items = items.filter((i) => !seen.has(i.id) && seen.add(i.id) && (!onlyAudio || i.type === 'audio'));
-  return new Response(JSON.stringify({ channel: TELEGRAM_LIBRARY_CHANNEL, ok, items }), { status: 200, headers });
+  const response = new Response(JSON.stringify({ channel: TELEGRAM_LIBRARY_CHANNEL, ok, items }), { status: 200, headers });
+  if (cacheStore && ok && items.length) {
+    try { await cacheStore.put(new Request(url.toString(), { method: 'GET' }), response.clone()); } catch { /* cache is optional */ }
+  }
+  return response;
 }
 
 import { paytabsRoute } from './paytabs.js';
