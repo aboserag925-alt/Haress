@@ -21,10 +21,13 @@
     return new Promise(function (resolve, reject) {
       withOneSignal(async function (OneSignal) {
         try {
-          await OneSignal.init({ appId: appId(), serviceWorkerPath: '/OneSignalSDK.sw.js', serviceWorkerParam: { scope: '/' }, allowLocalhostAsSecureOrigin: false });
+          if (!root.__ahlOsInit) {
+            root.__ahlOsInit = OneSignal.init({ appId: appId(), serviceWorkerPath: '/OneSignalSDK.sw.js', serviceWorkerParam: { scope: '/' }, allowLocalhostAsSecureOrigin: false });
+          }
+          await root.__ahlOsInit;
           await OneSignal.Notifications.requestPermission();
           resolve(!!OneSignal.Notifications.permission);
-        } catch (e) { reject(e); }
+        } catch (e) { root.__ahlOsInit = null; reject(e); }
       });
     });
   }
@@ -78,5 +81,5 @@
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   }
-  if (typeof module !== 'undefined') module.exports = { appId: appId, supported: supported, dismissedRecently: dismissedRecently, shouldPrompt: shouldPrompt };
+  if (typeof module !== 'undefined') module.exports = { subscribe: subscribe, appId: appId, supported: supported, dismissedRecently: dismissedRecently, shouldPrompt: shouldPrompt };
 })(typeof window !== 'undefined' ? window : globalThis);

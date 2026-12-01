@@ -345,13 +345,51 @@ export function parseYouTubeFeed(xml) {
   }
   return items;
 }
-async function youtubeVideosRoute(request, fetchImpl) {
+// Optional: with the YOUTUBE_API_KEY secret set, list up to 50 uploads per page from the channel's
+// uploads playlist (YouTube Data API v3, playlistItems, 1 quota unit per call). The key is only read
+// from the env var, sent to googleapis.com, and never returned or logged. Any failure falls back to the feed.
+export function parseYouTubeApiItems(json) {
+  const items = [];
+  const rows = json && Array.isArray(json.items) ? json.items : [];
+  for (const row of rows) {
+    const sn = row && row.snippet;
+    const id = sn && sn.resourceId && sn.resourceId.videoId;
+    const title = sn && typeof sn.title === 'string' ? sn.title.trim() : '';
+    if (!/^[A-Za-z0-9_-]{11}$/.test(id || '') || !title || /^(Private|Deleted) video$/i.test(title)) continue;
+    items.push({ id, title, published: sn.publishedAt || '', url: `https://www.youtube.com/watch?v=${id}` });
+  }
+  return items;
+}
+async function youtubeApiList(env, fetchImpl, pageToken) {
+  const key = env && typeof env.YOUTUBE_API_KEY === 'string' ? env.YOUTUBE_API_KEY.trim() : '';
+  if (!key) return null;
+  const api = new URL('https://www.googleapis.com/youtube/v3/playlistItems');
+  api.searchParams.set('part', 'snippet');
+  api.searchParams.set('maxResults', '50');
+  api.searchParams.set('playlistId', 'UU' + LIVE_CHANNEL_ID.slice(2));
+  if (/^[A-Za-z0-9_-]{1,100}$/.test(pageToken || '')) api.searchParams.set('pageToken', pageToken);
+  api.searchParams.set('key', key);
+  try {
+    const res = await fetchImpl(api.href, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const items = parseYouTubeApiItems(json);
+    if (!items.length) return null;
+    const next = typeof json.nextPageToken === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(json.nextPageToken) ? json.nextPageToken : '';
+    return { items, nextPageToken: next };
+  } catch { return null; }
+}
+async function youtubeVideosRoute(request, fetchImpl, env) {
   const url = new URL(request.url);
   if (url.pathname !== '/api/youtube-videos') return null;
   const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=600', 'X-Content-Type-Options': 'nosniff' };
   if (request.method !== 'GET') return new Response(JSON.stringify({ error: 'method' }), { status: 405, headers });
   let items = [];
   let ok = false;
+  const viaApi = await youtubeApiList(env, fetchImpl, url.searchParams.get('page'));
+  if (viaApi) {
+    return new Response(JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: true, source: 'api', items: viaApi.items, nextPageToken: viaApi.nextPageToken }), { status: 200, headers });
+  }
   try {
     const res = await fetchImpl(`https://www.youtube.com/feeds/videos.xml?channel_id=${LIVE_CHANNEL_ID}`, {
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; HaressVideoList/1.0)' },
@@ -364,7 +402,7 @@ async function youtubeVideosRoute(request, fetchImpl) {
 
 // Link-only list of books (documents) and audio posts from a public Telegram channel.
 // Reads the public web preview (t.me/s/<channel>); no files are copied or hosted.
-const TELEGRAM_LIBRARY_CHANNEL = 'horaselsona96'; // candidate, not yet confirmed as the books channel
+const TELEGRAM_LIBRARY_CHANNEL = 'horaseosona'; // recordings channel given by the owner on Dec 1 (public, verified)
 function decodeTelegramText(value) {
   return String(value || '').replace(/<br\s*\/?>/g, ' ').replace(/<[^>]+>/g, '')
     .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'")
@@ -378,15 +416,26 @@ export function parseTelegramLibrary(html, channel = TELEGRAM_LIBRARY_CHANNEL) {
     if (!id) continue;
     const text = decodeTelegramText((post.match(/tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>/) || [])[1]);
     const doc = post.match(/tgme_widget_message_document_title[^>]*>([^<]*)</);
+    const extra = (post.match(/tgme_widget_message_document_extra[^>]*>([^<]*)</) || [])[1] || '';
+    const audioIcon = /tgme_widget_message_document_icon[^"]*\baudio\b/.test(post);
     const audio = post.match(/tgme_widget_message_audio_title[^>]*>([^<]*)</);
     const voice = /tgme_widget_message_voice/.test(post);
+    const voiceLen = (post.match(/tgme_widget_message_voice_duration[^>]*>([^<]*)</) || [])[1] || '';
+    const docName = doc ? decodeTelegramText(doc[1]) : '';
+    const isAudioFile = /\.(mp3|m4a|ogg|opus|wav|flac|aac)\s*$/i.test(docName);
+    const generic = /^(audio|voice message|voice)?$/i.test(docName);
     let type = '';
     let title = '';
-    if (doc) { type = /\.pdf\s*$/i.test(doc[1].trim()) ? 'book' : 'file'; title = decodeTelegramText(doc[1]); }
-    else if (audio) { type = 'audio'; title = decodeTelegramText(audio[1]); }
-    else if (voice) { type = 'audio'; title = text || 'تسجيل صوتي'; }
+    let duration = '';
+    const lenOf = (v) => { const m = String(v).trim().match(/^(\d{1,2}:)?\d{1,2}:\d{2}$/); return m ? m[0] : ''; };
+    if (doc && (audioIcon || isAudioFile)) { type = 'audio'; title = generic ? text : docName.replace(/\.(mp3|m4a|ogg|opus|wav|flac|aac)$/i, ''); duration = lenOf(extra); }
+    else if (doc) { type = /\.pdf\s*$/i.test(docName) ? 'book' : 'file'; title = docName; }
+    else if (audio) { type = 'audio'; title = decodeTelegramText(audio[1]); duration = lenOf(extra); }
+    else if (voice) { type = 'audio'; title = text || 'تسجيل صوتي'; duration = lenOf(voiceLen); }
     if (!type || type === 'file') continue;
-    items.push({ id: Number(id), type, title: title || text || 'بدون عنوان', note: text && text !== title ? text : '', url: `https://t.me/${channel}/${id}` });
+    const by = type === 'audio' && !duration && extra && !/^[\d.,]+\s?(B|KB|MB|GB)$/i.test(extra.trim()) ? decodeTelegramText(extra) : '';
+    if (type === 'audio' && !title && !text) title = 'تسجيل صوتي رقم ' + id;
+    items.push({ id: Number(id), type, title: title || text || 'بدون عنوان', note: text && text !== title ? text : '', duration, by, url: `https://t.me/${channel}/${id}` });
   }
   return items.reverse();
 }
@@ -397,12 +446,31 @@ async function telegramLibraryRoute(request, fetchImpl) {
   if (request.method !== 'GET') return new Response(JSON.stringify({ error: 'method' }), { status: 405, headers });
   let items = [];
   let ok = false;
+  // ?pages=N reads up to N preview pages (about 20 posts each, newest first), capped at 15.
+  // ?type=audio keeps audio posts only.
+  const pages = Math.min(15, Math.max(1, parseInt(url.searchParams.get('pages') || '1', 10) || 1));
+  const onlyAudio = url.searchParams.get('type') === 'audio';
   try {
-    const res = await fetchImpl(`https://t.me/s/${TELEGRAM_LIBRARY_CHANNEL}`, { headers: { 'Accept-Language': 'ar,en' }, signal: AbortSignal.timeout(5000) });
-    if (res.ok) { items = parseTelegramLibrary(await res.text()); ok = true; }
-  } catch { /* leave empty */ }
+    let before = 0;
+    for (let n = 0; n < pages; n++) {
+      const src = `https://t.me/s/${TELEGRAM_LIBRARY_CHANNEL}` + (before ? `?before=${before}` : '');
+      const res = await fetchImpl(src, { headers: { 'Accept-Language': 'ar,en' }, signal: AbortSignal.timeout(5000) });
+      if (!res.ok) break;
+      const html = await res.text();
+      ok = true;
+      items = items.concat(parseTelegramLibrary(html));
+      const ids = [...html.matchAll(/data-post="[A-Za-z0-9_]+\/(\d+)"/g)].map((m) => Number(m[1]));
+      const lowest = ids.length ? Math.min(...ids) : 0;
+      if (!lowest || lowest <= 1 || (before && lowest >= before)) break;
+      before = lowest;
+    }
+  } catch { /* keep what was read */ }
+  const seen = new Set();
+  items = items.filter((i) => !seen.has(i.id) && seen.add(i.id) && (!onlyAudio || i.type === 'audio'));
   return new Response(JSON.stringify({ channel: TELEGRAM_LIBRARY_CHANNEL, ok, items }), { status: 200, headers });
 }
+
+import { paytabsRoute } from './paytabs.js';
 
 export async function handleRequest(request, env, fetchImpl = globalThis.fetch) {
   const discovery = await publicDiscovery(request, env);
@@ -425,8 +493,10 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch) 
   // Railway service. They drop credentials and never receive the proxy secret.
   const liveStatus = await liveStatusRoute(request, fetchImpl);
   if (liveStatus) return liveStatus;
-  const youtubeVideos = await youtubeVideosRoute(request, fetchImpl);
+  const youtubeVideos = await youtubeVideosRoute(request, fetchImpl, env);
   if (youtubeVideos) return youtubeVideos;
+  const paytabs = await paytabsRoute(request, env, fetchImpl);
+  if (paytabs) return paytabs;
   const telegramLibrary = await telegramLibraryRoute(request, fetchImpl);
   if (telegramLibrary) return telegramLibrary;
 
