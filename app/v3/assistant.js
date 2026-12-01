@@ -17,12 +17,14 @@
   var STOPSET = {};
   STOP.forEach(function (w) { STOPSET[norm(w)] = true; });
   function stem(w) {
-    /* Prefixed article: و/ف + ب/ك/ل + ال + word (بالتوحيد, والصلاة, والكفارات), and للصلاة (ل + ال merged).
-       The word left must have 3+ letters. An article is stripped once, and then nothing more, so
-       "الكفارات" and "والكفارات" give the same stem. */
-    var m = w.match(/^[وف]?[بكل]?ال(.{3,})$/) || w.match(/^[وف]?لل(.{3,})$/);
+    /* Strip one article only: optional و/ف + optional ب/ك/ل + ال (الكفارات, والكفارات, بالتوحيد, للصلاة).
+       The word left must have 3+ letters. Words that really start with والد / والي (parents, ruler)
+       keep their و, so "والدين" is not read as "و + الدين". Plain words such as "كفارات" are left alone:
+       no single-letter strip, because ك and ل are often the first letter of the word itself. */
+    var m;
+    if (/^وال[دي]/.test(w)) return w;
+    m = w.match(/^[وف]?[بكل]?ال(.{3,})$/) || w.match(/^[وف]?لل(.{3,})$/);
     if (m) return m[1];
-    if (w.length > 5 && /^[وبلفك]/.test(w)) w = w.slice(1);
     return w;
   }
   function tokens(s) {

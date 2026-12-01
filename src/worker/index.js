@@ -439,21 +439,23 @@ export function parseTelegramLibrary(html, channel = TELEGRAM_LIBRARY_CHANNEL) {
   }
   return items.reverse();
 }
+const TELEGRAM_MAX_PAGES = 10;
 async function telegramLibraryRoute(request, fetchImpl) {
   const url = new URL(request.url);
   if (url.pathname !== '/api/telegram-library') return null;
   const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' };
   if (request.method !== 'GET') return new Response(JSON.stringify({ error: 'method' }), { status: 405, headers });
+  // Cache key is built from the two accepted params only, so extra query params cannot skip the cache.
+  const pages = Math.min(TELEGRAM_MAX_PAGES, Math.max(1, parseInt(url.searchParams.get('pages') || '1', 10) || 1));
+  const onlyAudio = url.searchParams.get('type') === 'audio';
   const cacheStore = typeof caches !== 'undefined' && caches && caches.default ? caches.default : null;
+  const cacheKey = new Request(`${url.origin}/api/telegram-library?type=${onlyAudio ? 'audio' : 'all'}&pages=${pages}`, { method: 'GET' });
   if (cacheStore) {
-    try { const hit = await cacheStore.match(new Request(url.toString(), { method: 'GET' })); if (hit) return hit; } catch { /* no cache */ }
+    try { const hit = await cacheStore.match(cacheKey); if (hit) return hit; } catch { /* no cache */ }
   }
   let items = [];
   let ok = false;
-  // ?pages=N reads up to N preview pages (about 20 posts each, newest first), capped at 15.
-  // ?type=audio keeps audio posts only.
-  const pages = Math.min(15, Math.max(1, parseInt(url.searchParams.get('pages') || '1', 10) || 1));
-  const onlyAudio = url.searchParams.get('type') === 'audio';
+  // ?pages=N reads up to N preview pages (about 20 posts each, newest first), capped at TELEGRAM_MAX_PAGES.
   try {
     let before = 0;
     for (let n = 0; n < pages; n++) {
@@ -473,7 +475,7 @@ async function telegramLibraryRoute(request, fetchImpl) {
   items = items.filter((i) => !seen.has(i.id) && seen.add(i.id) && (!onlyAudio || i.type === 'audio'));
   const response = new Response(JSON.stringify({ channel: TELEGRAM_LIBRARY_CHANNEL, ok, items }), { status: 200, headers });
   if (cacheStore && ok && items.length) {
-    try { await cacheStore.put(new Request(url.toString(), { method: 'GET' }), response.clone()); } catch { /* cache is optional */ }
+    try { await cacheStore.put(cacheKey, response.clone()); } catch { /* cache is optional */ }
   }
   return response;
 }

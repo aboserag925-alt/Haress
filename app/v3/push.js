@@ -12,7 +12,11 @@
       root.OneSignalDeferred = root.OneSignalDeferred || [];
       var s = document.createElement('script'); s.src = SDK; s.defer = true; s.setAttribute('data-ahl-onesignal', '1');
       s.onload = function () { root.__ahlOsLoaded = true; resolve(); };
-      s.onerror = function () { root.__ahlOsPromise = null; reject(new Error('onesignal')); };
+      s.onerror = function () {
+        if (s.parentNode) s.parentNode.removeChild(s);
+        root.__ahlOsPromise = null;
+        reject(new Error('onesignal'));
+      };
       document.head.appendChild(s);
     });
     return root.__ahlOsPromise;
@@ -83,5 +87,5 @@
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   }
-  if (typeof module !== 'undefined') module.exports = { subscribe: subscribe, appId: appId, supported: supported, dismissedRecently: dismissedRecently, shouldPrompt: shouldPrompt };
+  if (typeof module !== 'undefined') module.exports = { loadSdk: loadSdk, subscribe: subscribe, appId: appId, supported: supported, dismissedRecently: dismissedRecently, shouldPrompt: shouldPrompt };
 })(typeof window !== 'undefined' ? window : globalThis);
