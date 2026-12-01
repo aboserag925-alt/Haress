@@ -69,15 +69,23 @@
     var preview = false;
     try { preview = new URLSearchParams(location.search).get('audio') === 'preview'; } catch (e) { preview = false; }
     if (preview) { if (document.readyState === 'complete') open(); else window.addEventListener('load', open); }
-    fetch('/api/telegram-library?type=audio&pages=15', { headers: { Accept: 'application/json' } })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (data) {
-        var items = sortItems(safeItems(data));
-        if (count) count.textContent = items.length;
-        if (!items.length) { list.textContent = 'لا توجد تسجيلات صوتية بعد.'; return; }
-        items.forEach(function (i) { list.appendChild(row(i)); });
-      })
-      .catch(function () { list.textContent = 'تعذّر تحميل القائمة الآن.'; });
+    /* Lazy: the list loads once, the first time the section is opened (nav tap), not on every page load. */
+    var loaded = false;
+    function load() {
+      if (loaded) return; loaded = true;
+      list.textContent = 'جارٍ التحميل…';
+      fetch('/api/telegram-library?type=audio&pages=15', { headers: { Accept: 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          var items = sortItems(safeItems(data));
+          list.textContent = '';
+          if (count) count.textContent = items.length;
+          if (!items.length) { list.textContent = 'لا توجد تسجيلات صوتية بعد.'; loaded = false; return; }
+          items.forEach(function (i) { list.appendChild(row(i)); });
+        })
+        .catch(function () { loaded = false; list.textContent = 'تعذّر تحميل القائمة الآن.'; });
+    }
+    nav.addEventListener('click', load);
   }
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

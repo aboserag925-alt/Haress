@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var CHANNEL = 'https://www.youtube.com/@Khaled_Najm';
-  var TELEGRAM = 'https://t.me/horaselsona96';
+  var TELEGRAM = 'https://t.me/horaseosona';
   var TIKTOK = ''; // optional: set the sheikh's TikTok live link here when known
   var box = document.getElementById('liveNow');
   var body = document.getElementById('liveNowBody');

@@ -17,11 +17,12 @@
   var STOPSET = {};
   STOP.forEach(function (w) { STOPSET[norm(w)] = true; });
   function stem(w) {
-    /* Prefixed article: و/ف + ب/ك/ل + ال + word (بالتوحيد, والصلاة), and للصلاة (ل + ال merged). The word left must have 3+ letters. */
+    /* Prefixed article: و/ف + ب/ك/ل + ال + word (بالتوحيد, والصلاة, والكفارات), and للصلاة (ل + ال merged).
+       The word left must have 3+ letters. An article is stripped once, and then nothing more, so
+       "الكفارات" and "والكفارات" give the same stem. */
     var m = w.match(/^[وف]?[بكل]?ال(.{3,})$/) || w.match(/^[وف]?لل(.{3,})$/);
-    if (m && w.indexOf('ال') !== 0) return m[1];
-    if (w.length > 4 && w.indexOf('ال') === 0) w = w.slice(2);
-    if (w.length > 4 && /^[وبلفك]/.test(w) && w.length > 5) w = w.slice(1);
+    if (m) return m[1];
+    if (w.length > 5 && /^[وبلفك]/.test(w)) w = w.slice(1);
     return w;
   }
   function tokens(s) {
@@ -60,7 +61,8 @@
     if (Array.isArray(src.books)) {
       src.books.forEach(function (b) {
         var first = b.parts && b.parts[0] && b.parts[0].file;
-        add(b.title, first || b.source, 'كتاب', b.sourceLabel || 'مكتبة المجلس', (b.scope || '') + ' ' + (b.note || ''));
+        var reader = b.id ? '/books-reader.html?id=' + encodeURIComponent(b.id) : '';
+        add(b.title, reader || first || b.source, 'كتاب', b.sourceLabel || 'مكتبة المجلس', (b.scope || '') + ' ' + (b.note || ''));
       });
     }
     if (src.library && Array.isArray(src.library.items)) {

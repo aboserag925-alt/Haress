@@ -6,14 +6,16 @@
   function appId() { return String(root.AHL_ONESIGNAL_APP_ID || '').trim(); }
   function supported() { return !!(root.navigator && 'serviceWorker' in root.navigator && 'Notification' in root); }
   function loadSdk() {
-    return new Promise(function (resolve, reject) {
-      if (root.OneSignalDeferred && root.__ahlOsLoaded) return resolve();
+    if (root.__ahlOsPromise) return root.__ahlOsPromise;
+    root.__ahlOsPromise = new Promise(function (resolve, reject) {
+      if (root.__ahlOsLoaded) return resolve();
       root.OneSignalDeferred = root.OneSignalDeferred || [];
-      var s = document.createElement('script'); s.src = SDK; s.defer = true;
+      var s = document.createElement('script'); s.src = SDK; s.defer = true; s.setAttribute('data-ahl-onesignal', '1');
       s.onload = function () { root.__ahlOsLoaded = true; resolve(); };
-      s.onerror = function () { reject(new Error('onesignal')); };
+      s.onerror = function () { root.__ahlOsPromise = null; reject(new Error('onesignal')); };
       document.head.appendChild(s);
     });
+    return root.__ahlOsPromise;
   }
   function withOneSignal(fn) { root.OneSignalDeferred.push(fn); }
   async function subscribe() {
