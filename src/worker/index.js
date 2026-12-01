@@ -402,7 +402,7 @@ async function youtubeVideosRoute(request, fetchImpl, env) {
 
 // Link-only list of books (documents) and audio posts from a public Telegram channel.
 // Reads the public web preview (t.me/s/<channel>); no files are copied or hosted.
-const TELEGRAM_LIBRARY_CHANNEL = 'horaselsona96'; // candidate, not yet confirmed as the books channel
+const TELEGRAM_LIBRARY_CHANNEL = 'horaselsona96'; // public channel given by the owner on Dec 1
 function decodeTelegramText(value) {
   return String(value || '').replace(/<br\s*\/?>/g, ' ').replace(/<[^>]+>/g, '')
     .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'")
@@ -435,10 +435,27 @@ async function telegramLibraryRoute(request, fetchImpl) {
   if (request.method !== 'GET') return new Response(JSON.stringify({ error: 'method' }), { status: 405, headers });
   let items = [];
   let ok = false;
+  // ?pages=N reads up to N preview pages (about 20 posts each, newest first), capped at 15.
+  // ?type=audio keeps audio posts only.
+  const pages = Math.min(15, Math.max(1, parseInt(url.searchParams.get('pages') || '1', 10) || 1));
+  const onlyAudio = url.searchParams.get('type') === 'audio';
   try {
-    const res = await fetchImpl(`https://t.me/s/${TELEGRAM_LIBRARY_CHANNEL}`, { headers: { 'Accept-Language': 'ar,en' }, signal: AbortSignal.timeout(5000) });
-    if (res.ok) { items = parseTelegramLibrary(await res.text()); ok = true; }
-  } catch { /* leave empty */ }
+    let before = 0;
+    for (let n = 0; n < pages; n++) {
+      const src = `https://t.me/s/${TELEGRAM_LIBRARY_CHANNEL}` + (before ? `?before=${before}` : '');
+      const res = await fetchImpl(src, { headers: { 'Accept-Language': 'ar,en' }, signal: AbortSignal.timeout(5000) });
+      if (!res.ok) break;
+      const html = await res.text();
+      ok = true;
+      items = items.concat(parseTelegramLibrary(html));
+      const ids = [...html.matchAll(/data-post="[A-Za-z0-9_]+\/(\d+)"/g)].map((m) => Number(m[1]));
+      const lowest = ids.length ? Math.min(...ids) : 0;
+      if (!lowest || lowest <= 1 || (before && lowest >= before)) break;
+      before = lowest;
+    }
+  } catch { /* keep what was read */ }
+  const seen = new Set();
+  items = items.filter((i) => !seen.has(i.id) && seen.add(i.id) && (!onlyAudio || i.type === 'audio'));
   return new Response(JSON.stringify({ channel: TELEGRAM_LIBRARY_CHANNEL, ok, items }), { status: 200, headers });
 }
 

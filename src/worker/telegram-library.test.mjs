@@ -32,3 +32,25 @@ describe('telegram library links', () => {
     assert.ok(Array.isArray(parseTelegramLibrary('<html>nothing</html>')));
   });
 });
+
+describe('telegram library paging', () => {
+  it('follows before= across pages, dedupes, and filters audio', async () => {
+    const p1 = page(30, '<i class="tgme_widget_message_voice"></i><div class="tgme_widget_message_text">مجلس 30</div>') + page(21, '<a class="tgme_widget_message_document_wrap"><div class="tgme_widget_message_document_title">a.pdf</div></a>');
+    const p2 = page(20, '<i class="tgme_widget_message_voice"></i><div class="tgme_widget_message_text">مجلس 20</div>') + page(1, '<i class="tgme_widget_message_voice"></i><div class="tgme_widget_message_text">مجلس 1</div>');
+    const urls = [];
+    const f = async (u) => { urls.push(String(u)); return new Response(String(u).includes('before=21') ? p2 : p1, { status: 200 }); };
+    const out = await (await handleRequest(new Request('https://x.test/api/telegram-library?pages=5&type=audio'), {}, f)).json();
+    assert.deepEqual(out.items.map((i) => i.id).sort((a, b) => b - a), [30, 20, 1]);
+    assert.ok(urls[1].endsWith('?before=21'));
+    assert.equal(urls.length, 2);
+  });
+  it('caps pages at 15 and defaults to one page', async () => {
+    let n = 0;
+    const f = async () => { n++; return new Response(page(1000 - n, '<i class="tgme_widget_message_voice"></i>'), { status: 200 }); };
+    await handleRequest(new Request('https://x.test/api/telegram-library'), {}, f);
+    assert.equal(n, 1);
+    n = 0;
+    await handleRequest(new Request('https://x.test/api/telegram-library?pages=99'), {}, f);
+    assert.equal(n, 15);
+  });
+});
