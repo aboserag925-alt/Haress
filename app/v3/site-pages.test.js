@@ -13,10 +13,11 @@ test('five legal pages exist, are Arabic RTL, and have no external scripts, imag
     assert.doesNotMatch(h, /<script|<img|<link[^>]+href="https?:/i);
   });
 });
-test('contact page has the temporary Telegram handle and a visible email placeholder', () => {
+test('contact page has the temporary Telegram handle and the official email as a mailto link', () => {
   const h = read('contact.html');
   assert.match(h, /https:\/\/t\.me\/kha171976/);
-  assert.match(h, /id="contactEmail"/);
+  assert.match(h, /id="contactEmail"[^>]*><a href="mailto:d2157524@gmail\.com">d2157524@gmail\.com<\/a>/);
+  assert.doesNotMatch(h, /يُضاف قريبًا/);
   assert.match(h, /البريد الإلكتروني/);
 });
 test('pages link to each other and carry no price, IBAN or payment number', () => {
