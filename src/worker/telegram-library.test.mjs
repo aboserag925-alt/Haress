@@ -66,3 +66,22 @@ describe('telegram library channel', () => {
   });
 });
 
+describe('telegram audio documents (real preview shape)', () => {
+  const doc = (id, title, extra, icon, text) => page(id, `<a class="tgme_widget_message_document_wrap" href="https://t.me/chan/${id}"> <div class="tgme_widget_message_document_icon accent_bg${icon}"></div> <div class="tgme_widget_message_document"> <div class="tgme_widget_message_document_title accent_color" dir="auto">${title}</div> <div class="tgme_widget_message_document_extra" dir="auto">${extra}</div> </div> </a>${text ? `<div class="tgme_widget_message_text js-message_text" dir="auto">${text}</div>` : ''}`);
+  it('treats audio-icon documents and audio file names as audio, reads title and duration', () => {
+    const items = parseTelegramLibrary([
+      doc(10, 'Audio', '', ' audio', 'مجلس قراءة صحيح مسلم 53'),
+      doc(11, 'مجلس 59.mp3', '53:10', '', ''),
+      doc(12, 'مجلس 60', '1:52:12', ' audio', ''),
+      doc(13, 'notes.pdf', '1.5 MB', '', 'ملف'),
+      doc(14, 'archive.zip', '2 MB', '', '')
+    ].join(''), 'chan');
+    const by = Object.fromEntries(items.map((i) => [i.id, i]));
+    assert.equal(by[10].type, 'audio'); assert.equal(by[10].title, 'مجلس قراءة صحيح مسلم 53'); assert.equal(by[10].duration, '');
+    assert.equal(by[11].title, 'مجلس 59'); assert.equal(by[11].duration, '53:10');
+    assert.equal(by[12].duration, '1:52:12');
+    assert.equal(by[13].type, 'book');
+    assert.equal(by[14], undefined);
+  });
+});
+

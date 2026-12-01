@@ -416,15 +416,24 @@ export function parseTelegramLibrary(html, channel = TELEGRAM_LIBRARY_CHANNEL) {
     if (!id) continue;
     const text = decodeTelegramText((post.match(/tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>/) || [])[1]);
     const doc = post.match(/tgme_widget_message_document_title[^>]*>([^<]*)</);
+    const extra = (post.match(/tgme_widget_message_document_extra[^>]*>([^<]*)</) || [])[1] || '';
+    const audioIcon = /tgme_widget_message_document_icon[^"]*\baudio\b/.test(post);
     const audio = post.match(/tgme_widget_message_audio_title[^>]*>([^<]*)</);
     const voice = /tgme_widget_message_voice/.test(post);
+    const voiceLen = (post.match(/tgme_widget_message_voice_duration[^>]*>([^<]*)</) || [])[1] || '';
+    const docName = doc ? decodeTelegramText(doc[1]) : '';
+    const isAudioFile = /\.(mp3|m4a|ogg|opus|wav|flac|aac)\s*$/i.test(docName);
+    const generic = /^(audio|voice message|voice)?$/i.test(docName);
     let type = '';
     let title = '';
-    if (doc) { type = /\.pdf\s*$/i.test(doc[1].trim()) ? 'book' : 'file'; title = decodeTelegramText(doc[1]); }
-    else if (audio) { type = 'audio'; title = decodeTelegramText(audio[1]); }
-    else if (voice) { type = 'audio'; title = text || 'تسجيل صوتي'; }
+    let duration = '';
+    const lenOf = (v) => { const m = String(v).trim().match(/^(\d{1,2}:)?\d{1,2}:\d{2}$/); return m ? m[0] : ''; };
+    if (doc && (audioIcon || isAudioFile)) { type = 'audio'; title = generic ? text : docName.replace(/\.(mp3|m4a|ogg|opus|wav|flac|aac)$/i, ''); duration = lenOf(extra); }
+    else if (doc) { type = /\.pdf\s*$/i.test(docName) ? 'book' : 'file'; title = docName; }
+    else if (audio) { type = 'audio'; title = decodeTelegramText(audio[1]); duration = lenOf(extra); }
+    else if (voice) { type = 'audio'; title = text || 'تسجيل صوتي'; duration = lenOf(voiceLen); }
     if (!type || type === 'file') continue;
-    items.push({ id: Number(id), type, title: title || text || 'بدون عنوان', note: text && text !== title ? text : '', url: `https://t.me/${channel}/${id}` });
+    items.push({ id: Number(id), type, title: title || text || 'بدون عنوان', note: text && text !== title ? text : '', duration, url: `https://t.me/${channel}/${id}` });
   }
   return items.reverse();
 }
