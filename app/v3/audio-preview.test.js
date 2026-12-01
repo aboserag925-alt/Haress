@@ -17,7 +17,7 @@ test('not published by default, section and nav hidden and wired', () => {
 test('only audio items with a t.me post link are listed', () => {
   const ok = { type: 'audio', title: 'مجلس 1', url: 'https://t.me/horaseosona/12' };
   const out = A.safeItems({ items: [ok, { type: 'book', title: 'x', url: 'https://t.me/a/1' }, { type: 'audio', title: 'y', url: 'https://evil.test/1' }, { type: 'audio', title: '', url: 'https://t.me/a/2' }] });
-  assert.deepEqual(out, [{ title: ok.title, url: ok.url, duration: '' }]);
+  assert.deepEqual(out, [{ title: ok.title, by: '', url: ok.url, duration: '' }]);
   assert.equal(A.safeItems({ items: [Object.assign({}, ok, { duration: '1:22:38' }), Object.assign({}, ok, { duration: '<b>x' })] }).map((i) => i.duration).join('|'), '1:22:38|');
   assert.deepEqual(A.safeItems(null), []);
 });

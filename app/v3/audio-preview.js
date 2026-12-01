@@ -1,5 +1,5 @@
 /* Telegram audio list (links only, no hosting). Hidden unless PUBLISHED is true (needs the sheikh's approval)
-   or the page is opened with ?audio=preview. Reads /api/telegram-library?type=audio&pages=12 and shows a dropdown
+   or the page is opened with ?audio=preview. Reads /api/telegram-library?type=audio&pages=15 and shows a dropdown
    of rows: title, duration (when Telegram shows it) and a round play button that opens the post in Telegram. */
 (function () {
   'use strict';
@@ -13,7 +13,7 @@
     return list.filter(function (i) {
       return i && i.type === 'audio' && typeof i.title === 'string' && i.title && /^https:\/\/t\.me\/[A-Za-z0-9_]+\/\d+$/.test(i.url || '');
     }).map(function (i) {
-      return { title: i.title, url: i.url, duration: /^(\d{1,2}:)?\d{1,2}:\d{2}$/.test(i.duration || '') ? i.duration : '' };
+      return { title: i.title, by: typeof i.by === 'string' ? i.by.slice(0, 80) : '', url: i.url, duration: /^(\d{1,2}:)?\d{1,2}:\d{2}$/.test(i.duration || '') ? i.duration : '' };
     });
   }
   function row(item) {
@@ -25,6 +25,11 @@
     var t = document.createElement('div');
     t.className = 'tga-title'; t.style.fontWeight = '600'; t.textContent = item.title;
     info.appendChild(t);
+    if (item.by) {
+      var b = document.createElement('div');
+      b.className = 'tga-by'; b.style.opacity = '.7'; b.textContent = item.by;
+      info.appendChild(b);
+    }
     if (item.duration) {
       var d = document.createElement('div');
       d.className = 'tga-dur'; d.style.opacity = '.7'; d.textContent = item.duration;
@@ -45,7 +50,7 @@
     nav.hidden = false;
     var open = function () { nav.click(); };
     if (document.readyState === 'complete') open(); else window.addEventListener('load', open);
-    fetch('/api/telegram-library?type=audio&pages=12', { headers: { Accept: 'application/json' } })
+    fetch('/api/telegram-library?type=audio&pages=15', { headers: { Accept: 'application/json' } })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
         var items = safeItems(data);
