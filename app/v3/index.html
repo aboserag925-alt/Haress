@@ -24,12 +24,14 @@
 <script defer src="/vendor/adhan.umd.min.js?v=20261128"></script>
 <script defer src="/turnstile-config.js"></script>
 <script defer src="/onesignal-config.js"></script>
-<script defer src="/v3/push.js?v=os2"></script>
-<script defer src="/v3/assistant.js?v=as1"></script>
+<script defer src="/v3/push.js?v=os3"></script>
+<script defer src="/v3/assistant.js?v=as2"></script>
+<script defer src="/v3/subscription-preview.js?v=sp1"></script>
+<script defer src="/v3/greats-preview.js?v=gp2"></script>
 <script defer src="/auth-client.js?v=20261128"></script>
 <script defer src="/v3/v3.js?v=20261128"></script>
 <script defer src="/v3/library-media.js?v=20261128-library2"></script>
-<script defer src="/v3/v3-runtime.js?v=20261128-library2"></script>
+<script defer src="/v3/v3-runtime.js?v=20261201-bundle1"></script>
 <script defer src="/v3/live-now.js?v=20261128-live1"></script>
 <script defer src="/v3/library-youtube.js?v=20261129-yt1"></script>
 <script defer src="/v3/v3-books.js?v=20261128-library2"></script>
@@ -109,6 +111,8 @@
         <button class="nav-item" id="t7" type="button" data-v3-target="about" aria-pressed="false"><i>07</i><span>عن المجلس</span></button>
         <button class="nav-item" id="t8" type="button" data-v3-target="account" aria-pressed="false"><i>08</i><span>حسابي / دخول الطلاب</span></button>
         <button class="nav-item" id="t9" type="button" data-v3-target="suggestions" aria-pressed="false"><i>09</i><span>اقتراحات</span></button>
+        <button class="nav-item" id="t10" type="button" data-v3-target="subscribe" aria-pressed="false" hidden><i>10</i><span>الاشتراك (معاينة)</span></button>
+        <button class="nav-item" id="t11" type="button" data-v3-target="greats" aria-pressed="false" hidden><i>11</i><span>عظماء الإسلام (معاينة)</span></button>
         <span class="index-caption">اختر بابًا للقراءة</span>
       </aside>
       <div class="content-stage">
@@ -251,6 +255,34 @@
               <div class="reveal-box" hidden><span>إنستا باي · د. خالد الحارس</span><b dir="ltr" class="reveal-target"></b><button class="outline-action" type="button" data-support-number="01001965665" onclick="copySupportNumber(this)">نسخ الرقم</button><span class="copy-feedback" role="status" aria-live="polite"></span></div>
             </article>
           </div>
+        </section>
+        <section id="subscribe" hidden tabindex="-1" class="scene" aria-labelledby="subTitle">
+          <header class="scene-heading"><p class="eyebrow">دعم المجلس</p><h2 id="subTitle">الاشتراك <em>(معاينة)</em></h2><p>شاشة تجريبية لشكل الاشتراك. لا يوجد دفع فعلي ولا يُحفظ شيء بعد.</p></header>
+          <div class="scene-card"><p class="notice" role="note">نسخة معاينة: الأسعار والخطط لم تُعتمد من الشيخ بعد.</p>
+            <div class="book-shop">
+              <article class="book-shop-item"><h3>الخطة الشهرية</h3><p>السعر: يُحدَّد بعد اعتماد الشيخ.</p></article>
+              <article class="book-shop-item"><h3>الخطة السنوية</h3><p>السعر: يُحدَّد بعد اعتماد الشيخ.</p></article>
+            </div>
+          </div>
+          <div class="scene-card"><h3>طريقة الدفع (من مصر)</h3>
+            <ol class="sub-steps"><li>اختر إنستا باي أو فودافون كاش.</li><li>حوّل المبلغ إلى الرقم أدناه.</li><li>اكتب رقم العملية وبريدك المسجل في الموقع.</li><li>يؤكد المشرف التحويل ويُفعَّل اشتراكك.</li></ol>
+            <fieldset id="subMethods" style="border:0;padding:0;margin:14px 0"><legend>وسيلة الدفع</legend>
+              <label style="display:inline-flex;gap:8px;align-items:center;margin-inline-end:18px"><input type="radio" name="subMethod" value="instapay" checked style="width:auto"> إنستا باي</label>
+              <label style="display:inline-flex;gap:8px;align-items:center"><input type="radio" name="subMethod" value="vodafone" style="width:auto"> فودافون كاش</label>
+            </fieldset>
+            <div class="reveal-box"><span id="subMethodName">إنستا باي · د. خالد الحارس</span><b dir="ltr" id="subNumber">01001965665</b><button class="outline-action" type="button" id="subCopy">نسخ الرقم</button><span class="copy-feedback" id="subCopyMsg" role="status" aria-live="polite"></span></div>
+            <form id="subForm" class="auth-form" onsubmit="return false"><label class="field" for="subRef">رقم العملية<input id="subRef" type="text" inputmode="numeric" autocomplete="off" disabled></label>
+              <button class="gold-action" type="submit" disabled>إرسال التأكيد (غير مفعّل في المعاينة)</button></form>
+            <p class="notice">الدفع من خارج مصر (بطاقة أو Apple Pay) قريبًا إن شاء الله.</p>
+          </div>
+          <div class="scene-card"><h3>نصوص الاشتراك (مقترحة للمراجعة)</h3><p class="notice" role="note">هذه نصوص مقترحة ولم يعتمدها الشيخ بعد. وسيلة التواصل غير محددة، وموضعها ظاهر بين قوسين.</p><details class="sub-text"><summary>شروط الاستخدام</summary><p>يقدّم موقع «استراحة أهل الأثر» دروس الدكتور خالد الحارس وموادّه العلمية للتعلّم والانتفاع الشخصي. يُرجى احترام آداب الحوار، وعدم إعادة نشر المواد المخصّصة للمشتركين دون إذن.</p><p>للاشتراك، حوّل المبلغ عبر إنستا باي أو فودافون كاش، ثم أدخل رقم العملية وبريدك الإلكتروني في الموقع. يراجع المشرف الحوالة ويُفعّل الاشتراك بعد التأكد من وصولها. تبدأ مدة الاشتراك من تاريخ التفعيل.</p></details><details class="sub-text"><summary>سياسة الاسترجاع والإلغاء</summary><p>يمكنك طلب إلغاء الاشتراك عبر التواصل مع إدارة الموقع <mark class="sub-contact-ph">[وسيلة التواصل: يحددها الشيخ]</mark>. الاشتراك يُجدَّد بتحويل جديد، ويمكنك تركه ينتهي بانتهاء مدته.</p><p>إذا حوّلت المبلغ بالخطأ أو كرّرت التحويل أو لم يُفعّل اشتراكك رغم وصول الحوالة، تواصل معنا <mark class="sub-contact-ph">[وسيلة التواصل: يحددها الشيخ]</mark> واذكر رقم العملية وبريدك الإلكتروني. نراجع الطلب ونبلغك بنتيجته.</p></details><details class="sub-text"><summary>رسالة تأكيد التفعيل</summary><p>السلام عليكم ورحمة الله وبركاته،</p><p>تأكدنا من وصول حوالتك وفعّلنا اشتراكك في «استراحة أهل الأثر». يمكنك الآن تسجيل الدخول ببريدك الإلكتروني والوصول إلى مواد الاشتراك. نسأل الله أن ينفعك بما تتعلّم.</p></details><details class="sub-text"><summary>رسالة رفض الطلب عند عدم وصول الحوالة</summary><p>السلام عليكم ورحمة الله وبركاته،</p><p>راجعنا طلب اشتراكك ولم نجد حوالة مطابقة لرقم العملية المُرسل، لذلك لم يُفعّل الاشتراك. إذا ظهر التحويل ناجحًا في تطبيق الدفع، فتحقّق من رقم العملية وتواصل معنا <mark class="sub-contact-ph">[وسيلة التواصل: يحددها الشيخ]</mark> لمراجعة الطلب مرة أخرى قبل إجراء أي تحويل جديد.</p></details></div>
+          <div class="scene-card" id="subProposed"><h3>جدول أسعار مقترح</h3><p class="notice" role="note"><b>مقترح غير معتمد من الشيخ.</b> هذه أرقام من اقتراح ChatGPT للمراجعة فقط، ولا تُطبَّق ولا تظهر في بطاقات الخطط أعلاه.</p><div style="overflow-x:auto"><table class="sub-prices" style="width:100%;border-collapse:collapse;text-align:center"><thead><tr><th>الباقة</th><th>شهريًا (جنيه)</th><th>سنويًا (جنيه)</th><th>شهريًا (ريال)</th><th>سنويًا (ريال)</th><th>أسئلة المساعد شهريًا</th></tr></thead><tbody><tr><th scope="row">اقتصادي</th><td>١٤٩ ج.م</td><td>١٬٤٩٠ ج.م</td><td>١٢ ر.س</td><td>١٢٠ ر.س</td><td>١٠٠</td></tr><tr><th scope="row">متوسط (مقترح كبداية)</th><td>٢٤٩ ج.م</td><td>٢٬٤٩٠ ج.م</td><td>١٩ ر.س</td><td>١٩٠ ر.س</td><td>٢٥٠</td></tr><tr><th scope="row">مرتفع</th><td>٣٩٩ ج.م</td><td>٣٬٩٩٠ ج.م</td><td>٢٩ ر.س</td><td>٢٩٠ ر.س</td><td>٥٠٠</td></tr></tbody></table></div><p>السنوي بسعر عشرة أشهر تقريبًا. تتجدد حصة الأسئلة كل شهر حتى في السنوي. الدفع بالريال عبر حساب Paymob مصري يحتاج تأكيدًا من Paymob.</p></div>
+        </section>
+        <section id="greats" hidden tabindex="-1" class="scene" aria-labelledby="greatsTitle">
+          <header class="scene-heading"><p class="eyebrow">سلسلة مرئية</p><h2 id="greatsTitle">عظماء الإسلام <em>(معاينة)</em></h2><p>حلقات الشيخ العامة من قناته على يوتيوب. شاشة تجريبية.</p></header>
+          <div class="scene-card"><p class="notice" role="note">نسخة معاينة: الحلقات المعروضة <b id="greatsCount">11</b> حلقة وُجدت على قناة الشيخ، والقائمة قد لا تكون كاملة. الفيديوهات عامة على يوتيوب ولا قفل عليها.</p>
+            <div id="greatsItems" class="greats-list" style="display:grid;gap:10px;margin:14px 0"></div>
+            <a class="outline-action yt-all" href="https://www.youtube.com/@Khaled_Najm/search?query=%D8%B9%D8%B8%D9%85%D8%A7%D8%A1+%D8%A7%D9%84%D8%A5%D8%B3%D9%84%D8%A7%D9%85" target="_blank" rel="noopener noreferrer">كل حلقات السلسلة على يوتيوب ↗</a></div>
         </section>
         <section id="about" hidden tabindex="-1" class="scene">
           <header class="scene-heading"><p class="eyebrow">رسالة المجلس</p><h2>علمٌ يُورث <em>العمل</em></h2><p>مجلس لتدارس العلم والأدب، في دروس الحديث والعقيدة والتفسير والفقه.</p></header>
