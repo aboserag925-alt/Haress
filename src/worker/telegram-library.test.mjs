@@ -44,14 +44,14 @@ describe('telegram library paging', () => {
     assert.ok(urls[1].endsWith('?before=21'));
     assert.equal(urls.length, 2);
   });
-  it('caps pages at 15 and defaults to one page', async () => {
+  it('caps pages at 10 and defaults to one page', async () => {
     let n = 0;
     const f = async () => { n++; return new Response(page(1000 - n, '<i class="tgme_widget_message_voice"></i>'), { status: 200 }); };
     await handleRequest(new Request('https://x.test/api/telegram-library'), {}, f);
     assert.equal(n, 1);
     n = 0;
     await handleRequest(new Request('https://x.test/api/telegram-library?pages=99'), {}, f);
-    assert.equal(n, 15);
+    assert.equal(n, 10);
   });
 });
 
@@ -95,3 +95,40 @@ describe('telegram audio: performer line and untitled posts', () => {
   });
 });
 
+
+describe('telegram library cache', () => {
+  it('uses one cache entry per type and pages, ignoring extra query params', async () => {
+    const store = new Map();
+    const prev = globalThis.caches;
+    globalThis.caches = { default: {
+      match: async (req) => { const r = store.get(req.url); return r ? r.clone() : undefined; },
+      put: async (req, res) => { store.set(req.url, res); }
+    } };
+    try {
+      let n = 0;
+      const f = async () => { n++; return new Response(page(50, '<i class="tgme_widget_message_voice"></i><div class="tgme_widget_message_text">مجلس 50</div>'), { status: 200 }); };
+      const first = await handleRequest(new Request('https://x.test/api/telegram-library?type=audio&pages=1'), {}, f);
+      assert.equal((await first.json()).items.length, 1);
+      assert.equal(n, 1);
+      await handleRequest(new Request('https://x.test/api/telegram-library?type=audio&pages=1&junk=a'), {}, f);
+      await handleRequest(new Request('https://x.test/api/telegram-library?junk=b&pages=1&type=audio&x=1'), {}, f);
+      assert.equal(n, 1, 'extra params must not bypass the cache');
+      assert.deepEqual([...store.keys()], ['https://x.test/api/telegram-library?type=audio&pages=1']);
+      await handleRequest(new Request('https://x.test/api/telegram-library?type=audio&pages=3'), {}, f);
+      assert.ok(n > 1, 'a different pages value is a different entry');
+    } finally {
+      if (prev === undefined) delete globalThis.caches; else globalThis.caches = prev;
+    }
+  });
+  it('does not cache an empty or failed answer', async () => {
+    const store = new Map();
+    const prev = globalThis.caches;
+    globalThis.caches = { default: { match: async () => undefined, put: async (req, res) => { store.set(req.url, res); } } };
+    try {
+      await handleRequest(new Request('https://x.test/api/telegram-library?type=audio&pages=1'), {}, async () => { throw new Error('down'); });
+      assert.equal(store.size, 0);
+    } finally {
+      if (prev === undefined) delete globalThis.caches; else globalThis.caches = prev;
+    }
+  });
+});
