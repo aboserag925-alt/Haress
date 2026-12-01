@@ -14,7 +14,7 @@ test('not published by default, section and nav hidden and wired', () => {
   assert.match(html, /audio-preview\.js\?v=/);
 });
 test('only audio items with a t.me post link are listed', () => {
-  const ok = { type: 'audio', title: 'مجلس 1', url: 'https://t.me/horaselsona96/12' };
+  const ok = { type: 'audio', title: 'مجلس 1', url: 'https://t.me/horaseosona/12' };
   const out = A.safeItems({ items: [ok, { type: 'book', title: 'x', url: 'https://t.me/a/1' }, { type: 'audio', title: 'y', url: 'https://evil.test/1' }, { type: 'audio', title: '', url: 'https://t.me/a/2' }] });
   assert.deepEqual(out, [ok]);
   assert.deepEqual(A.safeItems(null), []);
