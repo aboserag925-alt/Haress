@@ -8,6 +8,10 @@
     "LIBRARY_BACKEND_URL": "https://haress-production.up.railway.app",
     "SUPABASE_URL": "https://uzepglfimareggswjzlf.supabase.co"
   },
+  "durable_objects": {
+    "bindings": [{ "name": "MEDIA_BOT_QUEUE", "class_name": "MediaBotQueue" }]
+  },
+  "migrations": [{ "tag": "media-bot-queue-v1", "new_sqlite_classes": ["MediaBotQueue"] }],
   "secrets": {
     "required": ["PROXY_SHARED_SECRET"]
   },
