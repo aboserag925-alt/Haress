@@ -1,4 +1,6 @@
-# Archive audio index (archive.org)
+# Archive audio index
+
+Sections, titles and coverage: see docs/archive-audio-coverage.md (generated from the Telegram audio metadata). Entries use `group`, `groupOrder`, `number`.
 
 The site stores no audio. `app/v3/archive-audio.json` lists audio that is hosted on archive.org and the library page plays it with a plain audio tag from `https://archive.org/download/<identifier>/<file>` (the permalink form archive.org documents at https://archive.org/help/audio.php). The CSP already allows `media-src https:`.
 

@@ -499,6 +499,12 @@
       var heading = document.createElement('h3'); heading.className = 'v3-library-group-title';
       heading.textContent = group.name + ' (' + group.items.length + ')';
       section.appendChild(heading);
+      var cov = H.coverage(group.items);
+      if (cov.max > 0) {
+        var covLine = document.createElement('p'); covLine.className = 'library-coverage';
+        covLine.textContent = 'الأرقام الموجودة: ' + cov.present.join('، ') + ' · الناقص حتى ' + cov.max + ': ' + (cov.missing.length > 30 ? 'كثير (' + cov.missing.length + ' رقمًا)' : cov.missing.length ? cov.missing.join('، ') : 'لا شيء');
+        section.appendChild(covLine);
+      }
       group.items.forEach(function (item) { section.appendChild(buildCard(item)); });
       host.appendChild(section);
     });
