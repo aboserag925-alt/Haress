@@ -129,3 +129,28 @@ test('lecture content type remains unknown until a media type is supplied',()=>{
   assert.match(migration,/where stream_url is null and recording_url is null/i);
   assert.doesNotMatch(migration,/enable row level security|create policy|drop policy|grant |revoke /i);
 });
+
+const memberViewsMigration=fs.readFileSync(path.join(__dirname,'migrations','20261202010000_harden_member_dashboard_views.sql'),'utf8');
+
+test('member dashboard views run with the caller rights and are closed to anonymous readers',()=>{
+  assert.match(memberViewsMigration,/array\['member_discipline', 'member_progress'\]/i);
+  assert.match(memberViewsMigration,/alter view public\.%I set \(security_invoker = true\)/i);
+  assert.match(memberViewsMigration,/revoke all on public\.%I from anon, authenticated, public/i);
+  assert.match(memberViewsMigration,/grant select on public\.%I to authenticated/i);
+  assert.doesNotMatch(memberViewsMigration,/\bto anon\b/i);
+  assert.match(memberViewsMigration,/if to_regclass\(format\('public\.%I', v_view\)\) is null then/i);
+});
+
+test('member views migration is transactional and leaves existing data alone',()=>{
+  assert.match(memberViewsMigration,/^\s*(?:--[^\n]*\n\s*)*begin;/i);
+  assert.match(memberViewsMigration,/commit;\s*$/i);
+  assert.doesNotMatch(memberViewsMigration,/\b(drop view|drop table|truncate|delete from|alter table)\b/i);
+});
+
+test('member views keep administrator access by exposing only the caller admin row',()=>{
+  assert.match(memberViewsMigration,/grant select on public\.admin_users to authenticated/i);
+  assert.match(memberViewsMigration,/drop policy if exists "Users can read their own admin status" on public\.admin_users/i);
+  assert.match(memberViewsMigration,/create policy "Users can read their own admin status"/i);
+  assert.match(memberViewsMigration,/using \(\(select auth\.uid\(\)\) = user_id\)/i);
+  assert.match(memberViewsMigration,/if v_view_found and to_regclass\('public\.admin_users'\) is not null then/i);
+});
