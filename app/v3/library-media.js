@@ -95,6 +95,7 @@
         kind: 'audio',
         mimeType: /\.m4a$/i.test(file) ? 'audio/mp4' : 'audio/mpeg',
         url: onRelease ? RELEASE_BASE + file : 'https://archive.org/download/' + identifier + '/' + encodeURIComponent(file),
+        sourceUrl: Number.isInteger(Number(entry.telegramId)) && Number(entry.telegramId) > 0 ? 'https://t.me/horaseosona/' + Number(entry.telegramId) : '',
         detailsUrl: onRelease ? 'https://github.com/aboserag925-alt/haress-audio/releases/tag/majalis' : 'https://archive.org/details/' + identifier,
         durationSeconds: Number.isFinite(duration) && duration > 0 ? duration : 0,
         uploadedAt: entry.date || ''

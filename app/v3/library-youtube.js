@@ -27,7 +27,10 @@
     var title = document.createElement('a');
     title.className = 'yt-title'; title.href = item.url; title.target = '_blank'; title.rel = 'noopener noreferrer';
     title.textContent = item.title;
-    el.appendChild(stage); el.appendChild(title);
+    var src = document.createElement('a');
+    src.className = 'yt-source'; src.href = item.url; src.target = '_blank'; src.rel = 'noopener noreferrer';
+    src.textContent = 'المصدر على يوتيوب ↗'; src.style.cssText = 'display:block;padding:0 10px 10px;font-size:12px';
+    el.appendChild(stage); el.appendChild(title); el.appendChild(src);
     return el;
   }
   function load() {
