@@ -53,9 +53,14 @@ export async function buildCloudflare(options = {}) {
   // نسخ أصول التطبيق إلى dist/ دون تعديل أي ملف محلي.
   await copyRecursive(appDir, distDir);
 
-  // نسخ مدخل worker إلى dist/ للمرحلة.
+  // نسخ وحدة worker كاملة (بدون ملفات الاختبار) إلى dist/ للمرحلة، لأن المدخل
+  // يستورد وحدات مجاورة له ونسخ index.js وحده يترك dist/ بوحدات مفقودة.
   await mkdir(join(distDir, 'src', 'worker'), { recursive: true });
-  await copyFile(workerEntry, join(distDir, 'src', 'worker', 'index.js'));
+  const workerEntries = await readdir(join(root, 'src', 'worker'), { withFileTypes: true });
+  for (const entry of workerEntries) {
+    if (!entry.isFile() || !entry.name.endsWith('.js') || entry.name.endsWith('.test.mjs')) continue;
+    await copyFile(join(root, 'src', 'worker', entry.name), join(distDir, 'src', 'worker', entry.name));
+  }
 
   // التحقق من أن ملفات الإعداد المحمية ما زالت موجودة وغير فارغة بعد البناء.
   for (const name of PROTECTED_APP_FILES) {
