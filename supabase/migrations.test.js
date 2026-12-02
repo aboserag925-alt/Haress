@@ -146,3 +146,11 @@ test('member views migration is transactional and leaves existing data alone',()
   assert.match(memberViewsMigration,/commit;\s*$/i);
   assert.doesNotMatch(memberViewsMigration,/\b(drop view|drop table|truncate|delete from|alter table)\b/i);
 });
+
+test('member views keep administrator access by exposing only the caller admin row',()=>{
+  assert.match(memberViewsMigration,/grant select on public\.admin_users to authenticated/i);
+  assert.match(memberViewsMigration,/drop policy if exists "Users can read their own admin status" on public\.admin_users/i);
+  assert.match(memberViewsMigration,/create policy "Users can read their own admin status"/i);
+  assert.match(memberViewsMigration,/using \(\(select auth\.uid\(\)\) = user_id\)/i);
+  assert.match(memberViewsMigration,/if v_view_found and to_regclass\('public\.admin_users'\) is not null then/i);
+});
