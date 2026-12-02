@@ -14,8 +14,8 @@
     a.textContent = text;
     return a;
   }
-  function render(state, id) {
-    var key = state + ':' + (id || '');
+  function render(state, id, title, viewers) {
+    var key = state + ':' + (id || '') + ':' + (title || '') + ':' + (viewers == null ? '' : viewers);
     if (key === current) return;
     current = key;
     body.textContent = '';
@@ -45,7 +45,19 @@
       var watch = document.createElement('button');
       watch.type = 'button'; watch.className = 'gold-action live-watch'; watch.textContent = 'شاهد البث الآن';
       watch.addEventListener('click', start);
-      body.appendChild(badge); body.appendChild(stage); body.appendChild(watch);
+      body.appendChild(badge);
+      if (typeof title === 'string' && title) {
+        var heading = document.createElement('p');
+        heading.className = 'live-title'; heading.textContent = title;
+        body.appendChild(heading);
+      }
+      if (typeof viewers === 'number' && isFinite(viewers) && viewers >= 0) {
+        var count = document.createElement('p');
+        count.className = 'live-viewers';
+        count.textContent = viewers.toLocaleString('ar-EG') + ' يشاهدون الآن';
+        body.appendChild(count);
+      }
+      body.appendChild(stage); body.appendChild(watch);
       body.appendChild(link('https://www.youtube.com/watch?v=' + id, 'افتح على يوتيوب'));
       body.appendChild(link(TELEGRAM, 'قناة تيليجرام'));
       box.hidden = false;
@@ -64,7 +76,7 @@
   function poll() {
     fetch('/api/live-status', { headers: { Accept: 'application/json' } })
       .then(function (r) { return r.ok ? r.json() : { state: 'unknown' }; })
-      .then(function (d) { render(d.state, d.videoId); })
+      .then(function (d) { render(d.state, d.videoId, d.title, d.viewers); })
       .catch(function () { render('unknown'); });
   }
   poll();

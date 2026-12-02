@@ -411,6 +411,9 @@ body.library-player-open{padding-bottom:260px}
 .live-now .live-watch{width:100%;min-height:48px;justify-content:center}
 @media(prefers-reduced-motion:reduce){.live-badge:before{animation:none}}
 
+.live-title{margin:0;font-size:16px;font-weight:700;line-height:1.6;color:inherit}
+.live-viewers{margin:0;font-size:13px;opacity:.85}
+
 /* royal-v5.css */
 /* Accessibility pass: readable text sizes and contrast on the cream cards. */
 .discovery-card small,.wordmark small,.aside-note small{font-size:12px}

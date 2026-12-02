@@ -317,7 +317,39 @@ export function parseLiveStatus(html) {
   if (/"isLiveNow":false/.test(text) || /"isLive":true/.test(text) || canonical) return { state: 'offline' };
   return { state: 'unknown' };
 }
-async function liveStatusRoute(request, fetchImpl) {
+// Live broadcast title and viewer count from YouTube Data API v3 (videos?part=liveStreamingDetails,snippet,
+// 1 quota unit per call). Cached for a minute per video so page polls do not burn quota. Without the key,
+// or when the call fails, the route answers exactly as before with the scraped state only.
+const LIVE_DETAILS_TTL_MS = 60000;
+const liveDetailsCache = new Map();
+export function parseLiveDetails(json) {
+  const item = json && Array.isArray(json.items) ? json.items[0] : null;
+  if (!item) return null;
+  const snippet = item.snippet || {};
+  const live = item.liveStreamingDetails || {};
+  const viewers = Number(live.concurrentViewers);
+  return {
+    title: typeof snippet.title === 'string' ? snippet.title.slice(0, 200) : '',
+    viewers: Number.isFinite(viewers) ? viewers : null,
+    startedAt: typeof live.actualStartTime === 'string' ? live.actualStartTime : null
+  };
+}
+async function fetchLiveDetails(videoId, key, fetchImpl, now = Date.now()) {
+  const cached = liveDetailsCache.get(videoId);
+  if (cached && cached.expiresAt > now) return cached.value;
+  const endpoint = 'https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails,snippet'
+    + '&id=' + encodeURIComponent(videoId) + '&key=' + encodeURIComponent(key);
+  const res = await fetchImpl(endpoint, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(4000) });
+  if (!res.ok) throw new Error('youtube ' + res.status);
+  const value = parseLiveDetails(await res.json());
+  liveDetailsCache.set(videoId, { value, expiresAt: now + LIVE_DETAILS_TTL_MS });
+  if (liveDetailsCache.size > 20) {
+    for (const [id, entry] of liveDetailsCache) if (entry.expiresAt <= now) liveDetailsCache.delete(id);
+  }
+  return value;
+}
+export function clearLiveDetailsCache() { liveDetailsCache.clear(); }
+async function liveStatusRoute(request, fetchImpl, env) {
   const url = new URL(request.url);
   if (url.pathname !== '/api/live-status') return null;
   const headers = {
@@ -334,6 +366,13 @@ async function liveStatusRoute(request, fetchImpl) {
     });
     if (res.ok) body = parseLiveStatus(await res.text());
   } catch { /* unknown */ }
+  const key = env && typeof env.YOUTUBE_API_KEY === 'string' ? env.YOUTUBE_API_KEY.trim() : '';
+  if (key && body.state === 'live' && body.videoId) {
+    try {
+      const details = await fetchLiveDetails(body.videoId, key, fetchImpl);
+      if (details) body = { ...body, ...details };
+    } catch { /* keep the scraped answer */ }
+  }
   return new Response(JSON.stringify({ channelId: LIVE_CHANNEL_ID, checkedAt: new Date().toISOString(), ...body }), { status: 200, headers });
 }
 
@@ -607,7 +646,7 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
 
   // Production-only public routes (library list/files, question form) go to the recovered
   // Railway service. They drop credentials and never receive the proxy secret.
-  const liveStatus = await liveStatusRoute(request, fetchImpl);
+  const liveStatus = await liveStatusRoute(request, fetchImpl, env);
   if (liveStatus) return liveStatus;
   const youtubeVideos = await youtubeVideosRoute(request, fetchImpl, env);
   if (youtubeVideos) return youtubeVideos;
