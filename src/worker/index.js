@@ -481,6 +481,7 @@ async function telegramLibraryRoute(request, fetchImpl) {
 }
 
 import { paytabsRoute } from './paytabs.js';
+import { publicApiRoute } from './public-api.js';
 
 export async function handleRequest(request, env, fetchImpl = globalThis.fetch) {
   const discovery = await publicDiscovery(request, env);
@@ -509,6 +510,11 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch) 
   if (paytabs) return paytabs;
   const telegramLibrary = await telegramLibraryRoute(request, fetchImpl);
   if (telegramLibrary) return telegramLibrary;
+
+  // المسارات العامة الثلاثة (المكتبة وملفاتها وسؤال الزائر) تُخدم من العامل نفسه
+  // عندما تكتمل إعداداتها؛ وإلا يكمل الطلب إلى وكيل Railway الحالي كما هو.
+  const nativePublic = await publicApiRoute(request, env, fetchImpl);
+  if (nativePublic) return nativePublic;
 
   const libraryPublic = await proxyPublicLibraryRoutes(request, env, fetchImpl, entryUrl);
   if (libraryPublic) return libraryPublic;
