@@ -146,8 +146,9 @@ async function proxyToSupabaseFunction(request, env, fetchImpl) {
     outHeaders['X-Content-Type-Options'] = 'nosniff';
     const proxiedResponse = new Response(response.body, { status: response.status, statusText: response.statusText, headers: outHeaders });
     return withPublicGetCache(request, proxiedResponse, requestUrl.pathname);
-  } catch {
+  } catch (error) {
     // Supabase Edge Functions unreachable from the Worker: continue to Railway in production.
+    console.error('worker supabase function fallback:', (error && error.message) || error);
     if (env.DEPLOYMENT_ENV === 'production') return null;
     return new Response(JSON.stringify({ error: 'تعذر الاتصال بخدمة Supabase.' }), {
       status: 502,

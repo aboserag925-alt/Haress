@@ -218,10 +218,12 @@ async function lectureRoute(request, access, pathname) {
         'Cache-Control': isPublicGet ? 'public, max-age=120, s-maxage=120' : 'no-store',
         Vary: 'Authorization, Cookie'
       });
-    } catch {
+    } catch (error) {
       // Supabase could not answer from the Worker: hand the request back so it continues to
       // Railway, which serves the same schedule. A failing Supabase call must never take the
-      // public lecture schedule down.
+      // public lecture schedule down. The reason is logged (never the key) so Worker logs can
+      // explain a fallback.
+      console.error('worker lectures fallback:', (error && error.message) || error);
       return null;
     }
   }
