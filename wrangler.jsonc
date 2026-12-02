@@ -6,7 +6,8 @@
     "DEPLOYMENT_ENV": "production",
     "API_BACKEND_URL": "https://haress-production.up.railway.app",
     "LIBRARY_BACKEND_URL": "https://haress-production.up.railway.app",
-    "SUPABASE_URL": "https://uzepglfimareggswjzlf.supabase.co"
+    "SUPABASE_URL": "https://uzepglfimareggswjzlf.supabase.co",
+    "TELEGRAM_MEDIA_GROUP_ID": "-1002660217755"
   },
   "durable_objects": {
     "bindings": [{ "name": "MEDIA_BOT_QUEUE", "class_name": "MediaBotQueue" }]
