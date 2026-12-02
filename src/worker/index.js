@@ -486,6 +486,7 @@ async function telegramLibraryRoute(request, fetchImpl) {
 import { paytabsRoute } from './paytabs.js';
 import { publicApiRoute } from './public-api.js';
 import { adminApiRoute } from './admin-api.js';
+import { approvalApiRoute } from './approval-api.js';
 
 // Book PDFs are ~10-13 MB parts. Workers static assets answer a Range request for them with the
 // whole file (200), so pdf.js had to download every part in full before showing page 1, which
@@ -616,6 +617,8 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch) 
   // configured; otherwise they continue to the Railway proxy below.
   const nativeAdmin = await adminApiRoute(request, env, fetchImpl);
   if (nativeAdmin) return nativeAdmin;
+  const nativeApproval = await approvalApiRoute(request, env, fetchImpl);
+  if (nativeApproval) return nativeApproval;
 
   const libraryPublic = await proxyPublicLibraryRoutes(request, env, fetchImpl, entryUrl);
   if (libraryPublic) return libraryPublic;
