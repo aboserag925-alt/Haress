@@ -31,3 +31,19 @@ test('wiring: scripts, source links, youtube source link', () => {
   assert.match(yt, /yt-source/);
   assert.match(yt, /youtube-nocookie\.com\/embed/);
 });
+test('coverage lists present and missing numbers; groups follow groupOrder', () => {
+  const c = media.coverage([{ number: 1 }, { number: 3 }, { number: 3 }, { number: 0 }]);
+  assert.deepEqual(c, { present: [1, 3], missing: [2], max: 3 });
+  assert.equal(media.coverage([{ number: 0 }]).max, 0);
+  const g = media.groupItems([{ group: 'ب', groupOrder: 2, number: 1 }, { group: 'أ', groupOrder: 9, number: 1 }, { group: 'ت', groupOrder: 1, number: 2 }, { group: 'ت', groupOrder: 1, number: 1 }]);
+  assert.deepEqual(g.map((x) => x.name), ['ت', 'ب', 'أ']);
+  assert.deepEqual(g[0].items.map((i) => i.number), [1, 2]);
+});
+test('real index: unpublished, 102 unique release files, three sections', () => {
+  assert.equal(real.published, false);
+  assert.equal(real.items.length, 102);
+  assert.equal(new Set(real.items.map((i) => i.file)).size, 102);
+  const groups = new Set(real.items.map((i) => i.group));
+  assert.equal(groups.size, 3);
+  assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, 102);
+});

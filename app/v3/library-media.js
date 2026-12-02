@@ -91,6 +91,7 @@
         category: 'audio',
         group: entry.group ? String(entry.group).trim() : '',
         number: Number(entry.number) > 0 ? Number(entry.number) : 0,
+        groupOrder: Number(entry.groupOrder) > 0 ? Number(entry.groupOrder) : 0,
         description: parts.join(' · '),
         kind: 'audio',
         mimeType: /\.m4a$/i.test(file) ? 'audio/mp4' : 'audio/mpeg',
@@ -112,10 +113,20 @@
       if (!map.has(name)) map.set(name, []);
       map.get(name).push(item);
     });
-    return Array.from(map.keys()).sort(function (a, b) { return a.localeCompare(b, 'ar'); }).map(function (name) {
+    function order(name) { var o = map.get(name)[0].groupOrder; return o > 0 ? o : 50; }
+    return Array.from(map.keys()).sort(function (a, b) { return order(a) - order(b) || a.localeCompare(b, 'ar'); }).map(function (name) {
       var list = map.get(name).slice().sort(function (a, b) { return (a.number || 0) - (b.number || 0); });
       return { name: name, items: list };
     });
+  }
+  /* Which majlis numbers a section has and which are missing up to its highest number. */
+  function coverage(items) {
+    var seen = {}, max = 0;
+    (items || []).forEach(function (i) { var n = Number(i.number) || 0; if (n > 0) { seen[n] = true; if (n > max) max = n; } });
+    var present = Object.keys(seen).map(Number).sort(function (a, b) { return a - b; });
+    var missing = [];
+    for (var n = 1; n <= max; n++) if (!seen[n]) missing.push(n);
+    return { present: present, missing: missing, max: max };
   }
   function progressKey(id) { return 'haress-media-progress-v1:' + String(id || ''); }
   function safeUrl(value) {
@@ -125,7 +136,7 @@
     } catch (error) { return ''; }
   }
   var api = { text: text, unique: unique, search: search, filterSort: filterSort,
-    mediaType: mediaType, durationLabel: durationLabel, archiveAudioItems: archiveAudioItems, groupItems: groupItems, progressKey: progressKey, safeUrl: safeUrl, fetchList: fetchList };
+    mediaType: mediaType, durationLabel: durationLabel, archiveAudioItems: archiveAudioItems, groupItems: groupItems, coverage: coverage, progressKey: progressKey, safeUrl: safeUrl, fetchList: fetchList };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.HaressLibraryMedia = api;
 })(typeof window !== 'undefined' ? window : globalThis);
