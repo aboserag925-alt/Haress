@@ -485,6 +485,8 @@ async function telegramLibraryRoute(request, fetchImpl) {
 
 import { paytabsRoute } from './paytabs.js';
 import { publicApiRoute } from './public-api.js';
+import { mediaWebhookRoute } from './media-bot.js';
+export { MediaBotQueue } from './media-bot.js';
 
 // Book PDFs are ~10-13 MB parts. Workers static assets answer a Range request for them with the
 // whole file (200), so pdf.js had to download every part in full before showing page 1, which
@@ -576,7 +578,7 @@ export async function bookPdfRoute(request, env) {
   return new Response(bodyOf(range.start, length), { status: 206, headers });
 }
 
-export async function handleRequest(request, env, fetchImpl = globalThis.fetch) {
+export async function handleRequest(request, env, fetchImpl = globalThis.fetch, ctx) {
   const discovery = await publicDiscovery(request, env);
   if (discovery) return discovery;
   // Keep V3 assets and service-worker scope isolated, with a reversible entry redirect.
@@ -608,6 +610,9 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch) 
 
   // المسارات العامة الثلاثة (المكتبة وملفاتها وسؤال الزائر) تُخدم من العامل نفسه
   // عندما تكتمل إعداداتها؛ وإلا يكمل الطلب إلى وكيل Railway الحالي كما هو.
+  const mediaWebhook = await mediaWebhookRoute(request, env, ctx);
+  if (mediaWebhook) return mediaWebhook;
+
   const nativePublic = await publicApiRoute(request, env, fetchImpl);
   if (nativePublic) return nativePublic;
 
@@ -665,6 +670,6 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch) 
 
 export default {
   async fetch(request, env, ctx) {
-    return handleRequest(request, env, globalThis.fetch);
+    return handleRequest(request, env, globalThis.fetch, ctx);
   }
 };
