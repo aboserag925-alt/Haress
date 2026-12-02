@@ -1,10 +1,17 @@
 """Build verified local delivery PDFs from the institutional source manifest.
-Run: python3 scripts/prepare-pdf-books.py. Requires PyMuPDF. No upload/deploy.
+Run: python3 scripts/prepare-pdf-books.py. Requires PyMuPDF and pikepdf. No upload/deploy.
 """
-import json,pathlib,hashlib,fitz,shutil,urllib.request
+import io,json,pathlib,hashlib,fitz,pikepdf,shutil,urllib.request
 cache=pathlib.Path('/tmp/haress-pdf-originals');cache.mkdir(exist_ok=True)
 root=pathlib.Path(__file__).resolve().parents[1];m=json.load(open(root/'content/pdf-source-manifest.json')); out=root/'app/books';out.mkdir(exist_ok=True)
 titles={'columbia_aco001785':('منهاج السنة النبوية','المجلدان ١–٢ حسب الفهرس، ليست دعوى اكتمال الكتاب'), 'columbia_aco003751':('صحيح مسلم، الجزء الأول','الجزء الأول، مصر: عيسى البابي الحلبي وشركاه، ١٣٤٩هـ / ١٩٣١م'), 'columbia_aco003752':('صحيح مسلم، الجزء الثاني','الجزء الثاني، مصر: عيسى البابي الحلبي، ١٣٤٩هـ / ١٩٣١م'), 'columbia_aco003165':('صحيح البخاري مع حاشية السندي','المجلدان ١–٢ حسب الفهرس فقط، مجموعة جزئية')}
+def pack(data):
+ # Put page dictionaries into compressed object streams so they sit together at the end of the file.
+ # Without this, pdf.js must read every page dictionary (one per page image) just to open a part,
+ # which downloads most of a ~10 MB file before page 1 shows. Page images are copied untouched.
+ out=io.BytesIO()
+ with pikepdf.open(io.BytesIO(data)) as pdf:pdf.save(out,object_stream_mode=pikepdf.ObjectStreamMode.generate,compress_streams=False,recompress_flate=False)
+ return out.getvalue()
 books=[]
 for e in m['entries']:
  original=cache/(e['id']+'.pdf')
@@ -15,7 +22,7 @@ for e in m['entries']:
   # Keep full original page images without rasterisation/recompression, under20MB assets limit.
   end=min(start+70,len(doc))
   while True:
-   sub=fitz.open();sub.insert_pdf(doc,from_page=start,to_page=end-1);data=sub.tobytes(garbage=4,deflate=True);sub.close()
+   sub=fitz.open();sub.insert_pdf(doc,from_page=start,to_page=end-1);data=pack(sub.tobytes(garbage=4,deflate=True));sub.close()
    if len(data)<20*1024*1024:break
    end=start+max(1,(end-start)//2)
   name=e['id']+'-part-'+str(index)+'.pdf';(out/name).write_bytes(data);parts.append({'file':'/books/'+name,'start':start+1,'end':end,'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()});start=end;index+=1
