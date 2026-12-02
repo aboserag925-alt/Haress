@@ -19,3 +19,6 @@
 .live-play:before{content:"";position:absolute;top:50%;left:50%;transform:translate(-35%,-50%);border-style:solid;border-width:14px 0 14px 22px;border-color:transparent transparent transparent #071a52}
 .live-now .live-watch{width:100%;min-height:48px;justify-content:center}
 @media(prefers-reduced-motion:reduce){.live-badge:before{animation:none}}
+
+.live-title{margin:0;font-size:16px;font-weight:700;line-height:1.6;color:inherit}
+.live-viewers{margin:0;font-size:13px;opacity:.85}
