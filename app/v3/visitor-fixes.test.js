@@ -28,7 +28,7 @@ test('the Arabic webfont is preloaded', () => {
 test('changed scripts and styles get new cache-busting versions and the service worker follows', () => {
   const html = read('v3/index.html');
   const sw = read('v3/sw.js');
-  for (const ref of ['/v3/site.css?v=20261202-font1', '/v3/v3-runtime.js?v=20261202-bundle12']) {
+  for (const ref of ['/v3/site.css?v=20261202-font1', '/v3/v3-runtime.js?v=20261202-bundle13']) {
     assert.ok(html.includes(ref), ref + ' in index.html');
     assert.ok(sw.includes(ref), ref + ' in sw.js');
   }
@@ -48,4 +48,16 @@ test('book reader sizes the file from Content-Range and never depends on a fixed
   assert.match(reader, /content-range/);
   assert.match(reader, /PDFDataRangeTransport\(head\.total/);
   assert.doesNotMatch(reader, /withTimeout\(task,8000\)/);
+});
+
+test('auth-client.js is not loaded by the page; the runtime loads it on demand', () => {
+  const html = read('v3/index.html');
+  const runtime = read('v3/v3-runtime.js');
+  const sw = read('v3/sw.js');
+  assert.equal(html.includes('auth-client.js'), false);
+  assert.match(runtime, /function loadAuthClient\(\)/);
+  assert.match(runtime, /data-v3-target="account"/);
+  assert.match(runtime, /PASSWORD_RECOVERY/);
+  assert.equal(/EXTERNAL = \[[^\]]*auth-client/.test(sw), false, 'not precached');
+  assert.ok(sw.includes("EXTERNAL_LAZY = ['/auth-client.js']"));
 });

@@ -157,6 +157,7 @@
     if (id === 'media') { loadLectures(); loadLibrary(); }
     if (id === 'prayers') loadPrayerAudio();
     if (id === 'archive') loadArchiveAssets();
+    if (id === 'account' && typeof startAuth === 'function') startAuth();
     if (id === 'adhkar') renderAdhkar();
     if (id === 'qibla') updateQibla();
   }
@@ -705,9 +706,42 @@
     status('authMessage','تسجيل الدخول محفوظ تلقائيًا على هذا الجهاز.');
     syncAccount(info.user,true);
   }
+  /* The auth bundle (~224 KB) is loaded only when needed: a saved session, an auth link
+     (recovery / confirmation) or the visitor opening the account tab. */
+  var AUTH_SRC='/auth-client.js?v=20261128';
+  function loadAuthClient() {
+    if(window.ahlAuth)return Promise.resolve(window.ahlAuth);
+    if(state.authLoad)return state.authLoad;
+    state.authLoad=new Promise(function(resolve,reject){
+      var s=document.createElement('script');s.src=AUTH_SRC;
+      s.onload=function(){window.ahlAuth?resolve(window.ahlAuth):reject(new Error('auth'));};
+      s.onerror=function(){reject(new Error('auth'));};
+      document.head.appendChild(s);
+    }).catch(function(e){state.authLoad=null;throw e;});
+    return state.authLoad;
+  }
+  function startAuth() {
+    if(state.authStarted)return;state.authStarted=true;
+    status('authMessage','جارٍ تحميل تسجيل الدخول…');
+    loadAuthClient().then(function(auth){auth.init(accountState);})
+      .catch(function(){state.authStarted=false;status('authMessage','تعذر تحميل مكتبة تسجيل الدخول.',true);});
+  }
+  function authNeededNow() {
+    try{
+      var storage=safeStorage();
+      if(storage)for(var i=0;i<storage.length;i++){var k=storage.key(i);if(k&&k.indexOf('ahl-athar-auth')===0)return true;}
+    }catch(e){}
+    return /(?:^|[#&?])(?:access_token|refresh_token|code|error_code|type)=/.test(location.hash+location.search);
+  }
   function initAuth() {
-    if(!window.ahlAuth){status('authMessage','تعذر تحميل مكتبة تسجيل الدخول.',true);return;}
-    window.ahlAuth.init(accountState);
+    window.addEventListener('haress-v3:navigate',function(event){if(event.detail==='account')startAuth();});
+    document.addEventListener('click',function(event){
+      var t=event.target.closest&&event.target.closest('[data-v3-target="account"]');if(t)startAuth();
+    });
+    if(authNeededNow()){
+      if(/(?:^|[#&?])(?:access_token|refresh_token|code|error_code|type)=/.test(location.hash+location.search))startAuth();
+      else if(window.requestIdleCallback)requestIdleCallback(startAuth,{timeout:2500});else setTimeout(startAuth,1500);
+    }
     $('authForm').addEventListener('submit',async function(event){
       event.preventDefault();if(!$('authForm').reportValidity())return;
       $('signInBtn').disabled=true;$('signUpBtn').disabled=true;status('authMessage','جارٍ تسجيل الدخول…');
