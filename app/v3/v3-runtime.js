@@ -7,7 +7,7 @@
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   var state = { location: null, prayerTimes: null, compass: null, period: 'morning',
-    media: [], mediaCategory: 'all', turnstileId: null, turnstilePromise: null,
+    media: [], lectures: [], lectureLoadError: false, libraryLoadError: false, libraryFilters: { query: '', category: 'all', sheikh: 'all', sort: 'newest' }, mediaCategory: 'all', libraryPromise: null, lecturePromise: null, activePlayer: null, archivePromise: null, prayerAudioLoaded: false, turnstileId: null, suggestionTurnstileId: null, signupTurnstileId: null, turnstilePromise: null,
     installPrompt: null, account: null, syncTimer: null, nextPrayer: null,
     nextPrayerName: '', radioTimer: null, radioMuted: false };
 
@@ -71,37 +71,23 @@
     friday.textContent = 'الجمعة · لا دروس'; host.appendChild(friday);
   }
   async function loadLectures() {
+    var host = $('lectureItems');
+    if (host) host.replaceChildren();
+    state.lectureLoadError = false;
+    status('lecturesStatus', 'جارٍ تحميل المحاضرات…');
     try {
-      var publishableKey = window.AHL_SUPABASE_CONFIG && window.AHL_SUPABASE_CONFIG.anonKey;
-      var response = await fetch(api('/api/lectures'), { cache: 'no-store', headers: publishableKey ? { apikey: publishableKey } : {} });
-      if (!response.ok) throw new Error('lecture');
-      var result = await response.json();
-      if (!Array.isArray(result.items) || !result.items.length) return;
-      var host = $('managedLectures'); if (!host) return;
-      host.replaceChildren();
-      var cutoff = Date.now() - 6 * 3600 * 1000;
-      var upcoming = result.items.filter(function (item) {
-        return item.recording_url || !item.starts_at || new Date(item.starts_at).getTime() >= cutoff;
-      });
-      if (!upcoming.length) { host.hidden = true; return; }
-      upcoming.forEach(function (item) {
-        var article = document.createElement('article'); article.className = 'v3-managed-entry';
-        var title = document.createElement('h3'); title.textContent = item.title || 'محاضرة';
-        var meta = document.createElement('p');
-        meta.textContent = (item.starts_at ? new Date(item.starts_at).toLocaleString('ar-EG') : 'موعد يحدد لاحقًا') + ' · ' + (item.category || 'محاضرة');
-        article.append(title, meta);
-        if (item.description) { var desc = document.createElement('p'); desc.textContent = item.description; article.appendChild(desc); }
-        [['stream_url','مشاهدة البث'],['recording_url','مشاهدة التسجيل']].forEach(function (pair) {
-          if (!item[pair[0]]) return;
-          var link = document.createElement('a'); link.href = item[pair[0]]; link.target = '_blank';
-          link.rel = 'noopener noreferrer'; link.textContent = pair[1]; article.appendChild(link);
-        });
-        host.appendChild(article);
-      });
-      var schedHost = $('sched');
-      host.hidden = !!(schedHost && schedHost.hidden);
-    } catch (e) { /* Built-in schedule remains available. */ }
+      state.lectures = await window.HaressLibraryMedia.fetchList(window.fetch.bind(window), api('/api/lectures'));
+      renderLibraryFilters();
+      renderLectures();
+    } catch (error) {
+      state.lectures = []; state.lectureLoadError = true;
+      if (host) host.replaceChildren();
+      status('lecturesStatus', 'تعذر تحميل المحاضرات الآن. تحقق من الاتصال ثم أعد المحاولة.', true);
+      state.lecturePromise = null;
+    }
   }
+
+
   function updateScheduleClock() {
     var now = cairoClock(), slots = [19 * 3600, 22 * 3600], lessonDays = ['السبت','الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس'];
     for (var offset = 0; offset < 8; offset++) {
@@ -119,8 +105,37 @@
     }
   }
 
+  function loadPrayerAudio() {
+    var audio = $('adhanAudio');
+    if (!audio || state.prayerAudioLoaded) return;
+    var source = readStore('ahl-athar-adhan-url');
+    if (source) { audio.src = source; audio.hidden = false; audio.load(); state.prayerAudioLoaded = true; }
+  }
+
+  function loadArchiveAssets() {
+    if (state.archivePromise) return state.archivePromise;
+    state.archivePromise = (async function () {
+      var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/v3/archive/archive.css?v=20261128';
+      await new Promise(function (resolve) { css.onload = resolve; css.onerror = resolve; document.head.appendChild(css); });
+      var files = ['/v3/archive/youtube.js?v=20261128','/v3/archive/source-links.js?v=20261128',
+        '/v3/archive/video-live/model.js?v=20261128','/v3/archive/video-live/player.js?v=20261128',
+        '/v3/archive/v3-archive.js?v=20261128','/v3/archive/archive-init.js?v=20261128'];
+      for (var i = 0; i < files.length; i++) {
+        await new Promise(function (resolve, reject) {
+          var script = document.createElement('script'); script.src = files[i]; script.async = false;
+          script.onload = resolve; script.onerror = function () { reject(new Error('archive asset failed')); };
+          document.head.appendChild(script);
+        });
+      }
+      if (window.HaressV3Archive) window.HaressV3Archive.load();
+    })().catch(function () {
+      status('archiveStatus','تعذر تحميل ملفات الأرشيف. حاول فتح القسم مرة أخرى.',true);
+      state.archivePromise = null;
+    });
+    return state.archivePromise;
+  }
   function navigate(id) {
-    var ids = ['sched','prayers','qibla','adhkar','media','archive','q','about','account'];
+    var ids = ['sched','prayers','qibla','adhkar','media','archive','q','about','account','suggestions','mybooks','subscribe','greats','tgaudio'];
     if (ids.indexOf(id) < 0) return;
     ids.forEach(function (key) { var el = $(key); if (el) el.hidden = key !== id; });
     var scheduleView = id === 'sched';
@@ -139,7 +154,9 @@
       target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
       target.focus({ preventScroll: true });
     }
-    if (id === 'media') loadLibrary();
+    if (id === 'media') { loadLectures(); loadLibrary(); }
+    if (id === 'prayers') loadPrayerAudio();
+    if (id === 'archive') loadArchiveAssets();
     if (id === 'adhkar') renderAdhkar();
     if (id === 'qibla') updateQibla();
   }
@@ -273,7 +290,7 @@
   function updateQibla() {
     if (!state.location || !window.adhan) { $('qiblaBearing').textContent='—°'; status('compassStatus','حدد موقعك من قسم الصلاة أولًا.'); return; }
     var bearing = window.adhan.Qibla(new window.adhan.Coordinates(state.location.latitude,state.location.longitude));
-    $('qiblaBearing').textContent = Math.round(bearing)+'° من الشمال';
+    $('qiblaBearing').textContent = Math.round(bearing)+'°';
     $('compassArrow').style.transform = 'rotate('+(bearing-(state.compass || 0))+'deg)';
     status('compassStatus',state.compass === null ? 'الاتجاه محسوب من الشمال. شغّل البوصلة لتحريك المؤشر.' : 'اتجاه القبلة بالنسبة إلى اتجاه الجهاز.');
   }
@@ -337,39 +354,214 @@
     renderAdhkar();
   }
 
-  /* Published library API contract: GET /api/library -> { items: [...] }. */
-  async function loadLibrary() {
-    status('mediaStatus','جارٍ تحميل المكتبة…');
-    try {
-      var response = await fetch(api('/api/library'),{cache:'no-store'});
-      var decoded = new TextDecoder('utf-8',{fatal:true}).decode(await response.arrayBuffer());
-      var result = JSON.parse(decoded);
-      if (!response.ok || !Array.isArray(result.items)) throw new Error('invalid');
-      state.media = result.items; renderLibrary();
-    } catch (e) { status('mediaStatus','تعذر تحميل المكتبة الآن. حاول مرة أخرى.',true); }
+  function currentLibraryFilters() {
+    return {
+      query: $('librarySearch') ? $('librarySearch').value : '',
+      category: $('libraryCategoryFilter') ? $('libraryCategoryFilter').value : 'all',
+      sheikh: $('librarySheikhFilter') ? $('librarySheikhFilter').value : 'all',
+      sort: $('librarySort') ? $('librarySort').value : 'newest'
+    };
   }
-  function renderLibrary() {
-    var host = $('mediaItems'); host.replaceChildren();
-    var items = state.media.filter(function (item) { return state.mediaCategory==='all' || item.category===state.mediaCategory; });
-    status('mediaStatus',items.length?'عدد المواد: '+items.length:(state.media.length?'لا توجد مواد في هذا التصنيف.':'لا توجد مواد منشورة بعد.'));
+  function renderLibraryFilters() {
+    var categorySelect = $('libraryCategoryFilter');
+    var sheikhSelect = $('librarySheikhFilter');
+    if (!categorySelect || !sheikhSelect || !window.HaressLibraryMedia) return;
+    var all = state.lectures.concat(state.media);
+    var categories = window.HaressLibraryMedia.unique(all.map(function (item) { return item.category; }).concat(['books']));
+    var sheikhs = window.HaressLibraryMedia.unique(all.map(function (item) { return item.sheikh || item.lecturer || item.author; }));
+    var selectedCategory = categorySelect.value || 'all';
+    var selectedSheikh = sheikhSelect.value || 'all';
+    categorySelect.replaceChildren();
+    var allCategory = document.createElement('option'); allCategory.value = 'all'; allCategory.textContent = 'الكل'; categorySelect.appendChild(allCategory);
+    categories.forEach(function (value) {
+      var item = all.find(function (candidate) { return candidate.category === value; });
+      var option = document.createElement('option'); option.value = value;
+      option.textContent = item && item.categoryName ? item.categoryName : (value === 'books' ? 'كتب PDF' : value);
+      categorySelect.appendChild(option);
+    });
+    sheikhSelect.replaceChildren();
+    var allSheikhs = document.createElement('option'); allSheikhs.value = 'all'; allSheikhs.textContent = 'كل الشيوخ'; sheikhSelect.appendChild(allSheikhs);
+    sheikhs.forEach(function (value) { var option = document.createElement('option'); option.value = value; option.textContent = value; sheikhSelect.appendChild(option); });
+    categorySelect.value = categories.indexOf(selectedCategory) >= 0 ? selectedCategory : 'all';
+    sheikhSelect.value = sheikhs.indexOf(selectedSheikh) >= 0 ? selectedSheikh : 'all';
+    if ($('librarySearchClear')) $('librarySearchClear').disabled = !currentLibraryFilters().query;
+    if (typeof window.HaressBooksRender === 'function') window.HaressBooksRender(currentLibraryFilters());
+  }
+  function cardDetails(item, type) {
+    var sheikh = item.sheikh || item.lecturer || item.author || 'غير محدد';
+    var category = item.categoryName || item.category || 'غير محدد';
+    var duration = window.HaressLibraryMedia.durationLabel(item);
+    var kind = type === 'audio' ? 'صوتي' : type === 'video' ? 'مرئي' : type === 'document' ? 'مادة مكتوبة' : 'غير محدد';
+    return 'الشيخ: ' + sheikh + ' · التصنيف: ' + category + ' · المدة: ' + duration + ' · النوع: ' + kind;
+  }
+  function isDirectMediaUrl(value, type, mimeType) {
+    if (mimeType && new RegExp('^' + type + '/').test(String(mimeType).toLowerCase())) return true;
+    try {
+      var url = new URL(value, window.location.origin);
+      return /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|mp4|m4v|webm|m3u8|mpd)(?:$|[?#])/i.test(url.pathname + url.search);
+    } catch (error) { return false; }
+  }
+  function renderLectures() {
+    var host = $('lectureItems'); if (!host) return;
+    host.replaceChildren();
+    var H = window.HaressLibraryMedia;
+    var items = H.filterSort(state.lectures, currentLibraryFilters());
+    if (state.lectureLoadError) { status('lecturesStatus', 'تعذر تحميل المحاضرات الآن. تحقق من الاتصال ثم أعد المحاولة.', true); return; }
+    if (!state.lectures.length) { status('lecturesStatus', 'لا توجد محاضرات منشورة حاليًا.'); return; }
+    if (!items.length) { status('lecturesStatus', 'لا توجد نتائج مطابقة لبحثك أو عوامل التصفية.'); return; }
+    status('lecturesStatus', 'عدد المحاضرات: ' + items.length);
     items.forEach(function (item) {
       var article = document.createElement('article'); article.className = 'v3-library-entry';
-      var kind = document.createElement('span'); kind.textContent = item.categoryName || item.category || 'مادة';
-      var title = document.createElement('h3'); title.textContent = item.title || 'مادة علمية';
-      article.append(kind,title);
-      if (item.kind==='audio' || item.kind==='video') {
-        var player = document.createElement(item.kind); player.controls=true; player.preload='none'; player.src=api(item.url); article.appendChild(player);
-      } else if (item.kind==='image') {
-        var image = document.createElement('img'); image.src=api(item.url); image.alt=item.title||'مادة من المكتبة'; image.loading='lazy'; article.appendChild(image);
+      var title = document.createElement('h3'); title.textContent = item.title || 'محاضرة علمية';
+      var typeKnown = item.content_type || item.kind || item.mime_type || item.mimeType || item.recording_url || item.stream_url;
+      var type = typeKnown ? H.mediaType({ kind: item.content_type || item.kind, mimeType: item.mime_type || item.mimeType, url: item.recording_url || item.stream_url }) : 'unknown';
+      var meta = document.createElement('p'); meta.className = 'library-card-meta'; meta.textContent = cardDetails(item, type);
+      article.append(title, meta);
+      if (item.description) { var description = document.createElement('p'); description.textContent = item.description; article.appendChild(description); }
+      var mediaUrl = item.recording_url || item.stream_url || '';
+      if (mediaUrl && isDirectMediaUrl(mediaUrl, type, item.mime_type || item.mimeType)) {
+        var play = document.createElement('button'); play.type = 'button'; play.className = 'gold-action library-play-action';
+        play.textContent = type === 'audio' ? 'تشغيل المحاضرة الصوتية' : 'تشغيل المحاضرة المرئية';
+        play.addEventListener('click', function () { openMediaPlayer(item, mediaUrl, type); });
+        article.appendChild(play);
+      } else if (mediaUrl) {
+        var link = document.createElement('a'); link.className = 'outline-action'; link.href = H.safeUrl(mediaUrl);
+        link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = item.recording_url ? 'فتح التسجيل' : 'فتح البث';
+        if (!link.href || link.href === 'about:blank') { link.removeAttribute('href'); link.textContent = 'رابط المحتوى غير صالح'; }
+        article.appendChild(link);
       } else {
-        var link = document.createElement('a'); link.href=api(item.url); link.download=''; link.textContent='تحميل المادة'; article.appendChild(link);
+        var unavailable = document.createElement('p'); unavailable.className = 'status'; unavailable.textContent = 'لم يُرفق تسجيل أو رابط بث لهذه المحاضرة.'; article.appendChild(unavailable);
       }
-      if (item.uploadedAt) { var date = document.createElement('time'); date.dateTime=item.uploadedAt; date.textContent=new Intl.DateTimeFormat('ar-EG',{dateStyle:'medium'}).format(new Date(item.uploadedAt)); article.appendChild(date); }
       host.appendChild(article);
     });
   }
+  async function loadLibrary() {
+    if (state.libraryPromise) return state.libraryPromise;
+    state.libraryLoadError = false;
+    status('mediaStatus', 'جارٍ تحميل المكتبة…');
+    state.libraryPromise = (async function () {
+      try {
+        state.media = await window.HaressLibraryMedia.fetchList(window.fetch.bind(window), api('/api/library'));
+        try {
+          var archiveResponse = await window.fetch('/v3/archive-audio.json', { credentials: 'omit', headers: { Accept: 'application/json' } });
+          if (archiveResponse && archiveResponse.ok) {
+            state.media = state.media.concat(window.HaressLibraryMedia.archiveAudioItems(await archiveResponse.json()));
+          }
+        } catch (archiveError) { /* the archive index is optional */ }
+        renderLibraryFilters(); renderLibrary();
+      } catch (error) {
+        state.media = []; state.libraryLoadError = true;
+        if ($('mediaItems')) $('mediaItems').replaceChildren();
+        status('mediaStatus', 'تعذر تحميل المكتبة الآن. تحقق من الاتصال ثم أعد المحاولة.', true);
+        state.libraryPromise = null;
+      }
+    })();
+    return state.libraryPromise;
+  }
+  function renderLibrary() {
+    var host = $('mediaItems'); if (!host) return;
+    host.replaceChildren();
+    var H = window.HaressLibraryMedia;
+    var items = H.filterSort(state.media, currentLibraryFilters());
+    if (state.libraryLoadError) { status('mediaStatus', 'تعذر تحميل المكتبة الآن. تحقق من الاتصال ثم أعد المحاولة.', true); return; }
+    if (!state.media.length) { status('mediaStatus', 'لا توجد مواد منشورة في المكتبة حتى الآن.'); return; }
+    if (!items.length) { status('mediaStatus', 'لا توجد نتائج مطابقة لبحثك أو عوامل التصفية.'); return; }
+    status('mediaStatus', 'عدد مواد المكتبة: ' + items.length);
+    function buildCard(item) {
+      var article = document.createElement('article'); article.className = 'v3-library-entry';
+      var title = document.createElement('h3'); title.textContent = item.title || 'مادة علمية';
+      var type = H.mediaType(item);
+      var meta = document.createElement('p'); meta.className = 'library-card-meta'; meta.textContent = cardDetails(item, type);
+      article.append(title, meta);
+      if (item.description) { var description = document.createElement('p'); description.textContent = item.description; article.appendChild(description); }
+      if (type === 'audio' || type === 'video') {
+        var play = document.createElement('button'); play.type = 'button'; play.className = 'gold-action library-play-action';
+        play.textContent = type === 'audio' ? 'تشغيل الصوت' : 'تشغيل الفيديو';
+        play.addEventListener('click', function () { openMediaPlayer(item, /^https:\/\//.test(item.url) ? item.url : api(item.url), type); });
+        article.appendChild(play);
+      } else {
+        var link = document.createElement('a'); link.className = 'outline-action'; link.href = H.safeUrl(/^https:\/\//.test(item.url) ? item.url : api(item.url));
+        link.textContent = 'فتح / تحميل المادة'; link.target = '_blank'; link.rel = 'noopener noreferrer';
+        article.appendChild(link);
+      }
+      if (item.uploadedAt) { var date = document.createElement('time'); date.dateTime = item.uploadedAt; date.textContent = new Intl.DateTimeFormat('ar-EG', { dateStyle: 'medium' }).format(new Date(item.uploadedAt)); article.appendChild(date); }
+      return article;
+    }
+    items.filter(function (item) { return !item.group; }).forEach(function (item) { host.appendChild(buildCard(item)); });
+    H.groupItems(items).forEach(function (group) {
+      var section = document.createElement('section'); section.className = 'v3-library-group';
+      var heading = document.createElement('h3'); heading.className = 'v3-library-group-title';
+      heading.textContent = group.name + ' (' + group.items.length + ')';
+      section.appendChild(heading);
+      group.items.forEach(function (item) { section.appendChild(buildCard(item)); });
+      host.appendChild(section);
+    });
+  }
 
-  /* Turnstile + questions: preserve POST /api/questions and payload contract. */
+
+  function closeMediaPlayer() {
+    var panel = $('libraryPlayer'), host = $('libraryPlayerMedia');
+    if (state.activePlayer) {
+      try { state.activePlayer.pause(); state.activePlayer.removeAttribute('src'); state.activePlayer.load(); } catch (error) {}
+      state.activePlayer = null;
+    }
+    if (host) host.replaceChildren();
+    if (panel) { panel.hidden = true; panel.classList.remove('is-open'); }
+    document.body.classList.remove('library-player-open');
+    document.body.classList.remove('library-player-open');
+  }
+  function openMediaPlayer(item, source, type) {
+    if (!['audio', 'video'].includes(type)) return;
+    var H = window.HaressLibraryMedia, url = H.safeUrl(source);
+    if (!url || !isDirectMediaUrl(url, type, item.mimeType || item.mime_type)) {
+      status('libraryPlayerStatus', 'رابط الوسائط غير مباشر أو غير مدعوم داخل المشغل.', true); return;
+    }
+    closeMediaPlayer();
+    var panel = $('libraryPlayer'), host = $('libraryPlayerMedia');
+    if (!panel || !host) return;
+    var player = document.createElement(type);
+    player.controls = true; player.preload = 'metadata'; player.playsInline = true;
+    player.setAttribute('playsinline', '');
+    player.setAttribute('aria-label', item.title || 'مشغل الوسائط');
+    player.src = url;
+    state.activePlayer = player;
+    $('libraryPlayerTitle').textContent = item.title || 'مشغل الوسائط';
+    host.appendChild(player);
+    panel.hidden = false; panel.classList.add('is-open'); document.body.classList.add('library-player-open'); document.body.classList.add('library-player-open');
+    var saved = Number(readStore(H.progressKey(item.id)));
+    player.addEventListener('loadedmetadata', function () {
+      if (Number.isFinite(saved) && saved > 0 && (!Number.isFinite(player.duration) || saved < player.duration - 2)) {
+        try { player.currentTime = saved; } catch (error) {}
+      }
+      status('libraryPlayerStatus', 'يمكنك متابعة التشغيل من آخر موضع محفوظ على هذا الجهاز.');
+    }, { once: true });
+    player.addEventListener('timeupdate', function () {
+      if (player.currentTime > 0 && Number.isFinite(player.currentTime)) store(H.progressKey(item.id), String(Math.floor(player.currentTime)));
+    });
+    player.addEventListener('error', function () { status('libraryPlayerStatus', 'تعذر تشغيل هذا الملف. تحقق من الرابط أو صيغة الوسائط.', true); });
+    player.load();
+    var attempt = player.play();
+    if (attempt && attempt.catch) attempt.catch(function () { status('libraryPlayerStatus', 'اضغط زر التشغيل داخل المشغل لبدء المحتوى.'); });
+  }
+  function seekPlayer(seconds) {
+    if (!state.activePlayer || !Number.isFinite(state.activePlayer.duration)) return;
+    state.activePlayer.currentTime = Math.max(0, Math.min(state.activePlayer.duration, state.activePlayer.currentTime + seconds));
+  }
+  function initLibraryPlayer() {
+    $('libraryPlayerClose').addEventListener('click', closeMediaPlayer);
+    $('librarySeekBack').addEventListener('click', function () { seekPlayer(-15); });
+    $('librarySeekForward').addEventListener('click', function () { seekPlayer(15); });
+    $('libraryPlayPause').addEventListener('click', function () {
+      if (!state.activePlayer) return;
+      if (state.activePlayer.paused) state.activePlayer.play().catch(function () { status('libraryPlayerStatus', 'تعذر بدء التشغيل.', true); });
+      else state.activePlayer.pause();
+    });
+    $('librarySpeed').addEventListener('change', function () { if (state.activePlayer) state.activePlayer.playbackRate = Number(this.value) || 1; });
+    $('libraryVolume').addEventListener('input', function () { if (state.activePlayer) state.activePlayer.volume = Number(this.value); });
+  }
+
+  /* Turnstile + questions: */
+
   function siteKey() { return String(window.AHL_TURNSTILE_SITE_KEY || '').trim(); }
   function loadTurnstile() {
     if (window.turnstile) return Promise.resolve();
@@ -380,6 +572,20 @@
       script.onerror=function(){reject(new Error('Turnstile failed'));}; document.head.appendChild(script);
     });
     return state.turnstilePromise;
+  }
+  async function prepareSignupTurnstile() {
+    if(!siteKey())return true;
+    $('signupTurnstile').hidden=false;$('signupTurnstileStatus').hidden=false;
+    try{
+      await loadTurnstile();
+      if(state.signupTurnstileId===null)state.signupTurnstileId=window.turnstile.render($('signupTurnstile'),{
+        sitekey:siteKey(),theme:'light',language:'ar',
+        callback:function(){status('signupTurnstileStatus','اكتمل التحقق الأمني.');},
+        'expired-callback':function(){status('signupTurnstileStatus','انتهت صلاحية التحقق. أعد التحقق.');},
+        'error-callback':function(){status('signupTurnstileStatus','تعذر إكمال التحقق الأمني.',true);}
+      });
+      return true;
+    }catch(e){status('signupTurnstileStatus','تعذر تحميل التحقق الأمني. حاول مجددًا.',true);return false;}
   }
   async function prepareTurnstile() {
     if (!siteKey()) return false;
@@ -415,6 +621,53 @@
       status('qm','وصل سؤالك إلى الشيخ على Telegram. سيطّلع عليه الشيخ بنفسه.');
     } catch(e) { status('qm',e instanceof TypeError?'تعذر الاتصال بالخادم الخلفي. حاول مجددًا.':e.message,true); }
     finally { if(window.turnstile&&state.turnstileId!==null)window.turnstile.reset(state.turnstileId); button.disabled=!$('questionConsent').checked; }
+  }
+
+  async function prepareSuggestionTurnstile() {
+    if (!siteKey()) { status('suggestionTurnstileStatus','التحقق الأمني غير مهيأ. لا يمكن إرسال الاقتراح الآن.',true); return false; }
+    $('suggestionTurnstile').hidden=false; $('suggestionTurnstileStatus').hidden=false;
+    try {
+      await loadTurnstile();
+      if (state.suggestionTurnstileId===null) state.suggestionTurnstileId=window.turnstile.render($('suggestionTurnstile'),{
+        sitekey:siteKey(),action:'suggestion',
+        callback:function(){status('suggestionTurnstileStatus','اكتمل التحقق الأمني.');},
+        'expired-callback':function(){status('suggestionTurnstileStatus','انتهت صلاحية التحقق. أعد التحقق.');},
+        'error-callback':function(){status('suggestionTurnstileStatus','تعذر إكمال التحقق الأمني.',true);}
+      });
+      return true;
+    } catch(e) { status('suggestionTurnstileStatus','تعذر تحميل التحقق الأمني. حاول مجددًا.',true); return false; }
+  }
+  async function sendSuggestion() {
+    var button=$('sendSuggestionBtn');
+    var title=$('suggestionTitle').value.trim();
+    var description=$('suggestionDescription').value.trim();
+    var category=$('suggestionCategory').value;
+    if(title.length<4||title.length>120){status('suggestionStatus','اكتب عنوانًا بين 4 و120 حرفًا.',true);return;}
+    if(description.length<10||description.length>3000){status('suggestionStatus','اكتب تفاصيل بين 10 و3000 حرف.',true);return;}
+    var config=window.AHL_SUPABASE_CONFIG||{};
+    if(!config.anonKey){status('suggestionStatus','إعداد الاتصال بالخدمة غير مكتمل. حاول لاحقًا.',true);return;}
+    if(!await prepareSuggestionTurnstile()) return;
+    var token=window.turnstile.getResponse(state.suggestionTurnstileId)||'';
+    if(!token){status('suggestionStatus','أكمل التحقق الأمني قبل الإرسال.',true);return;}
+    button.disabled=true; button.textContent='جارٍ إرسال الاقتراح…'; status('suggestionStatus','جارٍ إرسال اقتراحك بأمان…');
+    try {
+      var response=await fetch(api('/api/suggestions'),{
+        method:'POST',
+        headers:{'Content-Type':'application/json; charset=utf-8',apikey:config.anonKey},
+        body:JSON.stringify({category:category,title:title,description:description,turnstileToken:token})
+      });
+      var result;
+      try { result=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await response.arrayBuffer())); }
+      catch(e) { throw new Error('استجابة الخادم غير صالحة. حاول لاحقًا.'); }
+      if(!response.ok) throw new Error(result.error||'تعذر إرسال الاقتراح. حاول مجددًا.');
+      status('suggestionStatus','تم إرسال اقتراحك بنجاح. شكرًا لمساهمتك في تطوير المجلس.');
+      $('suggestionTitle').value=''; $('suggestionDescription').value='';
+    } catch(e) {
+      status('suggestionStatus',e instanceof TypeError?'تعذر الاتصال بالخدمة. تحقق من الإنترنت وحاول مجددًا.':e.message,true);
+    } finally {
+      if(window.turnstile&&state.suggestionTurnstileId!==null) window.turnstile.reset(state.suggestionTurnstileId);
+      button.disabled=false; button.textContent='إرسال الاقتراح ←';
+    }
   }
 
   /* Supabase client contract is provided by the generated authentication bundle. */
@@ -464,12 +717,20 @@
     });
     $('signUpBtn').addEventListener('click',async function(){
       if(!$('authForm').reportValidity())return;
+      if(!$('signupConsent').checked){status('authMessage','وافق على الخصوصية والشروط أولًا لإنشاء الحساب.',true);$('signupConsent').focus();return;}
+      var captcha='';
+      if(siteKey()){
+        if(!await prepareSignupTurnstile())return;
+        captcha=window.turnstile.getResponse(state.signupTurnstileId)||'';
+        if(!captcha){status('authMessage','أكمل التحقق الأمني أولًا.',true);return;}
+      }
       $('signInBtn').disabled=true;$('signUpBtn').disabled=true;status('authMessage','جارٍ إنشاء الحساب…');
-      try{var result=await window.ahlAuth.signUp($('authEmail').value.trim(),$('authPassword').value);if(result.error)throw result.error;
+      try{var result=await window.ahlAuth.signUp($('authEmail').value.trim(),$('authPassword').value,captcha);if(result.error)throw result.error;
         status('authMessage',result.data.session?'تم إنشاء الحساب وتسجيل الدخول.':'تم إنشاء الحساب. افتح رسالة البريد لتأكيد العنوان ثم سجّل الدخول.');}
       catch(e){status('authMessage','تعذر إنشاء الحساب: '+e.message,true);}
-      finally{$('signInBtn').disabled=false;$('signUpBtn').disabled=false;}
+      finally{$('signInBtn').disabled=false;$('signUpBtn').disabled=false;if(window.turnstile&&state.signupTurnstileId!==null)window.turnstile.reset(state.signupTurnstileId);}
     });
+    $('signupConsent').addEventListener('change',function(){if(this.checked&&siteKey())prepareSignupTurnstile();});
     $('resetPasswordBtn').addEventListener('click',async function(){
       var email=$('authEmail').value.trim();
       if(!email||!$('authEmail').checkValidity()){status('authMessage','أدخل بريدك الإلكتروني الصحيح أولًا.',true);$('authEmail').focus();return;}
@@ -496,9 +757,19 @@
   window.copySupportNumber = async function(button) {
     var number=button&&button.getAttribute('data-support-number');if(!number)return;
     var feedback=button.parentElement&&button.parentElement.parentElement.querySelector('.copy-feedback');
-    try{await navigator.clipboard.writeText(number);if(feedback)feedback.textContent='تم نسخ رقم فودافون كاش.';}
+    try{await navigator.clipboard.writeText(number);if(feedback)feedback.textContent='تم نسخ رقم إنستا باي.';}
     catch(e){if(feedback)feedback.textContent='تعذر النسخ. يمكنك نسخ الرقم يدويًا.';}
   };
+  document.addEventListener('click', function (event) {
+    var btn = event.target.closest && event.target.closest('[data-reveal-number]'); if (!btn) return;
+    var scope = btn.parentElement, target = scope.querySelector('.reveal-target');
+    var box = btn.nextElementSibling && btn.nextElementSibling.classList.contains('reveal-box') ? btn.nextElementSibling : scope;
+    target = box.querySelector('.reveal-target'); if (!target) return;
+    target.textContent = btn.getAttribute('data-reveal-number'); target.hidden = false;
+    box.querySelectorAll('[hidden]').forEach(function (n) { n.hidden = false; });
+    if (box.hidden) box.hidden = false;
+    btn.setAttribute('aria-expanded', 'true'); btn.hidden = true;
+  });
   window.copyQ = async function() {
     var value=$('qt').value;if(!value){status('qm','اكتب سؤالك أولًا.');return;}
     try{await navigator.clipboard.writeText(value);status('qm','تم نسخ السؤال.');}
@@ -516,7 +787,7 @@
   };
 
   function init() {
-    renderSchedule(); updateScheduleClock(); loadLectures();
+    renderSchedule(); updateScheduleClock(); Promise.all([loadLectures(), loadLibrary()]);
     $('calcMethod').value=readStore('ahl-athar-calculation-method')||'auto';
     $('asrMadhab').value=readStore('ahl-athar-asr-madhab')||'shafi';
     state.location=loadLocation();
@@ -525,13 +796,15 @@
     $('asrMadhab').addEventListener('change',function(){store('ahl-athar-asr-madhab',this.value);updatePrayerTimes();scheduleSync();});
     $('saveLocation').addEventListener('click',saveLocation);$('locateBtn').addEventListener('click',locate);$('qiblaLocateBtn').addEventListener('click',locate);$('compassBtn').addEventListener('click',startCompass);
     $('morningBtn').addEventListener('click',function(){selectPeriod('morning');});$('eveningBtn').addEventListener('click',function(){selectPeriod('evening');});
-    $('mediaFilters').addEventListener('click',function(event){var button=event.target.closest('[data-media-category]');if(!button)return;
-      state.mediaCategory=button.getAttribute('data-media-category');
-      $('mediaFilters').querySelectorAll('[data-media-category]').forEach(function(item){var active=item===button;item.classList.toggle('on',active);item.setAttribute('aria-pressed',String(active));});renderLibrary();});
+    $('librarySearch').addEventListener('input',function(){ $('librarySearchClear').disabled=!this.value; renderLectures(); renderLibrary(); if (typeof window.HaressBooksRender === 'function') window.HaressBooksRender(currentLibraryFilters()); });
+    $('librarySearchClear').addEventListener('click',function(){ $('librarySearch').value=''; this.disabled=true; renderLectures(); renderLibrary(); if (typeof window.HaressBooksRender === 'function') window.HaressBooksRender(currentLibraryFilters()); $('librarySearch').focus(); });
+    ['libraryCategoryFilter','librarySheikhFilter','librarySort'].forEach(function(id){ $(id).addEventListener('change',function(){renderLectures();renderLibrary();}); });
+    initLibraryPlayer();
+    window.addEventListener('pagehide', closeMediaPlayer);
     $('questionConsent').addEventListener('change',function(){ $('sendQuestionBtn').disabled=!this.checked;if(this.checked&&siteKey())prepareTurnstile();if(!this.checked&&window.turnstile&&state.turnstileId!==null)window.turnstile.reset(state.turnstileId);});
     $('sendQuestionBtn').addEventListener('click',sendQuestion);
+    $('sendSuggestionBtn').addEventListener('click',sendSuggestion);
     $('adhanUrl').value=readStore('ahl-athar-adhan-url')||'';
-    if($('adhanUrl').value){$('adhanAudio').src=$('adhanUrl').value;$('adhanAudio').hidden=false;}
     $('saveAdhan').addEventListener('click',function(){
       try{var url=new URL($('adhanUrl').value.trim());if(url.protocol!=='https:')throw new Error('protocol');
         store('ahl-athar-adhan-url',url.href);$('adhanAudio').src=url.href;$('adhanAudio').hidden=false;$('adhanAudio').load();status('audioStatus','حُفظ الرابط. استخدم مشغّل الصوت لبدء الأذان.');

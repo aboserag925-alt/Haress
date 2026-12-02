@@ -39,7 +39,7 @@ const HOP_BY_HOP_HEADERS = new Set([
 // app/admin.html still use inline <script> blocks and onclick="" handlers. Remove it after
 // moving them to external files, then switch script-src to 'self' only.
 export const SECURITY_HEADERS = {
-  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://www.youtube.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' https:; connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://www.youtube.com https://static.cloudflareinsights.com https://cdn.onesignal.com https://api.onesignal.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' https:; connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com https://cloudflareinsights.com https://onesignal.com https://api.onesignal.com; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -91,13 +91,16 @@ function supabaseFunctionRoute(pathname) {
 }
 
 async function proxyToSupabaseFunction(request, env, fetchImpl) {
-  if (!env || env.DEPLOYMENT_ENV !== 'preview') return null;
+  if (!env || !['preview', 'production'].includes(env.DEPLOYMENT_ENV)) return null;
   const requestUrl = new URL(request.url);
   const functionRoute = supabaseFunctionRoute(requestUrl.pathname);
   if (!functionRoute) return null;
+  // Production exposes only public suggestion submission through this Edge Function.
+  // Other production API routes retain their existing backend and authorization boundaries.
+  if (env.DEPLOYMENT_ENV === 'production' && requestUrl.pathname !== '/api/suggestions') return null;
 
   const supabaseUrl = typeof env.SUPABASE_URL === 'string' ? env.SUPABASE_URL.trim() : '';
-  const publishableKey = (request.headers.get('apikey') || '').trim();
+  const publishableKey = (env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_ANON_KEY || request.headers.get('apikey') || '').trim();
   const approvedProjects = {
     preview: 'bevyztwoijjzfngutnys.supabase.co',
     production: 'uzepglfimareggswjzlf.supabase.co'
@@ -109,7 +112,7 @@ async function proxyToSupabaseFunction(request, env, fetchImpl) {
   } catch {
     approvedProject = false;
   }
-  if (!isSecureBackendUrl(supabaseUrl) || !publishableKey || !approvedProject) {
+  if (!isSecureBackendUrl(supabaseUrl) || (request.method !== 'OPTIONS' && !publishableKey) || !approvedProject) {
     return new Response(JSON.stringify({ error: 'إعداد خدمة Supabase غير مكتمل أو لا يطابق مشروع البيئة المعتمد.' }), {
       status: 503,
       headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
@@ -119,6 +122,7 @@ async function proxyToSupabaseFunction(request, env, fetchImpl) {
   const targetUrl = new URL('/functions/v1/' + functionRoute.name + functionRoute.path, supabaseUrl);
   targetUrl.search = requestUrl.search;
   const headers = copyHeaders(request.headers);
+  if (request.method !== 'OPTIONS' && publishableKey) headers.set('apikey', publishableKey);
 
   try {
     const response = await fetchImpl(targetUrl.href, {
@@ -134,7 +138,8 @@ async function proxyToSupabaseFunction(request, env, fetchImpl) {
     }
     outHeaders['Cache-Control'] = 'no-store';
     outHeaders['X-Content-Type-Options'] = 'nosniff';
-    return new Response(response.body, { status: response.status, statusText: response.statusText, headers: outHeaders });
+    const proxiedResponse = new Response(response.body, { status: response.status, statusText: response.statusText, headers: outHeaders });
+    return withPublicGetCache(request, proxiedResponse, requestUrl.pathname);
   } catch {
     return new Response(JSON.stringify({ error: 'تعذر الاتصال بخدمة Supabase.' }), {
       status: 502,
@@ -143,7 +148,20 @@ async function proxyToSupabaseFunction(request, env, fetchImpl) {
   }
 }
 
-async function proxyToBackend(request, backendUrl, fetchImpl, env) {
+function withPublicGetCache(request, response, pathname) {
+  if (!['/api/lectures', '/api/library'].includes(pathname)) return response;
+  const headers = new Headers(response.headers);
+  const isPublicGet = request.method === 'GET' && !request.headers.has('authorization') &&
+    !request.headers.has('cookie') && response.ok;
+  headers.set('Cache-Control', isPublicGet ? 'public, max-age=120, s-maxage=120' : 'no-store');
+  if (headers.get('Vary') !== '*') {
+    const vary = headers.get('Vary');
+    headers.set('Vary', [vary, 'Authorization', 'Cookie'].filter(Boolean).join(', '));
+  }
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
+async function proxyToBackend(request, backendUrl, fetchImpl, env, cacheRequest = request) {
   const requestUrl = new URL(request.url);
   const apiPath = apiPathFrom(requestUrl.pathname);
   if (!apiPath) return null;
@@ -193,11 +211,12 @@ async function proxyToBackend(request, backendUrl, fetchImpl, env) {
     }
     // Add security headers to API responses too
     outHeaders['X-Content-Type-Options'] = 'nosniff';
-    return new Response(response.body, {
+    const proxiedResponse = new Response(response.body, {
       status: response.status,
       statusText: response.statusText,
       headers: outHeaders
     });
+    return withPublicGetCache(cacheRequest, proxiedResponse, requestUrl.pathname);
   } catch {
     return new Response(
       JSON.stringify({ error: 'تعذر الاتصال بالخادم الخلفي.' }),
@@ -230,7 +249,7 @@ async function proxyPublicLibraryRoutes(request, env, fetchImpl, url) {
   forwarded.headers.delete('authorization');
   forwarded.headers.delete('cookie');
   forwarded.headers.delete('apikey');
-  return proxyToBackend(forwarded, LIBRARY_BACKEND_ORIGIN, fetchImpl, {});
+  return proxyToBackend(forwarded, LIBRARY_BACKEND_ORIGIN, fetchImpl, {}, request);
 }
 
 // Only explicitly public, static representations participate in negotiation.
@@ -269,8 +288,275 @@ async function publicDiscovery(request, env) {
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
   if (response.ok) headers.set('Content-Type', type);
   headers.set('Vary', 'Accept, Authorization, Cookie');
-  headers.set('Cache-Control', 'no-store');
+  headers.set('Cache-Control', privateRequest ? 'no-store' : 'public, max-age=60');
   return new Response(request.method === 'HEAD' ? null : response.body, {status:response.status, headers});
+}
+
+
+// Live status for the sheikh's YouTube channel (@Khaled_Najm). Public page read only.
+const LIVE_CHANNEL_ID = 'UCV5OsYvO1DU44VcmhYSIe7w';
+export function parseLiveStatus(html) {
+  const text = String(html || '');
+  const canonical = text.match(/rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})"/);
+  const live = /"isLiveNow":true/.test(text);
+  if (live && canonical) return { state: 'live', videoId: canonical[1] };
+  // Newer YouTube layout: no isLiveNow/canonical, the current video is in currentVideoEndpoint.
+  const current = text.match(/"currentVideoEndpoint":\{[^}]*?"url":"\/watch\?v=([A-Za-z0-9_-]{11})"/);
+  if (current && /"isLive":true/.test(text) && !/"isUpcoming":true/.test(text) && !/"status":"LIVE_STREAM_OFFLINE"/.test(text)) {
+    return { state: 'live', videoId: current[1] };
+  }
+  if (/"isLiveNow":false/.test(text) || /"isLive":true/.test(text) || canonical) return { state: 'offline' };
+  return { state: 'unknown' };
+}
+async function liveStatusRoute(request, fetchImpl) {
+  const url = new URL(request.url);
+  if (url.pathname !== '/api/live-status') return null;
+  const headers = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'public, max-age=30',
+    'X-Content-Type-Options': 'nosniff'
+  };
+  if (request.method !== 'GET') return new Response(JSON.stringify({ error: 'method' }), { status: 405, headers });
+  let body = { state: 'unknown' };
+  try {
+    const res = await fetchImpl(`https://www.youtube.com/channel/${LIVE_CHANNEL_ID}/live`, {
+      headers: { 'Accept-Language': 'en', 'User-Agent': 'Mozilla/5.0 (compatible; HaressLiveCheck/1.0)' },
+      signal: AbortSignal.timeout(5000)
+    });
+    if (res.ok) body = parseLiveStatus(await res.text());
+  } catch { /* unknown */ }
+  return new Response(JSON.stringify({ channelId: LIVE_CHANNEL_ID, checkedAt: new Date().toISOString(), ...body }), { status: 200, headers });
+}
+
+// Latest videos of the sheikh's YouTube channel from its public Atom feed (no API key, no quota).
+// Links and thumbnails only; no video files are copied or hosted.
+function decodeXml(value) {
+  return String(value || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&');
+}
+export function parseYouTubeFeed(xml) {
+  const items = [];
+  const entries = String(xml || '').match(/<entry>[\s\S]*?<\/entry>/g) || [];
+  for (const entry of entries) {
+    const id = (entry.match(/<yt:videoId>([A-Za-z0-9_-]{11})<\/yt:videoId>/) || [])[1];
+    const title = decodeXml((entry.match(/<title>([\s\S]*?)<\/title>/) || [])[1]).trim();
+    const published = (entry.match(/<published>([^<]+)<\/published>/) || [])[1] || '';
+    if (!id || !title) continue;
+    items.push({ id, title, published, url: `https://www.youtube.com/watch?v=${id}` });
+  }
+  return items;
+}
+// Optional: with the YOUTUBE_API_KEY secret set, list up to 50 uploads per page from the channel's
+// uploads playlist (YouTube Data API v3, playlistItems, 1 quota unit per call). The key is only read
+// from the env var, sent to googleapis.com, and never returned or logged. Any failure falls back to the feed.
+export function parseYouTubeApiItems(json) {
+  const items = [];
+  const rows = json && Array.isArray(json.items) ? json.items : [];
+  for (const row of rows) {
+    const sn = row && row.snippet;
+    const id = sn && sn.resourceId && sn.resourceId.videoId;
+    const title = sn && typeof sn.title === 'string' ? sn.title.trim() : '';
+    if (!/^[A-Za-z0-9_-]{11}$/.test(id || '') || !title || /^(Private|Deleted) video$/i.test(title)) continue;
+    items.push({ id, title, published: sn.publishedAt || '', url: `https://www.youtube.com/watch?v=${id}` });
+  }
+  return items;
+}
+async function youtubeApiList(env, fetchImpl, pageToken) {
+  const key = env && typeof env.YOUTUBE_API_KEY === 'string' ? env.YOUTUBE_API_KEY.trim() : '';
+  if (!key) return null;
+  const api = new URL('https://www.googleapis.com/youtube/v3/playlistItems');
+  api.searchParams.set('part', 'snippet');
+  api.searchParams.set('maxResults', '50');
+  api.searchParams.set('playlistId', 'UU' + LIVE_CHANNEL_ID.slice(2));
+  if (/^[A-Za-z0-9_-]{1,100}$/.test(pageToken || '')) api.searchParams.set('pageToken', pageToken);
+  api.searchParams.set('key', key);
+  try {
+    const res = await fetchImpl(api.href, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const items = parseYouTubeApiItems(json);
+    if (!items.length) return null;
+    const next = typeof json.nextPageToken === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(json.nextPageToken) ? json.nextPageToken : '';
+    return { items, nextPageToken: next };
+  } catch { return null; }
+}
+async function youtubeVideosRoute(request, fetchImpl, env) {
+  const url = new URL(request.url);
+  if (url.pathname !== '/api/youtube-videos') return null;
+  const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=600', 'X-Content-Type-Options': 'nosniff' };
+  if (request.method !== 'GET') return new Response(JSON.stringify({ error: 'method' }), { status: 405, headers });
+  let items = [];
+  let ok = false;
+  const viaApi = await youtubeApiList(env, fetchImpl, url.searchParams.get('page'));
+  if (viaApi) {
+    return new Response(JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: true, source: 'api', items: viaApi.items, nextPageToken: viaApi.nextPageToken }), { status: 200, headers });
+  }
+  try {
+    const res = await fetchImpl(`https://www.youtube.com/feeds/videos.xml?channel_id=${LIVE_CHANNEL_ID}`, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; HaressVideoList/1.0)' },
+      signal: AbortSignal.timeout(5000)
+    });
+    if (res.ok) { items = parseYouTubeFeed(await res.text()).slice(0, 15); ok = true; }
+  } catch { /* leave empty */ }
+  return new Response(JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok, items }), { status: 200, headers: ok ? headers : { ...headers, 'Cache-Control': 'no-store' } });
+}
+
+// Link-only list of books (documents) and audio posts from a public Telegram channel.
+// Reads the public web preview (t.me/s/<channel>); no files are copied or hosted.
+const TELEGRAM_LIBRARY_CHANNEL = 'horaseosona'; // recordings channel given by the owner on Dec 1 (public, verified)
+function decodeTelegramText(value) {
+  return String(value || '').replace(/<br\s*\/?>/g, ' ').replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'")
+    .replace(/\s+/g, ' ').trim().slice(0, 200);
+}
+export function parseTelegramLibrary(html, channel = TELEGRAM_LIBRARY_CHANNEL) {
+  const items = [];
+  const posts = String(html || '').split('tgme_widget_message_wrap').slice(1);
+  for (const post of posts) {
+    const id = (post.match(/data-post="([A-Za-z0-9_]+)\/(\d+)"/) || [])[2];
+    if (!id) continue;
+    const text = decodeTelegramText((post.match(/tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>/) || [])[1]);
+    const doc = post.match(/tgme_widget_message_document_title[^>]*>([^<]*)</);
+    const extra = (post.match(/tgme_widget_message_document_extra[^>]*>([^<]*)</) || [])[1] || '';
+    const audioIcon = /tgme_widget_message_document_icon[^"]*\baudio\b/.test(post);
+    const audio = post.match(/tgme_widget_message_audio_title[^>]*>([^<]*)</);
+    const voice = /tgme_widget_message_voice/.test(post);
+    const voiceLen = (post.match(/tgme_widget_message_voice_duration[^>]*>([^<]*)</) || [])[1] || '';
+    const docName = doc ? decodeTelegramText(doc[1]) : '';
+    const isAudioFile = /\.(mp3|m4a|ogg|opus|wav|flac|aac)\s*$/i.test(docName);
+    const generic = /^(audio|voice message|voice)?$/i.test(docName);
+    let type = '';
+    let title = '';
+    let duration = '';
+    const lenOf = (v) => { const m = String(v).trim().match(/^(\d{1,2}:)?\d{1,2}:\d{2}$/); return m ? m[0] : ''; };
+    if (doc && (audioIcon || isAudioFile)) { type = 'audio'; title = generic ? text : docName.replace(/\.(mp3|m4a|ogg|opus|wav|flac|aac)$/i, ''); duration = lenOf(extra); }
+    else if (doc) { type = /\.pdf\s*$/i.test(docName) ? 'book' : 'file'; title = docName; }
+    else if (audio) { type = 'audio'; title = decodeTelegramText(audio[1]); duration = lenOf(extra); }
+    else if (voice) { type = 'audio'; title = text || 'تسجيل صوتي'; duration = lenOf(voiceLen); }
+    if (!type || type === 'file') continue;
+    const by = type === 'audio' && !duration && extra && !/^[\d.,]+\s?(B|KB|MB|GB)$/i.test(extra.trim()) ? decodeTelegramText(extra) : '';
+    if (type === 'audio' && !title && !text) title = 'تسجيل صوتي رقم ' + id;
+    items.push({ id: Number(id), type, title: title || text || 'بدون عنوان', note: text && text !== title ? text : '', duration, by, url: `https://t.me/${channel}/${id}` });
+  }
+  return items.reverse();
+}
+const TELEGRAM_MAX_PAGES = 10;
+async function telegramLibraryRoute(request, fetchImpl) {
+  const url = new URL(request.url);
+  if (url.pathname !== '/api/telegram-library') return null;
+  const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' };
+  if (request.method !== 'GET') return new Response(JSON.stringify({ error: 'method' }), { status: 405, headers });
+  // Cache key is built from the two accepted params only, so extra query params cannot skip the cache.
+  const pages = Math.min(TELEGRAM_MAX_PAGES, Math.max(1, parseInt(url.searchParams.get('pages') || '1', 10) || 1));
+  const onlyAudio = url.searchParams.get('type') === 'audio';
+  const cacheStore = typeof caches !== 'undefined' && caches && caches.default ? caches.default : null;
+  const cacheKey = new Request(`${url.origin}/api/telegram-library?type=${onlyAudio ? 'audio' : 'all'}&pages=${pages}`, { method: 'GET' });
+  if (cacheStore) {
+    try { const hit = await cacheStore.match(cacheKey); if (hit) return hit; } catch { /* no cache */ }
+  }
+  let items = [];
+  let ok = false;
+  // ?pages=N reads up to N preview pages (about 20 posts each, newest first), capped at TELEGRAM_MAX_PAGES.
+  try {
+    let before = 0;
+    for (let n = 0; n < pages; n++) {
+      const src = `https://t.me/s/${TELEGRAM_LIBRARY_CHANNEL}` + (before ? `?before=${before}` : '');
+      const res = await fetchImpl(src, { headers: { 'Accept-Language': 'ar,en' }, signal: AbortSignal.timeout(5000) });
+      if (!res.ok) break;
+      const html = await res.text();
+      ok = true;
+      items = items.concat(parseTelegramLibrary(html));
+      const ids = [...html.matchAll(/data-post="[A-Za-z0-9_]+\/(\d+)"/g)].map((m) => Number(m[1]));
+      const lowest = ids.length ? Math.min(...ids) : 0;
+      if (!lowest || lowest <= 1 || (before && lowest >= before)) break;
+      before = lowest;
+    }
+  } catch { /* keep what was read */ }
+  const seen = new Set();
+  items = items.filter((i) => !seen.has(i.id) && seen.add(i.id) && (!onlyAudio || i.type === 'audio'));
+  const response = new Response(JSON.stringify({ channel: TELEGRAM_LIBRARY_CHANNEL, ok, items }), { status: 200, headers });
+  if (cacheStore && ok && items.length) {
+    try { await cacheStore.put(cacheKey, response.clone()); } catch { /* cache is optional */ }
+  }
+  return response;
+}
+
+import { paytabsRoute } from './paytabs.js';
+import { publicApiRoute } from './public-api.js';
+
+// Book PDFs are ~10-13 MB parts. Workers static assets answer a Range request for them with the
+// whole file (200), so pdf.js had to download every part in full before showing page 1, which
+// timed out on a normal phone connection. This answers byte ranges itself (206) from the asset
+// stream, so the reader only downloads the pages it needs.
+const BOOK_PDF_PATH = /^\/books\/[A-Za-z0-9_.-]+\.pdf$/;
+
+export function parseByteRange(header, size) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(header || '').trim());
+  if (!m || (m[1] === '' && m[2] === '') || !Number.isFinite(size) || size <= 0) return null;
+  let start; let end;
+  if (m[1] === '') {
+    const suffix = Number(m[2]);
+    if (suffix === 0) return { unsatisfiable: true };
+    start = Math.max(0, size - suffix); end = size - 1;
+  } else {
+    start = Number(m[1]); end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1);
+  }
+  if (start >= size || start > end) return { unsatisfiable: true };
+  return { start, end };
+}
+
+function sliceStream(body, start, length) {
+  let skipped = 0; let sent = 0;
+  const reader = body.getReader();
+  return new ReadableStream({
+    async pull(controller) {
+      while (true) {
+        if (sent >= length) { controller.close(); reader.cancel().catch(() => {}); return; }
+        const { done, value } = await reader.read();
+        if (done) { controller.close(); return; }
+        let chunk = value;
+        if (skipped < start) {
+          const skip = Math.min(start - skipped, chunk.length);
+          skipped += skip; chunk = chunk.subarray(skip);
+          if (!chunk.length) continue;
+        }
+        const take = Math.min(length - sent, chunk.length);
+        sent += take;
+        controller.enqueue(take === chunk.length ? chunk : chunk.subarray(0, take));
+        return;
+      }
+    },
+    cancel(reason) { return reader.cancel(reason); }
+  });
+}
+
+export async function bookPdfRoute(request, env) {
+  const url = new URL(request.url);
+  if (!['GET', 'HEAD'].includes(request.method) || !BOOK_PDF_PATH.test(url.pathname) || !env?.ASSETS?.fetch) return null;
+  const upstream = await env.ASSETS.fetch(new Request(url.href, { method: 'GET' }));
+  if (!upstream.ok || !upstream.body) return null;
+  const size = Number(upstream.headers.get('content-length'));
+  const headers = new Headers(upstream.headers);
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
+  headers.set('Content-Type', 'application/pdf');
+  headers.set('Accept-Ranges', 'bytes');
+  headers.set('Cache-Control', 'public, max-age=3600');
+  headers.delete('content-encoding');
+  const range = request.headers.has('range') ? parseByteRange(request.headers.get('range'), size) : null;
+  const head = request.method === 'HEAD';
+  if (range && range.unsatisfiable) {
+    upstream.body.cancel().catch(() => {});
+    headers.set('Content-Range', 'bytes */' + size); headers.delete('content-length');
+    return new Response(null, { status: 416, headers });
+  }
+  if (!range) {
+    if (head) upstream.body.cancel().catch(() => {});
+    return new Response(head ? null : upstream.body, { status: 200, headers });
+  }
+  const length = range.end - range.start + 1;
+  headers.set('Content-Range', 'bytes ' + range.start + '-' + range.end + '/' + size);
+  headers.set('Content-Length', String(length));
+  if (head) { upstream.body.cancel().catch(() => {}); return new Response(null, { status: 206, headers }); }
+  return new Response(sliceStream(upstream.body, range.start, length), { status: 206, headers });
 }
 
 export async function handleRequest(request, env, fetchImpl = globalThis.fetch) {
@@ -287,11 +573,27 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch) 
       Link: '</.well-known/api-catalog>; rel="api-catalog", </docs/api.md>; rel="service-doc"; type="text/markdown", </index.md>; rel="alternate"; type="text/markdown"'
     }});
   }
+  const bookPdf = await bookPdfRoute(request, env);
+  if (bookPdf) return bookPdf;
   const supabaseProxied = await proxyToSupabaseFunction(request, env, fetchImpl);
   if (supabaseProxied) return supabaseProxied;
 
   // Production-only public routes (library list/files, question form) go to the recovered
   // Railway service. They drop credentials and never receive the proxy secret.
+  const liveStatus = await liveStatusRoute(request, fetchImpl);
+  if (liveStatus) return liveStatus;
+  const youtubeVideos = await youtubeVideosRoute(request, fetchImpl, env);
+  if (youtubeVideos) return youtubeVideos;
+  const paytabs = await paytabsRoute(request, env, fetchImpl);
+  if (paytabs) return paytabs;
+  const telegramLibrary = await telegramLibraryRoute(request, fetchImpl);
+  if (telegramLibrary) return telegramLibrary;
+
+  // المسارات العامة الثلاثة (المكتبة وملفاتها وسؤال الزائر) تُخدم من العامل نفسه
+  // عندما تكتمل إعداداتها؛ وإلا يكمل الطلب إلى وكيل Railway الحالي كما هو.
+  const nativePublic = await publicApiRoute(request, env, fetchImpl);
+  if (nativePublic) return nativePublic;
+
   const libraryPublic = await proxyPublicLibraryRoutes(request, env, fetchImpl, entryUrl);
   if (libraryPublic) return libraryPublic;
 
@@ -312,6 +614,15 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch) 
     }
     for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
       newHeaders.set(key, value);
+    }
+    const privateAssetRequest = request.headers.has('authorization') || request.headers.has('cookie');
+    if (response.ok && url.searchParams.has('v') &&
+        /\.(?:css|js|json|svg|jpg|png|webp|woff2?)$/i.test(url.pathname)) {
+      newHeaders.set('Cache-Control', 'public, max-age=31536000, immutable');
+    } else if (privateAssetRequest) {
+      newHeaders.set('Cache-Control', 'no-store');
+    } else if (response.ok && (url.pathname.endsWith('.html') || url.pathname === '/v3/')) {
+      newHeaders.set('Cache-Control', 'public, max-age=60');
     }
     return new Response(response.body, {
       status: response.status,

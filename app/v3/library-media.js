@@ -1,0 +1,123 @@
+(function (root) {
+  'use strict';
+  function text(value) {
+    return String(value == null ? '' : value).normalize('NFKD')
+      .replace(/[\u064B-\u065F\u0670]/g, '').replace(/\u0640/g, '')
+      .toLocaleLowerCase('ar').trim();
+  }
+  function unique(values) {
+    var seen = new Set();
+    return values.filter(function (value) {
+      var key = text(value);
+      if (!key || seen.has(key)) return false;
+      seen.add(key); return true;
+    });
+  }
+  function search(items, query) {
+    var needle = text(query);
+    if (!needle) return items.slice();
+    return items.filter(function (item) {
+      return [item.title, item.sheikh, item.lecturer, item.author,
+        item.description, item.category, item.categoryName]
+        .some(function (value) { return text(value).includes(needle); });
+    });
+  }
+  function filterSort(items, filters) {
+    filters = filters || {};
+    var result = search(items, filters.query || '').filter(function (item) {
+      var categoryOk = !filters.category || filters.category === 'all' ||
+        text(item.category) === text(filters.category);
+      var sheikh = item.sheikh || item.lecturer || item.author || '';
+      var sheikhOk = !filters.sheikh || filters.sheikh === 'all' ||
+        text(sheikh) === text(filters.sheikh);
+      return categoryOk && sheikhOk;
+    });
+    result.sort(function (a, b) {
+      if (filters.sort === 'name') return text(a.title).localeCompare(text(b.title), 'ar');
+      var aDate = Date.parse(a.uploadedAt || a.created_at || a.starts_at || '') || 0;
+      var bDate = Date.parse(b.uploadedAt || b.created_at || b.starts_at || '') || 0;
+      return bDate - aDate;
+    });
+    return result;
+  }
+  function mediaType(item) {
+    var kind = text(item && item.kind);
+    var mime = text(item && item.mimeType);
+    var url = text(item && (item.recording_url || item.stream_url || item.url || item.fileName));
+    if (kind === 'audio' || mime.indexOf('audio/') === 0 || /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac)(?:$|[?#])/.test(url)) return 'audio';
+    if (kind === 'video' || mime.indexOf('video/') === 0 || /\.(mp4|m4v|webm|mov|m3u8|mpd)(?:$|[?#])/.test(url) || /youtube\.com|youtu\.be|vimeo\.com/.test(url)) return 'video';
+    return 'document';
+  }
+  function durationLabel(item) {
+    var seconds = Number(item && (item.durationSeconds || item.duration_seconds));
+    if (!Number.isFinite(seconds) || seconds <= 0) {
+      var raw = item && item.duration;
+      return raw == null || raw === '' ? 'غير محددة' : String(raw);
+    }
+    var minutes = Math.floor(seconds / 60), remainder = Math.round(seconds % 60);
+    return minutes + ':' + String(remainder).padStart(2, '0');
+  }
+  async function fetchList(fetchImpl, url) {
+    var response = await fetchImpl(url, { method: 'GET', credentials: 'omit', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
+    if (!response || !response.ok) throw new Error('Public list request failed');
+    var result = await response.json();
+    if (!result || !Array.isArray(result.items)) throw new Error('Invalid public list response');
+    return result.items;
+  }
+  // Static index of audio hosted on archive.org (the site stores no audio). Nothing is shown
+  // unless the file says "published": true, which stays false until the sheikh approves publishing.
+  var ARCHIVE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{2,99}$/;
+  function archiveAudioItems(data) {
+    if (!data || data.published !== true || !Array.isArray(data.items)) return [];
+    var items = [];
+    data.items.forEach(function (entry) {
+      if (!entry || typeof entry !== 'object') return;
+      var identifier = String(entry.identifier || ''), file = String(entry.file || '');
+      var title = String(entry.title || '').trim();
+      if (!ARCHIVE_ID.test(identifier) || !title || !/^[^/\\]+\.(mp3|m4a|ogg|opus|wav|flac)$/i.test(file)) return;
+      var parts = [entry.book, entry.part].filter(Boolean).map(String);
+      var duration = Number(entry.durationSeconds);
+      items.push({
+        id: 'archive:' + identifier + '/' + file,
+        title: title,
+        sheikh: entry.sheikh ? String(entry.sheikh) : '',
+        category: 'audio',
+        group: entry.group ? String(entry.group).trim() : '',
+        number: Number(entry.number) > 0 ? Number(entry.number) : 0,
+        description: parts.join(' · '),
+        kind: 'audio',
+        mimeType: 'audio/mpeg',
+        url: 'https://archive.org/download/' + identifier + '/' + encodeURIComponent(file),
+        detailsUrl: 'https://archive.org/details/' + identifier,
+        durationSeconds: Number.isFinite(duration) && duration > 0 ? duration : 0,
+        uploadedAt: entry.date || ''
+      });
+    });
+    return items;
+  }
+  // Items that carry a group (book/series), grouped, groups A-Z (Arabic), items by number inside each group.
+  function groupItems(items) {
+    var map = new Map();
+    items.forEach(function (item) {
+      var name = item.group || '';
+      if (!name) return;
+      if (!map.has(name)) map.set(name, []);
+      map.get(name).push(item);
+    });
+    return Array.from(map.keys()).sort(function (a, b) { return a.localeCompare(b, 'ar'); }).map(function (name) {
+      var list = map.get(name).slice().sort(function (a, b) { return (a.number || 0) - (b.number || 0); });
+      return { name: name, items: list };
+    });
+  }
+  function progressKey(id) { return 'haress-media-progress-v1:' + String(id || ''); }
+  function safeUrl(value) {
+    try {
+      var url = new URL(String(value || ''), root && root.location ? root.location.origin : 'https://haress.invalid');
+      return url.protocol === 'https:' || url.origin === (root && root.location ? root.location.origin : 'https://haress.invalid') ? url.href : '';
+    } catch (error) { return ''; }
+  }
+  var api = { text: text, unique: unique, search: search, filterSort: filterSort,
+    mediaType: mediaType, durationLabel: durationLabel, archiveAudioItems: archiveAudioItems, groupItems: groupItems, progressKey: progressKey, safeUrl: safeUrl, fetchList: fetchList };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (root) root.HaressLibraryMedia = api;
+})(typeof window !== 'undefined' ? window : globalThis);

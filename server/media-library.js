@@ -45,6 +45,24 @@ function categoryFromCaption(caption, fallback) {
   return fallback;
 }
 
+// Optional forum-topic mapping: TELEGRAM_MEDIA_TOPIC_MAP='{"12":"audio","15":"books","general":"other"}'.
+// Keys are message_thread_id values ("general" = no thread id). When a map is set, posts from topics
+// that are not in it are ignored (for example the links or chat topics). A caption hashtag still wins.
+function parseTopicMap(raw) {
+  if (!raw) return null;
+  let parsed = raw;
+  if (typeof raw === 'string') {
+    try { parsed = JSON.parse(raw); } catch { return null; }
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const valid = new Set(['audio', 'video', 'books', 'images', 'other']);
+  const map = {};
+  for (const key of Object.keys(parsed)) {
+    if (valid.has(parsed[key]) && /^(\d+|general)$/.test(key)) map[key] = parsed[key];
+  }
+  return Object.keys(map).length ? map : null;
+}
+
 function cleanTitle(caption, fileName) {
   const withoutTags = caption
     .replace(/#[\p{L}\d_]+/gu, '')
@@ -134,6 +152,13 @@ function createMediaLibrary(options) {
   const useRemote = !!storage;
   const botToken = env.TELEGRAM_BOT_TOKEN;
   const mediaGroupId = env.TELEGRAM_MEDIA_GROUP_ID || env.TELEGRAM_CHAT_ID;
+  const topicMap = parseTopicMap(options.topicMap || env.TELEGRAM_MEDIA_TOPIC_MAP);
+  function threadKey(message) {
+    return message && message.message_thread_id ? String(message.message_thread_id) : 'general';
+  }
+  function threadExtra(message) {
+    return message && message.message_thread_id ? { message_thread_id: message.message_thread_id } : {};
+  }
   let items = [];
   let offset = null;
   let initialized = false;
@@ -253,12 +278,12 @@ function createMediaLibrary(options) {
     return result.result;
   }
 
-  async function sendReviewMessage(item) {
+  async function sendReviewMessage(item, extra) {
     const message = 'ملف جديد للمراجعة قبل نشره في المنصة:\n' +
       'العنوان: ' + item.title + '\n' +
       'التصنيف: ' + CATEGORY_NAMES[item.category] + '\n' +
       'النوع: ' + item.fileName;
-    await telegram('sendMessage', {
+    await telegram('sendMessage', Object.assign({
       chat_id: mediaGroupId,
       text: message,
       reply_markup: {
@@ -267,23 +292,27 @@ function createMediaLibrary(options) {
           { text: 'رفض', callback_data: 'media:reject:' + item.id }
         ]]
       }
-    });
+    }, extra || {}));
   }
 
   async function receiveFile(message) {
     const attachment = getAttachment(message);
     if (!attachment) return;
+    const topicCategory = topicMap ? topicMap[threadKey(message)] : undefined;
+    if (topicMap && !topicCategory) return;
     if (items.filter(function (item) { return item.status === 'approved' || item.status === 'pending'; }).length >= MAX_LIBRARY_ITEMS) {
       await telegram('sendMessage', {
         chat_id: mediaGroupId,
-        text: 'لم يُحفظ الملف؛ وصلت المكتبة إلى الحد المسموح. احذف بعض المواد أولًا.'
+        text: 'لم يُحفظ الملف؛ وصلت المكتبة إلى الحد المسموح. احذف بعض المواد أولًا.',
+        ...threadExtra(message)
       });
       return;
     }
     if (attachment.file.file_size > MAX_FILE_BYTES) {
       await telegram('sendMessage', {
         chat_id: mediaGroupId,
-        text: 'لم يُحفظ الملف؛ الحد الأقصى لحجم الملف هو 20 ميجابايت.'
+        text: 'لم يُحفظ الملف؛ الحد الأقصى لحجم الملف هو 20 ميجابايت.',
+        ...threadExtra(message)
       });
       return;
     }
@@ -320,7 +349,7 @@ function createMediaLibrary(options) {
       fileUniqueId: attachment.file.file_unique_id,
       mimeType: attachment.mimeType,
       kind: attachment.kind,
-      category: categoryFromCaption(caption, attachment.defaultCategory),
+      category: categoryFromCaption(caption, topicCategory || attachment.defaultCategory),
       title: cleanTitle(caption, attachment.fileName),
       status: 'pending',
       uploadedAt: new Date((message.date || Date.now() / 1000) * 1000).toISOString()
@@ -336,7 +365,7 @@ function createMediaLibrary(options) {
       throw error;
     }
     try {
-      await sendReviewMessage(item);
+      await sendReviewMessage(item, threadExtra(message));
     } catch (error) {
       items = items.filter(function (candidate) { return candidate.id !== id; });
       await save();
@@ -361,7 +390,8 @@ function createMediaLibrary(options) {
     if (!await isGroupAdministrator(message.from && message.from.id)) {
       await telegram('sendMessage', {
         chat_id: mediaGroupId,
-        text: 'حذف مواد المكتبة متاح لمشرفي المجموعة فقط.'
+        text: 'حذف مواد المكتبة متاح لمشرفي المجموعة فقط.',
+        ...threadExtra(message)
       });
       return true;
     }
@@ -372,7 +402,8 @@ function createMediaLibrary(options) {
     if (!item) {
       await telegram('sendMessage', {
         chat_id: mediaGroupId,
-        text: 'المادة غير موجودة أو سبق حذفها.'
+        text: 'المادة غير موجودة أو سبق حذفها.',
+        ...threadExtra(message)
       });
       return true;
     }
@@ -390,7 +421,8 @@ function createMediaLibrary(options) {
     await deleteStoredFile(item);
     await telegram('sendMessage', {
       chat_id: mediaGroupId,
-      text: 'حُذفت المادة من مكتبة المنصة: ' + item.title
+      text: 'حُذفت المادة من مكتبة المنصة: ' + item.title,
+      ...threadExtra(message)
     });
     return true;
   }
@@ -470,6 +502,20 @@ function createMediaLibrary(options) {
     if (update?.callback_query) await processCallback(update.callback_query);
   }
 
+  // One failing update must not block the ones after it: log, skip it, move the offset on.
+  async function processBatch(updates, ignoreRunning) {
+    for (const update of updates) {
+      if (!running && !ignoreRunning) break;
+      try {
+        await processUpdate(update);
+      } catch (error) {
+        console.error('Telegram media update ' + update.update_id + ' skipped: ' + error.message);
+      }
+      offset = update.update_id + 1;
+      await save();
+    }
+  }
+
   async function pollLoop() {
     while (running) {
       try {
@@ -478,12 +524,7 @@ function createMediaLibrary(options) {
           timeout: 25,
           allowed_updates: ['message', 'callback_query']
         }, pollAbortController.signal);
-        for (const update of updates) {
-          if (!running) break;
-          await processUpdate(update);
-          offset = update.update_id + 1;
-          await save();
-        }
+        await processBatch(updates);
       } catch (error) {
         if (!running) break;
         console.error('Telegram media polling failed: ' + error.message);
@@ -581,6 +622,7 @@ function createMediaLibrary(options) {
     getApprovedFile: getApprovedFile,
     listApproved: listApproved,
     processUpdate: processUpdate,
+    processBatch: processBatch,
     start: start,
     stop: stop
   };

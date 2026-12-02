@@ -90,9 +90,13 @@ test('AI migration reconciles legacy production columns without replacing existi
   assert.match(migration,/ai_audit_events_id_seq/i);
 });
 
-test('all Supabase Edge Functions allow only the approved Preview and Production origins',()=>{
+test('public suggestions Edge Function allows only the production website origin',()=>{
+  const source=fs.readFileSync(path.join(__dirname,'functions','submit-suggestion','index.ts'),'utf8');
+  assert.match(source,/https:\/\/hares\.aboserag925\.workers\.dev/);
+  assert.doesNotMatch(source,/hares-preview\.aboserag925\.workers\.dev|localhost:8787|127\.0\.0\.1:8787/);
+});
+test('admin and lecture Edge Functions retain approved Preview and Production origins',()=>{
   for(const file of [
-    path.join(__dirname,'functions','submit-suggestion','index.ts'),
     path.join(__dirname,'functions','lectures-admin','index.ts'),
     path.join(__dirname,'functions','admin-operations','index.ts')
   ]){
@@ -106,4 +110,22 @@ test('approval audit event is recorded once by the guarded database RPC',()=>{
   assert.doesNotMatch(adminOperations,/ai\.approval\.recorded/);
   assert.match(migration,/ai\.approval\.granted/);
   assert.match(migration,/ai\.approval\.rejected/);
+});
+
+const lectureMetadataMigration=fs.readFileSync(path.join(__dirname,'migrations','20261128035523_add_lecture_media_metadata.sql'),'utf8');
+test('lecture metadata migration adds optional fields and does not alter RLS or grants',()=>{
+  assert.match(lectureMetadataMigration,/alter table public\.lectures/i);
+  for(const column of ['sheikh','duration_seconds','content_type']) assert.match(lectureMetadataMigration,new RegExp('add column if not exists '+column,'i'));
+  assert.match(lectureMetadataMigration,/char_length\(sheikh\) <= 120/i);
+  assert.match(lectureMetadataMigration,/duration_seconds between 0 and 86400/i);
+  assert.match(lectureMetadataMigration,/content_type in \('audio', 'video', 'document'\)/i);
+  assert.doesNotMatch(lectureMetadataMigration,/enable row level security|create policy|drop policy|grant |revoke /i);
+});
+
+test('lecture content type remains unknown until a media type is supplied',()=>{
+  const migration=fs.readFileSync(path.join(__dirname,'migrations','20261128040941_make_lecture_content_type_optional.sql'),'utf8');
+  assert.match(migration,/alter column content_type drop not null/i);
+  assert.match(migration,/alter column content_type drop default/i);
+  assert.match(migration,/where stream_url is null and recording_url is null/i);
+  assert.doesNotMatch(migration,/enable row level security|create policy|drop policy|grant |revoke /i);
 });

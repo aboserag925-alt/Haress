@@ -323,7 +323,7 @@ function staticFilePath(requestUrl) {
   }
   // The V3 page lives in app/v3 but asks for /v3/... and for a few shared files at the site root,
   // exactly as the Cloudflare Worker serves them. Map those requests onto app/.
-  const SHARED_ROOT_FILES = ['supabase-config.js', 'runtime-config.js', 'turnstile-config.js', 'auth-client.js'];
+  const SHARED_ROOT_FILES = ['supabase-config.js', 'runtime-config.js', 'turnstile-config.js', 'auth-client.js', 'onesignal-config.js', 'OneSignalSDK.sw.js'];
   if (segments[0] === 'v3') {
     if (segments.length === 1) segments.push('index.html');
     segments.unshift('app');
@@ -415,7 +415,14 @@ function createServer(options) {
     response.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     response.setHeader('X-Frame-Options', 'DENY');
 
-    const requestUrl = new URL(request.url, 'http://localhost');
+    let requestUrl;
+    try {
+      requestUrl = new URL(request.url, 'http://localhost');
+    } catch {
+      response.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+      response.end(JSON.stringify({ error: 'bad_request' }));
+      return;
+    }
     if (requestUrl.pathname.startsWith('/api/')) {
       if (!applyCorsHeaders(request, response, env)) {
         sendJson(response, 403, { error: 'مصدر الطلب غير مسموح.' });
@@ -523,7 +530,8 @@ function createServer(options) {
         return;
       }
 
-      const body = await readJsonBody(request, response);
+      let body;
+      try { body = await readJsonBody(request, response); } catch { response.destroy(); return; }
       if (body === null) return;
       if (!body || typeof body.question !== 'string') {
         sendJson(response, 400, { error: 'اكتب السؤال بصيغة صحيحة.' });

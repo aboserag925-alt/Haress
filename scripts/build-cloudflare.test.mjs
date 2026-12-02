@@ -1,7 +1,7 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCloudflare } from './build-cloudflare.mjs';
-import { mkdir, stat, rm, readFile } from 'node:fs/promises';
+import { mkdir, stat, rm, readFile, readdir } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -32,6 +32,11 @@ describe('scripts/build-cloudflare.mjs', () => {
 
     const distStat = await stat(join(root, 'dist'));
     assert.ok(distStat.isDirectory(), 'dist/ يجب أن يُنشأ');
+
+    const workerModules = (await readdir(join(root, 'dist', 'src', 'worker'))).sort();
+    assert.ok(workerModules.includes('index.js'), 'مدخل العامل يجب أن يُنسخ إلى dist/');
+    assert.ok(workerModules.includes('public-api.js'), 'وحدات العامل المستوردة يجب أن تُنسخ إلى dist/');
+    assert.equal(workerModules.some((name) => name.endsWith('.test.mjs')), false, 'ملفات الاختبار لا تُنسخ إلى dist/');
   });
 
   it('لا يعدل ملفات الإعداد المحمية وقت التشغيل', async () => {
