@@ -534,8 +534,21 @@ export async function bookPdfRoute(request, env) {
   if (!['GET', 'HEAD'].includes(request.method) || !BOOK_PDF_PATH.test(url.pathname) || !env?.ASSETS?.fetch) return null;
   const upstream = await env.ASSETS.fetch(new Request(url.href, { method: 'GET' }));
   if (!upstream.ok || !upstream.body) return null;
-  const size = Number(upstream.headers.get('content-length'));
+  let size = Number(upstream.headers.get('content-length'));
+  let bytes = null;
+  // Production asset responses can arrive without Content-Length. Without a size no range can be
+  // answered, so read the file (10-13 MB) and slice it from memory.
+  if (!Number.isFinite(size) || size <= 0) {
+    bytes = new Uint8Array(await upstream.arrayBuffer());
+    size = bytes.byteLength;
+    if (!size) return null;
+  }
   const headers = new Headers(upstream.headers);
+  headers.delete('content-length');
+  const bodyOf = (start, length) => bytes
+    ? bytes.subarray(start, start + length)
+    : (start === 0 && length === size ? upstream.body : sliceStream(upstream.body, start, length));
+  const cancelBody = () => { if (!bytes) upstream.body.cancel().catch(() => {}); };
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
   headers.set('Content-Type', 'application/pdf');
   headers.set('Accept-Ranges', 'bytes');
@@ -544,19 +557,20 @@ export async function bookPdfRoute(request, env) {
   const range = request.headers.has('range') ? parseByteRange(request.headers.get('range'), size) : null;
   const head = request.method === 'HEAD';
   if (range && range.unsatisfiable) {
-    upstream.body.cancel().catch(() => {});
-    headers.set('Content-Range', 'bytes */' + size); headers.delete('content-length');
+    cancelBody();
+    headers.set('Content-Range', 'bytes */' + size);
     return new Response(null, { status: 416, headers });
   }
   if (!range) {
-    if (head) upstream.body.cancel().catch(() => {});
-    return new Response(head ? null : upstream.body, { status: 200, headers });
+    headers.set('Content-Length', String(size));
+    if (head) cancelBody();
+    return new Response(head ? null : bodyOf(0, size), { status: 200, headers });
   }
   const length = range.end - range.start + 1;
   headers.set('Content-Range', 'bytes ' + range.start + '-' + range.end + '/' + size);
   headers.set('Content-Length', String(length));
-  if (head) { upstream.body.cancel().catch(() => {}); return new Response(null, { status: 206, headers }); }
-  return new Response(sliceStream(upstream.body, range.start, length), { status: 206, headers });
+  if (head) { cancelBody(); return new Response(null, { status: 206, headers }); }
+  return new Response(bodyOf(range.start, length), { status: 206, headers });
 }
 
 export async function handleRequest(request, env, fetchImpl = globalThis.fetch) {

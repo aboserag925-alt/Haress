@@ -4,12 +4,12 @@ import { bookPdfRoute, parseByteRange, handleRequest } from './index.js';
 
 // Static assets answer a Range request for a PDF with the whole file, like production does.
 const BYTES = new Uint8Array(100000).map((_, i) => i % 251);
-function env(chunk = 7000) {
+function env(chunk = 7000, withLength = true) {
   return { ASSETS: { async fetch(req) {
     if (new URL(req.url).pathname !== '/books/a-part-1.pdf') return new Response('nf', { status: 404 });
     let off = 0;
     const body = new ReadableStream({ pull(c) { if (off >= BYTES.length) return c.close(); c.enqueue(BYTES.slice(off, off + chunk)); off += chunk; } });
-    return new Response(body, { status: 200, headers: { 'content-type': 'application/pdf', 'content-length': String(BYTES.length) } });
+    return new Response(body, { status: 200, headers: withLength ? { 'content-type': 'application/pdf', 'content-length': String(BYTES.length) } : { 'content-type': 'application/pdf' } });
   } } };
 }
 const get = (path, headers = {}, method = 'GET') => bookPdfRoute(new Request('https://site.example' + path, { method, headers }), env());
@@ -77,5 +77,33 @@ describe('bookPdfRoute', () => {
     const r = await handleRequest(new Request('https://site.example/books/a-part-1.pdf', { headers: { Range: 'bytes=0-9' } }), env());
     assert.equal(r.status, 206);
     assert.equal((await bytesOf(r)).length, 10);
+  });
+});
+
+describe('bookPdfRoute when the asset response has no Content-Length (production)', () => {
+  const noLen = (headers = {}, method = 'GET') =>
+    bookPdfRoute(new Request('https://site.example/books/a-part-1.pdf', { method, headers }), env(7000, false));
+  it('still answers a range with 206 and the exact bytes', async () => {
+    const r = await noLen({ Range: 'bytes=7500-21999' });
+    assert.equal(r.status, 206);
+    assert.equal(r.headers.get('content-range'), 'bytes 7500-21999/100000');
+    assert.equal(r.headers.get('content-length'), '14500');
+    assert.deepEqual(await bytesOf(r), BYTES.slice(7500, 22000));
+  });
+  it('serves suffix ranges, 416 for bad ranges and the whole file without a range', async () => {
+    const suffix = await noLen({ Range: 'bytes=-1234' });
+    assert.equal(suffix.status, 206);
+    assert.deepEqual(await bytesOf(suffix), BYTES.slice(98766));
+    assert.equal((await noLen({ Range: 'bytes=200000-300000' })).status, 416);
+    const full = await noLen();
+    assert.equal(full.status, 200);
+    assert.equal(full.headers.get('content-length'), '100000');
+    assert.deepEqual(await bytesOf(full), BYTES);
+  });
+  it('answers HEAD with the size and no body', async () => {
+    const r = await noLen({}, 'HEAD');
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('content-length'), '100000');
+    assert.equal((await r.arrayBuffer()).byteLength, 0);
   });
 });
