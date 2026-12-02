@@ -54,10 +54,13 @@
     }
     var play = document.createElement('a');
     play.className = 'tga-play'; play.href = item.url; play.target = '_blank'; play.rel = 'noopener noreferrer';
-    play.setAttribute('aria-label', 'تشغيل في تليجرام: ' + item.title);
-    play.textContent = '\u25B6';
+    play.setAttribute('aria-label', 'المصدر على تيليجرام: ' + item.title);
+    play.title = 'المصدر على تيليجرام';
+    play.textContent = '\u2197';
     play.style.cssText = 'flex:none;width:44px;height:44px;border-radius:50%;background:#3f8fd2;color:#fff;display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:18px';
     el.appendChild(info); el.appendChild(play);
+    /* Optional in-site player: only when the audio index is published and lists this post. */
+    if (typeof window !== 'undefined' && window.HaressInlineAudio) window.HaressInlineAudio.decorate(el, postId(item));
     return el;
   }
   var AUDIO_URL = '/api/telegram-library?type=audio&pages=10';

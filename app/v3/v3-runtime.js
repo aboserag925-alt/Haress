@@ -480,6 +480,11 @@
         play.textContent = type === 'audio' ? 'تشغيل الصوت' : 'تشغيل الفيديو';
         play.addEventListener('click', function () { openMediaPlayer(item, /^https:\/\//.test(item.url) ? item.url : api(item.url), type); });
         article.appendChild(play);
+        if (/^https:\/\/t\.me\/[A-Za-z0-9_]+\/\d+$/.test(item.sourceUrl || '')) {
+          var src = document.createElement('a'); src.className = 'outline-action library-source-link'; src.href = item.sourceUrl;
+          src.textContent = 'المصدر على تيليجرام ↗'; src.target = '_blank'; src.rel = 'noopener noreferrer';
+          article.appendChild(src);
+        }
       } else {
         var link = document.createElement('a'); link.className = 'outline-action'; link.href = H.safeUrl(/^https:\/\//.test(item.url) ? item.url : api(item.url));
         link.textContent = 'فتح / تحميل المادة'; link.target = '_blank'; link.rel = 'noopener noreferrer';
