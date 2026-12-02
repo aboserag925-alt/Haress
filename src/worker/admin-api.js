@@ -218,8 +218,13 @@ async function lectureRoute(request, access, pathname) {
         'Cache-Control': isPublicGet ? 'public, max-age=120, s-maxage=120' : 'no-store',
         Vary: 'Authorization, Cookie'
       });
-    } catch {
-      return jsonResponse(502, { error: 'تعذر تحميل المحاضرات الآن.' }, { Vary: 'Authorization, Cookie' });
+    } catch (error) {
+      // Supabase could not answer from the Worker: hand the request back so it continues to
+      // Railway, which serves the same schedule. A failing Supabase call must never take the
+      // public lecture schedule down. The reason is logged (never the key) so Worker logs can
+      // explain a fallback.
+      console.error('worker lectures fallback:', (error && error.message) || error);
+      return null;
     }
   }
 
@@ -276,7 +281,9 @@ async function lectureRoute(request, access, pathname) {
     await access.service('/rest/v1/lectures?id=eq.' + id[1], { method: 'DELETE' });
     return jsonResponse(200, { ok: true });
   } catch {
-    return jsonResponse(502, { error: 'تعذر تنفيذ العملية الآن. تحقق من إعدادات Supabase.' });
+    // Same rule for admin operations: if Supabase cannot be reached from the Worker, let the
+    // request continue to Railway instead of answering with an error here.
+    return null;
   }
 }
 
@@ -314,8 +321,9 @@ async function suggestionsAdminRoute(request, access, pathname) {
     } catch { /* audit is best effort, as on Railway */ }
     return jsonResponse(200, { item });
   } catch (error) {
-    return jsonResponse(error && error.statusCode ? error.statusCode : 502,
-      { error: error && error.statusCode ? error.message : 'تعذر تنفيذ الطلب الآن.' });
+    // Request validation errors keep their status; a Supabase failure falls back to Railway.
+    if (error && error.statusCode) return jsonResponse(error.statusCode, { error: error.message });
+    return null;
   }
 }
 
@@ -347,6 +355,11 @@ export async function adminApiRoute(request, env, fetchImpl) {
   if (isHealth) {
     return request.method === 'GET' ? jsonResponse(200, { ok: true }) : null;
   }
-  if (isSuggestionAdmin) return suggestionsAdminRoute(request, access, pathname);
-  return lectureRoute(request, access, pathname);
+  try {
+    if (isSuggestionAdmin) return await suggestionsAdminRoute(request, access, pathname);
+    return await lectureRoute(request, access, pathname);
+  } catch {
+    // Any unexpected failure while serving a Supabase-backed route falls back to Railway.
+    return null;
+  }
 }

@@ -116,6 +116,9 @@ async function proxyToSupabaseFunction(request, env, fetchImpl) {
     approvedProject = false;
   }
   if (!isSecureBackendUrl(supabaseUrl) || (request.method !== 'OPTIONS' && !publishableKey) || !approvedProject) {
+    // Production keeps a Railway backend for this route, so an incomplete Supabase configuration
+    // must not take it down: hand the request back so it continues to Railway.
+    if (env.DEPLOYMENT_ENV === 'production') return null;
     return new Response(JSON.stringify({ error: 'إعداد خدمة Supabase غير مكتمل أو لا يطابق مشروع البيئة المعتمد.' }), {
       status: 503,
       headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
@@ -143,7 +146,10 @@ async function proxyToSupabaseFunction(request, env, fetchImpl) {
     outHeaders['X-Content-Type-Options'] = 'nosniff';
     const proxiedResponse = new Response(response.body, { status: response.status, statusText: response.statusText, headers: outHeaders });
     return withPublicGetCache(request, proxiedResponse, requestUrl.pathname);
-  } catch {
+  } catch (error) {
+    // Supabase Edge Functions unreachable from the Worker: continue to Railway in production.
+    console.error('worker supabase function fallback:', (error && error.message) || error);
+    if (env.DEPLOYMENT_ENV === 'production') return null;
     return new Response(JSON.stringify({ error: 'تعذر الاتصال بخدمة Supabase.' }), {
       status: 502,
       headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
