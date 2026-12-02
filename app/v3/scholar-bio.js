@@ -4,7 +4,7 @@
   'use strict';
   var DATA_URL = './scholar-bio.json';
   var BLOCK_ORDER = ['birth', 'teachers', 'specialty', 'certificates', 'ijazat', 'dawah', 'works'];
-  var FALLBACK_NAME = 'الدكتور خالد الحارس';
+  var FALLBACK_NAME = 'الدكتور خالد نجم الدين';
   var DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 
   function text(value) { return typeof value === 'string' ? value.trim() : ''; }

@@ -23,7 +23,7 @@ test('صفحة الترجمة عربية RTL وتستعمل نمط الموقع 
 test('ملف البيانات هو المصدر الوحيد: أقسامه بترتيب طلب الشيخ وكلها فارغة', () => {
   assert.deepEqual(data.blocks.map((block) => block.id), bio.BLOCK_ORDER);
   assert.equal(data.identity.name, '');
-  assert.equal(data.identity.displayName, 'الدكتور خالد الحارس');
+  assert.equal(data.identity.displayName, 'الدكتور خالد نجم الدين');
   assert.equal(data.updatedAt, '');
   data.blocks.forEach((block) => {
     assert.ok(block.title.trim().length > 0, 'قسم بلا عنوان: ' + block.id);
@@ -40,7 +40,7 @@ test('كل قسم فارغ يُخفى، والاسم يرجع إلى الصيغ�
   const model = bio.normalize(data);
   assert.equal(model.blocks.length, 0);
   assert.equal(model.hasContent, false);
-  assert.equal(model.identity.name, 'الدكتور خالد الحارس');
+  assert.equal(model.identity.name, 'الدكتور خالد نجم الدين');
   assert.equal(model.identity.title, '');
   assert.equal(model.identity.headline, '');
 });
@@ -48,7 +48,7 @@ test('كل قسم فارغ يُخفى، والاسم يرجع إلى الصيغ�
 test('الأقسام المعبأة تُعرض بترتيب طلب الشيخ، والفارغ والحقل بلا قيمة يُسقطان', () => {
   const sample = {
     updatedAt: '  ٢ ديسمبر ٢٠٢٦  ',
-    identity: { name: '  ', displayName: 'الدكتور خالد الحارس', title: ' أستاذ الحديث ', headline: '' },
+    identity: { name: '  ', displayName: 'الدكتور خالد نجم الدين', title: ' أستاذ الحديث ', headline: '' },
     blocks: [
       { id: 'works', title: 'المصنفات', paragraphs: [], items: ['كتاب', '   ', ''], facts: [] },
       { id: 'birth', title: 'الميلاد والعمر', facts: [{ label: 'مكان الميلاد', value: ' القاهرة ' }, { label: 'العمر', value: '   ' }], paragraphs: ['   '], items: [] },
@@ -61,7 +61,7 @@ test('الأقسام المعبأة تُعرض بترتيب طلب الشيخ، 
   assert.equal(model.blocks[0].facts.length, 1);
   assert.equal(model.blocks[0].facts[0].value, 'القاهرة');
   assert.deepEqual(model.blocks[1].items, ['كتاب']);
-  assert.equal(model.identity.name, 'الدكتور خالد الحارس');
+  assert.equal(model.identity.name, 'الدكتور خالد نجم الدين');
   assert.equal(model.identity.title, 'أستاذ الحديث');
   assert.equal(model.identity.headline, '');
   assert.equal(model.updatedAt, '٢ ديسمبر ٢٠٢٦');
