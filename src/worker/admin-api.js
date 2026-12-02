@@ -347,7 +347,9 @@ export async function adminApiRoute(request, env, fetchImpl) {
 
   const access = supabaseAccess(env, fetchImpl);
   if (!access) return null;
-  access.fetch = fetchImpl;
+  // workerd rejects a call whose `this` is not the global ("Illegal invocation"), so the injected
+  // fetch is wrapped instead of being stored and called as a method of the access object.
+  access.fetch = (url, init) => fetchImpl(url, init);
 
   if (request.method === 'OPTIONS' && !isHealth) {
     return new Response(null, { status: 204, headers: { Allow: 'GET, HEAD, POST, PATCH, DELETE, OPTIONS' } });
