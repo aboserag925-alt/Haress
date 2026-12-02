@@ -15,24 +15,25 @@
 --   2. revokes every privilege from anon, authenticated and the PUBLIC pseudo-role;
 --   3. grants authenticated read access only, nothing that could modify rows.
 --
+-- It also adds one narrow policy the member views need. The admin policies on
+-- lecture_attendance and reward_points check public.admin_users, which has RLS on
+-- and no SELECT policy, so under security_invoker an administrator reading the
+-- views could not evaluate that check. Authenticated users get SELECT on
+-- admin_users limited to their own row, which is enough for the policy to run and
+-- exposes no other administrator's id.
+--
 -- service_role keeps its own explicit grants and is not touched.
 --
 -- The views are created by 20261120001719_lecture_attendance_and_rewards.sql; the
 -- guards below keep this migration a no-op on a database where they do not exist.
 -- Requires PostgreSQL 15 or newer (security_invoker views).
---
--- Under security_invoker the admin branch of the underlying RLS policies
--- (lecture_attendance, reward_points) is evaluated as the caller, and it tests
--- membership through public.admin_users. admin_users has RLS enabled and no SELECT
--- policy for authenticated, so without the second block below every admin would
--- silently lose the all-rows view. That policy is deliberately narrow: an
--- authenticated user can read only their own membership row, nothing else.
 
 begin;
 
 do $$
 declare
   v_view text;
+  v_view_found boolean := false;
 begin
   foreach v_view in array array['member_discipline', 'member_progress']
   loop
@@ -41,32 +42,18 @@ begin
       continue;
     end if;
 
+    v_view_found := true;
+
     execute format('alter view public.%I set (security_invoker = true)', v_view);
     execute format('revoke all on public.%I from anon, authenticated, public', v_view);
     execute format('grant select on public.%I to authenticated', v_view);
   end loop;
-end;
-$$;
 
-do $$
-begin
-  if to_regclass('public.admin_users') is null then
-    raise notice 'public.admin_users not found, skipping admin membership policy';
-    return;
-  end if;
-
-  if not exists (
-    select 1
-    from pg_catalog.pg_policies
-    where schemaname = 'public'
-      and tablename = 'admin_users'
-      and policyname = 'Users can read their own admin membership'
-  ) then
-    execute $policy$create policy "Users can read their own admin membership"
-      on public.admin_users
-      for select
-      to authenticated
-      using (user_id = (select auth.uid()))$policy$;
+  if v_view_found and to_regclass('public.admin_users') is not null then
+    execute 'grant select on public.admin_users to authenticated';
+    execute 'drop policy if exists "Users can read their own admin status" on public.admin_users';
+    execute 'create policy "Users can read their own admin status" on public.admin_users'
+         || ' for select to authenticated using ((select auth.uid()) = user_id)';
   end if;
 end;
 $$;
