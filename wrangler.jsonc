@@ -13,6 +13,9 @@
     "bindings": [{ "name": "MEDIA_BOT_QUEUE", "class_name": "MediaBotQueue" }]
   },
   "migrations": [{ "tag": "media-bot-queue-v1", "new_sqlite_classes": ["MediaBotQueue"] }],
+  "observability": {
+    "enabled": true
+  },
   "secrets": {
     "required": ["PROXY_SHARED_SECRET"]
   },
