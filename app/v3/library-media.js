@@ -67,6 +67,10 @@
   // Static index of audio hosted on archive.org (the site stores no audio). Nothing is shown
   // unless the file says "published": true, which stays false until the sheikh approves publishing.
   var ARCHIVE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{2,99}$/;
+  // Audio can also live as assets of the public GitHub release aboserag925-alt/haress-audio (tag majalis).
+  // An entry then has "release": true and "file"; the URL is built here, never taken from the data file.
+  var RELEASE_BASE = 'https://github.com/aboserag925-alt/haress-audio/releases/download/majalis/';
+  var RELEASE_FILE = /^majlis-\d{3,4}\.(mp3|m4a)$/;
   function archiveAudioItems(data) {
     if (!data || data.published !== true || !Array.isArray(data.items)) return [];
     var items = [];
@@ -74,11 +78,14 @@
       if (!entry || typeof entry !== 'object') return;
       var identifier = String(entry.identifier || ''), file = String(entry.file || '');
       var title = String(entry.title || '').trim();
-      if (!ARCHIVE_ID.test(identifier) || !title || !/^[^/\\]+\.(mp3|m4a|ogg|opus|wav|flac)$/i.test(file)) return;
+      var onRelease = entry.release === true;
+      if (onRelease) {
+        if (!RELEASE_FILE.test(file) || !title) return;
+      } else if (!ARCHIVE_ID.test(identifier) || !title || !/^[^/\\]+\.(mp3|m4a|ogg|opus|wav|flac)$/i.test(file)) return;
       var parts = [entry.book, entry.part].filter(Boolean).map(String);
       var duration = Number(entry.durationSeconds);
       items.push({
-        id: 'archive:' + identifier + '/' + file,
+        id: onRelease ? 'release:' + file : 'archive:' + identifier + '/' + file,
         title: title,
         sheikh: entry.sheikh ? String(entry.sheikh) : '',
         category: 'audio',
@@ -86,9 +93,10 @@
         number: Number(entry.number) > 0 ? Number(entry.number) : 0,
         description: parts.join(' · '),
         kind: 'audio',
-        mimeType: 'audio/mpeg',
-        url: 'https://archive.org/download/' + identifier + '/' + encodeURIComponent(file),
-        detailsUrl: 'https://archive.org/details/' + identifier,
+        mimeType: /\.m4a$/i.test(file) ? 'audio/mp4' : 'audio/mpeg',
+        url: onRelease ? RELEASE_BASE + file : 'https://archive.org/download/' + identifier + '/' + encodeURIComponent(file),
+        sourceUrl: Number.isInteger(Number(entry.telegramId)) && Number(entry.telegramId) > 0 ? 'https://t.me/horaseosona/' + Number(entry.telegramId) : '',
+        detailsUrl: onRelease ? 'https://github.com/aboserag925-alt/haress-audio/releases/tag/majalis' : 'https://archive.org/details/' + identifier,
         durationSeconds: Number.isFinite(duration) && duration > 0 ? duration : 0,
         uploadedAt: entry.date || ''
       });

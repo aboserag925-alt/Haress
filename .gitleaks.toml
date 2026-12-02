@@ -3,5 +3,5 @@
 useDefault = true
 
 [allowlist]
-description = "Cloudflare Web Analytics site id. Public by design (visible in page source), not a secret."
-regexes = ['''afd700eef0b94e34812e471adcd8a38a''']
+description = "Public by design: the Cloudflare Web Analytics site id (visible in page source) and the fake webhook secret used only as a fixture in src/worker/media-bot.parity.test.mjs. Neither is a secret."
+regexes = ['''afd700eef0b94e34812e471adcd8a38a''', '''abcdefghijklmnop1234''']

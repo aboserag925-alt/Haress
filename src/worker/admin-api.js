@@ -1,0 +1,367 @@
+'use strict';
+
+/**
+ * Lectures, admin and health routes served natively by the Cloudflare Worker.
+ *
+ * These routes used to run on the Railway Node service (server/index.js):
+ *   GET    /api/health
+ *   GET    /api/lectures                    public, published rows only (anon key + RLS)
+ *   POST   /api/lectures                    admin
+ *   PATCH  /api/lectures/:id                admin
+ *   DELETE /api/lectures/:id                admin
+ *   GET    /api/admin/session               admin
+ *   GET    /api/admin/lectures              admin, all rows
+ *   GET    /api/admin/suggestions[/:id]     admin
+ *   PATCH  /api/admin/suggestions/:id       admin
+ *
+ * Behaviour, validation and Arabic messages are copied from server/lecture-api.js,
+ * server/suggestions/* and the matching tests. Each route returns null when the Worker
+ * is missing SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY or the public Supabase key
+ * (SUPABASE_ANON_KEY or SUPABASE_PUBLISHABLE_KEY), so the request keeps going to Railway.
+ * The public key is the same publishable key shipped in app/supabase-config.js.
+ * Secrets are never returned in a response.
+ */
+
+const MAX_TITLE = 180;
+const MAX_DESCRIPTION = 4000;
+const MAX_SHEIKH = 120;
+const MAX_DURATION_SECONDS = 86400;
+const LECTURE_BODY_MAX = 16000;
+const SUGGESTION_BODY_MAX = 8192;
+const UUID = '[0-9a-f-]{36}';
+const LECTURE_COLUMNS = 'id,title,description,starts_at,category,stream_url,recording_url,status,sheikh,duration_seconds,content_type,created_at,updated_at';
+const JSON_TYPE = /^application\/json(?:\s*;|$)/i;
+
+export function headerSecret(value) {
+  return typeof value === 'string' ? value.replace(/^\uFEFF/, '').trim() : '';
+}
+
+export function jsonResponse(status, payload, extraHeaders) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: {
+      'Cache-Control': 'no-store',
+      'Content-Type': 'application/json; charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
+      ...(extraHeaders || {})
+    }
+  });
+}
+
+function validUrl(value) {
+  if (value === null || value === undefined || value === '') return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
+export function validateLecture(body, partial) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return 'بيانات المحاضرة غير صالحة.';
+  const fields = ['title', 'description', 'starts_at', 'category', 'stream_url', 'recording_url', 'status', 'sheikh', 'duration_seconds', 'content_type'];
+  if (Object.keys(body).some((key) => !fields.includes(key))) return 'توجد حقول غير معروفة.';
+  if (!partial || Object.hasOwn(body, 'title')) {
+    if (typeof body.title !== 'string' || !body.title.trim() || body.title.trim().length > MAX_TITLE) return 'عنوان المحاضرة مطلوب وبحد أقصى 180 حرفًا.';
+  }
+  if (Object.hasOwn(body, 'description') &&
+      (typeof body.description !== 'string' || body.description.length > MAX_DESCRIPTION)) return 'الوصف أطول من المسموح.';
+  if (Object.hasOwn(body, 'starts_at') && body.starts_at !== null &&
+      (typeof body.starts_at !== 'string' || !Number.isFinite(Date.parse(body.starts_at)))) return 'موعد المحاضرة غير صالح.';
+  if (Object.hasOwn(body, 'category') &&
+      (typeof body.category !== 'string' || body.category.length > 80)) return 'تصنيف المحاضرة غير صالح.';
+  if (Object.hasOwn(body, 'sheikh') && (typeof body.sheikh !== 'string' || body.sheikh.length > MAX_SHEIKH)) return 'اسم الشيخ غير صالح (الحد الأقصى 120 حرفًا).';
+  if (Object.hasOwn(body, 'duration_seconds') && body.duration_seconds !== null && (!Number.isInteger(body.duration_seconds) || body.duration_seconds < 0 || body.duration_seconds > MAX_DURATION_SECONDS)) return 'مدة المحاضرة يجب أن تكون رقمًا صحيحًا بين صفر و86400 ثانية.';
+  if (Object.hasOwn(body, 'content_type') && body.content_type !== null && !['audio', 'video', 'document'].includes(body.content_type)) return 'نوع المحتوى غير صالح.';
+  if (Object.hasOwn(body, 'stream_url') && !validUrl(body.stream_url)) return 'رابط البث يجب أن يكون HTTPS صحيحًا.';
+  if (Object.hasOwn(body, 'recording_url') && !validUrl(body.recording_url)) return 'رابط التسجيل يجب أن يكون HTTPS صحيحًا.';
+  if (Object.hasOwn(body, 'status') && !['draft', 'published', 'archived'].includes(body.status)) return 'حالة النشر غير صالحة.';
+  return null;
+}
+
+function normalizeLecture(body, userId) {
+  return {
+    title: body.title.trim(),
+    description: body.description || '',
+    starts_at: body.starts_at || null,
+    category: body.category || 'محاضرة',
+    stream_url: body.stream_url || null,
+    recording_url: body.recording_url || null,
+    status: body.status || 'draft',
+    created_by: userId
+  };
+}
+
+// Suggestion admin validation (copy of server/suggestions/suggestion-validator.js).
+export function validateAdminPatch(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { error: 'التعديل غير صالح.' };
+  const allowed = new Set(['status', 'priority']);
+  if (!Object.keys(input).length || Object.keys(input).some((key) => !allowed.has(key))) return { error: 'حقول التعديل غير مسموحة.' };
+  if (input.status !== undefined && input.status !== 'REJECTED') return { error: 'الحالة غير صالحة.' };
+  if (input.priority !== undefined && !['low', 'normal', 'high', 'urgent'].includes(input.priority)) return { error: 'الأولوية غير صالحة.' };
+  return { value: input };
+}
+
+const AUDIT_META = new Set(['category', 'status', 'priority', 'risk', 'task_id', 'agent', 'result', 'affected_areas']);
+function safeMetadata(value) {
+  const result = {};
+  for (const [key, item] of Object.entries(value || {})) {
+    if (!AUDIT_META.has(key)) continue;
+    if (typeof item === 'string') result[key] = item.slice(0, 160);
+    else if (typeof item === 'boolean' || typeof item === 'number') result[key] = item;
+    else if (Array.isArray(item)) result[key] = item.filter((x) => typeof x === 'string').slice(0, 20).map((x) => x.slice(0, 80));
+  }
+  return result;
+}
+
+/**
+ * Shared Supabase access. Returns null when the Worker is not configured.
+ */
+export function supabaseAccess(env, fetchImpl) {
+  const base = headerSecret(env && env.SUPABASE_URL).replace(/\/+$/, '');
+  const anonKey = headerSecret(env && (env.SUPABASE_ANON_KEY || env.SUPABASE_PUBLISHABLE_KEY));
+  const serviceKey = headerSecret(env && env.SUPABASE_SERVICE_ROLE_KEY);
+  if (!base || !anonKey || !serviceKey) return null;
+  let origin;
+  try {
+    const parsed = new URL(base);
+    if (parsed.protocol !== 'https:' || parsed.pathname !== '/' || parsed.search || parsed.hash || parsed.username) return null;
+    origin = parsed.origin;
+  } catch {
+    return null;
+  }
+
+  async function service(path, init) {
+    const response = await fetchImpl(origin + path, {
+      ...init,
+      headers: {
+        apikey: serviceKey,
+        Authorization: 'Bearer ' + serviceKey,
+        'Content-Type': 'application/json',
+        ...((init && init.headers) || {})
+      },
+      signal: AbortSignal.timeout(12000)
+    });
+    if (!response.ok) throw new Error('Supabase request failed: ' + response.status);
+    if (response.status === 204) return null;
+    return response.json();
+  }
+
+  // The caller's bearer token is only ever sent to the project's own auth endpoint.
+  async function authenticateAdmin(request) {
+    const match = (request.headers.get('authorization') || '').match(/^Bearer\s+([A-Za-z0-9._~-]+)$/i);
+    if (!match) return null;
+    const response = await fetchImpl(origin + '/auth/v1/user', {
+      headers: { apikey: anonKey, Authorization: 'Bearer ' + match[1] },
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!response.ok) return null;
+    const user = await response.json();
+    if (!user || !user.id) return null;
+    const admins = await service('/rest/v1/admin_users?select=user_id&user_id=eq.' + encodeURIComponent(user.id) + '&limit=1');
+    return admins.length ? user : null;
+  }
+
+  async function audit(event, suggestionId, actorUserId, metadata) {
+    const response = await fetchImpl(origin + '/rest/v1/ai_audit_events', {
+      method: 'POST',
+      headers: { apikey: serviceKey, Authorization: 'Bearer ' + serviceKey, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ event_type: event, suggestion_id: suggestionId || null, actor_user_id: actorUserId || null, metadata: safeMetadata(metadata) }),
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!response.ok) throw new Error('Audit event could not be recorded');
+  }
+
+  return { origin, anonKey, service, authenticateAdmin, audit };
+}
+
+class BodyError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.statusCode = status;
+  }
+}
+
+export async function readJsonBody(request, maxBytes, tooLargeMessage) {
+  const declared = Number(request.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) throw new BodyError(413, tooLargeMessage);
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (bytes.length > maxBytes) throw new BodyError(413, tooLargeMessage);
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    throw new BodyError(400, 'Invalid JSON');
+  }
+}
+
+const NOT_ADMIN_LECTURES = 'هذا الحساب غير مسجل كمشرف.';
+const NOT_ADMIN_WRITE = 'هذه العملية متاحة للمشرفين المصرح لهم فقط.';
+const METHOD_NOT_SUPPORTED = 'طريقة الطلب غير مدعومة.';
+
+async function lectureRoute(request, access, pathname) {
+  const method = request.method;
+  if (!['GET', 'POST', 'PATCH', 'DELETE'].includes(method)) {
+    return jsonResponse(405, { error: METHOD_NOT_SUPPORTED }, { Allow: 'GET, POST, PATCH, DELETE, OPTIONS' });
+  }
+
+  if (pathname === '/api/lectures' && method === 'GET') {
+    try {
+      const upstream = await access.fetch(
+        access.origin + '/rest/v1/lectures?select=' + LECTURE_COLUMNS + '&status=eq.published&order=starts_at.asc.nullslast',
+        { headers: { apikey: access.anonKey, Authorization: 'Bearer ' + access.anonKey, Accept: 'application/json' }, signal: AbortSignal.timeout(12000) }
+      );
+      if (!upstream.ok) throw new Error('Supabase request failed: ' + upstream.status);
+      const items = await upstream.json();
+      const isPublicGet = !request.headers.has('authorization') && !request.headers.has('cookie');
+      return jsonResponse(200, { items }, {
+        'Cache-Control': isPublicGet ? 'public, max-age=120, s-maxage=120' : 'no-store',
+        Vary: 'Authorization, Cookie'
+      });
+    } catch (error) {
+      // Supabase could not answer from the Worker: hand the request back so it continues to
+      // Railway, which serves the same schedule. A failing Supabase call must never take the
+      // public lecture schedule down. The reason is logged (never the key) so Worker logs can
+      // explain a fallback.
+      console.error('worker lectures fallback:', (error && error.message) || error);
+      return null;
+    }
+  }
+
+  try {
+    if (pathname === '/api/admin/session' || pathname === '/api/admin/lectures') {
+      if (method !== 'GET') return jsonResponse(405, { error: METHOD_NOT_SUPPORTED }, { Allow: 'GET' });
+      const admin = await access.authenticateAdmin(request);
+      if (!admin) return jsonResponse(403, { error: NOT_ADMIN_LECTURES });
+      if (pathname === '/api/admin/session') {
+        return jsonResponse(200, { user: { id: admin.id, email: admin.email || null } });
+      }
+      const rows = await access.service('/rest/v1/lectures?select=' + LECTURE_COLUMNS + '&order=starts_at.asc.nullslast');
+      return jsonResponse(200, { items: rows });
+    }
+
+    const user = await access.authenticateAdmin(request);
+    if (!user) return jsonResponse(403, { error: NOT_ADMIN_WRITE });
+    const id = pathname.match(new RegExp('^/api/lectures/(' + UUID + ')$', 'i'));
+
+    if (method === 'POST' || method === 'PATCH') {
+      if (method === 'PATCH' && !id) return jsonResponse(400, { error: 'معرّف المحاضرة غير صالح.' });
+      if (!(request.headers.get('content-type') || '').toLowerCase().startsWith('application/json')) {
+        return jsonResponse(415, { error: 'يجب إرسال البيانات بصيغة JSON.' });
+      }
+      let body;
+      try {
+        body = await readJsonBody(request, LECTURE_BODY_MAX, 'Request body too large');
+      } catch {
+        return jsonResponse(400, { error: 'بيانات الطلب غير صالحة.' });
+      }
+      const invalid = validateLecture(body, method === 'PATCH');
+      if (invalid) return jsonResponse(400, { error: invalid });
+      if (method === 'POST') {
+        const rows = await access.service('/rest/v1/lectures?select=*', {
+          method: 'POST',
+          headers: { Prefer: 'return=representation' },
+          body: JSON.stringify(normalizeLecture(body, user.id))
+        });
+        return jsonResponse(201, { item: rows[0] });
+      }
+      const rows = await access.service('/rest/v1/lectures?id=eq.' + id[1] + '&select=*', {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({ ...body, updated_at: new Date().toISOString() })
+      });
+      if (!rows.length) return jsonResponse(404, { error: 'المحاضرة غير موجودة.' });
+      return jsonResponse(200, { item: rows[0] });
+    }
+
+    if (!id) return jsonResponse(400, { error: 'معرّف المحاضرة غير صالح.' });
+    // Deliberate difference from Railway: its handler treats every method that is not POST or PATCH
+    // (including an admin GET on /api/lectures/:id) as a delete. The Worker deletes on DELETE only.
+    if (method !== 'DELETE') return jsonResponse(405, { error: METHOD_NOT_SUPPORTED }, { Allow: 'DELETE' });
+    await access.service('/rest/v1/lectures?id=eq.' + id[1], { method: 'DELETE' });
+    return jsonResponse(200, { ok: true });
+  } catch {
+    // Same rule for admin operations: if Supabase cannot be reached from the Worker, let the
+    // request continue to Railway instead of answering with an error here.
+    return null;
+  }
+}
+
+async function suggestionsAdminRoute(request, access, pathname) {
+  const method = request.method;
+  if (!['GET', 'PATCH'].includes(method)) {
+    return jsonResponse(405, { error: METHOD_NOT_SUPPORTED }, { Allow: 'GET, PATCH' });
+  }
+  try {
+    const user = await access.authenticateAdmin(request);
+    if (!user) return jsonResponse(403, { error: NOT_ADMIN_WRITE });
+    if (pathname === '/api/admin/suggestions' && method === 'GET') {
+      return jsonResponse(200, { items: await access.service('/rest/v1/suggestions?select=*&order=created_at.desc&limit=200') });
+    }
+    const match = pathname.match(new RegExp('^/api/admin/suggestions/(' + UUID + ')$', 'i'));
+    if (!match) return jsonResponse(404, { error: 'الاقتراح غير موجود.' });
+    if (method === 'GET') {
+      const rows = await access.service('/rest/v1/suggestions?id=eq.' + encodeURIComponent(match[1]) + '&select=*&limit=1');
+      const item = rows[0] || null;
+      return item ? jsonResponse(200, { item }) : jsonResponse(404, { error: 'الاقتراح غير موجود.' });
+    }
+    if (!JSON_TYPE.test(request.headers.get('content-type') || '')) return jsonResponse(415, { error: 'أرسل التعديل بصيغة JSON.' });
+    const checked = validateAdminPatch(await readJsonBody(request, SUGGESTION_BODY_MAX, 'Request too large'));
+    if (checked.error) return jsonResponse(400, { error: checked.error });
+    const rows = await access.service('/rest/v1/suggestions?id=eq.' + encodeURIComponent(match[1]) + '&select=*', {
+      method: 'PATCH',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ ...checked.value, updated_at: new Date().toISOString() })
+    });
+    const item = rows[0] || null;
+    if (!item) return jsonResponse(404, { error: 'الاقتراح غير موجود.' });
+    try {
+      await access.audit(checked.value.status === 'REJECTED' ? 'suggestion.rejected' : 'suggestion.updated', item.id, user.id,
+        { status: item.status, priority: item.priority, risk: item.risk });
+    } catch { /* audit is best effort, as on Railway */ }
+    return jsonResponse(200, { item });
+  } catch (error) {
+    // Request validation errors keep their status; a Supabase failure falls back to Railway.
+    if (error && error.statusCode) return jsonResponse(error.statusCode, { error: error.message });
+    return null;
+  }
+}
+
+/**
+ * Returns a Response for the routes above, or null to let the request continue
+ * (to the next handler, and finally to Railway).
+ */
+export async function adminApiRoute(request, env, fetchImpl) {
+  if (!env || env.DEPLOYMENT_ENV !== 'production') return null;
+  let pathname;
+  try {
+    pathname = new URL(request.url).pathname;
+  } catch {
+    return null;
+  }
+  const isLecture = pathname === '/api/lectures' || new RegExp('^/api/lectures/' + UUID + '$', 'i').test(pathname);
+  const isLectureAdmin = pathname === '/api/admin/session' || pathname === '/api/admin/lectures';
+  const isSuggestionAdmin = pathname.startsWith('/api/admin/suggestions');
+  const isHealth = pathname === '/api/health';
+  if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isHealth) return null;
+
+  const access = supabaseAccess(env, fetchImpl);
+  if (!access) return null;
+  // workerd rejects a call whose `this` is not the global ("Illegal invocation"), so the injected
+  // fetch is wrapped instead of being stored and called as a method of the access object.
+  access.fetch = (url, init) => fetchImpl(url, init);
+
+  if (request.method === 'OPTIONS' && !isHealth) {
+    return new Response(null, { status: 204, headers: { Allow: 'GET, HEAD, POST, PATCH, DELETE, OPTIONS' } });
+  }
+  if (isHealth) {
+    return request.method === 'GET' ? jsonResponse(200, { ok: true }) : null;
+  }
+  try {
+    if (isSuggestionAdmin) return await suggestionsAdminRoute(request, access, pathname);
+    return await lectureRoute(request, access, pathname);
+  } catch {
+    // Any unexpected failure while serving a Supabase-backed route falls back to Railway.
+    return null;
+  }
+}

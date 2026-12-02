@@ -81,7 +81,26 @@ test('archive audio index: rejects bad identifiers, paths and non-audio files', 
   assert.deepEqual(media.archiveAudioItems({ published: true, items: bad }), []);
 });
 
-test('shipped archive index is unpublished and empty', () => {
+test('release-hosted audio: URL is built from the file name, never taken from the data file', () => {
+  const ok = { release: true, file: 'majlis-003.mp3', title: 'مجلس 3', durationSeconds: 5926, number: 3 };
+  const evil = [
+    { release: true, file: '../majlis-003.mp3', title: 't' },
+    { release: true, file: 'majlis-003.exe', title: 't' },
+    { release: true, file: 'https://evil.example/majlis-003.mp3', title: 't' },
+    { release: true, file: 'majlis-003.mp3', title: '' },
+    { release: true, file: 'a.mp3', title: 't', url: 'https://evil.example/a.mp3' }
+  ];
+  assert.deepEqual(media.archiveAudioItems({ published: false, items: [ok] }), []);
+  const out = media.archiveAudioItems({ published: true, items: [ok].concat(evil) });
+  assert.equal(out.length, 1);
+  assert.equal(out[0].url, 'https://github.com/aboserag925-alt/haress-audio/releases/download/majalis/majlis-003.mp3');
+  assert.equal(out[0].id, 'release:majlis-003.mp3');
+  assert.equal(out[0].mimeType, 'audio/mpeg');
+  assert.equal(media.mediaType(out[0]), 'audio');
+  assert.equal(media.archiveAudioItems({ published: true, items: [{ release: true, file: 'majlis-012.m4a', title: 't' }] })[0].mimeType, 'audio/mp4');
+});
+
+test('shipped archive index stays unpublished (items stay hidden until published is true)', () => {
   const data = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'archive-audio.json'), 'utf8'));
   assert.equal(data.published, false);
   assert.deepEqual(media.archiveAudioItems(data), []);

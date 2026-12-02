@@ -116,6 +116,9 @@ async function proxyToSupabaseFunction(request, env, fetchImpl) {
     approvedProject = false;
   }
   if (!isSecureBackendUrl(supabaseUrl) || (request.method !== 'OPTIONS' && !publishableKey) || !approvedProject) {
+    // Production keeps a Railway backend for this route, so an incomplete Supabase configuration
+    // must not take it down: hand the request back so it continues to Railway.
+    if (env.DEPLOYMENT_ENV === 'production') return null;
     return new Response(JSON.stringify({ error: 'إعداد خدمة Supabase غير مكتمل أو لا يطابق مشروع البيئة المعتمد.' }), {
       status: 503,
       headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
@@ -143,7 +146,10 @@ async function proxyToSupabaseFunction(request, env, fetchImpl) {
     outHeaders['X-Content-Type-Options'] = 'nosniff';
     const proxiedResponse = new Response(response.body, { status: response.status, statusText: response.statusText, headers: outHeaders });
     return withPublicGetCache(request, proxiedResponse, requestUrl.pathname);
-  } catch {
+  } catch (error) {
+    // Supabase Edge Functions unreachable from the Worker: continue to Railway in production.
+    console.error('worker supabase function fallback:', (error && error.message) || error);
+    if (env.DEPLOYMENT_ENV === 'production') return null;
     return new Response(JSON.stringify({ error: 'تعذر الاتصال بخدمة Supabase.' }), {
       status: 502,
       headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
@@ -485,6 +491,8 @@ async function telegramLibraryRoute(request, fetchImpl) {
 
 import { paytabsRoute } from './paytabs.js';
 import { publicApiRoute } from './public-api.js';
+import { adminApiRoute } from './admin-api.js';
+import { approvalApiRoute } from './approval-api.js';
 import { mediaWebhookRoute } from './media-bot.js';
 export { MediaBotQueue } from './media-bot.js';
 
@@ -615,6 +623,13 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
 
   const nativePublic = await publicApiRoute(request, env, fetchImpl);
   if (nativePublic) return nativePublic;
+
+  // Lectures, admin and health routes: served by the Worker once the public Supabase key is
+  // configured; otherwise they continue to the Railway proxy below.
+  const nativeAdmin = await adminApiRoute(request, env, fetchImpl);
+  if (nativeAdmin) return nativeAdmin;
+  const nativeApproval = await approvalApiRoute(request, env, fetchImpl);
+  if (nativeApproval) return nativeApproval;
 
   const libraryPublic = await proxyPublicLibraryRoutes(request, env, fetchImpl, entryUrl);
   if (libraryPublic) return libraryPublic;
