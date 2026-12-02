@@ -32,6 +32,20 @@ test('HTML remains short-lived and versioned static assets receive long immutabl
  const privateHtml=await get('/v3/index.html',{Cookie:'session=private'});
  assert.equal(privateHtml.headers.get('Cache-Control'),'no-store');
 });
+test('fonts and images get long cache without a ?v= parameter; HTML and scripts without ?v do not',async()=>{
+ const font=await get('/v3/fonts/plex-arabic-400.woff2');
+ assert.equal(font.headers.get('Cache-Control'),'public, max-age=31536000, immutable');
+ const fontWithCookie=await get('/v3/fonts/plex-arabic-400.woff2',{Cookie:'a=b'});
+ assert.equal(fontWithCookie.headers.get('Cache-Control'),'public, max-age=31536000, immutable');
+ for(const p of ['/v3/hero-bg.svg','/v3/hero-featured-400.avif','/v3/hero-featured-400.webp','/v3/council.jpg']){
+  const image=await get(p);
+  assert.equal(image.headers.get('Cache-Control'),'public, max-age=2592000, stale-while-revalidate=86400',p);
+ }
+ const missing=await get('/v3/fonts/none.woff2');
+ assert.notEqual(missing.headers.get('Cache-Control'),'public, max-age=31536000, immutable');
+ const script=await get('/v3/v3-runtime.js');
+ assert.notEqual(script.headers.get('Cache-Control'),'public, max-age=31536000, immutable');
+});
 test('HTML stays default and carries real discovery links',async()=>{
  for(const accept of ['', '*/*','text/markdown;q=0,text/html','text/html;q=1,text/markdown;q=0.5']){
   const response=await get('/',{Accept:accept});
