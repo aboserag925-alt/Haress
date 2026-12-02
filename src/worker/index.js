@@ -485,6 +485,7 @@ async function telegramLibraryRoute(request, fetchImpl) {
 
 import { paytabsRoute } from './paytabs.js';
 import { publicApiRoute } from './public-api.js';
+import { adminApiRoute } from './admin-api.js';
 
 // Book PDFs are ~10-13 MB parts. Workers static assets answer a Range request for them with the
 // whole file (200), so pdf.js had to download every part in full before showing page 1, which
@@ -610,6 +611,11 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch) 
   // عندما تكتمل إعداداتها؛ وإلا يكمل الطلب إلى وكيل Railway الحالي كما هو.
   const nativePublic = await publicApiRoute(request, env, fetchImpl);
   if (nativePublic) return nativePublic;
+
+  // Lectures, admin and health routes: served by the Worker once the public Supabase key is
+  // configured; otherwise they continue to the Railway proxy below.
+  const nativeAdmin = await adminApiRoute(request, env, fetchImpl);
+  if (nativeAdmin) return nativeAdmin;
 
   const libraryPublic = await proxyPublicLibraryRoutes(request, env, fetchImpl, entryUrl);
   if (libraryPublic) return libraryPublic;
