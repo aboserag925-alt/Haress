@@ -483,6 +483,82 @@ async function telegramLibraryRoute(request, fetchImpl) {
 import { paytabsRoute } from './paytabs.js';
 import { publicApiRoute } from './public-api.js';
 
+// Book PDFs are ~10-13 MB parts. Workers static assets answer a Range request for them with the
+// whole file (200), so pdf.js had to download every part in full before showing page 1, which
+// timed out on a normal phone connection. This answers byte ranges itself (206) from the asset
+// stream, so the reader only downloads the pages it needs.
+const BOOK_PDF_PATH = /^\/books\/[A-Za-z0-9_.-]+\.pdf$/;
+
+export function parseByteRange(header, size) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(header || '').trim());
+  if (!m || (m[1] === '' && m[2] === '') || !Number.isFinite(size) || size <= 0) return null;
+  let start; let end;
+  if (m[1] === '') {
+    const suffix = Number(m[2]);
+    if (suffix === 0) return { unsatisfiable: true };
+    start = Math.max(0, size - suffix); end = size - 1;
+  } else {
+    start = Number(m[1]); end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1);
+  }
+  if (start >= size || start > end) return { unsatisfiable: true };
+  return { start, end };
+}
+
+function sliceStream(body, start, length) {
+  let skipped = 0; let sent = 0;
+  const reader = body.getReader();
+  return new ReadableStream({
+    async pull(controller) {
+      while (true) {
+        if (sent >= length) { controller.close(); reader.cancel().catch(() => {}); return; }
+        const { done, value } = await reader.read();
+        if (done) { controller.close(); return; }
+        let chunk = value;
+        if (skipped < start) {
+          const skip = Math.min(start - skipped, chunk.length);
+          skipped += skip; chunk = chunk.subarray(skip);
+          if (!chunk.length) continue;
+        }
+        const take = Math.min(length - sent, chunk.length);
+        sent += take;
+        controller.enqueue(take === chunk.length ? chunk : chunk.subarray(0, take));
+        return;
+      }
+    },
+    cancel(reason) { return reader.cancel(reason); }
+  });
+}
+
+export async function bookPdfRoute(request, env) {
+  const url = new URL(request.url);
+  if (!['GET', 'HEAD'].includes(request.method) || !BOOK_PDF_PATH.test(url.pathname) || !env?.ASSETS?.fetch) return null;
+  const upstream = await env.ASSETS.fetch(new Request(url.href, { method: 'GET' }));
+  if (!upstream.ok || !upstream.body) return null;
+  const size = Number(upstream.headers.get('content-length'));
+  const headers = new Headers(upstream.headers);
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
+  headers.set('Content-Type', 'application/pdf');
+  headers.set('Accept-Ranges', 'bytes');
+  headers.set('Cache-Control', 'public, max-age=3600');
+  headers.delete('content-encoding');
+  const range = request.headers.has('range') ? parseByteRange(request.headers.get('range'), size) : null;
+  const head = request.method === 'HEAD';
+  if (range && range.unsatisfiable) {
+    upstream.body.cancel().catch(() => {});
+    headers.set('Content-Range', 'bytes */' + size); headers.delete('content-length');
+    return new Response(null, { status: 416, headers });
+  }
+  if (!range) {
+    if (head) upstream.body.cancel().catch(() => {});
+    return new Response(head ? null : upstream.body, { status: 200, headers });
+  }
+  const length = range.end - range.start + 1;
+  headers.set('Content-Range', 'bytes ' + range.start + '-' + range.end + '/' + size);
+  headers.set('Content-Length', String(length));
+  if (head) { upstream.body.cancel().catch(() => {}); return new Response(null, { status: 206, headers }); }
+  return new Response(sliceStream(upstream.body, range.start, length), { status: 206, headers });
+}
+
 export async function handleRequest(request, env, fetchImpl = globalThis.fetch) {
   const discovery = await publicDiscovery(request, env);
   if (discovery) return discovery;
@@ -497,6 +573,8 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch) 
       Link: '</.well-known/api-catalog>; rel="api-catalog", </docs/api.md>; rel="service-doc"; type="text/markdown", </index.md>; rel="alternate"; type="text/markdown"'
     }});
   }
+  const bookPdf = await bookPdfRoute(request, env);
+  if (bookPdf) return bookPdf;
   const supabaseProxied = await proxyToSupabaseFunction(request, env, fetchImpl);
   if (supabaseProxied) return supabaseProxied;
 

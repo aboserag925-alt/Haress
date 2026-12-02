@@ -290,7 +290,7 @@
   function updateQibla() {
     if (!state.location || !window.adhan) { $('qiblaBearing').textContent='—°'; status('compassStatus','حدد موقعك من قسم الصلاة أولًا.'); return; }
     var bearing = window.adhan.Qibla(new window.adhan.Coordinates(state.location.latitude,state.location.longitude));
-    $('qiblaBearing').textContent = Math.round(bearing)+'° من الشمال';
+    $('qiblaBearing').textContent = Math.round(bearing)+'°';
     $('compassArrow').style.transform = 'rotate('+(bearing-(state.compass || 0))+'deg)';
     status('compassStatus',state.compass === null ? 'الاتجاه محسوب من الشمال. شغّل البوصلة لتحريك المؤشر.' : 'اتجاه القبلة بالنسبة إلى اتجاه الجهاز.');
   }

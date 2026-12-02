@@ -52,21 +52,34 @@
     if (!shouldPrompt() || document.getElementById('pushSoft')) return;
     var bar = document.createElement('div');
     bar.id = 'pushSoft'; bar.setAttribute('role', 'dialog'); bar.setAttribute('aria-label', 'تنبيهات الدروس والبث'); bar.dir = 'rtl';
-    bar.style.cssText = 'position:fixed;z-index:50;inset-inline:12px;bottom:12px;max-width:420px;margin-inline:auto;padding:12px 14px;border-radius:14px;background:#fff;color:#1f2a24;box-shadow:0 6px 24px rgba(0,0,0,.22);font:15px/1.6 inherit;display:flex;gap:10px;align-items:center;flex-wrap:wrap';
+    bar.style.cssText = 'position:fixed;z-index:50;inset-inline:12px;bottom:12px;max-width:420px;margin-inline:auto;padding:12px 14px;padding-inline-start:40px;border-radius:14px;background:#fff;color:#1f2a24;box-shadow:0 6px 24px rgba(0,0,0,.22);font:15px/1.6 inherit;display:flex;gap:10px;align-items:center;flex-wrap:wrap';
     var msg = document.createElement('span');
     msg.textContent = 'تحب يوصلك تنبيه بالدروس الجديدة والبث؟'; msg.style.cssText = 'flex:1 1 180px';
     var ok = document.createElement('button'); ok.type = 'button'; ok.textContent = 'تفعيل';
     ok.style.cssText = 'padding:8px 16px;border:0;border-radius:10px;background:#1f5d3a;color:#fff;font:inherit;cursor:pointer';
     var no = document.createElement('button'); no.type = 'button'; no.textContent = 'لاحقًا';
     no.style.cssText = 'padding:8px 12px;border:0;border-radius:10px;background:transparent;color:#555;font:inherit;cursor:pointer';
-    function close() { if (bar.parentNode) bar.parentNode.removeChild(bar); }
+    // The bar is fixed to the bottom of the screen, so reserve its height at the end of the page
+    // while it is open (text is never hidden behind it) and give the space back when it closes.
+    var basePad = document.body.style.paddingBottom;
+    function close() {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.paddingBottom = basePad;
+      if (bar.parentNode) bar.parentNode.removeChild(bar);
+    }
+    function onKey(e) { if (e.key === 'Escape') { rememberDismiss(); close(); } }
+    var x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'إغلاق');
+    x.style.cssText = 'position:absolute;top:2px;inset-inline-start:6px;width:32px;height:32px;border:0;background:transparent;color:#555;font:22px/1 inherit;cursor:pointer';
+    x.addEventListener('click', function () { rememberDismiss(); close(); });
+    document.addEventListener('keydown', onKey);
     no.addEventListener('click', function () { rememberDismiss(); close(); });
     ok.addEventListener('click', function () {
       ok.disabled = true;
       subscribe().then(function (granted) { if (!granted) rememberDismiss(); close(); }, function () { rememberDismiss(); close(); });
     });
-    bar.appendChild(msg); bar.appendChild(ok); bar.appendChild(no);
+    bar.appendChild(x); bar.appendChild(msg); bar.appendChild(ok); bar.appendChild(no);
     document.body.appendChild(bar);
+    document.body.style.paddingBottom = 'calc(' + (basePad || '0px') + ' + ' + (bar.offsetHeight + 24) + 'px)';
   }
   function init() {
     var btn = document.getElementById('pushBtn');
