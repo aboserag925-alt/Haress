@@ -39,3 +39,7 @@ The site stores no audio. `app/v3/archive-audio.json` lists audio that is hosted
 6. Copy `out/archive-audio.json` to `app/v3/archive-audio.json` via a PR. Setting `"published": true` is a separate explicit step.
 
 Index items may carry `group` and `number`; the library page shows them under a heading per group (A-Z), ordered by number.
+
+## Audio hosted as GitHub release assets (haress-audio)
+
+archive.org blocked the bulk upload as spam, so the 102 majalis are public release assets of https://github.com/aboserag925-alt/haress-audio (tag `majalis`), converted to MP3 mono 56 kbps (16 originals that were already MP3 and 3 M4A were kept as they were). In `app/v3/archive-audio.json` such an entry has `"release": true` and `"file": "majlis-NNN.mp3"`. The site builds `https://github.com/aboserag925-alt/haress-audio/releases/download/majalis/<file>` itself; the data file cannot point anywhere else. `telegramId` is the message id in the Telegram channel. The file ships with `"published": false`, so nothing shows until it is set to `true` in a separate explicit step after the sheikh approves publishing. Titles are the Telegram caption when there is one, otherwise "مجلس صوتي رقم <id>"; grouping by book (Muslim, Bukhari) is still to be done in this file (`group`, `number`).

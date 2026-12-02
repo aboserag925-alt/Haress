@@ -1,4 +1,923 @@
 {
-  "published": false,
-  "items": []
+ "published": false,
+ "items": [
+  {
+   "release": true,
+   "file": "majlis-003.mp3",
+   "title": "مجلس صوتي رقم 3",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 5926,
+   "date": "2026-12-01",
+   "telegramId": 3
+  },
+  {
+   "release": true,
+   "file": "majlis-004.mp3",
+   "title": "مجلس صوتي رقم 4",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 3190,
+   "date": "2026-12-01",
+   "telegramId": 4
+  },
+  {
+   "release": true,
+   "file": "majlis-005.mp3",
+   "title": "مجلس صوتي رقم 5",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 22404,
+   "date": "2026-12-01",
+   "telegramId": 5
+  },
+  {
+   "release": true,
+   "file": "majlis-006.mp3",
+   "title": "لمن اراد المحفل كامل",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 1551,
+   "date": "2026-12-01",
+   "telegramId": 6
+  },
+  {
+   "release": true,
+   "file": "majlis-007.mp3",
+   "title": "مجلس صوتي رقم 7",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 1120,
+   "date": "2026-12-01",
+   "telegramId": 7
+  },
+  {
+   "release": true,
+   "file": "majlis-008.mp3",
+   "title": "مجلس صوتي رقم 8",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 5168,
+   "date": "2026-12-01",
+   "telegramId": 8
+  },
+  {
+   "release": true,
+   "file": "majlis-009.mp3",
+   "title": "مجلس صوتي رقم 9",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 318,
+   "date": "2026-12-01",
+   "telegramId": 9
+  },
+  {
+   "release": true,
+   "file": "majlis-010.mp3",
+   "title": "مجلس صوتي رقم 10",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 3311,
+   "date": "2026-12-01",
+   "telegramId": 10
+  },
+  {
+   "release": true,
+   "file": "majlis-011.mp3",
+   "title": "مجلس صوتي رقم 11",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7637,
+   "date": "2026-12-01",
+   "telegramId": 11
+  },
+  {
+   "release": true,
+   "file": "majlis-012.mp3",
+   "title": "مجلس صوتي رقم 12",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 6852,
+   "date": "2026-12-01",
+   "telegramId": 12
+  },
+  {
+   "release": true,
+   "file": "majlis-013.mp3",
+   "title": "مجلس صوتي رقم 13",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7677,
+   "date": "2026-12-01",
+   "telegramId": 13
+  },
+  {
+   "release": true,
+   "file": "majlis-014.mp3",
+   "title": "مجلس صوتي رقم 14",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 8308,
+   "date": "2026-12-01",
+   "telegramId": 14
+  },
+  {
+   "release": true,
+   "file": "majlis-015.mp3",
+   "title": "مجلس صوتي رقم 15",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 2519,
+   "date": "2026-12-01",
+   "telegramId": 15
+  },
+  {
+   "release": true,
+   "file": "majlis-016.mp3",
+   "title": "مجلس صوتي رقم 16",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 2519,
+   "date": "2026-12-01",
+   "telegramId": 16
+  },
+  {
+   "release": true,
+   "file": "majlis-017.mp3",
+   "title": "مجلس صوتي رقم 17",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 3896,
+   "date": "2026-12-01",
+   "telegramId": 17
+  },
+  {
+   "release": true,
+   "file": "majlis-018.mp3",
+   "title": "مجلس صوتي رقم 18",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 6722,
+   "date": "2026-12-01",
+   "telegramId": 18
+  },
+  {
+   "release": true,
+   "file": "majlis-019.mp3",
+   "title": "مجلس صوتي رقم 19",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 5162,
+   "date": "2026-12-01",
+   "telegramId": 19
+  },
+  {
+   "release": true,
+   "file": "majlis-020.mp3",
+   "title": "مجلس صوتي رقم 20",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 8558,
+   "date": "2026-12-01",
+   "telegramId": 20
+  },
+  {
+   "release": true,
+   "file": "majlis-021.mp3",
+   "title": "مجلس صوتي رقم 21",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 8199,
+   "date": "2026-12-01",
+   "telegramId": 21
+  },
+  {
+   "release": true,
+   "file": "majlis-022.mp3",
+   "title": "مجلس صوتي رقم 22",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7549,
+   "date": "2026-12-01",
+   "telegramId": 22
+  },
+  {
+   "release": true,
+   "file": "majlis-023.mp3",
+   "title": "مجلس صوتي رقم 23",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7109,
+   "date": "2026-12-01",
+   "telegramId": 23
+  },
+  {
+   "release": true,
+   "file": "majlis-024.mp3",
+   "title": "مجلس صوتي رقم 24",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7251,
+   "date": "2026-12-01",
+   "telegramId": 24
+  },
+  {
+   "release": true,
+   "file": "majlis-025.mp3",
+   "title": "مجلس صوتي رقم 25",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 6248,
+   "date": "2026-12-01",
+   "telegramId": 25
+  },
+  {
+   "release": true,
+   "file": "majlis-026.mp3",
+   "title": "مجلس صوتي رقم 26",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 4319,
+   "date": "2026-12-01",
+   "telegramId": 26
+  },
+  {
+   "release": true,
+   "file": "majlis-027.mp3",
+   "title": "مجلس صوتي رقم 27",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 479,
+   "date": "2026-12-01",
+   "telegramId": 27
+  },
+  {
+   "release": true,
+   "file": "majlis-028.mp3",
+   "title": "مجلس صوتي رقم 28",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 6580,
+   "date": "2026-12-01",
+   "telegramId": 28
+  },
+  {
+   "release": true,
+   "file": "majlis-029.mp3",
+   "title": "مجلس صوتي رقم 29",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 6216,
+   "date": "2026-12-01",
+   "telegramId": 29
+  },
+  {
+   "release": true,
+   "file": "majlis-030.mp3",
+   "title": "مجلس صوتي رقم 30",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7223,
+   "date": "2026-12-01",
+   "telegramId": 30
+  },
+  {
+   "release": true,
+   "file": "majlis-031.mp3",
+   "title": "مجلس صوتي رقم 31",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 5211,
+   "date": "2026-12-01",
+   "telegramId": 31
+  },
+  {
+   "release": true,
+   "file": "majlis-032.mp3",
+   "title": "مجلس صوتي رقم 32",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7229,
+   "date": "2026-12-01",
+   "telegramId": 32
+  },
+  {
+   "release": true,
+   "file": "majlis-033.mp3",
+   "title": "مجلس صوتي رقم 33",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 6217,
+   "date": "2026-12-01",
+   "telegramId": 33
+  },
+  {
+   "release": true,
+   "file": "majlis-034.mp3",
+   "title": "مجلس صوتي رقم 34",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 600,
+   "date": "2026-12-01",
+   "telegramId": 34
+  },
+  {
+   "release": true,
+   "file": "majlis-035.mp3",
+   "title": "مجلس صوتي رقم 35",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 6780,
+   "date": "2026-12-01",
+   "telegramId": 35
+  },
+  {
+   "release": true,
+   "file": "majlis-036.mp3",
+   "title": "مجلس صوتي رقم 36",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 4138,
+   "date": "2026-12-01",
+   "telegramId": 36
+  },
+  {
+   "release": true,
+   "file": "majlis-037.mp3",
+   "title": "مجلس صوتي رقم 37",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 8806,
+   "date": "2026-12-01",
+   "telegramId": 37
+  },
+  {
+   "release": true,
+   "file": "majlis-038.mp3",
+   "title": "مجلس صوتي رقم 38",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7477,
+   "date": "2026-12-01",
+   "telegramId": 38
+  },
+  {
+   "release": true,
+   "file": "majlis-039.mp3",
+   "title": "مجلس صوتي رقم 39",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 5620,
+   "date": "2026-12-01",
+   "telegramId": 39
+  },
+  {
+   "release": true,
+   "file": "majlis-040.mp3",
+   "title": "مجلس صوتي رقم 40",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 6510,
+   "date": "2026-12-01",
+   "telegramId": 40
+  },
+  {
+   "release": true,
+   "file": "majlis-041.mp3",
+   "title": "مجلس صوتي رقم 41",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 5255,
+   "date": "2026-12-01",
+   "telegramId": 41
+  },
+  {
+   "release": true,
+   "file": "majlis-042.mp3",
+   "title": "مجلس صوتي رقم 42",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7057,
+   "date": "2026-12-01",
+   "telegramId": 42
+  },
+  {
+   "release": true,
+   "file": "majlis-043.mp3",
+   "title": "مجلس صوتي رقم 43",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 5908,
+   "date": "2026-12-01",
+   "telegramId": 43
+  },
+  {
+   "release": true,
+   "file": "majlis-044.mp3",
+   "title": "مجلس صوتي رقم 44",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 6826,
+   "date": "2026-12-01",
+   "telegramId": 44
+  },
+  {
+   "release": true,
+   "file": "majlis-045.mp3",
+   "title": "مجلس صوتي رقم 45",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 8380,
+   "date": "2026-12-01",
+   "telegramId": 45
+  },
+  {
+   "release": true,
+   "file": "majlis-046.mp3",
+   "title": "34",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 6092,
+   "date": "2026-12-01",
+   "telegramId": 46
+  },
+  {
+   "release": true,
+   "file": "majlis-047.mp3",
+   "title": "مجلس صوتي رقم 47",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7292,
+   "date": "2026-12-01",
+   "telegramId": 47
+  },
+  {
+   "release": true,
+   "file": "majlis-048.mp3",
+   "title": "مجلس صوتي رقم 48",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7292,
+   "date": "2026-12-01",
+   "telegramId": 48
+  },
+  {
+   "release": true,
+   "file": "majlis-049.mp3",
+   "title": "مجلس صوتي رقم 49",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 6831,
+   "date": "2026-12-01",
+   "telegramId": 49
+  },
+  {
+   "release": true,
+   "file": "majlis-050.mp3",
+   "title": "المجلس رقم 37",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7193,
+   "date": "2026-12-01",
+   "telegramId": 50
+  },
+  {
+   "release": true,
+   "file": "majlis-051.mp3",
+   "title": "مجلس صوتي رقم 51",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 8047,
+   "date": "2026-12-01",
+   "telegramId": 51
+  },
+  {
+   "release": true,
+   "file": "majlis-052.mp3",
+   "title": "مجلس صوتي رقم 52",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 8047,
+   "date": "2026-12-01",
+   "telegramId": 52
+  },
+  {
+   "release": true,
+   "file": "majlis-053.mp3",
+   "title": "مجلس صوتي رقم 53",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 6831,
+   "date": "2026-12-01",
+   "telegramId": 53
+  },
+  {
+   "release": true,
+   "file": "majlis-054.mp3",
+   "title": "المجلس رقم 37",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7193,
+   "date": "2026-12-01",
+   "telegramId": 54
+  },
+  {
+   "release": true,
+   "file": "majlis-055.mp3",
+   "title": "مجلس صوتي رقم 55",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 6803,
+   "date": "2026-12-01",
+   "telegramId": 55
+  },
+  {
+   "release": true,
+   "file": "majlis-056.mp3",
+   "title": "مجلس صوتي رقم 56",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 5819,
+   "date": "2026-12-01",
+   "telegramId": 56
+  },
+  {
+   "release": true,
+   "file": "majlis-057.mp3",
+   "title": "مجلس صوتي رقم 57",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 5819,
+   "date": "2026-12-01",
+   "telegramId": 57
+  },
+  {
+   "release": true,
+   "file": "majlis-058.mp3",
+   "title": "مجلس صوتي رقم 58",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 2043,
+   "date": "2026-12-01",
+   "telegramId": 58
+  },
+  {
+   "release": true,
+   "file": "majlis-059.mp3",
+   "title": "مجلس صوتي رقم 59",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 1745,
+   "date": "2026-12-01",
+   "telegramId": 59
+  },
+  {
+   "release": true,
+   "file": "majlis-060.mp3",
+   "title": "مجلس صوتي رقم 60",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 2043,
+   "date": "2026-12-01",
+   "telegramId": 60
+  },
+  {
+   "release": true,
+   "file": "majlis-061.mp3",
+   "title": "مجلس صوتي رقم 61",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 1745,
+   "date": "2026-12-01",
+   "telegramId": 61
+  },
+  {
+   "release": true,
+   "file": "majlis-062.mp3",
+   "title": "مجلس صوتي رقم 62",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7372,
+   "date": "2026-12-01",
+   "telegramId": 62
+  },
+  {
+   "release": true,
+   "file": "majlis-063.mp3",
+   "title": "مجلس صوتي رقم 63",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 9109,
+   "date": "2026-12-01",
+   "telegramId": 63
+  },
+  {
+   "release": true,
+   "file": "majlis-064.mp3",
+   "title": "مجلس صوتي رقم 64",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 9109,
+   "date": "2026-12-01",
+   "telegramId": 64
+  },
+  {
+   "release": true,
+   "file": "majlis-065.mp3",
+   "title": "مجلس صوتي رقم 65",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7675,
+   "date": "2026-12-01",
+   "telegramId": 65
+  },
+  {
+   "release": true,
+   "file": "majlis-066.m4a",
+   "title": "مجلس صوتي رقم 66",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 8067,
+   "date": "2026-12-01",
+   "telegramId": 66
+  },
+  {
+   "release": true,
+   "file": "majlis-067.m4a",
+   "title": "مجلس صوتي رقم 67",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 8067,
+   "date": "2026-12-01",
+   "telegramId": 67
+  },
+  {
+   "release": true,
+   "file": "majlis-068.mp3",
+   "title": "مجلس صوتي رقم 68",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 5858,
+   "date": "2026-12-01",
+   "telegramId": 68
+  },
+  {
+   "release": true,
+   "file": "majlis-069.mp3",
+   "title": "مجلس صوتي رقم 69",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 5858,
+   "date": "2026-12-01",
+   "telegramId": 69
+  },
+  {
+   "release": true,
+   "file": "majlis-070.mp3",
+   "title": "مجلس صوتي رقم 70",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 9108,
+   "date": "2026-12-01",
+   "telegramId": 70
+  },
+  {
+   "release": true,
+   "file": "majlis-071.mp3",
+   "title": "مجلس صوتي رقم 71",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 9108,
+   "date": "2026-12-01",
+   "telegramId": 71
+  },
+  {
+   "release": true,
+   "file": "majlis-072.mp3",
+   "title": "مجلس صوتي رقم 72",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 6790,
+   "date": "2026-12-01",
+   "telegramId": 72
+  },
+  {
+   "release": true,
+   "file": "majlis-073.mp3",
+   "title": "مجلس صوتي رقم 73",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 6790,
+   "date": "2026-12-01",
+   "telegramId": 73
+  },
+  {
+   "release": true,
+   "file": "majlis-074.mp3",
+   "title": "مجلس صوتي رقم 74",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 9248,
+   "date": "2026-12-01",
+   "telegramId": 74
+  },
+  {
+   "release": true,
+   "file": "majlis-075.mp3",
+   "title": "مجلس صوتي رقم 75",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 9248,
+   "date": "2026-12-01",
+   "telegramId": 75
+  },
+  {
+   "release": true,
+   "file": "majlis-076.mp3",
+   "title": "مجلس صوتي رقم 76",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7901,
+   "date": "2026-12-01",
+   "telegramId": 76
+  },
+  {
+   "release": true,
+   "file": "majlis-077.mp3",
+   "title": "مجلس صوتي رقم 77",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 6732,
+   "date": "2026-12-01",
+   "telegramId": 77
+  },
+  {
+   "release": true,
+   "file": "majlis-078.mp3",
+   "title": "مجلس صوتي رقم 78",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 799,
+   "date": "2026-12-01",
+   "telegramId": 78
+  },
+  {
+   "release": true,
+   "file": "majlis-079.mp3",
+   "title": "مجلس صوتي رقم 79",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7723,
+   "date": "2026-12-01",
+   "telegramId": 79
+  },
+  {
+   "release": true,
+   "file": "majlis-080.mp3",
+   "title": "مجلس صوتي رقم 80",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 8659,
+   "date": "2026-12-01",
+   "telegramId": 80
+  },
+  {
+   "release": true,
+   "file": "majlis-081.mp3",
+   "title": "مجلس صوتي رقم 81",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 8659,
+   "date": "2026-12-01",
+   "telegramId": 81
+  },
+  {
+   "release": true,
+   "file": "majlis-082.mp3",
+   "title": "مجلس صوتي رقم 82",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 8052,
+   "date": "2026-12-01",
+   "telegramId": 82
+  },
+  {
+   "release": true,
+   "file": "majlis-083.mp3",
+   "title": "مجلس صوتي رقم 83",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 8052,
+   "date": "2026-12-01",
+   "telegramId": 83
+  },
+  {
+   "release": true,
+   "file": "majlis-084.mp3",
+   "title": "مجلس صوتي رقم 84",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 6744,
+   "date": "2026-12-01",
+   "telegramId": 84
+  },
+  {
+   "release": true,
+   "file": "majlis-085.mp3",
+   "title": "مجلس صوتي رقم 85",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 5238,
+   "date": "2026-12-01",
+   "telegramId": 85
+  },
+  {
+   "release": true,
+   "file": "majlis-086.mp3",
+   "title": "مجلس صوتي رقم 86",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7325,
+   "date": "2026-12-01",
+   "telegramId": 86
+  },
+  {
+   "release": true,
+   "file": "majlis-087.mp3",
+   "title": "مجلس صوتي رقم 87",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7557,
+   "date": "2026-12-01",
+   "telegramId": 87
+  },
+  {
+   "release": true,
+   "file": "majlis-088.mp3",
+   "title": "مجلس صوتي رقم 88",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7557,
+   "date": "2026-12-01",
+   "telegramId": 88
+  },
+  {
+   "release": true,
+   "file": "majlis-089.mp3",
+   "title": "مجلس صوتي رقم 89",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7723,
+   "date": "2026-12-01",
+   "telegramId": 89
+  },
+  {
+   "release": true,
+   "file": "majlis-090.mp3",
+   "title": "مجلس صوتي رقم 90",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 6244,
+   "date": "2026-12-01",
+   "telegramId": 90
+  },
+  {
+   "release": true,
+   "file": "majlis-091.mp3",
+   "title": "مجلس صوتي رقم 91",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 3190,
+   "date": "2026-12-01",
+   "telegramId": 91
+  },
+  {
+   "release": true,
+   "file": "majlis-092.mp3",
+   "title": "مجلس صوتي رقم 92",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 6351,
+   "date": "2026-12-01",
+   "telegramId": 92
+  },
+  {
+   "release": true,
+   "file": "majlis-093.mp3",
+   "title": "مجلس صوتي رقم 93",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 6244,
+   "date": "2026-12-01",
+   "telegramId": 93
+  },
+  {
+   "release": true,
+   "file": "majlis-094.m4a",
+   "title": "مجلس صوتي رقم 94",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 5542,
+   "date": "2026-12-01",
+   "telegramId": 94
+  },
+  {
+   "release": true,
+   "file": "majlis-095.mp3",
+   "title": "مجلس صوتي رقم 95",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 6351,
+   "date": "2026-12-01",
+   "telegramId": 95
+  },
+  {
+   "release": true,
+   "file": "majlis-096.mp3",
+   "title": "مجلس صوتي رقم 96",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 6244,
+   "date": "2026-12-01",
+   "telegramId": 96
+  },
+  {
+   "release": true,
+   "file": "majlis-097.mp3",
+   "title": "مجلس صوتي رقم 97",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 3190,
+   "date": "2026-12-01",
+   "telegramId": 97
+  },
+  {
+   "release": true,
+   "file": "majlis-098.mp3",
+   "title": "مجلس صوتي رقم 98",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7732,
+   "date": "2026-12-01",
+   "telegramId": 98
+  },
+  {
+   "release": true,
+   "file": "majlis-099.mp3",
+   "title": "مجلس صوتي رقم 99",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7851,
+   "date": "2026-12-01",
+   "telegramId": 99
+  },
+  {
+   "release": true,
+   "file": "majlis-100.mp3",
+   "title": "مجلس صوتي رقم 100",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 7851,
+   "date": "2026-12-01",
+   "telegramId": 100
+  },
+  {
+   "release": true,
+   "file": "majlis-101.mp3",
+   "title": "مجلس صوتي رقم 101",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 6732,
+   "date": "2026-12-01",
+   "telegramId": 101
+  },
+  {
+   "release": true,
+   "file": "majlis-102.mp3",
+   "title": "مجلس صوتي رقم 102",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 4959,
+   "date": "2026-12-01",
+   "telegramId": 102
+  },
+  {
+   "release": true,
+   "file": "majlis-103.mp3",
+   "title": "مجلس صوتي رقم 103",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 5926,
+   "date": "2026-12-01",
+   "telegramId": 103
+  },
+  {
+   "release": true,
+   "file": "majlis-104.mp3",
+   "title": "مجلس صوتي رقم 104",
+   "sheikh": "الدكتور خالد الحارس",
+   "durationSeconds": 5926,
+   "date": "2026-12-01",
+   "telegramId": 104
+  }
+ ]
 }
