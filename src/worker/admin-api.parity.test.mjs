@@ -261,3 +261,18 @@ test('production suggestion submission falls back to Railway when the Supabase c
   assert.deepEqual(hosts, ['haress-production.up.railway.app']);
   assert.notEqual(res.status, 503);
 });
+
+test('the public lectures read calls fetch with no foreign this (workerd: Illegal invocation)', async () => {
+  // workerd throws "Illegal invocation: function called with incorrect `this` reference" when the
+  // injected fetch is called as a property of another object. Node's fetch does not care, so this
+  // stub reproduces the runtime rule.
+  const hosts = [];
+  const strictFetch = function (url) {
+    if (this !== undefined) throw new TypeError('Illegal invocation: function called with incorrect `this` reference.');
+    hosts.push(new URL(String(url)).hostname);
+    return Promise.resolve(new Response(JSON.stringify([{ id: 'L1', title: 'شرح', status: 'published' }]), { status: 200, headers: { 'content-type': 'application/json' } }));
+  };
+  const res = await handleRequest(new Request(ORIGIN + '/api/lectures'), FALLBACK_ENV, strictFetch);
+  assert.equal(res.status, 200);
+  assert.deepEqual(hosts, ['uzepglfimareggswjzlf.supabase.co'], 'served from Supabase, with no fallback to Railway');
+});
