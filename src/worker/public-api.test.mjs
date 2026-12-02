@@ -43,21 +43,28 @@ function storageUrl(key) {
   return SUPABASE + '/storage/v1/object/haress-media/' + key;
 }
 
+// تحليل العنوان بدل مطابقة نصية، حتى لا تُقرأ عناوين مشابهة كأنها نفس المضيف.
+function urlParts(target) {
+  const parsed = new URL(String(target));
+  return { host: parsed.hostname, path: parsed.pathname };
+}
+
 function recorder(options) {
   const opts = options || {};
   const calls = [];
   const fetchImpl = async (url, init) => {
     const target = String(url);
     calls.push({ url: target, init: init || {} });
-    if (target.includes('/turnstile/v0/siteverify')) {
+    const parts = urlParts(target);
+    if (parts.host === 'challenges.cloudflare.com' && parts.path === '/turnstile/v0/siteverify') {
       if (opts.turnstileThrows) throw new Error('network');
       return new Response(JSON.stringify(opts.turnstile || { success: true, action: 'submit_question', hostname: 'hares.aboserag925.workers.dev' }), { status: 200 });
     }
-    if (target.includes('/rpc/consume_question_daily_cap')) {
+    if (parts.host === 'uzepglfimareggswjzlf.supabase.co' && parts.path === '/rest/v1/rpc/consume_question_daily_cap') {
       if (opts.rpcFails) return new Response('boom', { status: 500 });
       return new Response(JSON.stringify(opts.dailyCap === undefined ? true : opts.dailyCap), { status: 200 });
     }
-    if (target.includes('api.telegram.org')) {
+    if (parts.host === 'api.telegram.org') {
       if (opts.telegramFails) return new Response(JSON.stringify({ ok: false }), { status: 200 });
       return new Response(JSON.stringify({ ok: true, result: { message_id: 7 } }), { status: 200 });
     }
@@ -65,7 +72,7 @@ function recorder(options) {
       if (opts.manifestStatus && opts.manifestStatus !== 200) return new Response('nope', { status: opts.manifestStatus });
       return new Response(JSON.stringify(opts.manifest === undefined ? manifestOf([item()]) : opts.manifest), { status: 200 });
     }
-    if (target.startsWith(SUPABASE + '/storage/v1/object/')) {
+    if (parts.host === 'uzepglfimareggswjzlf.supabase.co' && parts.path.startsWith('/storage/v1/object/')) {
       if (opts.objectStatus) return new Response('nope', { status: opts.objectStatus });
       const body = opts.objectBody === undefined ? 'AUDIOBYTES' : opts.objectBody;
       const headers = { 'Content-Type': 'audio/mpeg', 'Content-Length': String(Buffer.byteLength(body)) };
@@ -170,7 +177,7 @@ test('a pending or unknown file id is 404 and never reaches storage', async () =
   const r = recorder({ manifest: manifestOf([item({ id: ID_PENDING, status: 'pending' })]) });
   const response = await publicApiRoute(new Request(ORIGIN + '/api/library/files/' + ID_PENDING), baseEnv, r.fetchImpl);
   assert.equal(response.status, 404);
-  assert.equal(r.calls.some((call) => call.url.includes('/storage/v1/object/haress-media/library/audio/')), false);
+  assert.equal(r.calls.some((call) => urlParts(call.url).path.startsWith('/storage/v1/object/haress-media/library/audio/')), false);
 });
 
 test('range requests are forwarded and answered with 206 and Content-Range', async () => {
@@ -182,7 +189,7 @@ test('range requests are forwarded and answered with 206 and Content-Range', asy
   );
   assert.equal(response.status, 206);
   assert.equal(response.headers.get('content-range'), 'bytes 0-9/5000');
-  const objectCall = r.calls.find((call) => call.url.endsWith('/majlis.mp3'));
+  const objectCall = r.calls.find((call) => urlParts(call.url).path.endsWith('/majlis.mp3'));
   assert.equal(objectCall.init.headers.get('Range'), 'bytes=0-9');
 });
 
@@ -191,7 +198,7 @@ test('HEAD asks for a single byte and returns headers only', async () => {
   const response = await publicApiRoute(new Request(ORIGIN + '/api/library/files/' + ID_APPROVED, { method: 'HEAD' }), baseEnv, r.fetchImpl);
   assert.equal(response.status, 206);
   assert.equal(response.body, null);
-  const objectCall = r.calls.find((call) => call.url.endsWith('/majlis.mp3'));
+  const objectCall = r.calls.find((call) => urlParts(call.url).path.endsWith('/majlis.mp3'));
   assert.equal(objectCall.init.headers.get('Range'), 'bytes=0-0');
 });
 
@@ -231,23 +238,23 @@ test('a valid question passes Turnstile, counts against the shared cap and reach
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { telegramSent: true });
 
-  const rpc = r.calls.find((call) => call.url.includes('/rpc/consume_question_daily_cap'));
+  const rpc = r.calls.find((call) => urlParts(call.url).path === '/rest/v1/rpc/consume_question_daily_cap');
   assert.ok(rpc, 'the shared daily budget RPC must be called');
   assert.deepEqual(JSON.parse(rpc.init.body), { p_day: new Date().toISOString().slice(0, 10), p_cap: 200 });
 
-  const telegram = r.calls.find((call) => call.url.includes('api.telegram.org'));
+  const telegram = r.calls.find((call) => urlParts(call.url).host === 'api.telegram.org');
   const payload = JSON.parse(telegram.init.body);
   assert.equal(payload.chat_id, '-1001234567890');
   assert.match(payload.text, /سؤال جديد من الموقع/);
   assert.match(payload.text, /متى موعد مجلس البخاري القادم؟/);
-  assert.equal(telegram.url.includes('bot-token'), true);
+  assert.equal(urlParts(telegram.url).path, '/bot123456:bot-token/sendMessage');
 });
 
 test('a failed Turnstile check stops the question before Telegram', async () => {
   const r = recorder({ turnstile: { success: false, action: 'submit_question', hostname: 'hares.aboserag925.workers.dev' } });
   const response = await publicApiRoute(questionsRequest({ question: 'سؤال طويل بما يكفي', turnstileToken: 'bad' }, { 'cf-connecting-ip': '203.0.113.31' }), baseEnv, r.fetchImpl);
   assert.equal(response.status, 403);
-  assert.equal(r.calls.some((call) => call.url.includes('api.telegram.org')), false);
+  assert.equal(r.calls.some((call) => urlParts(call.url).host === 'api.telegram.org'), false);
 });
 
 test('a Turnstile action or hostname mismatch is rejected', async () => {
@@ -313,7 +320,7 @@ test('handleRequest serves /api/library natively once the secrets exist', async 
     r.fetchImpl
   );
   assert.equal(response.status, 200);
-  assert.equal(r.calls.some((call) => call.url.startsWith('https://haress-production.up.railway.app')), false);
+  assert.equal(r.calls.some((call) => urlParts(call.url).host === 'haress-production.up.railway.app'), false);
 });
 
 test('manifest validation accepts legacy document keys and rejects traversal names', () => {
