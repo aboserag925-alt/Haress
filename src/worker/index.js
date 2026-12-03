@@ -680,7 +680,7 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   if (['GET', 'HEAD'].includes(request.method)) {
     const dashboardUrl = new URL(request.url);
     if (dashboardUrl.pathname === '/dashboard' || dashboardUrl.pathname === '/dashboard/') {
-      dashboardUrl.pathname = '/dashboard/index.html';
+      dashboardUrl.pathname = '/dashboard/';
       request = new Request(dashboardUrl.href, request);
     }
   }
