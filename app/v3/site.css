@@ -683,3 +683,9 @@ h1,h2,h3,h4,.scene-heading h2,.section-title{font-family:var(--font-display);fon
 .v3-row-watch.is-playing{border-color:var(--gold);background:rgba(201,162,75,.16)}
 .v3-row-controls{display:flex;align-items:center;gap:6px;flex:none}
 .v3-row-main{min-width:0}
+
+/* The footer was the last blue band on every page: royal-v2 painted it navy and flooded the
+   surrounding area with the same colour through a 100vmax shadow. Both go green. */
+.colophon{background:var(--panel);color:var(--muted);box-shadow:0 0 0 100vmax #08251A;clip-path:inset(0 -100vmax);border-top:1px solid var(--line)}
+.colophon,.colophon a,.colophon span,.colophon button{color:var(--muted)}
+.colophon a:hover,.colophon button:hover{color:var(--gold-pale)}
