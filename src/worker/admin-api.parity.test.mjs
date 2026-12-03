@@ -175,14 +175,15 @@ test('public lectures are cached for anonymous GET and not for credentialed GET'
   assert.equal(withAuth.headers.get('cache-control'), 'no-store');
 });
 
-test('falls back to Railway while the public Supabase key is not set on the Worker', async () => {
+test('answers natively and never reaches Railway while the public Supabase key is not set on the Worker', async () => {
   const env = { DEPLOYMENT_ENV: 'production', SUPABASE_URL: SUPABASE, SUPABASE_SERVICE_ROLE_KEY: 'service-key', API_BACKEND_URL: 'https://haress-production.up.railway.app', PROXY_SHARED_SECRET: 's' };
   const hosts = [];
   const fetchImpl = async (url) => { hosts.push(new URL(String(url)).hostname); return new Response('{"items":[]}', { status: 200 }); };
   for (const path of ['/api/lectures', '/api/health', '/api/admin/session', '/api/admin/suggestions']) {
     hosts.length = 0;
-    await handleRequest(new Request(ORIGIN + path), env, fetchImpl);
-    assert.deepEqual(hosts, ['haress-production.up.railway.app'], path);
+    const res = await handleRequest(new Request(ORIGIN + path), env, fetchImpl);
+    assert.deepEqual(hosts, [], path);
+    assert.equal(res.status, 404, path);
   }
 });
 
@@ -216,41 +217,41 @@ function mixedFetch(supabaseBehaviour) {
   return { hosts, fetchImpl };
 }
 
-test('falls back to Railway when Supabase answers the public lectures call with an error', async () => {
+test('reports a 502 when Supabase answers the public lectures call with an error, without reaching Railway', async () => {
   const { hosts, fetchImpl } = mixedFetch(async () => new Response('upstream boom', { status: 500 }));
   const res = await handleRequest(new Request(ORIGIN + '/api/lectures'), FALLBACK_ENV, fetchImpl);
-  assert.equal(res.status, 200);
-  assert.deepEqual(hosts, ['uzepglfimareggswjzlf.supabase.co', 'haress-production.up.railway.app']);
-  assert.deepEqual(await res.json(), { items: [{ id: 'from-railway' }] });
+  assert.equal(res.status, 502);
+  assert.deepEqual(hosts, ['uzepglfimareggswjzlf.supabase.co']);
+  assert.match((await res.json()).error, /المحاضرات/);
 });
 
-test('falls back to Railway when the public lectures fetch throws', async () => {
+test('reports a 502 when the public lectures fetch throws, without reaching Railway', async () => {
   const { hosts, fetchImpl } = mixedFetch(async () => { throw new TypeError('fetch failed'); });
   const res = await handleRequest(new Request(ORIGIN + '/api/lectures'), FALLBACK_ENV, fetchImpl);
-  assert.equal(res.status, 200);
-  assert.deepEqual(hosts, ['uzepglfimareggswjzlf.supabase.co', 'haress-production.up.railway.app']);
+  assert.equal(res.status, 502);
+  assert.deepEqual(hosts, ['uzepglfimareggswjzlf.supabase.co']);
 });
 
-test('falls back to Railway for admin routes when the Supabase data call fails', async () => {
+test('reports a 502 for admin routes when the Supabase data call fails, without reaching Railway', async () => {
   const { hosts, fetchImpl } = mixedFetch(async (target) => {
     if (target.pathname === '/auth/v1/user') return new Response(JSON.stringify(TOKENS['good-admin']), { status: 200, headers: { 'content-type': 'application/json' } });
     return new Response('boom', { status: 500 });
   });
   const res = await handleRequest(new Request(ORIGIN + '/api/admin/suggestions', { headers: bearer('good-admin') }), FALLBACK_ENV, fetchImpl);
-  assert.equal(res.status, 200);
-  assert.equal(hosts[hosts.length - 1], 'haress-production.up.railway.app');
+  assert.equal(res.status, 502);
+  assert.deepEqual(hosts.filter((h) => h !== 'uzepglfimareggswjzlf.supabase.co'), []);
 });
 
-test('documented difference: a failed Supabase lectures call falls back to Railway on the Worker', async () => {
+test('a failed Supabase lectures call answers 502 on the Worker too, matching Railway', async () => {
   const rail = await viaRailway({ method: 'GET', path: '/api/lectures' }, makeFake({ upstreamDown: true }));
-  assert.equal(rail.status, 502, 'Railway still answers 502 when its own Supabase call fails');
+  assert.equal(rail.status, 502, 'Railway answers 502 when its own Supabase call fails');
   const { hosts, fetchImpl } = mixedFetch(async () => new Response('boom', { status: 500 }));
   const res = await handleRequest(new Request(ORIGIN + '/api/lectures'), FALLBACK_ENV, fetchImpl);
-  assert.equal(res.status, 200, 'the Worker serves the schedule from Railway instead of failing');
-  assert.equal(hosts[hosts.length - 1], 'haress-production.up.railway.app');
+  assert.equal(res.status, 502, 'the Worker reports the same failure instead of deferring to Railway');
+  assert.deepEqual(hosts, ['uzepglfimareggswjzlf.supabase.co']);
 });
 
-test('production suggestion submission falls back to Railway when the Supabase config is incomplete', async () => {
+test('production suggestion submission reports an incomplete Supabase config instead of using Railway', async () => {
   const env = { DEPLOYMENT_ENV: 'production', SUPABASE_URL: SUPABASE, API_BACKEND_URL: 'https://haress-production.up.railway.app', PROXY_SHARED_SECRET: 's' };
   const hosts = [];
   const fetchImpl = async (url) => {
@@ -258,8 +259,8 @@ test('production suggestion submission falls back to Railway when the Supabase c
     return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'content-type': 'application/json' } });
   };
   const res = await handleRequest(new Request(ORIGIN + '/api/suggestions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }), env, fetchImpl);
-  assert.deepEqual(hosts, ['haress-production.up.railway.app']);
-  assert.notEqual(res.status, 503);
+  assert.deepEqual(hosts, []);
+  assert.equal(res.status, 503);
 });
 
 test('the public lectures read calls fetch with no foreign this (workerd: Illegal invocation)', async () => {

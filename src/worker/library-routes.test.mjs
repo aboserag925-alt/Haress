@@ -33,13 +33,14 @@ test('public library GET is cached briefly while private requests are not', asyn
 
 test('public lectures GET receives a short cache while authenticated GET and POST do not', async () => {
   const r = recorder();
-  const publicResponse = await handleRequest(new Request('https://x.test/api/lectures'), env, r.fetchImpl);
+  const lectureEnv = { ...env, SUPABASE_URL: 'https://uzepglfimareggswjzlf.supabase.co', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'svc' };
+  const publicResponse = await handleRequest(new Request('https://x.test/api/lectures'), lectureEnv, r.fetchImpl);
   assert.equal(publicResponse.headers.get('cache-control'), 'public, max-age=120, s-maxage=120');
 
-  const privateResponse = await handleRequest(new Request('https://x.test/api/lectures', { headers: { cookie: 'session=private' } }), env, r.fetchImpl);
+  const privateResponse = await handleRequest(new Request('https://x.test/api/lectures', { headers: { cookie: 'session=private' } }), lectureEnv, r.fetchImpl);
   assert.equal(privateResponse.headers.get('cache-control'), 'no-store');
 
-  const postResponse = await handleRequest(new Request('https://x.test/api/lectures', { method: 'POST', body: '{}' }), env, r.fetchImpl);
+  const postResponse = await handleRequest(new Request('https://x.test/api/lectures', { method: 'POST', body: '{}' }), lectureEnv, r.fetchImpl);
   assert.equal(postResponse.headers.get('cache-control'), 'no-store');
 });
 
@@ -65,8 +66,9 @@ test('a library backend other than the recovered origin is refused', async () =>
   assert.equal(r.calls.length, 0);
 });
 
-test('without the production library setting, /api/library uses the normal backend route', async () => {
+test('without the production library setting, /api/library answers 404 and calls nothing', async () => {
   const r = recorder();
-  await handleRequest(new Request('https://x.test/api/library'), { DEPLOYMENT_ENV: 'production', API_BACKEND_URL: ORIGIN, PROXY_SHARED_SECRET: 's' }, r.fetchImpl);
-  assert.equal(r.calls[0].headers.get('x-proxy-secret'), 's');
+  const res = await handleRequest(new Request('https://x.test/api/library'), { DEPLOYMENT_ENV: 'production', API_BACKEND_URL: ORIGIN, PROXY_SHARED_SECRET: 's' }, r.fetchImpl);
+  assert.equal(res.status, 404);
+  assert.equal(r.calls.length, 0);
 });

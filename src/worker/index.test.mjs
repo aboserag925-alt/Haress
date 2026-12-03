@@ -37,154 +37,77 @@ describe('isSecureBackendUrl', () => {
   });
 });
 
-describe('Haress Worker: توجيه /api/*', () => {
-  const env = { API_BACKEND_URL: 'https://backend.example.com' };
+describe('Haress Worker: /api/* routing without a catch-all proxy', () => {
+  const env = { API_BACKEND_URL: 'https://backend.example.com', PROXY_SHARED_SECRET: 'worker-secret' };
+  const forbiddenFetch = async () => {
+    throw new Error('no backend call is allowed on this path');
+  };
 
-  it('يوجّه GET /api/health إلى الخادم الخلفي', async () => {
-    let captured = null;
-    const fetchImpl = async (url, init) => {
-      captured = {
-        url: String(url),
-        method: init.method,
-        headers: Object.fromEntries(init.headers.entries()),
-        body: init.body
-      };
-      return new Response(JSON.stringify({ ok: true }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      });
-    };
-
-    const req = makeRequest('https://worker.example/api/health', { method: 'GET' });
-    const res = await handleRequest(req, env, fetchImpl);
-
-    assert.equal(res.status, 200);
-    assert.equal(captured.url, 'https://backend.example.com/api/health');
-    assert.equal(captured.method, 'GET');
-    const body = await jsonBody(res);
-    assert.equal(body.ok, true);
-  });
-
-  it('strips client-spoofed x-client-ip and only forwards the Cloudflare-provided address', async () => {
-    const captured = [];
-    const fetchImpl = async (url, init) => {
-      captured.push(Object.fromEntries(init.headers.entries()));
-      return new Response(JSON.stringify({ ok: true }), { status: 200 });
-    };
-
-    const trustedReq = makeRequest('https://worker.example/api/health', {
-      headers: { 'x-client-ip': '198.51.100.77', 'cf-connecting-ip': '203.0.113.9' }
-    });
-    const trustedRes = await handleRequest(trustedReq, env, fetchImpl);
-    assert.equal(trustedRes.status, 200);
-    assert.equal(captured[0]['x-client-ip'], '203.0.113.9');
-    assert.equal(captured[0]['cf-connecting-ip'], undefined);
-
-    const spoofedReq = makeRequest('https://worker.example/api/health', {
-      headers: { 'x-client-ip': '198.51.100.77' }
-    });
-    const spoofedRes = await handleRequest(spoofedReq, env, fetchImpl);
-    assert.equal(spoofedRes.status, 200);
-    assert.equal(captured[1]['x-client-ip'], undefined);
-  });
-
-  it('يحافظ على معاملات الاستعلام عند توجيه طلبات API', async () => {
-    let capturedUrl = null;
-    const fetchImpl = async (url) => {
-      capturedUrl = String(url);
-      return new Response(JSON.stringify({ items: [] }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      });
-    };
-
-    const req = makeRequest('https://worker.example/api/library?category=lectures&page=2');
-    const res = await handleRequest(req, env, fetchImpl);
-
-    assert.equal(res.status, 200);
-    assert.equal(capturedUrl, 'https://backend.example.com/api/library?category=lectures&page=2');
-  });
-
-  it('يحيل رأس Authorization وجسم الطلب POST كما هما', async () => {
-    let captured = null;
-    const fetchImpl = async (url, init) => {
-      captured = {
-        url: String(url),
-        method: init.method,
-        headers: Object.fromEntries(init.headers.entries()),
-        body: init.body ? await new Response(init.body).text() : null
-      };
-      return new Response(JSON.stringify({ received: true }), {
-        status: 201,
-        headers: { 'content-type': 'application/json' }
-      });
-    };
-
-    const req = makeRequest('https://worker.example/api/questions', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json; charset=utf-8',
-        authorization: 'Bearer test-token-123',
-        origin: 'https://worker.example'
-      },
-      body: JSON.stringify({ question: 'سؤال اختبار', consent: true })
-    });
-    const res = await handleRequest(req, env, fetchImpl);
-
-    assert.equal(res.status, 201);
-    assert.equal(captured.headers.authorization, 'Bearer test-token-123');
-    assert.equal(captured.method, 'POST');
-    assert.match(captured.body, /سؤال اختبار/);
-  });
-
-  it('يرد 503 عند غياب API_BACKEND_URL (عزل Preview / fail-closed)', async () => {
-    const req = makeRequest('https://preview-worker.example/api/health');
-    const res = await handleRequest(req, {}, globalThis.fetch);
-    assert.equal(res.status, 503);
-    const body = await jsonBody(res);
-    assert.match(body.error, /غير مضبط بشكل آمن|غير آمن/);
-  });
-
-  it('يرد 503 عندما يكون API_BACKEND_URL رابط http غير محلي', async () => {
-    const unsafeEnv = { API_BACKEND_URL: 'http://evil-production.com' };
-    const req = makeRequest('https://worker.example/api/health');
-    const res = await handleRequest(req, unsafeEnv, globalThis.fetch);
-    assert.equal(res.status, 503);
-  });
-
-  it('يسمح بـ http://localhost في التطوير المحلي', async () => {
-    let captured = null;
-    const fetchImpl = async (url, init) => {
-      captured = String(url);
-      return new Response(JSON.stringify({ ok: true }), { status: 200 });
-    };
-    const localEnv = { API_BACKEND_URL: 'http://localhost:8080' };
-    const req = makeRequest('https://worker.example/api/health');
-    const res = await handleRequest(req, localEnv, fetchImpl);
-    assert.equal(res.status, 200);
-    assert.equal(captured, 'http://localhost:8080/api/health');
-  });
-
-  it('لا يوجّه المسارات غير /api/* (يعود 404 عند غياب الأصول)', async () => {
-    const req = makeRequest('https://worker.example/other.html');
-    const res = await handleRequest(req, env, globalThis.fetch);
+  it('answers an unknown /api path with a native 404 and never calls a backend', async () => {
+    const res = await handleRequest(makeRequest('https://worker.example/api/zzz-not-a-route'), env, forbiddenFetch);
     assert.equal(res.status, 404);
+    const body = await jsonBody(res);
+    assert.match(body.error, /غير موجودة/);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
   });
 
-  it('لا يتسرب API_BACKEND_URL في رؤوس أو corpo الاستجابة', async () => {
-    const fetchImpl = async () =>
-      new Response(JSON.stringify({ ok: true }), { status: 200 });
+  for (const route of ['/api/admin/audit', '/api/admin/lookup', '/api/broadcast']) {
+    it('answers ' + route + ' natively with 404 instead of hopping to Railway', async () => {
+      const res = await handleRequest(makeRequest('https://worker.example' + route), env, forbiddenFetch);
+      assert.equal(res.status, 404);
+    });
+  }
+
+  it('keeps the backend URL out of the 404 body and headers', async () => {
     const secretEnv = { API_BACKEND_URL: 'https://secret-backend.example.com' };
-    const req = makeRequest('https://worker.example/api/health');
-    const res = await handleRequest(req, secretEnv, fetchImpl);
-    assert.equal(res.status, 200);
+    const res = await handleRequest(makeRequest('https://worker.example/api/health'), secretEnv, forbiddenFetch);
+    assert.equal(res.status, 404);
     const text = await res.text();
     assert.equal(text.includes('secret-backend'), false);
-    for (const [key, value] of res.headers.entries()) {
+    for (const [, value] of res.headers.entries()) {
       assert.equal(String(value).includes('secret-backend'), false);
     }
   });
+
+  it('does not route non-/api paths to any backend', async () => {
+    const res = await handleRequest(makeRequest('https://worker.example/other.html'), env, forbiddenFetch);
+    assert.equal(res.status, 404);
+  });
+
+  it('keeps the recovered library proxy, with query params and the real client IP only', async () => {
+    let captured = null;
+    const fetchImpl = async (url, init) => {
+      captured = { url: String(url), headers: Object.fromEntries(new Headers(init.headers).entries()) };
+      return new Response(JSON.stringify({ items: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    };
+    const libraryEnv = {
+      DEPLOYMENT_ENV: 'production',
+      LIBRARY_BACKEND_URL: 'https://haress-production.up.railway.app',
+      PROXY_SHARED_SECRET: 'worker-secret'
+    };
+    const res = await handleRequest(
+      makeRequest('https://worker.example/api/library?category=lectures&page=2', {
+        headers: { 'cf-connecting-ip': '203.0.113.9', 'x-client-ip': '198.51.100.77' }
+      }),
+      libraryEnv,
+      fetchImpl
+    );
+    assert.equal(res.status, 200);
+    assert.equal(captured.url, 'https://haress-production.up.railway.app/api/library?category=lectures&page=2');
+    assert.equal(captured.headers['x-client-ip'], '203.0.113.9');
+    assert.equal(captured.headers['x-proxy-secret'], undefined);
+  });
+
+  it('refuses the library proxy when the configured origin is not the recovered one', async () => {
+    const res = await handleRequest(
+      makeRequest('https://worker.example/api/library'),
+      { DEPLOYMENT_ENV: 'production', LIBRARY_BACKEND_URL: 'https://evil.example.com' },
+      forbiddenFetch
+    );
+    assert.equal(res.status, 503);
+  });
 });
+
 
 describe('Haress Worker: Supabase Edge Function preview routing', () => {
   const env = {
@@ -294,7 +217,7 @@ describe('Haress Worker: Supabase Edge Function preview routing', () => {
     assert.equal(res.status, 503);
   });
 
-  it('keeps production Supabase routing fail-closed until production Functions and migrations are deployed', async () => {
+  it('answers a 404 instead of contacting production Supabase when its dependencies are not configured', async () => {
     const productionEnv = {
       DEPLOYMENT_ENV: 'production',
       SUPABASE_URL: 'https://uzepglfimareggswjzlf.supabase.co'
@@ -305,10 +228,10 @@ describe('Haress Worker: Supabase Edge Function preview routing', () => {
     const res = await handleRequest(req, productionEnv, async () => {
       throw new Error('production Supabase must not be contacted before its dependencies are deployed');
     });
-    assert.equal(res.status, 503);
+    assert.equal(res.status, 404);
   });
 
-  it('rejects a preview Supabase URL in production without making a network request', async () => {
+  it('answers 404 for a preview Supabase URL in production without making a network request', async () => {
     const unsafeEnv = {
       DEPLOYMENT_ENV: 'production',
       SUPABASE_URL: 'https://bevyztwoijjzfngutnys.supabase.co'
@@ -319,7 +242,7 @@ describe('Haress Worker: Supabase Edge Function preview routing', () => {
     const res = await handleRequest(req, unsafeEnv, async () => {
       throw new Error('preview project must never be contacted from production');
     });
-    assert.equal(res.status, 503);
+    assert.equal(res.status, 404);
   });
 
   it('rejects a production Supabase URL in preview without making a network request', async () => {
@@ -334,21 +257,30 @@ describe('Haress Worker: Supabase Edge Function preview routing', () => {
   it('does not route unrelated APIs to the lectures Function', async () => {
     const req = makeRequest('https://preview.example/api/library');
     const res = await handleRequest(req, env, async () => new Response('unused'));
-    assert.equal(res.status, 503);
+    assert.equal(res.status, 404);
   });
 });
 
-describe('Haress Worker: فشل الشبكة', () => {
-  it('يرد 502 عندما يفشل استدعاء الخادم الخلفي', async () => {
-    const fetchImpl = async () => {
-      throw new Error('network down');
-    };
-    const env = { API_BACKEND_URL: 'https://backend.example.com' };
-    const req = makeRequest('https://worker.example/api/health');
-    const res = await handleRequest(req, env, fetchImpl);
+describe('Haress Worker: backend failure', () => {
+  it('answers 502 when the library proxy cannot reach its origin', async () => {
+    const res = await handleRequest(
+      makeRequest('https://worker.example/api/library'),
+      { DEPLOYMENT_ENV: 'production', LIBRARY_BACKEND_URL: 'https://haress-production.up.railway.app' },
+      async () => { throw new Error('network down'); }
+    );
     assert.equal(res.status, 502);
   });
+
+  it('never turns an unknown /api path into a backend failure', async () => {
+    const res = await handleRequest(
+      makeRequest('https://worker.example/api/nope'),
+      {},
+      async () => { throw new Error('network down'); }
+    );
+    assert.equal(res.status, 404);
+  });
 });
+
 
 describe('production routing with API_BACKEND_URL', () => {
   const productionEnv = {
@@ -357,23 +289,29 @@ describe('production routing with API_BACKEND_URL', () => {
     API_BACKEND_URL: 'https://haress-production.up.railway.app',
     PROXY_SHARED_SECRET: 'test-shared-secret'
   };
-  for (const route of ['/api/lectures']) {
-    it('sends ' + route + ' to the Node backend, never to Supabase Edge Functions', async () => {
-      let captured;
-      const req = makeRequest('https://hares.aboserag925.workers.dev' + route, {
-        headers: { 'cf-connecting-ip': '203.0.113.9' }
-      });
-      const res = await handleRequest(req, productionEnv, async (url, init) => {
-        captured = { url: String(url), headers: new Headers(init.headers) };
-        return new Response('{"items":[]}', { status: 200 });
-      });
-      assert.equal(res.status, 200);
-      assert.equal(captured.url, 'https://haress-production.up.railway.app' + route);
-      assert.doesNotMatch(captured.url, /supabase\.co|functions\/v1/);
-      assert.equal(captured.headers.get('x-client-ip'), '203.0.113.9');
-      assert.equal(captured.headers.get('x-proxy-secret'), 'test-shared-secret');
+  it('serves /api/lectures from the Worker itself, never from Railway', async () => {
+    let capturedUrl = '';
+    const configuredEnv = { ...productionEnv, SUPABASE_SERVICE_ROLE_KEY: 'service-role-key', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_from_worker_binding' };
+    const req = makeRequest('https://hares.aboserag925.workers.dev/api/lectures', {
+      headers: { 'cf-connecting-ip': '203.0.113.9' }
     });
-  }
+    const res = await handleRequest(req, configuredEnv, async (url) => {
+      capturedUrl = String(url);
+      return new Response('{"items":[]}', { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    assert.equal(res.status, 200);
+    assert.match(capturedUrl, /supabase\.co/);
+    assert.doesNotMatch(capturedUrl, /railway/);
+  });
+
+  it('answers /api/lectures with a native 404 rather than a Railway hop when the Supabase key is missing', async () => {
+    const res = await handleRequest(
+      makeRequest('https://hares.aboserag925.workers.dev/api/lectures'),
+      { ...productionEnv, SUPABASE_SERVICE_ROLE_KEY: 'service-role-key', SUPABASE_PUBLISHABLE_KEY: '' },
+      async () => { throw new Error('no backend call is allowed'); }
+    );
+    assert.equal(res.status, 404);
+  });
 
   it('routes production public suggestions only to submit-suggestion and never to the Node backend', async () => {
     let captured;
@@ -453,16 +391,17 @@ describe('production routing with API_BACKEND_URL', () => {
     assert.equal(res.headers.get('access-control-allow-origin'), 'https://hares.aboserag925.workers.dev');
   });
 
-  it('does not route production admin suggestion reads through the public submission Function', async () => {
-    let capturedUrl = '';
+  it('answers production admin suggestion reads natively, without Railway or the submission Function', async () => {
+    let called = 0;
+    const configuredEnv = { ...productionEnv, SUPABASE_SERVICE_ROLE_KEY: 'service-role-key', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_from_worker_binding' };
     const req = makeRequest('https://hares.aboserag925.workers.dev/api/admin/suggestions', {
       headers: { origin: 'https://hares.aboserag925.workers.dev', apikey: 'sb_publishable_test_only' }
     });
-    const res = await handleRequest(req, productionEnv, async (url) => {
-      capturedUrl = String(url);
-      return new Response(null, { status: 401 });
+    const res = await handleRequest(req, configuredEnv, async () => {
+      called += 1;
+      return new Response(JSON.stringify({ items: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
     });
-    assert.equal(res.status, 401);
-    assert.equal(capturedUrl, 'https://haress-production.up.railway.app/api/admin/suggestions');
+    assert.equal(res.status, 403);
+    assert.equal(called, 0);
   });
 });

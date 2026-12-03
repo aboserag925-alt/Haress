@@ -7,7 +7,7 @@
  * - مسارات المحاضرات وإدارة الاقتراحات وموافقات الذكاء الاصطناعي المحددة: تُوجّه
  *   إلى Supabase Edge Functions في Preview مع تمرير مفتاح publishable القادم من العميل فقط.
  *   يُفرض نطاق مشروع الاختبار المعتمد ولا يُقبل عنوان الإنتاج.
- * - بقية /api/*: تُوجّه إلى API_BACKEND_URL؛ وعند غيابه تُرفض بأمان (503).
+ * - بقية /api/*: تُخدم داخليًا أو تُرفض بـ 404 عربي؛ لا يوجد تمرير عام إلى خدمة أخرى.
  * - المسارات الأخرى: تُخدم من الأصول الثابتة (دليل ./app) عبر ربط ASSETS.
  *
  * لا يحقن العامل مفاتيح خدمة ولا يسجل مفاتيح publishable أو رموز الجلسات.
@@ -116,9 +116,6 @@ async function proxyToSupabaseFunction(request, env, fetchImpl) {
     approvedProject = false;
   }
   if (!isSecureBackendUrl(supabaseUrl) || (request.method !== 'OPTIONS' && !publishableKey) || !approvedProject) {
-    // Production keeps a Railway backend for this route, so an incomplete Supabase configuration
-    // must not take it down: hand the request back so it continues to Railway.
-    if (env.DEPLOYMENT_ENV === 'production') return null;
     return new Response(JSON.stringify({ error: 'إعداد خدمة Supabase غير مكتمل أو لا يطابق مشروع البيئة المعتمد.' }), {
       status: 503,
       headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
@@ -147,9 +144,8 @@ async function proxyToSupabaseFunction(request, env, fetchImpl) {
     const proxiedResponse = new Response(response.body, { status: response.status, statusText: response.statusText, headers: outHeaders });
     return withPublicGetCache(request, proxiedResponse, requestUrl.pathname);
   } catch (error) {
-    // Supabase Edge Functions unreachable from the Worker: continue to Railway in production.
-    console.error('worker supabase function fallback:', (error && error.message) || error);
-    if (env.DEPLOYMENT_ENV === 'production') return null;
+    // Supabase Edge Functions unreachable from the Worker: answer with the failure, never defer.
+    console.error('worker supabase function failure:', (error && error.message) || error);
     return new Response(JSON.stringify({ error: 'تعذر الاتصال بخدمة Supabase.' }), {
       status: 502,
       headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
@@ -756,9 +752,11 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   const libraryPublic = await proxyPublicLibraryRoutes(request, env, fetchImpl, entryUrl);
   if (libraryPublic) return libraryPublic;
 
-  const backendUrl = env && env.API_BACKEND_URL ? String(env.API_BACKEND_URL) : '';
-  const proxied = await proxyToBackend(request, backendUrl, fetchImpl, env);
-  if (proxied) return proxied;
+  // Unknown /api/* paths end here with a native 404. There is no catch-all proxy any more, so
+  // nothing under /api/ can silently reach another service. /api/admin/audit, /api/admin/lookup
+  // and /api/broadcast land here on purpose: the first two belong to the admin work that defines
+  // them, and /api/broadcast is a realtime client default path, not one of our routes.
+  if (apiPathFrom(new URL(request.url).pathname)) return apiNotFound();
 
   // خدمة الأصول الثابتة عبر ربط Cloudflare Assets (إن توفر).
   const assets = env && env.ASSETS;
@@ -796,11 +794,16 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
     });
   }
 
+  return apiNotFound();
+}
+
+function apiNotFound() {
   return new Response(JSON.stringify({ error: 'الصفحة غير موجودة.' }), {
     status: 404,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'X-Content-Type-Options': 'nosniff'
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store'
     }
   });
 }

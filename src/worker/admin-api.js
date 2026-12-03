@@ -221,12 +221,10 @@ async function lectureRoute(request, access, pathname) {
         Vary: 'Authorization, Cookie'
       });
     } catch (error) {
-      // Supabase could not answer from the Worker: hand the request back so it continues to
-      // Railway, which serves the same schedule. A failing Supabase call must never take the
-      // public lecture schedule down. The reason is logged (never the key) so Worker logs can
-      // explain a fallback.
-      console.error('worker lectures fallback:', (error && error.message) || error);
-      return null;
+      // Supabase could not answer from the Worker. Answer with the failure instead of deferring
+      // to another service, so the cause stays visible. The reason is logged (never the key).
+      console.error('worker lectures failure:', (error && error.message) || error);
+      return jsonResponse(502, { error: 'تعذر جلب جدول المحاضرات الآن.' }, { 'Cache-Control': 'no-store' });
     }
   }
 
@@ -283,9 +281,8 @@ async function lectureRoute(request, access, pathname) {
     await access.service('/rest/v1/lectures?id=eq.' + id[1], { method: 'DELETE' });
     return jsonResponse(200, { ok: true });
   } catch {
-    // Same rule for admin operations: if Supabase cannot be reached from the Worker, let the
-    // request continue to Railway instead of answering with an error here.
-    return null;
+    // Same rule for admin operations: report the failure here rather than deferring.
+    return jsonResponse(502, { error: 'تعذر تنفيذ العملية على المحاضرات الآن.' }, { 'Cache-Control': 'no-store' });
   }
 }
 
@@ -323,9 +320,9 @@ async function suggestionsAdminRoute(request, access, pathname) {
     } catch { /* audit is best effort, as on Railway */ }
     return jsonResponse(200, { item });
   } catch (error) {
-    // Request validation errors keep their status; a Supabase failure falls back to Railway.
+    // Request validation errors keep their status; a Supabase failure is reported as 502.
     if (error && error.statusCode) return jsonResponse(error.statusCode, { error: error.message });
-    return null;
+    return jsonResponse(502, { error: 'تعذر تنفيذ العملية على الاقتراحات الآن.' }, { 'Cache-Control': 'no-store' });
   }
 }
 
@@ -583,7 +580,7 @@ export async function adminApiRoute(request, env, fetchImpl) {
     if (isSuggestionAdmin) return await suggestionsAdminRoute(request, access, pathname);
     return await lectureRoute(request, access, pathname);
   } catch {
-    // Any unexpected failure while serving a Supabase-backed route falls back to Railway.
-    return null;
+    // Any unexpected failure while serving a Supabase-backed route is reported, not deferred.
+    return jsonResponse(502, { error: 'تعذر تنفيذ الطلب الآن.' }, { 'Cache-Control': 'no-store' });
   }
 }
