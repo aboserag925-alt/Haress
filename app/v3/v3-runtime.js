@@ -8,8 +8,18 @@
   var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   var state = { location: null, prayerTimes: null, compass: null, period: 'morning',
     media: [], lectures: [], lectureLoadError: false, libraryLoadError: false, libraryFilters: { query: '', category: 'all', sheikh: 'all', sort: 'newest' }, mediaCategory: 'all', libraryPromise: null, lecturePromise: null, activePlayer: null, archivePromise: null, prayerAudioLoaded: false, turnstileId: null, suggestionTurnstileId: null, signupTurnstileId: null, turnstilePromise: null,
-    installPrompt: null, account: null, syncTimer: null, nextPrayer: null,
+    installPrompt: null, account: null, recovery: false, syncTimer: null, nextPrayer: null,
     nextPrayerName: '', radioTimer: null, radioMuted: false };
+
+  // عدّاد الزيارات الخاص: يُرسل مرة واحدة عند فتح الصفحة وعند فتح عنصر من المكتبة،
+  // ولا ينتظر ردًّا ولا يضع أي كوكيز ولا يعطّل الصفحة إن فشل.
+  function track(kind, name) {
+    try {
+      var body = JSON.stringify({ kind: kind, name: String(name || '').slice(0, 120) });
+      if (navigator.sendBeacon && navigator.sendBeacon(api('/api/track'), body)) return;
+      fetch(api('/api/track'), { method: 'POST', body: body, keepalive: true, credentials: 'omit' }).catch(function () {});
+    } catch (e) { /* العدّاد لا يوقف الصفحة أبدًا */ }
+  }
 
   function status(id, message, error) {
     var el = $(id); if (!el) return;
@@ -388,12 +398,28 @@
     if ($('librarySearchClear')) $('librarySearchClear').disabled = !currentLibraryFilters().query;
     if (typeof window.HaressBooksRender === 'function') window.HaressBooksRender(currentLibraryFilters());
   }
+  // Only what the record actually carries. A lecture with no sheikh, no duration and no file
+  // used to print «غير محدد» three times; an unknown field is now simply absent.
+  function lectureWhen(item) {
+    var raw = item.starts_at || item.startsAt || item.date;
+    if (!raw) return '';
+    var when = new Date(raw);
+    if (isNaN(when.getTime())) return '';
+    try { return when.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }); }
+    catch (error) { return when.toISOString().slice(0, 10); }
+  }
   function cardDetails(item, type) {
-    var sheikh = item.sheikh || item.lecturer || item.author || 'غير محدد';
-    var category = item.categoryName || item.category || 'غير محدد';
-    var duration = window.HaressLibraryMedia.durationLabel(item);
-    var kind = type === 'audio' ? 'صوتي' : type === 'video' ? 'مرئي' : type === 'document' ? 'مادة مكتوبة' : 'غير محدد';
-    return 'الشيخ: ' + sheikh + ' · التصنيف: ' + category + ' · المدة: ' + duration + ' · النوع: ' + kind;
+    var parts = [];
+    var sheikh = item.sheikh || item.lecturer || item.author;
+    if (sheikh) parts.push('الشيخ: ' + sheikh);
+    var category = item.categoryName || item.category;
+    if (category) parts.push('التصنيف: ' + category);
+    var when = lectureWhen(item);
+    if (when) parts.push(when);
+    if (Number(item.durationSeconds) > 0) parts.push('المدة: ' + window.HaressLibraryMedia.durationLabel(item));
+    var kind = type === 'audio' ? 'صوتي' : type === 'video' ? 'مرئي' : type === 'document' ? 'مادة مكتوبة' : '';
+    if (kind) parts.push('النوع: ' + kind);
+    return parts.join(' · ');
   }
   function isDirectMediaUrl(value, type, mimeType) {
     if (mimeType && new RegExp('^' + type + '/').test(String(mimeType).toLowerCase())) return true;
@@ -416,8 +442,9 @@
       var title = document.createElement('h3'); title.textContent = item.title || 'محاضرة علمية';
       var typeKnown = item.content_type || item.kind || item.mime_type || item.mimeType || item.recording_url || item.stream_url;
       var type = typeKnown ? H.mediaType({ kind: item.content_type || item.kind, mimeType: item.mime_type || item.mimeType, url: item.recording_url || item.stream_url }) : 'unknown';
-      var meta = document.createElement('p'); meta.className = 'library-card-meta'; meta.textContent = cardDetails(item, type);
-      article.append(title, meta);
+      var details = cardDetails(item, type);
+      article.appendChild(title);
+      if (details) { var meta = document.createElement('p'); meta.className = 'library-card-meta'; meta.textContent = details; article.appendChild(meta); }
       if (item.description) { var description = document.createElement('p'); description.textContent = item.description; article.appendChild(description); }
       var mediaUrl = item.recording_url || item.stream_url || '';
       if (mediaUrl && isDirectMediaUrl(mediaUrl, type, item.mime_type || item.mimeType)) {
@@ -463,6 +490,7 @@
     var host = $('mediaItems'); if (!host) return;
     host.replaceChildren();
     var H = window.HaressLibraryMedia;
+    loadLibraryVideos();
     var items = H.filterSort(state.media, currentLibraryFilters());
     if (state.libraryLoadError) { status('mediaStatus', 'تعذر تحميل المكتبة الآن. تحقق من الاتصال ثم أعد المحاولة.', true); return; }
     if (!state.media.length) { status('mediaStatus', 'لا توجد مواد منشورة في المكتبة حتى الآن.'); return; }
@@ -472,8 +500,9 @@
       var article = document.createElement('article'); article.className = 'v3-library-entry';
       var title = document.createElement('h3'); title.textContent = item.title || 'مادة علمية';
       var type = H.mediaType(item);
-      var meta = document.createElement('p'); meta.className = 'library-card-meta'; meta.textContent = cardDetails(item, type);
-      article.append(title, meta);
+      var details = cardDetails(item, type);
+      article.appendChild(title);
+      if (details) { var meta = document.createElement('p'); meta.className = 'library-card-meta'; meta.textContent = details; article.appendChild(meta); }
       if (item.description) { var description = document.createElement('p'); description.textContent = item.description; article.appendChild(description); }
       if (type === 'audio' || type === 'video') {
         var play = document.createElement('button'); play.type = 'button'; play.className = 'gold-action library-play-action';
@@ -542,6 +571,24 @@
     body.appendChild(list);
   }
 
+  /* Clips: an item can have a video as well as its audio. The map is built from the channel's own
+     uploads and matched by session number, so a row only offers a video when that session exists. */
+  function videoFor(item) {
+    if (!item || !item.number) return null;
+    var group = String(item.group || '');
+    var section = /بخاري/.test(group) ? 'bukhari' : /مسلم/.test(group) ? 'muslim' : '';
+    if (!section || !state.libraryVideos) return null;
+    return (state.libraryVideos.sections || {})[section] && state.libraryVideos.sections[section][String(item.number)] || null;
+  }
+  function loadLibraryVideos() {
+    if (state.libraryVideosPromise) return state.libraryVideosPromise;
+    state.libraryVideosPromise = fetch('/v3/library-videos.json', { credentials: 'omit', headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) { state.libraryVideos = data || null; return data; })
+      .catch(function () { state.libraryVideos = null; return null; });
+    return state.libraryVideosPromise;
+  }
+
   /* A compact row, not a card: number, title, length, one small play button. */
   function buildRow(item) {
     var H = window.HaressLibraryMedia;
@@ -553,14 +600,19 @@
     var meta = document.createElement('span'); meta.className = 'v3-row-meta';
     var bits = [];
     if (item.part > 0) bits.push('جزء ' + item.part);
-    var dur = H.durationLabel(item); if (dur && dur !== '—') bits.push(dur);
+    var dur = item.durationSeconds > 0 ? H.durationLabel(item) : ''; if (dur && dur !== '—') bits.push(dur);
     if (item.kind === 'video') bits.push('فيديو');
+    if (item.kind === 'video' && !item.durationSeconds) bits.push('الصوت لم يُرفع بعد');
     meta.textContent = bits.join(' · ');
     main.append(title);
     if (meta.textContent) main.appendChild(meta);
     var play = document.createElement('button'); play.type = 'button'; play.className = 'v3-row-play';
-    play.setAttribute('aria-label', 'تشغيل: ' + (item.title || ''));
-    play.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
+    var isVideoRow = item.kind === 'video' && item.youtubeId;
+    play.setAttribute('aria-label', (isVideoRow ? 'تشغيل الفيديو: ' : 'تشغيل الصوت: ') + (item.title || ''));
+    // A video row must not wear the audio triangle: the control says what it will play.
+    play.innerHTML = isVideoRow
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.6" y="5.4" width="18.8" height="13.2" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10.2 9.3v5.4l4.8-2.7z" fill="currentColor"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
     li.append(num, main);
     if (item.kind === 'video' && item.youtubeId) {
       play.addEventListener('click', function () { openVideoRow(li, item, play); });
@@ -570,7 +622,19 @@
         openAudioRow(li, item, url, play);
       });
     }
-    li.appendChild(play);
+    var clip = item.kind === 'audio' ? videoFor(item) : null;
+    var controls = document.createElement('div'); controls.className = 'v3-row-controls';
+    controls.appendChild(play);
+    if (clip) {
+      var watch = document.createElement('button'); watch.type = 'button'; watch.className = 'v3-row-watch';
+      watch.textContent = 'فيديو';
+      watch.setAttribute('aria-label', 'تشغيل الفيديو: ' + (item.title || ''));
+      watch.addEventListener('click', function () {
+        openVideoRow(li, { youtubeId: clip.id, title: item.title }, watch);
+      });
+      controls.appendChild(watch);
+    }
+    li.appendChild(controls);
     if (/^https:\/\/t\.me\/[A-Za-z0-9_]+\/\d+$/.test(item.sourceUrl || '')) {
       var src = document.createElement('a'); src.className = 'v3-row-src'; src.href = item.sourceUrl;
       src.textContent = 'المصدر ↗'; src.target = '_blank'; src.rel = 'noopener noreferrer';
@@ -611,7 +675,7 @@
     }
     var box = document.createElement('div'); box.className = 'v3-row-audio';
     var audio = document.createElement('audio');
-    audio.className = 'v3-row-audio-el'; audio.preload = 'auto'; audio.playsInline = true;
+    audio.className = 'v3-row-audio-el'; audio.preload = 'metadata'; audio.playsInline = true;
     audio.setAttribute('playsinline', ''); audio.setAttribute('aria-label', item.title || 'تشغيل');
     audio.src = url;
     var toggle = document.createElement('button');
@@ -691,6 +755,7 @@
     if (!url || !isDirectMediaUrl(url, type, item.mimeType || item.mime_type)) {
       status('libraryPlayerStatus', 'رابط الوسائط غير مباشر أو غير مدعوم داخل المشغل.', true); return;
     }
+    track('item', item.id || item.number || item.title);
     closeMediaPlayer();
     var panel = $('libraryPlayer'), host = $('libraryPlayerMedia');
     if (!panel || !host) return;
@@ -869,15 +934,74 @@
     if(!state.account||!window.ahlAuth||!window.ahlAuth.configured)return;
     clearTimeout(state.syncTimer);state.syncTimer=setTimeout(function(){syncAccount(state.account,false);},600);
   }
+  /* A recovery link lands as /v3/#access_token=...&type=recovery. The panel must open from the
+     URL itself, not only from the auth client's event, so it still appears if the client is slow,
+     fails to load, or the link has expired. */
+  function recoveryFromUrl() {
+    // The hash and the query are checked separately: joining them can put one in the middle of
+    // the other and hide the marker.
+    return /(?:^|[#&?])type=recovery(?:$|[&#?])/.test(location.hash) ||
+      /(?:^|[#&?])type=recovery(?:$|[&#?])/.test(location.search);
+  }
+  function recoveryErrorFromUrl() {
+    var raw = location.hash || location.search;
+    var match = raw.match(/error_description=([^&]+)/);
+    return match ? decodeURIComponent(match[1].replace(/\+/g, ' ')) : '';
+  }
+  function clearRecoveryUrl() {
+    try {
+      if (!/(?:^|[#&?])type=recovery/.test(location.hash + location.search)) return;
+      var search = location.search.replace(/([?&])(type|error|error_code|error_description)=[^&]*/g, '$1').replace(/[?&]$/, '');
+      if (search === '?') search = '';
+      history.replaceState(null, '', location.pathname + search);
+    } catch (e) { /* the address bar is cosmetic; the panel already works */ }
+  }
+  function showRecoveryPanel(message) {
+    state.recovery = true;
+    var form = $('authForm'), signed = $('accountSignedIn');
+    if (form) form.hidden = true;
+    if (signed) signed.hidden = true;
+    var panel = $('passwordResetPanel');
+    if (panel) panel.hidden = false;
+    if (message) status('authMessage', message);
+    navigate('account');
+    var focusTarget = $('newAuthPassword');
+    if (focusTarget) try { focusTarget.focus(); } catch (e) { /* focus is a courtesy */ }
+  }
+
+  /* A supervisor who signs in here should not have to sign in again on /admin. The only thing
+     that decides this is the server: /api/admin/session answers 200 for a supervisor and 403 for
+     everyone else, so the entry can never be shown to the wrong person. The admin page shares the
+     same saved session, so the link opens it already signed in. */
+  var adminEntryChecked = null;
+  async function refreshAdminEntry(user) {
+    var entry = $('adminEntry');
+    if (!entry) return;
+    if (!user) { entry.hidden = true; adminEntryChecked = null; return; }
+    if (adminEntryChecked === user.id) return;
+    try {
+      var token = window.ahlAuth && window.ahlAuth.getAccessToken ? await window.ahlAuth.getAccessToken() : null;
+      if (!token) return;
+      var response = await fetch(api('/api/admin/session'), { headers: { Authorization: 'Bearer ' + token }, credentials: 'omit' });
+      if (!response.ok) { entry.hidden = true; return; }
+      var data = await response.json().catch(function () { return null; });
+      if (!data || !data.user || data.user.id !== user.id) { entry.hidden = true; return; }
+      adminEntryChecked = user.id;
+      entry.hidden = false;
+    } catch (e) { entry.hidden = true; }
+  }
+
   function accountState(info) {
     var form=$('authForm'), signed=$('accountSignedIn');
-    if(!info.configured){state.account=null;$('authConfigMissing').hidden=false;form.hidden=true;signed.hidden=true;status('authMessage','أضف إعدادات Supabase لتفعيل الحسابات.');return;}
+    if(!info.configured){state.account=null;$('authConfigMissing').hidden=false;form.hidden=true;signed.hidden=true;refreshAdminEntry(null);status('authMessage','أضف إعدادات Supabase لتفعيل الحسابات.');return;}
     $('authConfigMissing').hidden=true;state.account=info.user;
-    if(info.event==='PASSWORD_RECOVERY'){$('passwordResetPanel').hidden=false;form.hidden=true;signed.hidden=true;status('authMessage','أدخل كلمة المرور الجديدة لإكمال الاستعادة.');return;}
+    if(info.event==='PASSWORD_RECOVERY'){state.recovery=true;showRecoveryPanel('أدخل كلمة المرور الجديدة لإكمال الاستعادة.');return;}
+    if(state.recovery){$('passwordResetPanel').hidden=false;form.hidden=true;signed.hidden=true;refreshAdminEntry(null);return;}
     $('passwordResetPanel').hidden=true;
-    if(!info.user){form.hidden=false;signed.hidden=true;status('authMessage','سجّل الدخول أو أنشئ حسابًا بالبريد الإلكتروني.');return;}
+    if(!info.user){form.hidden=false;signed.hidden=true;refreshAdminEntry(null);status('authMessage','سجّل الدخول أو أنشئ حسابًا بالبريد الإلكتروني.');return;}
     form.hidden=true;signed.hidden=false;$('accountEmail').textContent=info.user.email||'';
     status('authMessage','تسجيل الدخول محفوظ تلقائيًا على هذا الجهاز.');
+    refreshAdminEntry(info.user);
     syncAccount(info.user,true);
   }
   /* The auth bundle (~224 KB) is loaded only when needed: a saved session, an auth link
@@ -908,13 +1032,66 @@
     return /(?:^|[#&?])(?:access_token|refresh_token|code|error_code|type)=/.test(location.hash+location.search);
   }
   function initAuth() {
-    window.addEventListener('haress-v3:navigate',function(event){if(event.detail==='account')startAuth();});
+    renderAuthProviders();
+    if(recoveryFromUrl()){startAuth();showRecoveryPanel('فتحت رابط الاستعادة.');}
+    else if(recoveryErrorFromUrl()){showRecoveryPanel('انتهت صلاحية رابط الاستعادة أو استُخدم من قبل. اطلب رابطًا جديدًا.');$('recoveryRetryBtn').hidden=false;}
+    window.addEventListener('haress-v3:navigate',function(event){if(event.detail==='account'){renderAuthProviders();startAuth();}});
     document.addEventListener('click',function(event){
       var t=event.target.closest&&event.target.closest('[data-v3-target="account"]');if(t)startAuth();
     });
     if(authNeededNow()){
       if(/(?:^|[#&?])(?:access_token|refresh_token|code|error_code|type)=/.test(location.hash+location.search))startAuth();
       else if(window.requestIdleCallback)requestIdleCallback(startAuth,{timeout:2500});else setTimeout(startAuth,1500);
+    }
+    // Sign-in options. Four cards are always visible, and each one tells the truth about itself.
+    // The truth comes from the project's own public settings endpoint (/auth/v1/settings), which
+    // lists exactly which providers are enabled, so a card can never drift out of sync with the
+    // dashboard. A card is clickable only when its provider is on there.
+    var providerHost = $('authOptions');
+    var PROVIDER_COPY = {
+      google: { label: 'الدخول بحساب Google', off: 'غير مفعّل بعد' },
+      phone: { label: 'الدخول برقم الهاتف', off: 'يحتاج مزوّد رسائل SMS' },
+      facebook: { label: 'الدخول بحساب Facebook', off: 'غير مفعّل بعد' },
+      twitter: { label: 'الدخول بحساب X', off: 'بانتظار اعتماد بيانات X' }
+    };
+    function paintProvider(card, on, note) {
+      card.setAttribute('data-state', on ? 'on' : 'off');
+      card.setAttribute('aria-disabled', on ? 'false' : 'true');
+      var text = card.querySelector('.auth-option-note');
+      if (text) text.textContent = on ? 'متاح الآن' : (note || 'غير متاح');
+      card.onclick = on ? function () {
+        if (!window.ahlAuth || !window.ahlAuth.signInWithProvider) { status('authMessage', 'تسجيل الدخول بهذه الطريقة غير متاح الآن.', true); return; }
+        var name = card.getAttribute('data-provider');
+        status('authMessage', 'جارٍ التحويل إلى ' + ((PROVIDER_COPY[name] || {}).label || name) + '…');
+        try { window.ahlAuth.signInWithProvider(name, location.origin + '/v3/'); }
+        catch (error) { status('authMessage', 'تعذر بدء تسجيل الدخول: ' + error.message, true); }
+      } : null;
+    }
+    function renderAuthProviders() {
+      if (!providerHost) return;
+      var cards = providerHost.querySelectorAll('[data-provider]');
+      cards.forEach(function (card) {
+        var copy = PROVIDER_COPY[card.getAttribute('data-provider')] || {};
+        var label = card.querySelector('b');
+        if (label && copy.label) label.textContent = copy.label;
+      });
+      var override = Array.isArray(window.AHL_AUTH_PROVIDERS) ? window.AHL_AUTH_PROVIDERS : null;
+      if (override) { cards.forEach(function (card) { paintProvider(card, override.indexOf(card.getAttribute('data-provider')) >= 0); }); return; }
+      var cfg = window.AHL_SUPABASE_CONFIG || {};
+      if (!cfg.url || !cfg.anonKey) return;
+      fetch(String(cfg.url).replace(/\/+$/, '') + '/auth/v1/settings', { headers: { apikey: cfg.anonKey }, credentials: 'omit' })
+        .then(function (response) { return response.ok ? response.json() : null; })
+        .then(function (data) {
+          var external = (data && data.external) || {};
+          cards.forEach(function (card) {
+            var name = card.getAttribute('data-provider');
+            var on = name === 'phone' ? data && data.phone === true : external[name] === true;
+            paintProvider(card, on, (PROVIDER_COPY[name] || {}).off);
+          });
+        })
+        .catch(function () {
+          cards.forEach(function (card) { paintProvider(card, false, 'تعذر التحقق الآن'); });
+        });
     }
     $('authForm').addEventListener('submit',async function(event){
       event.preventDefault();if(!$('authForm').reportValidity())return;
@@ -948,15 +1125,35 @@
       finally{$('resetPasswordBtn').disabled=false;}
     });
     $('updatePasswordBtn').addEventListener('click',async function(){
-      var password=$('newAuthPassword').value;
+      var password=$('newAuthPassword').value, again=$('newAuthPassword2').value;
       if(password.length<8){status('authMessage','كلمة المرور يجب ألا تقل عن 8 أحرف.',true);$('newAuthPassword').focus();return;}
-      $('updatePasswordBtn').disabled=true;
-      try{var result=await window.ahlAuth.updatePassword(password);if(result.error)throw result.error;$('passwordResetPanel').hidden=true;$('newAuthPassword').value='';status('authMessage','تم تحديث كلمة المرور بنجاح.');}
-      catch(e){status('authMessage','تعذر تحديث كلمة المرور: '+e.message,true);}
+      if(password!==again){status('authMessage','الكلمتان غير متطابقتين. أعد كتابة التأكيد.',true);$('newAuthPassword2').focus();return;}
+      $('updatePasswordBtn').disabled=true;status('authMessage','جارٍ حفظ كلمة المرور…');
+      try{
+        var result=await window.ahlAuth.updatePassword(password);
+        if(result.error)throw result.error;
+        state.recovery=false;clearRecoveryUrl();
+        $('passwordResetPanel').hidden=true;$('newAuthPassword').value='';$('newAuthPassword2').value='';$('recoveryRetryBtn').hidden=true;
+        var user=(result.data&&result.data.user)||state.account;
+        if(user){$('accountSignedIn').hidden=false;$('authForm').hidden=true;$('accountEmail').textContent=user.email||'';state.account=user;refreshAdminEntry(user);syncAccount(user,true);}
+        else{$('authForm').hidden=false;}
+        status('authMessage','تم تحديث كلمة المرور. يمكنك الدخول بها الآن.');
+      }catch(e){
+        $('recoveryRetryBtn').hidden=false;
+        status('authMessage','تعذر تحديث كلمة المرور: '+e.message+' — إن انتهت صلاحية الرابط فاطلب رابطًا جديدًا.',true);
+      }
       finally{$('updatePasswordBtn').disabled=false;}
     });
+    $('recoveryRetryBtn').addEventListener('click',async function(){
+      var email=(state.account&&state.account.email)||$('authEmail').value.trim();
+      if(!email){status('authMessage','اكتب بريدك الإلكتروني في حقل البريد أولًا.',true);$('authForm').hidden=false;$('authEmail').focus();return;}
+      $('recoveryRetryBtn').disabled=true;
+      try{var result=await window.ahlAuth.requestPasswordReset(email);if(result.error)throw result.error;status('authMessage','إذا كان البريد مسجلًا، فستصلك رسالة استعادة جديدة.');}
+      catch(e){status('authMessage','تعذر إرسال رابط الاستعادة: '+e.message,true);}
+      finally{$('recoveryRetryBtn').disabled=false;}
+    });
     $('signOutBtn').addEventListener('click',async function(){
-      status('authMessage','جارٍ تسجيل الخروج…');try{var result=await window.ahlAuth.signOut();if(result.error)throw result.error;status('authMessage','تم تسجيل الخروج.');}
+      refreshAdminEntry(null);status('authMessage','جارٍ تسجيل الخروج…');try{var result=await window.ahlAuth.signOut();if(result.error)throw result.error;status('authMessage','تم تسجيل الخروج.');}
       catch(e){status('authMessage','تعذر تسجيل الخروج: '+e.message,true);}
     });
   }
@@ -1023,6 +1220,7 @@
     renderAdhkar(); updatePrayerTimes(); updateQibla(); initRadio(); initAuth();
     setInterval(updateScheduleClock,1000);setInterval(updatePrayerCountdown,1000);setInterval(updatePrayerTimes,60000);
     if('serviceWorker' in navigator) navigator.serviceWorker.register('/v3/sw.js',{scope:'/v3/'}).catch(function(){});
+    track('page', location.pathname || '/v3/');
     document.body.classList.add('v3-ready');
     var opening=document.querySelector('.opening');if(opening&&!reduced)opening.classList.add('is-revealed');
     window.dispatchEvent(new CustomEvent('haress-v3:ready'));

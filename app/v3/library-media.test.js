@@ -93,7 +93,7 @@ test('release-hosted audio: URL is built from the file name, never taken from th
   assert.deepEqual(media.archiveAudioItems({ published: false, items: [ok] }), []);
   const out = media.archiveAudioItems({ published: true, items: [ok].concat(evil) });
   assert.equal(out.length, 1);
-  assert.equal(out[0].url, 'https://github.com/aboserag925-alt/haress-audio/releases/download/majalis/majlis-003.mp3');
+  assert.equal(out[0].url, '/audio/majlis-003.mp3');
   assert.equal(out[0].id, 'release:majlis-003.mp3');
   assert.equal(out[0].mimeType, 'audio/mpeg');
   assert.equal(media.mediaType(out[0]), 'audio');
@@ -104,6 +104,6 @@ test('shipped archive index is published (user approved Dec 3 2026) and the draf
   const data = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'archive-audio.json'), 'utf8'));
   assert.equal(data.published, true);
   const draftEntries = data.items.filter((i) => i.collection === 'draft');
-  assert.equal(draftEntries.length, 4, 'the four draft entries stay in the data file');
+  assert.equal(draftEntries.length, 3, 'the remaining draft entries stay in the data file');
   assert.equal(media.archiveAudioItems(data).length, data.items.length - draftEntries.length);
 });

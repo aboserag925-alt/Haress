@@ -3,6 +3,8 @@
   "compatibility_date": "2026-11-05",
   "main": "src/worker/index.js",
   "vars": {
+    "OWNER_ADMIN_EMAILS": "aboserag925@gmail.com",
+    "OWNER_ADMIN_IDS": "",
     "DEPLOYMENT_ENV": "production",
     "API_BACKEND_URL": "https://haress-production.up.railway.app",
     "LIBRARY_BACKEND_URL": "https://haress-production.up.railway.app",
@@ -10,9 +12,17 @@
     "TELEGRAM_MEDIA_GROUP_ID": "-1002660217755"
   },
   "durable_objects": {
-    "bindings": [{ "name": "MEDIA_BOT_QUEUE", "class_name": "MediaBotQueue" }]
+    "bindings": [
+      { "name": "MEDIA_BOT_QUEUE", "class_name": "MediaBotQueue" },
+      { "name": "SITE_STATS", "class_name": "SiteStats" },
+      { "name": "ADMIN_DIRECTORY", "class_name": "AdminDirectory" }
+    ]
   },
-  "migrations": [{ "tag": "media-bot-queue-v1", "new_sqlite_classes": ["MediaBotQueue"] }],
+  "migrations": [
+    { "tag": "media-bot-queue-v1", "new_sqlite_classes": ["MediaBotQueue"] },
+    { "tag": "site-stats-v1", "new_sqlite_classes": ["SiteStats"] },
+    { "tag": "admin-directory-v1", "new_sqlite_classes": ["AdminDirectory"] }
+  ],
   "observability": {
     "enabled": true
   },

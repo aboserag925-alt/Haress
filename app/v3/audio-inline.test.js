@@ -15,7 +15,7 @@ test('unpublished index gives no in-site player', () => {
 test('published index maps telegram post id to a fixed release URL', () => {
   const m = inline.indexByPost({ published: true, items: [entry, { release: true, file: '../x.mp3', title: 'bad', telegramId: 9 }, { release: true, file: 'majlis-004.mp3', title: 'no id' }] }, media);
   assert.deepEqual(Object.keys(m), ['3']);
-  assert.match(m[3].url, /^https:\/\/github\.com\/aboserag925-alt\/haress-audio\/releases\/download\/majalis\/majlis-003\.mp3$/);
+  assert.equal(m[3].url, '/audio/majlis-003.mp3');
   assert.equal(m[3].sourceUrl, 'https://t.me/horaseosona/3');
 });
 test('library item carries a telegram source link only with a valid id', () => {
@@ -38,15 +38,13 @@ test('coverage lists present and missing numbers; groups follow groupOrder', () 
   assert.deepEqual(g.map((x) => x.name), ['ت', 'ب', 'أ']);
   assert.deepEqual(g[0].items.map((i) => i.number), [1, 2]);
 });
-test('real index: published, one file per entry, four sections, drafts kept off the page', () => {
+test('real index: published, 182 unique release files plus a video row, four sections', () => {
   assert.equal(real.published, true);
-  assert.equal(real.items.length, 182, '74 from the first batch plus the 108 Bukhari files');
-  assert.equal(new Set(real.items.map((i) => i.file)).size, real.items.length);
+  assert.equal(real.items.filter((i) => i.file).length, 182);
+  assert.equal(new Set(real.items.map((i) => i.file).filter(Boolean)).size, 182);
   const groups = new Set(real.items.map((i) => i.group));
   assert.equal(groups.size, 4);
-  const drafts = real.items.filter((i) => i.collection === 'draft');
-  assert.equal(drafts.length, 4);
-  assert.equal(media.archiveAudioItems(real).length, real.items.length - drafts.length);
+  assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, 183);
 });
 
 test('real index: the Minshawi archive is its own section with play and Telegram source', () => {
@@ -57,7 +55,7 @@ test('real index: the Minshawi archive is its own section with play and Telegram
   const minshawi = groups[2];
   assert.equal(minshawi.items.length, 1);
   assert.equal(minshawi.items[0].sourceUrl, 'https://t.me/horaseosona/6');
-  assert.match(minshawi.items[0].url, /releases\/download\/majalis\/majlis-006\.mp3$/);
+  assert.equal(minshawi.items[0].url, '/audio/majlis-006.mp3');
   assert.equal(minshawi.items[0].sheikh, 'الشيخ محمد صديق المنشاوي');
   assert.equal(minshawi.items[0].number, 0);
   const byPost = inline.indexByPost(real, media);
@@ -70,9 +68,7 @@ test('duplicate posts map to the canonical file', () => {
 });
 test('real index: every listed Telegram post is covered, and the two removed lectures are not', () => {
   const m = inline.indexByPost(real, media);
-  // every post that maps to a playable entry, including the 108 newly filed ones
-  assert.ok(Object.keys(m).length >= 100);
-  assert.ok(Object.keys(m).length <= 208);
+  assert.equal(Object.keys(m).length, 208);
   assert.equal(m[9], undefined);
   assert.equal(m[10], undefined);
 });
@@ -80,7 +76,7 @@ test('real index: titles are in one format, or are the Minshawi archive, or list
   const draft = real.items.filter((i) => i.groupOrder === 9);
   real.items.filter((i) => i.groupOrder === 1 || i.groupOrder === 2).forEach((i) => assert.match(i.title, /^مجلس صحيح (مسلم|البخاري) رقم \d+( \(جزء \d+\))? · استراحة أهل الأثر$/));
   assert.equal(real.items.filter((i) => i.groupOrder === 3).length, 1);
-  assert.equal(draft.length, 4);
+  assert.equal(draft.length, 3);
 });
 
 test('collections are data: order, titles and a video entry all come from the file', () => {

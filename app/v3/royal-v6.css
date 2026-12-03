@@ -1,0 +1,250 @@
+/* Identity pass, page by page. Deep green ground, gold as the only accent, a thin gold frame
+   with ornamental corners, generous margins, and Aref Ruqaa for headings with a readable
+   Naskh/Plex body underneath. This file starts with the audio archive page. */
+:root{
+  --id-green-950:#061C14; --id-green-900:#08251A; --id-green-800:#0C3122; --id-green-700:#11402D;
+  --id-gold:#C9A24B; --id-gold-soft:#E4C983; --id-gold-pale:#F2E2B8;
+  --id-cream:#F7F2E4; --id-ink:#EFE8D6; --id-muted:#B9C7BC;
+  --id-line:rgba(201,162,75,.34); --id-line-soft:rgba(201,162,75,.16);
+  --id-space-1:8px; --id-space-2:14px; --id-space-3:22px; --id-space-4:34px; --id-space-5:52px;
+  --font-display:'Noto Naskh Arabic','Amiri','Aref Ruqaa',serif;
+}
+#media.scene{
+  position:relative; margin-block:var(--id-space-4); padding:clamp(22px,4vw,var(--id-space-5));
+  border:1px solid var(--id-line); border-radius:26px; color:var(--id-ink);
+  background:radial-gradient(120% 80% at 50% 0%,#0F3A28 0%,var(--id-green-900) 55%,var(--id-green-950) 100%);
+  box-shadow:0 24px 60px rgba(6,28,20,.22), inset 0 1px 0 rgba(242,226,184,.08);
+}
+#media.scene::before,#media.scene::after{
+  content:""; position:absolute; width:54px; height:54px; pointer-events:none; opacity:.85;
+  border:1px solid var(--id-line);
+}
+#media.scene::before{top:12px; inset-inline-start:12px; border-width:1px 0 0 1px; border-start-start-radius:14px}
+#media.scene::after{bottom:12px; inset-inline-end:12px; border-width:0 1px 1px 0; border-end-end-radius:14px}
+#media .scene-heading .eyebrow{color:var(--id-gold-soft); letter-spacing:.14em}
+#media .scene-heading h2{
+  font-family:var(--font-display); font-weight:700; line-height:1.5; letter-spacing:0;
+  background:linear-gradient(100deg,var(--id-gold-pale) 0%,var(--id-gold) 28%,#FFF6DA 45%,var(--id-gold) 62%,var(--id-gold-pale) 100%);
+  background-size:200% 100%; -webkit-background-clip:text; background-clip:text; color:transparent;
+  animation:id-sheen 11s linear infinite;
+}
+@keyframes id-sheen{from{background-position:0% 50%}to{background-position:200% 50%}}
+#media .scene-heading h2 em{font-style:normal; color:inherit}
+#media .scene-heading p{color:var(--id-muted)}
+#media h3{font-family:var(--font-display); font-weight:700; color:var(--id-gold-pale); letter-spacing:0}
+#media .library-index{color:var(--id-muted)}
+#media .library-index b{color:var(--id-gold-soft)}
+#media .archive-note{color:var(--id-muted)}
+#media .v3-collection{border-color:var(--id-line); background:rgba(255,255,255,.02); box-shadow:none}
+#media .v3-collection-toggle{background:linear-gradient(135deg,#0F3A28 0%,#0A2A1D 60%,var(--id-green-800) 100%); color:var(--id-cream)}
+#media .v3-collection-count{color:var(--id-gold-pale); background:rgba(201,162,75,.14); border-color:var(--id-line)}
+#media .v3-collection-chevron{color:var(--id-gold-soft)}
+#media .v3-row{border-top-color:var(--id-line-soft)}
+#media .v3-row:hover{background:rgba(242,226,184,.04)}
+#media .v3-row-number{color:var(--id-gold-soft)}
+#media .v3-row-title{color:var(--id-cream)}
+#media .v3-row-meta{color:var(--id-muted)}
+#media .v3-row-src{color:var(--id-gold-soft)}
+#media .v3-row-play{border-color:var(--id-gold); background:linear-gradient(135deg,var(--id-gold) 0%,#A98431 100%); color:#0A2418}
+#media .v3-row-play:hover,#media .v3-row-play.is-playing{background:linear-gradient(135deg,var(--id-gold-pale) 0%,var(--id-gold) 100%); color:#0A2418; border-color:var(--id-gold-pale)}
+#media .v3-row-audio{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02)); border-color:var(--id-line); box-shadow:none}
+#media .v3-row-pp{background:linear-gradient(135deg,var(--id-gold) 0%,#A98431 100%); border-color:var(--id-gold); color:#0A2418}
+#media .v3-row-pp:hover,#media .v3-row-pp:focus-visible{background:linear-gradient(135deg,var(--id-gold-pale),var(--id-gold)); color:#0A2418}
+#media .v3-row-seek{background:linear-gradient(90deg,var(--id-gold) 0%,var(--id-gold-pale) var(--p,0%),rgba(255,255,255,.14) var(--p,0%))}
+#media .v3-row-seek::-webkit-slider-thumb{background:var(--id-gold-pale); border-color:var(--id-gold)}
+#media .v3-row-seek::-moz-range-thumb{background:var(--id-gold-pale); border-color:var(--id-gold)}
+#media .v3-row-seek::-moz-range-track{background:rgba(255,255,255,.14)}
+#media .v3-row-time{color:var(--id-gold-soft)}
+#media .status{color:var(--id-muted)}
+#media .gold-action{background:linear-gradient(135deg,var(--id-gold-pale),var(--id-gold)); color:#0A2418; border-color:var(--id-gold)}
+#media .outline-action{border-color:var(--id-line); color:var(--id-gold-pale); background:transparent}
+@media (prefers-reduced-motion: reduce){#media .scene-heading h2{animation:none}}
+/* The page itself takes the green ground while the archive page is open, so the identity is the
+   page and not a panel floating on a light sheet. Scoped with :has() so no other page changes yet. */
+body:has(#media:not([hidden])){background:radial-gradient(120% 70% at 50% 0%,#0F3A28 0%,var(--id-green-900) 45%,var(--id-green-950) 100%); color:var(--id-ink)}
+body:has(#media:not([hidden])) .masthead,
+body:has(#media:not([hidden])) .primary-links,
+body:has(#media:not([hidden])) .site-footer{background:transparent; color:var(--id-cream); border-color:var(--id-line-soft)}
+body:has(#media:not([hidden])) .primary-links button{color:var(--id-cream)}
+body:has(#media:not([hidden])) .primary-links button[aria-current="page"],
+body:has(#media:not([hidden])) .primary-links button.is-active{color:var(--id-gold-pale)}
+body:has(#media:not([hidden])) .masthead-mark,
+body:has(#media:not([hidden])) .brand-name{color:var(--id-gold-pale)}
+body:has(#media:not([hidden])) .site-footer a,
+body:has(#media:not([hidden])) .site-footer p{color:var(--id-muted)}
+body:has(#media:not([hidden])) #media.scene{border-color:transparent; box-shadow:none; background:transparent; margin-block:0}
+
+/* ── Shared shell and site-wide tokens ─────────────────────────────────────────────
+   Defined once here, so every page that is converted later only inherits. */
+:root,:root[data-theme=dark],:root[data-theme=light]{
+  color-scheme:dark;
+  --navy:#08251A; --navy-2:#0C3122; --royal:#11402D;
+  --gold:#C9A24B; --gold-2:#A98431;
+  --paper:#061C14; --paper-deep:#08251A; --paper-white:#0C3122;
+  --panel:#0C3122; --surface:#0F3A28;
+  --cream:#F7F2E4; --ink:#EFE8D6; --muted:#B9C7BC;
+  --forest:#11402D; --forest-2:#08251A; --forest-soft:rgba(201,162,75,.12);
+  --bronze:#C9A24B; --bronze-soft:#E4C983;
+  --line:rgba(201,162,75,.34); --line-soft:rgba(201,162,75,.16);
+  --gold-grad:linear-gradient(135deg,#F2E2B8,#C9A24B 55%,#A98431);
+}
+html,body{background:radial-gradient(120% 70% at 50% 0%,#0F3A28 0%,#08251A 45%,#061C14 100%);color:var(--ink)}
+body:before{display:none}
+h1,h2,h3,h4,.scene-heading h2,.section-title{font-family:var(--font-display);font-weight:700;letter-spacing:0}
+/* masthead + nav */
+.masthead{color:var(--cream)}
+.masthead:before,.v3-live:before{background:linear-gradient(120deg,#0A2A1D 0%,#08251A 55%,#061C14 100%);border-bottom:1px solid var(--line-soft)}
+.wordmark b{color:var(--cream)}.wordmark small{color:var(--gold-soft)}
+.mark i{border-color:var(--gold)}
+.primary-links button{color:var(--ink);background:transparent;border:1px solid transparent;border-radius:999px;padding:8px 16px;transition:color .2s,border-color .2s,background .2s}
+.primary-links button:hover{color:var(--gold-pale);border-color:var(--line)}
+.primary-links button:first-child,.primary-links button[aria-current="page"],.primary-links button.is-active{color:var(--gold-pale);border-color:var(--line);background:rgba(201,162,75,.08)}
+.radio-launch{background:var(--gold-grad);color:#0A2418;border:0;font-weight:700}
+.radio-launch span{color:#0A2418}
+.masthead .text-button,.text-button{color:var(--ink)}
+.edition{color:var(--gold-soft)}
+/* live strip and the live box */
+.v3-live{color:var(--muted)}
+.v3-live b{color:var(--cream)}
+.v3-live-dot{background:var(--gold)}
+.v3-live .v3-live-sched{color:var(--gold-soft);text-decoration-color:var(--gold-2)}
+.live-now{color:var(--cream);background:linear-gradient(160deg,#0C3122 0%,#08251A 70%);border:1px solid var(--line);box-shadow:0 0 0 1px rgba(201,162,75,.25),0 16px 38px rgba(0,0,0,.35)}
+.live-now h2,.live-now b{color:var(--gold-pale)}
+.live-now .eyebrow{color:var(--gold-soft)}
+.live-trial{display:inline-flex;align-items:center;padding:3px 10px;border:1px solid var(--gold);border-radius:999px;color:var(--gold-pale);font-size:12px;font-weight:600;letter-spacing:.02em}
+.live-trial-note{color:var(--muted);font-size:13.5px;line-height:1.9;margin:0 0 10px}
+.live-badge:before{background:var(--gold)}
+/* buttons and light surfaces that used white */
+.outline-action{background:transparent;color:var(--gold-pale);border:1px solid var(--line)}
+.outline-action:hover{background:rgba(201,162,75,.1);border-color:var(--gold)}
+.gold-action{background:var(--gold-grad);color:#0A2418;border:0;font-weight:700;box-shadow:0 8px 20px rgba(0,0,0,.28)}
+.v3-resource,.media-filter,.scene-card,.library-fold{background:var(--panel);border:1px solid var(--line-soft);color:var(--ink)}
+/* footer */
+.site-footer{background:transparent;color:var(--muted);border-top:1px solid var(--line-soft)}
+.site-footer a,.site-footer p,.site-footer li{color:var(--muted)}
+.site-footer a:hover{color:var(--gold-pale)}
+
+/* ── Home page ─────────────────────────────────────────────────────────────────── */
+.opening:before{background:radial-gradient(circle at 24% 42%,rgba(201,162,75,.20),transparent 42%),radial-gradient(circle at 82% 8%,rgba(242,226,184,.10),transparent 36%),linear-gradient(180deg,#0A2A1D 0%,#08251A 45%,#061C14 100%)!important}
+.opening:after{background:var(--paper)}
+.opening h1{font-family:var(--font-display);font-weight:700;color:var(--cream);letter-spacing:0;line-height:1.6}
+.opening h1 em{background:linear-gradient(180deg,#FFF6DA,#C9A24B);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:700}
+.opening-kicker,.opening-lede{color:var(--muted)}
+.supervision{color:var(--gold-soft)}
+.opening-aside{background:var(--panel);border-color:var(--line);box-shadow:14px 16px 0 -1px var(--paper-deep),14px 16px 0 0 var(--line)}
+.art-caption{color:var(--muted)}
+.discovery-card{background:linear-gradient(130deg,color-mix(in srgb,var(--panel) 96%,transparent),color-mix(in srgb,var(--panel) 70%,transparent));border-color:var(--line-soft)}
+.discovery-card:hover{border-color:var(--gold)}
+.discovery-icon{background:rgba(201,162,75,.14);color:var(--gold-pale)}
+.discovery-card small{color:var(--gold-soft)}
+.discovery-card b{color:var(--cream)}
+.discovery-card:hover b{color:var(--gold-pale)}
+.signal-row{background:var(--panel);border-color:var(--line-soft)}
+/* One anchor in the top bar: the current page is the only solid gold element, the rest are outline. */
+.primary-links button:first-child,.primary-links button[aria-current="page"],.primary-links button.is-active{background:var(--gold-grad);color:#0A2418;border-color:transparent;font-weight:700}
+.primary-links button:hover{background:rgba(201,162,75,.10);color:var(--gold-pale)}
+.radio-launch,.radio-launch span{background:transparent;color:var(--gold-pale);border:1px solid var(--line);font-weight:600}
+.radio-launch:hover{border-color:var(--gold);color:var(--gold-pale)}
+/* Editorial hero card: the last hardcoded navy surface on the home page. */
+.opening-copy{background:linear-gradient(160deg,rgba(12,49,34,.94),rgba(8,37,26,.96));border-color:var(--line);box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.opening-aside{box-shadow:0 26px 60px rgba(0,0,0,.45),0 0 0 1px var(--line),0 0 60px rgba(201,162,75,.16)}
+.stage-shield svg path{fill:#0C3122;stroke:#C9A24B}
+
+/* A second control on a row that also has a clip on the channel: audio is the primary, video is quiet. */
+.v3-row-watch{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 12px;margin-inline-start:6px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--gold-pale);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.v3-row-watch:hover{border-color:var(--gold);background:rgba(201,162,75,.10)}
+.v3-row-watch.is-playing{border-color:var(--gold);background:rgba(201,162,75,.16)}
+.v3-row-controls{display:flex;align-items:center;gap:6px;flex:none}
+.v3-row-main{min-width:0}
+
+/* The footer was the last blue band on every page: royal-v2 painted it navy and flooded the
+   surrounding area with the same colour through a 100vmax shadow. Both go green. */
+.colophon{background:var(--panel);color:var(--muted);box-shadow:0 0 0 100vmax #08251A;clip-path:inset(0 -100vmax);border-top:1px solid var(--line)}
+.colophon,.colophon a,.colophon span,.colophon button{color:var(--muted)}
+.colophon a:hover,.colophon button:hover{color:var(--gold-pale)}
+
+/* Light cards need dark ink. The books/support cards keep their cream ground, so their text
+   cannot inherit the sage body colour. */
+.book-shop-item{color:#1D2B24;background:#F7F2E4;border-color:rgba(200,147,42,.5)}
+.book-shop-item h3,.book-shop-item p,.book-shop-item .reveal-box span{color:#1D2B24}
+.book-shop-item p{color:#4A5A50}
+.book-shop-item .outline-action{color:#123A2B;border-color:rgba(18,58,43,.35)}
+.book-shop-item .copy-feedback{color:#4A5A50}
+
+/* --navy now resolves to the deep ground, so any heading that inherited it went invisible on
+   the green. Section titles go cream with a gold em, the identity's heading treatment. */
+.section-heading h2,.scene-heading h2,.discovery-heading h2,.v3-subject-head h3{color:var(--cream)}
+.section-heading h2 em,.scene-heading h2 em,.discovery-heading h2 em,.scene-heading em{background:none;color:var(--gold-pale);-webkit-text-fill-color:var(--gold-pale)}
+.section-heading>p:last-child,.scene-heading>p:last-child{color:var(--muted)}
+
+/* Two navy leftovers from royal-v2: the per-section header bar and the desktop active nav pill. */
+.v3-subject-head{background:linear-gradient(135deg,#0C3122 0%,#08251A 100%);border:1px solid var(--line);color:var(--cream)}
+.v3-subject-head h3{color:var(--cream)}
+.side-nav .nav-item.is-active,.side-nav button.is-active{background:rgba(201,162,75,.14);color:var(--gold-pale);border-color:var(--line);box-shadow:none}
+
+/* Desktop side nav kept a cream panel with sage labels: the labels vanished into it. */
+.workspace .side-nav{background:linear-gradient(180deg,#0C3122 0%,#08251A 100%);border:1px solid var(--line);box-shadow:none}
+.side-nav .nav-item{color:var(--muted)}
+.side-nav .nav-item:hover{color:var(--gold-pale);border-color:var(--line-soft)}
+.side-nav-caption{color:var(--gold-soft)}
+
+/* Blue links survived inside scenes (the library's filter toggle was the last one). */
+.scene a:not(.gold-action):not(.outline-action),.scene summary{color:var(--gold-pale)}
+.scene a:hover{color:var(--cream)}
+
+/* Last blue in the tree: the hero caption badge was navy, and the masthead shield glyph navy. */
+.art-caption{background:linear-gradient(135deg,#0C3122,#08251A);color:var(--gold-pale);border:1px solid var(--line)}
+
+.art-caption{background:linear-gradient(135deg,#0C3122,#08251A)!important;color:var(--gold-pale)!important;border:1px solid var(--line)!important}
+
+/* Lecture cards and the YouTube shelf were the last light-on-green blocks in the library.
+   Same treatment as the section rows: deep panel, gold hairline, gold heading. */
+.v3-library-entry{background:linear-gradient(180deg,rgba(13,52,36,.92) 0%,rgba(8,37,26,.94) 100%);border:1px solid var(--line-soft);border-top:2px solid var(--line)}
+.v3-library-entry h3{color:var(--gold-pale);font-family:var(--font-display);font-weight:700}
+.v3-library-entry .library-card-meta{color:var(--muted)}
+.v3-library-entry p:not(.library-card-meta):not(.status){color:var(--muted)}
+.yt-library .v3-library-entry,.yt-library .scene-card,.library-results .scene-card{background:linear-gradient(180deg,rgba(13,52,36,.92) 0%,rgba(8,37,26,.94) 100%);border:1px solid var(--line-soft);border-top:2px solid var(--line);color:var(--ink)}
+.yt-library h3,.yt-library .scene-card h3{color:var(--gold-pale)}
+.yt-library a,.yt-library .outline-action{color:var(--gold-pale);border-color:var(--line)}
+.yt-library p,.yt-library small{color:var(--muted)}
+
+/* Display headings: a calm Naskh, not the decorative Ruqaa face. Arabic joins, so letter
+   spacing stays 0 - spacing would break the joins - and the calm comes from weight and
+   line-height instead. Aref Ruqaa stays for the small flourishes that were approved. */
+h1,h2,h3,h4,.scene-heading h2,.section-title,.discovery-heading h2,.opening h1{
+  font-family:'Noto Naskh Arabic','Amiri',serif; font-weight:600; letter-spacing:0; line-height:1.75;
+}
+.opening h1{line-height:1.6}
+.about-manifesto p,.account-monogram,.wordmark b{font-family:'Aref Ruqaa','Noto Naskh Arabic',serif}
+
+/* The YouTube shelf: cream cards with navy titles were the last light block in the library. */
+.yt-card{background:linear-gradient(180deg,#0C3122 0%,#08251A 100%);border:1px solid var(--line);border-radius:14px}
+.yt-title,.yt-card .yt-title{color:var(--gold-pale);font-weight:600}
+.yt-card .yt-source,.yt-source{color:var(--muted)}
+.yt-library h3{color:var(--gold-pale)}
+
+/* Sign-in options: plain rows that belong to the page - same panel, hairline, radius and
+   type as the fields and list rows around them. Only the state changes, never the shape. */
+.auth-options{display:flex;flex-direction:column;gap:8px;margin:6px 0 14px}
+.auth-option{display:flex;flex-direction:row;align-items:center;gap:10px;padding:11px 14px;min-height:46px;border-radius:12px;border:1px solid var(--line-soft);background:var(--panel);color:var(--ink);text-align:right;font:inherit;cursor:pointer;transition:border-color .2s}
+.auth-option b{flex:1;font-size:13px;font-weight:500;color:var(--ink);line-height:1.5}
+.auth-option small{font-size:11px;color:var(--muted);line-height:1.3;text-align:left;max-width:46%}
+.auth-mark{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;border:1px solid var(--line-soft);color:var(--muted)}
+.auth-option[data-state="on"]{border-color:var(--line)}
+.auth-option[data-state="on"]:hover{border-color:var(--gold)}
+.auth-option[data-state="on"] .auth-mark,.auth-option[data-state="on"] small{color:var(--gold-pale)}
+.auth-option[data-state="off"]{cursor:not-allowed}
+.auth-option[data-state="off"] b,.auth-option[data-state="off"] small{color:var(--muted)}
+.auth-divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:11px;margin:6px 0 2px}
+.auth-divider:before,.auth-divider:after{content:"";flex:1;height:1px;background:var(--line-soft)}
+
+/* Password recovery: one quiet line under the sign-in buttons, and a panel that reads like the
+   notice cards around it. Same hairline, radius and type as the rest of the account scene. */
+.auth-reset-line{margin:10px 0 0;text-align:center}
+.link-action{background:none;border:0;padding:6px 8px;font:inherit;font-size:12px;color:var(--gold-pale);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.link-action:hover{color:var(--gold)}
+.recovery-panel{display:grid;gap:10px}
+.recovery-panel p{margin:0}
+.recovery-panel b{color:var(--gold-pale);font-weight:600}
+.recovery-hint{color:var(--muted);font-size:12px;line-height:1.6}
+.recovery-panel .gold-action,.recovery-panel .outline-action{width:100%}

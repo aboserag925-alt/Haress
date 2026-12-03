@@ -65,7 +65,10 @@
     }
     var q = document.createElement('p');
     q.className = 'status'; q.setAttribute('role', 'status');
-    q.textContent = state === 'offline' ? 'لا يوجد بث مباشر على يوتيوب الآن.' : 'تعذر التأكد من حالة البث الآن.';
+    // A trial broadcast: say so plainly, and never word a normal gap as a failure.
+    q.textContent = state === 'offline'
+      ? 'لا يوجد بث مباشر الآن. البث في هذه المرحلة تجريبي، ونعلن الموعد هنا عند بدايته.'
+      : 'البث في هذه المرحلة تجريبي، ولم نتأكد من حالته الآن. تابع القنوات أدناه.';
     body.appendChild(q);
     if (TIKTOK) body.appendChild(link(TIKTOK, 'بث مباشر الآن على تيك توك'));
     body.appendChild(link(CHANNEL, 'قناة الدكتور خالد على يوتيوب'));

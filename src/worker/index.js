@@ -531,9 +531,12 @@ async function telegramLibraryRoute(request, fetchImpl) {
 import { paytabsRoute } from './paytabs.js';
 import { publicApiRoute } from './public-api.js';
 import { adminApiRoute } from './admin-api.js';
+import { cairoDay, dayOffset } from './site-stats.js';
 import { approvalApiRoute } from './approval-api.js';
 import { mediaWebhookRoute } from './media-bot.js';
 export { MediaBotQueue } from './media-bot.js';
+export { SiteStats } from './site-stats.js';
+export { AdminDirectory } from './admin-directory.js';
 
 // Book PDFs are ~10-13 MB parts. Workers static assets answer a Range request for them with the
 // whole file (200), so pdf.js had to download every part in full before showing page 1, which
@@ -625,7 +628,62 @@ export async function bookPdfRoute(request, env) {
   return new Response(bodyOf(range.start, length), { status: 206, headers });
 }
 
+// Audio is streamed from the release assets through the Worker, not linked directly, so the
+// response is real audio/mpeg with range support and no attachment disposition. Safari on iOS
+// refuses to play a release asset inline (octet-stream + Content-Disposition: attachment), and
+// the asset host sends no CORS header, so a direct link only plays in Chrome.
+const AUDIO_STREAM_PATH = /^\/audio\/(majlis-[0-9]{3,4}\.(?:mp3|m4a))$/;
+const AUDIO_RELEASE_BASE = 'https://github.com/aboserag925-alt/haress-audio/releases/download/majalis/';
+
+export async function audioStreamRoute(request, env, fetchImpl = globalThis.fetch) {
+  const url = new URL(request.url);
+  const match = AUDIO_STREAM_PATH.exec(url.pathname);
+  if (!match) return null;
+  if (!['GET', 'HEAD'].includes(request.method)) {
+    return new Response(null, { status: 405, headers: { ...SECURITY_HEADERS, Allow: 'GET, HEAD' } });
+  }
+  // Only a name from the fixed release, never an arbitrary destination.
+  const upstreamHeaders = new Headers();
+  const range = request.headers.get('range');
+  if (range) upstreamHeaders.set('range', range);
+  upstreamHeaders.set('accept', '*/*');
+  upstreamHeaders.set('accept-encoding', 'identity');
+  let upstream;
+  try {
+    upstream = await fetchImpl(AUDIO_RELEASE_BASE + match[1], { method: 'GET', headers: upstreamHeaders, redirect: 'follow' });
+  } catch (error) {
+    upstream = null;
+  }
+  if (!upstream || !upstream.ok || !upstream.body) {
+    const status = upstream && [404, 416].includes(upstream.status) ? upstream.status : 502;
+    return new Response(null, { status, headers: { ...SECURITY_HEADERS, 'Cache-Control': 'no-store' } });
+  }
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
+  headers.set('Content-Type', 'audio/mpeg');
+  headers.set('Accept-Ranges', 'bytes');
+  headers.set('Access-Control-Allow-Origin', '*');
+  headers.set('Cache-Control', 'public, max-age=86400');
+  const length = upstream.headers.get('content-length');
+  if (length) headers.set('Content-Length', length);
+  const contentRange = upstream.headers.get('content-range');
+  if (contentRange) headers.set('Content-Range', contentRange);
+  if (request.method === 'HEAD') {
+    if (upstream.body && typeof upstream.body.cancel === 'function') upstream.body.cancel().catch(() => {});
+    return new Response(null, { status: upstream.status, headers });
+  }
+  return new Response(upstream.body, { status: upstream.status, headers });
+}
+
 export async function handleRequest(request, env, fetchImpl = globalThis.fetch, ctx) {
+  // لوحة المشرف صفحة مستقلة لها عنوان قصير نظيف (/dashboard) بدل امتداد الملف.
+  if (['GET', 'HEAD'].includes(request.method)) {
+    const dashboardUrl = new URL(request.url);
+    if (dashboardUrl.pathname === '/dashboard' || dashboardUrl.pathname === '/dashboard/') {
+      dashboardUrl.pathname = '/dashboard/index.html';
+      request = new Request(dashboardUrl.href, request);
+    }
+  }
   const discovery = await publicDiscovery(request, env);
   if (discovery) return discovery;
   // Keep V3 assets and service-worker scope isolated, with a reversible entry redirect.
@@ -641,6 +699,8 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   }
   const bookPdf = await bookPdfRoute(request, env);
   if (bookPdf) return bookPdf;
+  const audioStream = await audioStreamRoute(request, env, fetchImpl);
+  if (audioStream) return audioStream;
   const supabaseProxied = await proxyToSupabaseFunction(request, env, fetchImpl);
   if (supabaseProxied) return supabaseProxied;
 
@@ -662,6 +722,48 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
 
   const nativePublic = await publicApiRoute(request, env, fetchImpl);
   if (nativePublic) return nativePublic;
+
+  // Private visitor counter: the page posts here once per load, and the answer is always 204 so
+  // the visitor never waits on it. Nothing is written for a bot-looking request and nothing is
+  // returned that a client could use.
+  if (new URL(request.url).pathname === '/api/track') {
+    if (request.method !== 'POST') return new Response(null, { status: 204 });
+    try {
+      const body = await request.json();
+      const stats = env && env.SITE_STATS;
+      if (stats) {
+        const kind = body && body.kind === 'item' ? 'item' : 'page';
+        const name = String((body && body.name) || '').slice(0, 120);
+        if (name) {
+          const id = stats.idFromName('site');
+          await stats.get(id).fetch('https://site-stats/hit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ day: cairoDay(), kind, name })
+          });
+        }
+      }
+    } catch { /* counting must never surface an error to the visitor */ }
+    return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+  }
+
+  // Username sign-in for the admin page: a short username is turned into the email of a real
+  // account, and the password still goes to Supabase Auth. Only a registered username answers.
+  if (new URL(request.url).pathname === '/api/admin/lookup') {
+    if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
+    try {
+      const body = await request.json();
+      const username = String((body && body.username) || '').trim().toLowerCase();
+      if (!/^[a-z0-9][a-z0-9._-]{2,23}$/.test(username)) return new Response(JSON.stringify({ error: 'not found' }), { status: 404, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+      const directory = env && env.ADMIN_DIRECTORY;
+      if (!directory) return new Response(JSON.stringify({ error: 'not found' }), { status: 404, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+      const stub = directory.get(directory.idFromName('admin'));
+      const answer = await stub.fetch('https://admin-directory/lookup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username }) });
+      return new Response(await answer.text(), { status: answer.status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+    } catch {
+      return new Response(JSON.stringify({ error: 'not found' }), { status: 404, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+    }
+  }
 
   // Lectures, admin and health routes: served by the Worker once the public Supabase key is
   // configured; otherwise they continue to the Railway proxy below.
