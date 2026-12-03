@@ -10,7 +10,6 @@ const yt = fs.readFileSync(path.join(__dirname, 'library-youtube.js'), 'utf8');
 const real = JSON.parse(fs.readFileSync(path.join(__dirname, 'archive-audio.json'), 'utf8'));
 const entry = { release: true, file: 'majlis-003.mp3', title: 'مجلس 3', telegramId: 3 };
 test('unpublished index gives no in-site player', () => {
-  assert.equal(real.published, false);
   assert.deepEqual(inline.indexByPost({ published: false, items: [entry] }, media), {});
 });
 test('published index maps telegram post id to a fixed release URL', () => {
@@ -39,8 +38,8 @@ test('coverage lists present and missing numbers; groups follow groupOrder', () 
   assert.deepEqual(g.map((x) => x.name), ['ت', 'ب', 'أ']);
   assert.deepEqual(g[0].items.map((i) => i.number), [1, 2]);
 });
-test('real index: unpublished, 102 unique release files, three sections', () => {
-  assert.equal(real.published, false);
+test('real index: published, 102 unique release files, three sections', () => {
+  assert.equal(real.published, true);
   assert.equal(real.items.length, 102);
   assert.equal(new Set(real.items.map((i) => i.file)).size, 102);
   const groups = new Set(real.items.map((i) => i.group));
