@@ -51,7 +51,7 @@
   // Archive browsing: series chips, a title search and "show more". Everything shown comes from
   // /api/youtube-archive (the channel's real uploads); with that route unavailable the shelf falls back
   // to the latest-videos route and then to staying hidden.
-  var PAGE = 12;
+  var PAGE = 24;
   var state = { all: [], series: [], active: 'all', query: '', shown: PAGE };
   var bar = null, more = null, count = null;
   function norm(v) { return String(v || '').replace(/[\u064B-\u065F\u0670\u0640]/g, '').toLowerCase(); }
