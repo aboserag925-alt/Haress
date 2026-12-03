@@ -34,7 +34,7 @@
 <script defer src="/v3/audio-preview.js?v=ap6"></script>
 <script defer src="/v3/v3.js?v=20261128"></script>
 <script defer src="/v3/library-media.js?v=20261203-library5"></script>
-<script defer src="/v3/v3-runtime.js?v=20261203-bundle15"></script>
+<script defer src="/v3/v3-runtime.js?v=20261203-bundle16"></script>
 <script defer src="/v3/live-now.js?v=20261202-live2"></script>
 <script defer src="/v3/library-youtube.js?v=20261202-yt2"></script>
 <script defer src="/v3/v3-books.js?v=20261128-library2"></script>
@@ -49,7 +49,7 @@
       <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       <span><b>أهل الأثر</b><small>مجلس العلم والذكر</small></span>
     </a>
-    <nav class="primary-links" aria-label="التنقل الرئيسي"><button type="button" data-v3-target="sched">الرئيسية</button><button type="button" data-v3-target="media">المكتبة</button><button type="button" data-v3-target="archive">الأقسام</button><button type="button" data-v3-target="about">عن المجلس</button><button type="button" data-v3-target="q">تواصل</button><button type="button" data-v3-target="suggestions">اقتراحات</button></nav><div class="masthead-meta">
+    <nav class="primary-links" aria-label="التنقل الرئيسي"><button type="button" data-v3-target="sched">الرئيسية</button><button type="button" data-v3-target="media">الصوتيات</button><button type="button" data-v3-target="archive">الأقسام</button><button type="button" data-v3-target="about">عن المجلس</button><button type="button" data-v3-target="q">تواصل</button><button type="button" data-v3-target="suggestions">اقتراحات</button></nav><div class="masthead-meta">
       <span class="edition">القرآن والسنة بفهم أهل السنة</span>
       <button class="radio-launch" id="quranRadioButton" type="button" aria-expanded="false" aria-controls="quranRadioPanel">استمع إلى القرآن <span aria-hidden="true">◖</span></button>
       <button class="icon-button" type="button" data-v3-theme-toggle aria-label="تبديل المظهر">◐</button>
@@ -109,7 +109,7 @@
         <button class="nav-item" id="t2" type="button" data-v3-target="prayers" aria-pressed="false"><i>02</i><span>المواقيت</span></button>
         <button class="nav-item" id="t3" type="button" data-v3-target="qibla" aria-pressed="false"><i>03</i><span>القبلة</span></button>
         <button class="nav-item" id="t4" type="button" data-v3-target="adhkar" aria-pressed="false"><i>04</i><span>الأذكار</span></button>
-        <button class="nav-item" id="t5" type="button" data-v3-target="media" aria-pressed="false"><i>05</i><span>المكتبة</span></button>
+        <button class="nav-item" id="t5" type="button" data-v3-target="media" aria-pressed="false"><i>05</i><span>الصوتيات</span></button>
         <button class="nav-item" id="t6" type="button" data-v3-target="q" aria-pressed="false"><i>06</i><span>السؤال</span></button>
         <button class="nav-item" id="t7" type="button" data-v3-target="about" aria-pressed="false"><i>07</i><span>عن المجلس</span></button>
         <button class="nav-item" id="t8" type="button" data-v3-target="account" aria-pressed="false"><i>08</i><span>حسابي / دخول الطلاب</span></button>
@@ -169,6 +169,7 @@
         <section id="media" hidden tabindex="-1" class="scene">
           <header class="scene-heading"><p class="eyebrow">أرشيف المعرفة</p><h2>مكتبة <em>المجلس</em></h2><p>مواد صوتية ومرئية ومقالات، تُنشر بعد المراجعة والاعتماد.</p></header>
           <div class="library-tools"><div class="library-index">المكتبة والمحاضرات <b>01</b></div></div>
+          <section class="library-results" id="audioArchiveSection" aria-labelledby="audioArchiveHeading" hidden><h3 id="audioArchiveHeading">الأرشيف الصوتي</h3><p class="archive-note">مقاطع مرتبة بحسب الكتاب أو السلسلة، ثم برقم المجلس. اضغط القسم لعرض المقاطع، وزر التشغيل يفتح مشغلًا صغيرًا داخل السطر نفسه.</p><div id="archiveCollections" class="v3-collections"></div></section>
           <section class="scene-card" id="assistCard" aria-labelledby="assistTitle">
             <h3 id="assistTitle">اسأل مساعد المكتبة</h3>
             <p>يجيب من مواد المكتبة فقط ويضع رابط المصدر. ثلاثة أسئلة مجانية لكل زائر.</p>

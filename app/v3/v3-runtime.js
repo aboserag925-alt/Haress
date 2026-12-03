@@ -494,7 +494,15 @@
       return article;
     }
     items.filter(function (item) { return !item.collection && !item.group; }).forEach(function (item) { host.appendChild(buildCard(item)); });
-    H.groupItems(items).forEach(function (group) { host.appendChild(buildCollection(group)); });
+    var groups = H.groupItems(items);
+    var archiveHost = $('archiveCollections'), archiveSection = $('audioArchiveSection');
+    if (archiveHost) {
+      archiveHost.replaceChildren();
+      groups.forEach(function (group) { archiveHost.appendChild(buildCollection(group)); });
+      if (archiveSection) archiveSection.hidden = groups.length === 0;
+    } else {
+      groups.forEach(function (group) { host.appendChild(buildCollection(group)); });
+    }
   }
 
   /* One collapsible section per collection. The list is built the first time the section opens,
