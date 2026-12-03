@@ -201,7 +201,7 @@ const NOT_ADMIN_LECTURES = 'هذا الحساب غير مسجل كمشرف.';
 const NOT_ADMIN_WRITE = 'هذه العملية متاحة للمشرفين المصرح لهم فقط.';
 const METHOD_NOT_SUPPORTED = 'طريقة الطلب غير مدعومة.';
 
-async function lectureRoute(request, access, pathname) {
+async function lectureRoute(request, access, pathname, env) {
   const method = request.method;
   if (!['GET', 'POST', 'PATCH', 'DELETE'].includes(method)) {
     return jsonResponse(405, { error: METHOD_NOT_SUPPORTED }, { Allow: 'GET, POST, PATCH, DELETE, OPTIONS' });
@@ -265,6 +265,7 @@ async function lectureRoute(request, access, pathname) {
           headers: { Prefer: 'return=representation' },
           body: JSON.stringify(normalizeLecture(body, user.id))
         });
+        await recordAudit(env, user, 'lecture_added', (rows[0] && rows[0].title) || '', 'أضاف محاضرة.');
         return jsonResponse(201, { item: rows[0] });
       }
       const rows = await access.service('/rest/v1/lectures?id=eq.' + id[1] + '&select=*', {
@@ -273,6 +274,7 @@ async function lectureRoute(request, access, pathname) {
         body: JSON.stringify({ ...body, updated_at: new Date().toISOString() })
       });
       if (!rows.length) return jsonResponse(404, { error: 'المحاضرة غير موجودة.' });
+      await recordAudit(env, user, 'lecture_updated', (rows[0] && rows[0].title) || id[1], 'عدّل محاضرة.');
       return jsonResponse(200, { item: rows[0] });
     }
 
@@ -281,6 +283,7 @@ async function lectureRoute(request, access, pathname) {
     // (including an admin GET on /api/lectures/:id) as a delete. The Worker deletes on DELETE only.
     if (method !== 'DELETE') return jsonResponse(405, { error: METHOD_NOT_SUPPORTED }, { Allow: 'DELETE' });
     await access.service('/rest/v1/lectures?id=eq.' + id[1], { method: 'DELETE' });
+    await recordAudit(env, user, 'lecture_deleted', id[1], 'حذف محاضرة.');
     return jsonResponse(200, { ok: true });
   } catch {
     // Same rule for admin operations: if Supabase cannot be reached from the Worker, let the
@@ -331,6 +334,7 @@ async function suggestionsAdminRoute(request, access, pathname) {
 
 const NOT_ADMIN_SUPERVISORS = 'هذه العملية متاحة للمشرفين فقط.';
 const NOT_ADMIN_STATS = 'هذه الإحصاءات متاحة للمشرفين فقط.';
+const NOT_OWNER_SUPERVISORS = 'إدارة المشرفين متاحة لصاحب الحساب فقط. القائمة ظاهرة للعرض دون إضافة أو إزالة.';
 const SUPERVISOR_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /**
@@ -355,13 +359,38 @@ async function listAuthUsers(access) {
   return map;
 }
 
-async function supervisorsRoute(request, access, pathname) {
+/**
+ * Who may manage supervisors.
+ *
+ * Being a supervisor is membership in public.admin_users. Being the owner is a separate thing,
+ * named in configuration (OWNER_ADMIN_IDS / OWNER_ADMIN_EMAILS in wrangler.jsonc), so a supervisor
+ * cannot promote themselves or remove the owner. With nothing configured, nobody can manage: the
+ * rule fails closed rather than falling back to "any supervisor".
+ */
+function ownerList(value) {
+  return String(value || '')
+    .split(',')
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+export function isOwner(admin, env) {
+  if (!admin) return false;
+  const ids = ownerList(env && env.OWNER_ADMIN_IDS);
+  const emails = ownerList(env && env.OWNER_ADMIN_EMAILS);
+  const id = String(admin.id || '').toLowerCase();
+  const email = String(admin.email || '').toLowerCase();
+  return (id && ids.includes(id)) || (email && emails.includes(email));
+}
+
+async function supervisorsRoute(request, access, pathname, env) {
   const method = request.method;
   if (!['GET', 'POST', 'DELETE'].includes(method)) {
     return jsonResponse(405, { error: METHOD_NOT_SUPPORTED }, { Allow: 'GET, POST, DELETE, OPTIONS' });
   }
   const admin = await access.authenticateAdmin(request);
   if (!admin) return jsonResponse(403, { error: NOT_ADMIN_SUPERVISORS });
+  const owner = isOwner(admin, env);
 
   const target = pathname.match(new RegExp('^/api/admin/supervisors/(' + UUID + ')$', 'i'));
 
@@ -374,10 +403,11 @@ async function supervisorsRoute(request, access, pathname) {
       email: emails.get(String(row.user_id)) || null,
       created_at: row.created_at || null
     }));
-    return jsonResponse(200, { items, me: admin.id });
+    return jsonResponse(200, { items, me: admin.id, canManage: owner });
   }
 
   if (method === 'POST' && pathname === '/api/admin/supervisors') {
+    if (!owner) return jsonResponse(403, { error: NOT_OWNER_SUPERVISORS });
     const body = await readJsonBody(request, 4096, 'حجم الطلب كبير.');
     const email = String((body && body.email) || '').trim().toLowerCase();
     if (!SUPERVISOR_EMAIL.test(email)) return jsonResponse(400, { error: 'أدخل بريدًا إلكترونيًا صحيحًا.' });
@@ -393,10 +423,12 @@ async function supervisorsRoute(request, access, pathname) {
       body: JSON.stringify({ user_id: userId })
     });
     const row = Array.isArray(created) ? created[0] : null;
+    await recordAudit(env, admin, 'supervisor_added', email, 'أضاف مشرفًا جديدًا.');
     return jsonResponse(201, { item: { id: userId, email, created_at: (row && row.created_at) || null } });
   }
 
   if (method === 'DELETE' && target) {
+    if (!owner) return jsonResponse(403, { error: NOT_OWNER_SUPERVISORS });
     const id = target[1].toLowerCase();
     const rows = await access.service('/rest/v1/admin_users?select=user_id');
     const admins = Array.isArray(rows) ? rows : [];
@@ -404,6 +436,7 @@ async function supervisorsRoute(request, access, pathname) {
     if (!present) return jsonResponse(404, { error: 'هذا الحساب ليس في قائمة المشرفين.' });
     if (admins.length <= 1) return jsonResponse(409, { error: 'لا يمكن إزالة آخر مشرف. أضف مشرفًا آخر أولًا.' });
     await access.service('/rest/v1/admin_users?user_id=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+    await recordAudit(env, admin, 'supervisor_removed', id, 'أزال مشرفًا.');
     return jsonResponse(200, { removed: id, remaining: admins.length - 1 });
   }
 
@@ -499,6 +532,102 @@ async function cachedAccounts(stub, access, today) {
 }
 
 /**
+ * Owner-only management of the short usernames supervisors sign in with.
+ *
+ * The mapping is stored in the AdminDirectory Durable Object. On the first read by the owner the
+ * directory is seeded with "admin" -> the configured owner email, so the owner has a username
+ * immediately without any extra setup.
+ */
+/**
+ * The action log.
+ *
+ * Every supervisor action and every username change is written here with the acting account, so
+ * "who added or removed whom" has one answer. It lives in the AdminDirectory object next to the
+ * usernames; a failure to log never blocks the action itself, and the log is readable by any
+ * supervisor.
+ */
+async function recordAudit(env, admin, action, target, detail) {
+  try {
+    const directory = env && env.ADMIN_DIRECTORY;
+    if (!directory || !admin) return;
+    const stub = directory.get(directory.idFromName('admin'));
+    await stub.fetch('https://admin-directory/audit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, target: target || '', detail: detail || '', actorId: admin.id, actorEmail: admin.email || '' })
+    });
+  } catch { /* the action already happened; a missing log line must not undo it */ }
+}
+
+async function auditRoute(request, access, pathname, env) {
+  if (request.method !== 'GET') return jsonResponse(405, { error: METHOD_NOT_SUPPORTED }, { Allow: 'GET, OPTIONS' });
+  const admin = await access.authenticateAdmin(request);
+  if (!admin) return jsonResponse(403, { error: NOT_ADMIN_SUPERVISORS });
+  const directory = env && env.ADMIN_DIRECTORY;
+  if (!directory) return jsonResponse(200, { items: [], ready: false });
+  const limit = Math.min(Math.max(Number(new URL(request.url).searchParams.get('limit')) || 50, 1), 200);
+  const stub = directory.get(directory.idFromName('admin'));
+  const answer = await stub.fetch('https://admin-directory/audit?limit=' + limit, { method: 'GET' });
+  const body = await answer.json().catch(() => ({ items: [] }));
+  return jsonResponse(200, { items: Array.isArray(body.items) ? body.items : [], ready: true });
+}
+
+async function usernamesRoute(request, access, pathname, env) {
+  const method = request.method;
+  if (!['GET', 'POST', 'DELETE'].includes(method)) {
+    return jsonResponse(405, { error: METHOD_NOT_SUPPORTED }, { Allow: 'GET, POST, DELETE, OPTIONS' });
+  }
+  const admin = await access.authenticateAdmin(request);
+  if (!admin) return jsonResponse(403, { error: NOT_ADMIN_SUPERVISORS });
+  if (!isOwner(admin, env)) return jsonResponse(403, { error: NOT_OWNER_SUPERVISORS });
+  const directory = env && env.ADMIN_DIRECTORY;
+  if (!directory) return jsonResponse(200, { items: [], ready: false });
+
+  const stub = directory.get(directory.idFromName('admin'));
+  const send = (path, payload) => stub.fetch('https://admin-directory' + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload || {})
+  });
+
+  if (method === 'GET' && pathname === '/api/admin/usernames') {
+    const ownerEmail = ownerList(env.OWNER_ADMIN_EMAILS)[0] || '';
+    if (ownerEmail) {
+      try { await send('/seed', { email: ownerEmail }); } catch { /* seeding is a convenience */ }
+    }
+    const answer = await stub.fetch('https://admin-directory/list', { method: 'GET' });
+    const body = await answer.json().catch(() => ({ items: [] }));
+    return jsonResponse(200, { items: Array.isArray(body.items) ? body.items : [], ready: true, canManage: true });
+  }
+
+  if (method === 'POST' && pathname === '/api/admin/usernames') {
+    const payload = await readJsonBody(request, 4096, 'حجم الطلب كبير.');
+    const username = String((payload && payload.username) || '').trim().toLowerCase();
+    const email = String((payload && payload.email) || '').trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9._-]{2,23}$/.test(username)) return jsonResponse(400, { error: 'اسم المستخدم من 3 إلى 24 حرفًا إنجليزيًا أو رقمًا، بلا مسافات.' });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return jsonResponse(400, { error: 'أدخل بريدًا إلكترونيًا صحيحًا.' });
+    const users = await listAuthUsers(access);
+    const known = Array.from(users.values()).includes(email);
+    if (!known) return jsonResponse(404, { error: 'لا يوجد حساب بهذا البريد. أنشئ الحساب أولًا ثم اربط له اسم دخول.' });
+    const answer = await send('/save', { username, email });
+    const body = await answer.json().catch(() => ({}));
+    if (!answer.ok) return jsonResponse(400, { error: 'تعذر حفظ اسم الدخول.' });
+    await recordAudit(env, admin, 'username_saved', username, 'اسم دخول لـ ' + email);
+    return jsonResponse(200, { item: body });
+  }
+
+  if (method === 'DELETE' && pathname.startsWith('/api/admin/usernames/')) {
+    const username = decodeURIComponent(pathname.slice('/api/admin/usernames/'.length)).toLowerCase();
+    if (!/^[a-z0-9][a-z0-9._-]{2,23}$/.test(username)) return jsonResponse(400, { error: 'اسم غير صالح.' });
+    await send('/delete', { username });
+    await recordAudit(env, admin, 'username_removed', username, 'حذف اسم دخول.');
+    return jsonResponse(200, { removed: username });
+  }
+
+  return jsonResponse(404, { error: 'المسار غير موجود.' });
+}
+
+/**
  * Private visitor statistics for the admin panel.
  *
  * The counters live in the SiteStats Durable Object; this route only reads them, and only for a
@@ -562,8 +691,10 @@ export async function adminApiRoute(request, env, fetchImpl) {
   const isSuggestionAdmin = pathname.startsWith('/api/admin/suggestions');
   const isSupervisorAdmin = pathname.startsWith('/api/admin/supervisors');
   const isStatsAdmin = pathname === '/api/admin/stats';
+  const isUsernamesAdmin = pathname === '/api/admin/usernames' || pathname.startsWith('/api/admin/usernames/');
+  const isAuditAdmin = pathname === '/api/admin/audit';
   const isHealth = pathname === '/api/health';
-  if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isSupervisorAdmin && !isStatsAdmin && !isHealth) return null;
+  if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isSupervisorAdmin && !isStatsAdmin && !isUsernamesAdmin && !isAuditAdmin && !isHealth) return null;
 
   const access = supabaseAccess(env, fetchImpl);
   if (!access) return null;
@@ -578,10 +709,12 @@ export async function adminApiRoute(request, env, fetchImpl) {
     return request.method === 'GET' ? jsonResponse(200, { ok: true }) : null;
   }
   try {
+    if (isAuditAdmin) return await auditRoute(request, access, pathname, env);
+    if (isUsernamesAdmin) return await usernamesRoute(request, access, pathname, env);
     if (isStatsAdmin) return await statsRoute(request, access, pathname, env);
-    if (isSupervisorAdmin) return await supervisorsRoute(request, access, pathname);
+    if (isSupervisorAdmin) return await supervisorsRoute(request, access, pathname, env);
     if (isSuggestionAdmin) return await suggestionsAdminRoute(request, access, pathname);
-    return await lectureRoute(request, access, pathname);
+    return await lectureRoute(request, access, pathname, env);
   } catch {
     // Any unexpected failure while serving a Supabase-backed route falls back to Railway.
     return null;

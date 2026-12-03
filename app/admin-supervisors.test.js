@@ -21,6 +21,14 @@ test('the page cannot remove the last supervisor and never holds a service key',
   assert.doesNotMatch(page, /SUPABASE_SERVICE/i);
 });
 
+test('only the owner sees the add form and the remove buttons', () => {
+  assert.match(page, /id="supervisorNote"/);
+  assert.match(page, /function renderSupervisors\(items,me,canManage\)\{[^}]*\$\('supervisorForm'\)\.hidden=!canManage/);
+  assert.match(page, /result\.canManage===true/);
+  assert.match(page, /if\(canManage\)\{const remove=document\.createElement\('button'\)/);
+  assert.match(page, /القائمة للعرض فقط/);
+});
+
 test('the supervisor panel is only shown after the admin session check', () => {
   const sessionAt = page.indexOf("apiBase+'/api/admin/session'");
   const showAt = page.indexOf("$('supervisorPanel').hidden=false");

@@ -969,16 +969,39 @@
     if (focusTarget) try { focusTarget.focus(); } catch (e) { /* focus is a courtesy */ }
   }
 
+  /* A supervisor who signs in here should not have to sign in again on /admin. The only thing
+     that decides this is the server: /api/admin/session answers 200 for a supervisor and 403 for
+     everyone else, so the entry can never be shown to the wrong person. The admin page shares the
+     same saved session, so the link opens it already signed in. */
+  var adminEntryChecked = null;
+  async function refreshAdminEntry(user) {
+    var entry = $('adminEntry');
+    if (!entry) return;
+    if (!user) { entry.hidden = true; adminEntryChecked = null; return; }
+    if (adminEntryChecked === user.id) return;
+    try {
+      var token = window.ahlAuth && window.ahlAuth.getAccessToken ? await window.ahlAuth.getAccessToken() : null;
+      if (!token) return;
+      var response = await fetch(api('/api/admin/session'), { headers: { Authorization: 'Bearer ' + token }, credentials: 'omit' });
+      if (!response.ok) { entry.hidden = true; return; }
+      var data = await response.json().catch(function () { return null; });
+      if (!data || !data.user || data.user.id !== user.id) { entry.hidden = true; return; }
+      adminEntryChecked = user.id;
+      entry.hidden = false;
+    } catch (e) { entry.hidden = true; }
+  }
+
   function accountState(info) {
     var form=$('authForm'), signed=$('accountSignedIn');
-    if(!info.configured){state.account=null;$('authConfigMissing').hidden=false;form.hidden=true;signed.hidden=true;status('authMessage','أضف إعدادات Supabase لتفعيل الحسابات.');return;}
+    if(!info.configured){state.account=null;$('authConfigMissing').hidden=false;form.hidden=true;signed.hidden=true;refreshAdminEntry(null);status('authMessage','أضف إعدادات Supabase لتفعيل الحسابات.');return;}
     $('authConfigMissing').hidden=true;state.account=info.user;
     if(info.event==='PASSWORD_RECOVERY'){state.recovery=true;showRecoveryPanel('أدخل كلمة المرور الجديدة لإكمال الاستعادة.');return;}
-    if(state.recovery){$('passwordResetPanel').hidden=false;form.hidden=true;signed.hidden=true;return;}
+    if(state.recovery){$('passwordResetPanel').hidden=false;form.hidden=true;signed.hidden=true;refreshAdminEntry(null);return;}
     $('passwordResetPanel').hidden=true;
-    if(!info.user){form.hidden=false;signed.hidden=true;status('authMessage','سجّل الدخول أو أنشئ حسابًا بالبريد الإلكتروني.');return;}
+    if(!info.user){form.hidden=false;signed.hidden=true;refreshAdminEntry(null);status('authMessage','سجّل الدخول أو أنشئ حسابًا بالبريد الإلكتروني.');return;}
     form.hidden=true;signed.hidden=false;$('accountEmail').textContent=info.user.email||'';
     status('authMessage','تسجيل الدخول محفوظ تلقائيًا على هذا الجهاز.');
+    refreshAdminEntry(info.user);
     syncAccount(info.user,true);
   }
   /* The auth bundle (~224 KB) is loaded only when needed: a saved session, an auth link
@@ -1112,7 +1135,7 @@
         state.recovery=false;clearRecoveryUrl();
         $('passwordResetPanel').hidden=true;$('newAuthPassword').value='';$('newAuthPassword2').value='';$('recoveryRetryBtn').hidden=true;
         var user=(result.data&&result.data.user)||state.account;
-        if(user){$('accountSignedIn').hidden=false;$('authForm').hidden=true;$('accountEmail').textContent=user.email||'';state.account=user;syncAccount(user,true);}
+        if(user){$('accountSignedIn').hidden=false;$('authForm').hidden=true;$('accountEmail').textContent=user.email||'';state.account=user;refreshAdminEntry(user);syncAccount(user,true);}
         else{$('authForm').hidden=false;}
         status('authMessage','تم تحديث كلمة المرور. يمكنك الدخول بها الآن.');
       }catch(e){
@@ -1130,7 +1153,7 @@
       finally{$('recoveryRetryBtn').disabled=false;}
     });
     $('signOutBtn').addEventListener('click',async function(){
-      status('authMessage','جارٍ تسجيل الخروج…');try{var result=await window.ahlAuth.signOut();if(result.error)throw result.error;status('authMessage','تم تسجيل الخروج.');}
+      refreshAdminEntry(null);status('authMessage','جارٍ تسجيل الخروج…');try{var result=await window.ahlAuth.signOut();if(result.error)throw result.error;status('authMessage','تم تسجيل الخروج.');}
       catch(e){status('authMessage','تعذر تسجيل الخروج: '+e.message,true);}
     });
   }
