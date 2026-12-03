@@ -572,7 +572,7 @@
     var meta = document.createElement('span'); meta.className = 'v3-row-meta';
     var bits = [];
     if (item.part > 0) bits.push('جزء ' + item.part);
-    var dur = H.durationLabel(item); if (dur && dur !== '—') bits.push(dur);
+    var dur = item.durationSeconds > 0 ? H.durationLabel(item) : ''; if (dur && dur !== '—') bits.push(dur);
     if (item.kind === 'video') bits.push('فيديو');
     if (item.kind === 'video' && !item.durationSeconds) bits.push('الصوت لم يُرفع بعد');
     meta.textContent = bits.join(' · ');
