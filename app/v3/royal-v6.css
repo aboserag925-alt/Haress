@@ -1,0 +1,75 @@
+/* Identity pass, page by page. Deep green ground, gold as the only accent, a thin gold frame
+   with ornamental corners, generous margins, and Aref Ruqaa for headings with a readable
+   Naskh/Plex body underneath. This file starts with the audio archive page. */
+:root{
+  --id-green-950:#061C14; --id-green-900:#08251A; --id-green-800:#0C3122; --id-green-700:#11402D;
+  --id-gold:#C9A24B; --id-gold-soft:#E4C983; --id-gold-pale:#F2E2B8;
+  --id-cream:#F7F2E4; --id-ink:#EFE8D6; --id-muted:#B9C7BC;
+  --id-line:rgba(201,162,75,.34); --id-line-soft:rgba(201,162,75,.16);
+  --id-space-1:8px; --id-space-2:14px; --id-space-3:22px; --id-space-4:34px; --id-space-5:52px;
+  --font-display:'Aref Ruqaa','Noto Naskh Arabic',serif;
+}
+#media.scene{
+  position:relative; margin-block:var(--id-space-4); padding:clamp(22px,4vw,var(--id-space-5));
+  border:1px solid var(--id-line); border-radius:26px; color:var(--id-ink);
+  background:radial-gradient(120% 80% at 50% 0%,#0F3A28 0%,var(--id-green-900) 55%,var(--id-green-950) 100%);
+  box-shadow:0 24px 60px rgba(6,28,20,.22), inset 0 1px 0 rgba(242,226,184,.08);
+}
+#media.scene::before,#media.scene::after{
+  content:""; position:absolute; width:54px; height:54px; pointer-events:none; opacity:.85;
+  border:1px solid var(--id-line);
+}
+#media.scene::before{top:12px; inset-inline-start:12px; border-width:1px 0 0 1px; border-start-start-radius:14px}
+#media.scene::after{bottom:12px; inset-inline-end:12px; border-width:0 1px 1px 0; border-end-end-radius:14px}
+#media .scene-heading .eyebrow{color:var(--id-gold-soft); letter-spacing:.14em}
+#media .scene-heading h2{
+  font-family:var(--font-display); font-weight:700; line-height:1.5; letter-spacing:0;
+  background:linear-gradient(100deg,var(--id-gold-pale) 0%,var(--id-gold) 28%,#FFF6DA 45%,var(--id-gold) 62%,var(--id-gold-pale) 100%);
+  background-size:200% 100%; -webkit-background-clip:text; background-clip:text; color:transparent;
+  animation:id-sheen 11s linear infinite;
+}
+@keyframes id-sheen{from{background-position:0% 50%}to{background-position:200% 50%}}
+#media .scene-heading h2 em{font-style:normal; color:inherit}
+#media .scene-heading p{color:var(--id-muted)}
+#media h3{font-family:var(--font-display); font-weight:700; color:var(--id-gold-pale); letter-spacing:0}
+#media .library-index{color:var(--id-muted)}
+#media .library-index b{color:var(--id-gold-soft)}
+#media .archive-note{color:var(--id-muted)}
+#media .v3-collection{border-color:var(--id-line); background:rgba(255,255,255,.02); box-shadow:none}
+#media .v3-collection-toggle{background:linear-gradient(135deg,#0F3A28 0%,#0A2A1D 60%,var(--id-green-800) 100%); color:var(--id-cream)}
+#media .v3-collection-count{color:var(--id-gold-pale); background:rgba(201,162,75,.14); border-color:var(--id-line)}
+#media .v3-collection-chevron{color:var(--id-gold-soft)}
+#media .v3-row{border-top-color:var(--id-line-soft)}
+#media .v3-row:hover{background:rgba(242,226,184,.04)}
+#media .v3-row-number{color:var(--id-gold-soft)}
+#media .v3-row-title{color:var(--id-cream)}
+#media .v3-row-meta{color:var(--id-muted)}
+#media .v3-row-src{color:var(--id-gold-soft)}
+#media .v3-row-play{border-color:var(--id-gold); background:linear-gradient(135deg,var(--id-gold) 0%,#A98431 100%); color:#0A2418}
+#media .v3-row-play:hover,#media .v3-row-play.is-playing{background:linear-gradient(135deg,var(--id-gold-pale) 0%,var(--id-gold) 100%); color:#0A2418; border-color:var(--id-gold-pale)}
+#media .v3-row-audio{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02)); border-color:var(--id-line); box-shadow:none}
+#media .v3-row-pp{background:linear-gradient(135deg,var(--id-gold) 0%,#A98431 100%); border-color:var(--id-gold); color:#0A2418}
+#media .v3-row-pp:hover,#media .v3-row-pp:focus-visible{background:linear-gradient(135deg,var(--id-gold-pale),var(--id-gold)); color:#0A2418}
+#media .v3-row-seek{background:linear-gradient(90deg,var(--id-gold) 0%,var(--id-gold-pale) var(--p,0%),rgba(255,255,255,.14) var(--p,0%))}
+#media .v3-row-seek::-webkit-slider-thumb{background:var(--id-gold-pale); border-color:var(--id-gold)}
+#media .v3-row-seek::-moz-range-thumb{background:var(--id-gold-pale); border-color:var(--id-gold)}
+#media .v3-row-seek::-moz-range-track{background:rgba(255,255,255,.14)}
+#media .v3-row-time{color:var(--id-gold-soft)}
+#media .status{color:var(--id-muted)}
+#media .gold-action{background:linear-gradient(135deg,var(--id-gold-pale),var(--id-gold)); color:#0A2418; border-color:var(--id-gold)}
+#media .outline-action{border-color:var(--id-line); color:var(--id-gold-pale); background:transparent}
+@media (prefers-reduced-motion: reduce){#media .scene-heading h2{animation:none}}
+/* The page itself takes the green ground while the archive page is open, so the identity is the
+   page and not a panel floating on a light sheet. Scoped with :has() so no other page changes yet. */
+body:has(#media:not([hidden])){background:radial-gradient(120% 70% at 50% 0%,#0F3A28 0%,var(--id-green-900) 45%,var(--id-green-950) 100%); color:var(--id-ink)}
+body:has(#media:not([hidden])) .masthead,
+body:has(#media:not([hidden])) .primary-links,
+body:has(#media:not([hidden])) .site-footer{background:transparent; color:var(--id-cream); border-color:var(--id-line-soft)}
+body:has(#media:not([hidden])) .primary-links button{color:var(--id-cream)}
+body:has(#media:not([hidden])) .primary-links button[aria-current="page"],
+body:has(#media:not([hidden])) .primary-links button.is-active{color:var(--id-gold-pale)}
+body:has(#media:not([hidden])) .masthead-mark,
+body:has(#media:not([hidden])) .brand-name{color:var(--id-gold-pale)}
+body:has(#media:not([hidden])) .site-footer a,
+body:has(#media:not([hidden])) .site-footer p{color:var(--id-muted)}
+body:has(#media:not([hidden])) #media.scene{border-color:transparent; box-shadow:none; background:transparent; margin-block:0}
