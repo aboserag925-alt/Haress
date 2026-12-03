@@ -191,3 +191,8 @@ h1,h2,h3,h4,.scene-heading h2,.section-title{font-family:var(--font-display);fon
 /* Blue links survived inside scenes (the library's filter toggle was the last one). */
 .scene a:not(.gold-action):not(.outline-action),.scene summary{color:var(--gold-pale)}
 .scene a:hover{color:var(--cream)}
+
+/* Last blue in the tree: the hero caption badge was navy, and the masthead shield glyph navy. */
+.art-caption{background:linear-gradient(135deg,#0C3122,#08251A);color:var(--gold-pale);border:1px solid var(--line)}
+
+.art-caption{background:linear-gradient(135deg,#0C3122,#08251A)!important;color:var(--gold-pale)!important;border:1px solid var(--line)!important}
