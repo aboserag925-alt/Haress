@@ -719,7 +719,7 @@
   }
   /* The auth bundle (~224 KB) is loaded only when needed: a saved session, an auth link
      (recovery / confirmation) or the visitor opening the account tab. */
-  var AUTH_SRC='/auth-client.js?v=20261128';
+  var AUTH_SRC='/auth-client.js?v=facebook1';
   function loadAuthClient() {
     if(window.ahlAuth)return Promise.resolve(window.ahlAuth);
     if(state.authLoad)return state.authLoad;
@@ -759,6 +759,25 @@
       try{var result=await window.ahlAuth.signIn($('authEmail').value.trim(),$('authPassword').value);if(result.error)throw result.error;status('authMessage','تم تسجيل الدخول.');}
       catch(e){status('authMessage','تعذر تسجيل الدخول: '+e.message,true);}
       finally{$('signInBtn').disabled=false;$('signUpBtn').disabled=false;}
+    });
+    $('facebookSignInBtn').addEventListener('click', async function () {
+      var consent = $('signupConsent');
+      if (!consent.checked) {
+        status('authMessage', 'وافق على الخصوصية والشروط للمتابعة بفيسبوك. قد يُنشأ حساب إذا كان دخولك الأول.', true);
+        consent.focus();
+        return;
+      }
+      var button = this;
+      button.disabled = true;
+      status('authMessage', 'جارٍ التوجيه إلى فيسبوك…');
+      try {
+        var result = await window.ahlAuth.signInWithFacebook();
+        if (result.error) throw result.error;
+      } catch (error) {
+        status('authMessage', 'تعذر بدء تسجيل الدخول بفيسبوك. حاول مرة أخرى.', true);
+      } finally {
+        button.disabled = false;
+      }
     });
     $('signUpBtn').addEventListener('click',async function(){
       if(!$('authForm').reportValidity())return;

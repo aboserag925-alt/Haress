@@ -60,6 +60,10 @@ window.ahlAuth = {
   signIn: function (email, password) {
     return requireClient().auth.signInWithPassword({ email: email, password: password });
   },
+  signInWithFacebook: function () {
+    const redirectTo = new URL(window.location.pathname, window.location.origin).toString();
+    return requireClient().auth.signInWithOAuth({ provider: 'facebook', options: { redirectTo } });
+  },
   signUp: function (email, password, captchaToken) {
     const options = captchaToken ? { captchaToken: captchaToken } : undefined;
     return requireClient().auth.signUp({ email: email, password: password, options: options });
