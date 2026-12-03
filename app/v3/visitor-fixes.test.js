@@ -28,7 +28,7 @@ test('the Arabic webfont is preloaded', () => {
 test('changed scripts and styles get new cache-busting versions and the service worker follows', () => {
   const html = read('v3/index.html');
   const sw = read('v3/sw.js');
-  for (const ref of ['/v3/site.css?v=20261203-identity2', '/v3/v3-runtime.js?v=20261203-bundle20']) {
+  for (const ref of ['/v3/site.css?v=20261203-identity3', '/v3/v3-runtime.js?v=20261203-bundle20']) {
     assert.ok(html.includes(ref), ref + ' in index.html');
     assert.ok(sw.includes(ref), ref + ' in sw.js');
   }
