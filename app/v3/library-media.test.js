@@ -103,5 +103,5 @@ test('release-hosted audio: URL is built from the file name, never taken from th
 test('shipped archive index is published (user approved Dec 3 2026, all sections incl. draft)', () => {
   const data = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'archive-audio.json'), 'utf8'));
   assert.equal(data.published, true);
-  assert.equal(media.archiveAudioItems(data).length, 76);
+  assert.equal(media.archiveAudioItems(data).length, 74);
 });

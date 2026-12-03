@@ -38,13 +38,13 @@ test('coverage lists present and missing numbers; groups follow groupOrder', () 
   assert.deepEqual(g.map((x) => x.name), ['ت', 'ب', 'أ']);
   assert.deepEqual(g[0].items.map((i) => i.number), [1, 2]);
 });
-test('real index: published, 102 unique release files, four sections', () => {
+test('real index: published, 74 unique release files, four sections', () => {
   assert.equal(real.published, true);
-  assert.equal(real.items.length, 76);
-  assert.equal(new Set(real.items.map((i) => i.file)).size, 76);
+  assert.equal(real.items.length, 74);
+  assert.equal(new Set(real.items.map((i) => i.file)).size, 74);
   const groups = new Set(real.items.map((i) => i.group));
   assert.equal(groups.size, 4);
-  assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, 76);
+  assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, 74);
 });
 
 test('real index: the Minshawi archive is its own section with play and Telegram source', () => {
@@ -64,13 +64,15 @@ test('duplicate posts map to the canonical file', () => {
   assert.deepEqual(Object.keys(m).sort(), ['103', '104', '3']);
   assert.equal(m[103].url, m[3].url);
 });
-test('real index: every Telegram post of the 102 is still covered', () => {
+test('real index: every listed Telegram post is covered, and the two removed lectures are not', () => {
   const m = inline.indexByPost(real, media);
-  assert.equal(Object.keys(m).length, 102);
+  assert.equal(Object.keys(m).length, 100);
+  assert.equal(m[9], undefined);
+  assert.equal(m[10], undefined);
 });
 test('real index: titles are in one format, or are the Minshawi archive, or listed draft titles', () => {
   const draft = real.items.filter((i) => i.groupOrder === 9);
   real.items.filter((i) => i.groupOrder === 1 || i.groupOrder === 2).forEach((i) => assert.match(i.title, /^مجلس صحيح (مسلم|البخاري) رقم \d+( \(جزء \d+\))? · استراحة أهل الأثر$/));
   assert.equal(real.items.filter((i) => i.groupOrder === 3).length, 1);
-  assert.equal(draft.length, 6);
+  assert.equal(draft.length, 4);
 });
