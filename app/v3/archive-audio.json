@@ -1061,6 +1061,19 @@
     61
    ],
    "collection": "draft"
+  },
+  {
+   "release": false,
+   "title": "مجلس صحيح مسلم رقم 54 · استراحة أهل الأثر",
+   "sheikh": "الدكتور خالد الحارس",
+   "group": "مجلس قراءة صحيح مسلم",
+   "groupOrder": 2,
+   "number": 54,
+   "durationSeconds": 0,
+   "date": "2026-10-08",
+   "collection": "muslim",
+   "kind": "video",
+   "youtubeId": "aAggUKw5cLI"
   }
  ]
 }

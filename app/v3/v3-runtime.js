@@ -574,6 +574,7 @@
     if (item.part > 0) bits.push('جزء ' + item.part);
     var dur = H.durationLabel(item); if (dur && dur !== '—') bits.push(dur);
     if (item.kind === 'video') bits.push('فيديو');
+    if (item.kind === 'video' && !item.durationSeconds) bits.push('الصوت لم يُرفع بعد');
     meta.textContent = bits.join(' · ');
     main.append(title);
     if (meta.textContent) main.appendChild(meta);

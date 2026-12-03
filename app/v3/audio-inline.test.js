@@ -38,13 +38,13 @@ test('coverage lists present and missing numbers; groups follow groupOrder', () 
   assert.deepEqual(g.map((x) => x.name), ['ت', 'ب', 'أ']);
   assert.deepEqual(g[0].items.map((i) => i.number), [1, 2]);
 });
-test('real index: published, 74 unique release files, four sections', () => {
+test('real index: published, 74 unique release files plus a video row, four sections', () => {
   assert.equal(real.published, true);
-  assert.equal(real.items.length, 74);
-  assert.equal(new Set(real.items.map((i) => i.file)).size, 74);
+  assert.equal(real.items.filter((i) => i.file).length, 74);
+  assert.equal(new Set(real.items.map((i) => i.file).filter(Boolean)).size, 74);
   const groups = new Set(real.items.map((i) => i.group));
   assert.equal(groups.size, 4);
-  assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, 74);
+  assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, 75);
 });
 
 test('real index: the Minshawi archive is its own section with play and Telegram source', () => {
