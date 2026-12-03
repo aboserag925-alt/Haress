@@ -162,3 +162,17 @@ h1,h2,h3,h4,.scene-heading h2,.section-title{font-family:var(--font-display);fon
 .colophon{background:var(--panel);color:var(--muted);box-shadow:0 0 0 100vmax #08251A;clip-path:inset(0 -100vmax);border-top:1px solid var(--line)}
 .colophon,.colophon a,.colophon span,.colophon button{color:var(--muted)}
 .colophon a:hover,.colophon button:hover{color:var(--gold-pale)}
+
+/* Light cards need dark ink. The books/support cards keep their cream ground, so their text
+   cannot inherit the sage body colour. */
+.book-shop-item{color:#1D2B24;background:#F7F2E4;border-color:rgba(200,147,42,.5)}
+.book-shop-item h3,.book-shop-item p,.book-shop-item .reveal-box span{color:#1D2B24}
+.book-shop-item p{color:#4A5A50}
+.book-shop-item .outline-action{color:#123A2B;border-color:rgba(18,58,43,.35)}
+.book-shop-item .copy-feedback{color:#4A5A50}
+
+/* --navy now resolves to the deep ground, so any heading that inherited it went invisible on
+   the green. Section titles go cream with a gold em, the identity's heading treatment. */
+.section-heading h2,.scene-heading h2,.discovery-heading h2,.v3-subject-head h3{color:var(--cream)}
+.section-heading h2 em,.scene-heading h2 em,.discovery-heading h2 em,.scene-heading em{background:none;color:var(--gold-pale);-webkit-text-fill-color:var(--gold-pale)}
+.section-heading>p:last-child,.scene-heading>p:last-child{color:var(--muted)}
