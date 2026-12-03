@@ -579,8 +579,12 @@
     main.append(title);
     if (meta.textContent) main.appendChild(meta);
     var play = document.createElement('button'); play.type = 'button'; play.className = 'v3-row-play';
-    play.setAttribute('aria-label', 'تشغيل: ' + (item.title || ''));
-    play.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
+    var isVideoRow = item.kind === 'video' && item.youtubeId;
+    play.setAttribute('aria-label', (isVideoRow ? 'تشغيل الفيديو: ' : 'تشغيل الصوت: ') + (item.title || ''));
+    // A video row must not wear the audio triangle: the control says what it will play.
+    play.innerHTML = isVideoRow
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.6" y="5.4" width="18.8" height="13.2" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10.2 9.3v5.4l4.8-2.7z" fill="currentColor"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
     li.append(num, main);
     if (item.kind === 'video' && item.youtubeId) {
       play.addEventListener('click', function () { openVideoRow(li, item, play); });
