@@ -176,3 +176,18 @@ h1,h2,h3,h4,.scene-heading h2,.section-title{font-family:var(--font-display);fon
 .section-heading h2,.scene-heading h2,.discovery-heading h2,.v3-subject-head h3{color:var(--cream)}
 .section-heading h2 em,.scene-heading h2 em,.discovery-heading h2 em,.scene-heading em{background:none;color:var(--gold-pale);-webkit-text-fill-color:var(--gold-pale)}
 .section-heading>p:last-child,.scene-heading>p:last-child{color:var(--muted)}
+
+/* Two navy leftovers from royal-v2: the per-section header bar and the desktop active nav pill. */
+.v3-subject-head{background:linear-gradient(135deg,#0C3122 0%,#08251A 100%);border:1px solid var(--line);color:var(--cream)}
+.v3-subject-head h3{color:var(--cream)}
+.side-nav .nav-item.is-active,.side-nav button.is-active{background:rgba(201,162,75,.14);color:var(--gold-pale);border-color:var(--line);box-shadow:none}
+
+/* Desktop side nav kept a cream panel with sage labels: the labels vanished into it. */
+.workspace .side-nav{background:linear-gradient(180deg,#0C3122 0%,#08251A 100%);border:1px solid var(--line);box-shadow:none}
+.side-nav .nav-item{color:var(--muted)}
+.side-nav .nav-item:hover{color:var(--gold-pale);border-color:var(--line-soft)}
+.side-nav-caption{color:var(--gold-soft)}
+
+/* Blue links survived inside scenes (the library's filter toggle was the last one). */
+.scene a:not(.gold-action):not(.outline-action),.scene summary{color:var(--gold-pale)}
+.scene a:hover{color:var(--cream)}
