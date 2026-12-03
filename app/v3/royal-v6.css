@@ -7,7 +7,7 @@
   --id-cream:#F7F2E4; --id-ink:#EFE8D6; --id-muted:#B9C7BC;
   --id-line:rgba(201,162,75,.34); --id-line-soft:rgba(201,162,75,.16);
   --id-space-1:8px; --id-space-2:14px; --id-space-3:22px; --id-space-4:34px; --id-space-5:52px;
-  --font-display:'Aref Ruqaa','Noto Naskh Arabic',serif;
+  --font-display:'Noto Naskh Arabic','Amiri','Aref Ruqaa',serif;
 }
 #media.scene{
   position:relative; margin-block:var(--id-space-4); padding:clamp(22px,4vw,var(--id-space-5));
@@ -196,3 +196,29 @@ h1,h2,h3,h4,.scene-heading h2,.section-title{font-family:var(--font-display);fon
 .art-caption{background:linear-gradient(135deg,#0C3122,#08251A);color:var(--gold-pale);border:1px solid var(--line)}
 
 .art-caption{background:linear-gradient(135deg,#0C3122,#08251A)!important;color:var(--gold-pale)!important;border:1px solid var(--line)!important}
+
+/* Lecture cards and the YouTube shelf were the last light-on-green blocks in the library.
+   Same treatment as the section rows: deep panel, gold hairline, gold heading. */
+.v3-library-entry{background:linear-gradient(180deg,rgba(13,52,36,.92) 0%,rgba(8,37,26,.94) 100%);border:1px solid var(--line-soft);border-top:2px solid var(--line)}
+.v3-library-entry h3{color:var(--gold-pale);font-family:var(--font-display);font-weight:700}
+.v3-library-entry .library-card-meta{color:var(--muted)}
+.v3-library-entry p:not(.library-card-meta):not(.status){color:var(--muted)}
+.yt-library .v3-library-entry,.yt-library .scene-card,.library-results .scene-card{background:linear-gradient(180deg,rgba(13,52,36,.92) 0%,rgba(8,37,26,.94) 100%);border:1px solid var(--line-soft);border-top:2px solid var(--line);color:var(--ink)}
+.yt-library h3,.yt-library .scene-card h3{color:var(--gold-pale)}
+.yt-library a,.yt-library .outline-action{color:var(--gold-pale);border-color:var(--line)}
+.yt-library p,.yt-library small{color:var(--muted)}
+
+/* Display headings: a calm Naskh, not the decorative Ruqaa face. Arabic joins, so letter
+   spacing stays 0 - spacing would break the joins - and the calm comes from weight and
+   line-height instead. Aref Ruqaa stays for the small flourishes that were approved. */
+h1,h2,h3,h4,.scene-heading h2,.section-title,.discovery-heading h2,.opening h1{
+  font-family:'Noto Naskh Arabic','Amiri',serif; font-weight:600; letter-spacing:0; line-height:1.75;
+}
+.opening h1{line-height:1.6}
+.about-manifesto p,.account-monogram,.wordmark b{font-family:'Aref Ruqaa','Noto Naskh Arabic',serif}
+
+/* The YouTube shelf: cream cards with navy titles were the last light block in the library. */
+.yt-card{background:linear-gradient(180deg,#0C3122 0%,#08251A 100%);border:1px solid var(--line);border-radius:14px}
+.yt-title,.yt-card .yt-title{color:var(--gold-pale);font-weight:600}
+.yt-card .yt-source,.yt-source{color:var(--muted)}
+.yt-library h3{color:var(--gold-pale)}

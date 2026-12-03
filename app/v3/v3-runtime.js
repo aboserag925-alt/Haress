@@ -388,12 +388,28 @@
     if ($('librarySearchClear')) $('librarySearchClear').disabled = !currentLibraryFilters().query;
     if (typeof window.HaressBooksRender === 'function') window.HaressBooksRender(currentLibraryFilters());
   }
+  // Only what the record actually carries. A lecture with no sheikh, no duration and no file
+  // used to print «غير محدد» three times; an unknown field is now simply absent.
+  function lectureWhen(item) {
+    var raw = item.starts_at || item.startsAt || item.date;
+    if (!raw) return '';
+    var when = new Date(raw);
+    if (isNaN(when.getTime())) return '';
+    try { return when.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }); }
+    catch (error) { return when.toISOString().slice(0, 10); }
+  }
   function cardDetails(item, type) {
-    var sheikh = item.sheikh || item.lecturer || item.author || 'غير محدد';
-    var category = item.categoryName || item.category || 'غير محدد';
-    var duration = window.HaressLibraryMedia.durationLabel(item);
-    var kind = type === 'audio' ? 'صوتي' : type === 'video' ? 'مرئي' : type === 'document' ? 'مادة مكتوبة' : 'غير محدد';
-    return 'الشيخ: ' + sheikh + ' · التصنيف: ' + category + ' · المدة: ' + duration + ' · النوع: ' + kind;
+    var parts = [];
+    var sheikh = item.sheikh || item.lecturer || item.author;
+    if (sheikh) parts.push('الشيخ: ' + sheikh);
+    var category = item.categoryName || item.category;
+    if (category) parts.push('التصنيف: ' + category);
+    var when = lectureWhen(item);
+    if (when) parts.push(when);
+    if (Number(item.durationSeconds) > 0) parts.push('المدة: ' + window.HaressLibraryMedia.durationLabel(item));
+    var kind = type === 'audio' ? 'صوتي' : type === 'video' ? 'مرئي' : type === 'document' ? 'مادة مكتوبة' : '';
+    if (kind) parts.push('النوع: ' + kind);
+    return parts.join(' · ');
   }
   function isDirectMediaUrl(value, type, mimeType) {
     if (mimeType && new RegExp('^' + type + '/').test(String(mimeType).toLowerCase())) return true;
@@ -416,8 +432,9 @@
       var title = document.createElement('h3'); title.textContent = item.title || 'محاضرة علمية';
       var typeKnown = item.content_type || item.kind || item.mime_type || item.mimeType || item.recording_url || item.stream_url;
       var type = typeKnown ? H.mediaType({ kind: item.content_type || item.kind, mimeType: item.mime_type || item.mimeType, url: item.recording_url || item.stream_url }) : 'unknown';
-      var meta = document.createElement('p'); meta.className = 'library-card-meta'; meta.textContent = cardDetails(item, type);
-      article.append(title, meta);
+      var details = cardDetails(item, type);
+      article.appendChild(title);
+      if (details) { var meta = document.createElement('p'); meta.className = 'library-card-meta'; meta.textContent = details; article.appendChild(meta); }
       if (item.description) { var description = document.createElement('p'); description.textContent = item.description; article.appendChild(description); }
       var mediaUrl = item.recording_url || item.stream_url || '';
       if (mediaUrl && isDirectMediaUrl(mediaUrl, type, item.mime_type || item.mimeType)) {
@@ -473,8 +490,9 @@
       var article = document.createElement('article'); article.className = 'v3-library-entry';
       var title = document.createElement('h3'); title.textContent = item.title || 'مادة علمية';
       var type = H.mediaType(item);
-      var meta = document.createElement('p'); meta.className = 'library-card-meta'; meta.textContent = cardDetails(item, type);
-      article.append(title, meta);
+      var details = cardDetails(item, type);
+      article.appendChild(title);
+      if (details) { var meta = document.createElement('p'); meta.className = 'library-card-meta'; meta.textContent = details; article.appendChild(meta); }
       if (item.description) { var description = document.createElement('p'); description.textContent = item.description; article.appendChild(description); }
       if (type === 'audio' || type === 'video') {
         var play = document.createElement('button'); play.type = 'button'; play.className = 'gold-action library-play-action';

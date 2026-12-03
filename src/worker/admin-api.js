@@ -327,6 +327,86 @@ async function suggestionsAdminRoute(request, access, pathname) {
   }
 }
 
+const NOT_ADMIN_SUPERVISORS = 'هذه العملية متاحة للمشرفين فقط.';
+const SUPERVISOR_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/**
+ * Supervisor list, add and remove.
+ *
+ * Appointing a supervisor used to mean inserting a user id into public.admin_users by hand.
+ * These routes do the same thing behind the existing admin gate: the caller's token is verified
+ * with Supabase, membership is checked in admin_users, and only then does the Worker use the
+ * service role to read or write the table. The list is never exposed to a non-admin, and the
+ * service key never leaves the Worker.
+ */
+async function listAuthUsers(access) {
+  const map = new Map();
+  for (let page = 1; page <= 5; page += 1) {
+    const body = await access.service('/auth/v1/admin/users?page=' + page + '&per_page=200');
+    const users = body && Array.isArray(body.users) ? body.users : (Array.isArray(body) ? body : []);
+    users.forEach((user) => {
+      if (user && user.id) map.set(String(user.id), String(user.email || '').toLowerCase());
+    });
+    if (users.length < 200) break;
+  }
+  return map;
+}
+
+async function supervisorsRoute(request, access, pathname) {
+  const method = request.method;
+  if (!['GET', 'POST', 'DELETE'].includes(method)) {
+    return jsonResponse(405, { error: METHOD_NOT_SUPPORTED }, { Allow: 'GET, POST, DELETE, OPTIONS' });
+  }
+  const admin = await access.authenticateAdmin(request);
+  if (!admin) return jsonResponse(403, { error: NOT_ADMIN_SUPERVISORS });
+
+  const target = pathname.match(new RegExp('^/api/admin/supervisors/(' + UUID + ')$', 'i'));
+
+  if (method === 'GET' && pathname === '/api/admin/supervisors') {
+    const rows = await access.service('/rest/v1/admin_users?select=user_id,created_at&order=created_at.asc');
+    let emails = new Map();
+    try { emails = await listAuthUsers(access); } catch { /* an email we cannot read stays null */ }
+    const items = (Array.isArray(rows) ? rows : []).map((row) => ({
+      id: row.user_id,
+      email: emails.get(String(row.user_id)) || null,
+      created_at: row.created_at || null
+    }));
+    return jsonResponse(200, { items, me: admin.id });
+  }
+
+  if (method === 'POST' && pathname === '/api/admin/supervisors') {
+    const body = await readJsonBody(request, 4096, 'حجم الطلب كبير.');
+    const email = String((body && body.email) || '').trim().toLowerCase();
+    if (!SUPERVISOR_EMAIL.test(email)) return jsonResponse(400, { error: 'أدخل بريدًا إلكترونيًا صحيحًا.' });
+    const users = await listAuthUsers(access);
+    let userId = null;
+    for (const [id, value] of users) { if (value === email) { userId = id; break; } }
+    if (!userId) return jsonResponse(404, { error: 'لا يوجد حساب بهذا البريد. أنشئ الحساب أولًا ثم أضفه مشرفًا.' });
+    const existing = await access.service('/rest/v1/admin_users?select=user_id&user_id=eq.' + encodeURIComponent(userId) + '&limit=1');
+    if (Array.isArray(existing) && existing.length) return jsonResponse(409, { error: 'هذا الحساب مشرف بالفعل.' });
+    const created = await access.service('/rest/v1/admin_users', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ user_id: userId })
+    });
+    const row = Array.isArray(created) ? created[0] : null;
+    return jsonResponse(201, { item: { id: userId, email, created_at: (row && row.created_at) || null } });
+  }
+
+  if (method === 'DELETE' && target) {
+    const id = target[1].toLowerCase();
+    const rows = await access.service('/rest/v1/admin_users?select=user_id');
+    const admins = Array.isArray(rows) ? rows : [];
+    const present = admins.some((row) => String(row.user_id).toLowerCase() === id);
+    if (!present) return jsonResponse(404, { error: 'هذا الحساب ليس في قائمة المشرفين.' });
+    if (admins.length <= 1) return jsonResponse(409, { error: 'لا يمكن إزالة آخر مشرف. أضف مشرفًا آخر أولًا.' });
+    await access.service('/rest/v1/admin_users?user_id=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+    return jsonResponse(200, { removed: id, remaining: admins.length - 1 });
+  }
+
+  return jsonResponse(404, { error: 'المسار غير موجود.' });
+}
+
 /**
  * Returns a Response for the routes above, or null to let the request continue
  * (to the next handler, and finally to Railway).
@@ -342,8 +422,9 @@ export async function adminApiRoute(request, env, fetchImpl) {
   const isLecture = pathname === '/api/lectures' || new RegExp('^/api/lectures/' + UUID + '$', 'i').test(pathname);
   const isLectureAdmin = pathname === '/api/admin/session' || pathname === '/api/admin/lectures';
   const isSuggestionAdmin = pathname.startsWith('/api/admin/suggestions');
+  const isSupervisorAdmin = pathname.startsWith('/api/admin/supervisors');
   const isHealth = pathname === '/api/health';
-  if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isHealth) return null;
+  if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isSupervisorAdmin && !isHealth) return null;
 
   const access = supabaseAccess(env, fetchImpl);
   if (!access) return null;
@@ -358,6 +439,7 @@ export async function adminApiRoute(request, env, fetchImpl) {
     return request.method === 'GET' ? jsonResponse(200, { ok: true }) : null;
   }
   try {
+    if (isSupervisorAdmin) return await supervisorsRoute(request, access, pathname);
     if (isSuggestionAdmin) return await suggestionsAdminRoute(request, access, pathname);
     return await lectureRoute(request, access, pathname);
   } catch {
