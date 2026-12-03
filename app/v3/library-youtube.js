@@ -48,16 +48,74 @@
     el.appendChild(stage); el.appendChild(title); el.appendChild(src);
     return el;
   }
+  // Archive browsing: series chips, a title search and "show more". Everything shown comes from
+  // /api/youtube-archive (the channel's real uploads); with that route unavailable the shelf falls back
+  // to the latest-videos route and then to staying hidden.
+  var PAGE = 12;
+  var state = { all: [], series: [], active: 'all', query: '', shown: PAGE };
+  var bar = null, more = null, count = null;
+  function norm(v) { return String(v || '').replace(/[\u064B-\u065F\u0670\u0640]/g, '').toLowerCase(); }
+  function visible() {
+    var q = norm(state.query);
+    return state.all.filter(function (i) {
+      if (state.active === 'none' ? i.series : (state.active !== 'all' && i.series !== state.active)) return false;
+      return !q || norm(i.title).indexOf(q) !== -1;
+    });
+  }
+  function seriesSorted(list) {
+    if (state.active === 'all' || state.active === 'none') return list;
+    return list.slice().sort(function (a, b) { return (b.episode || 0) - (a.episode || 0) || String(b.published).localeCompare(String(a.published)); });
+  }
+  function render() {
+    var list = seriesSorted(visible());
+    grid.textContent = '';
+    list.slice(0, state.shown).forEach(function (i) { grid.appendChild(card(i)); });
+    if (count) count.textContent = 'عدد الفيديوهات: ' + list.length + ' من ' + state.all.length;
+    if (more) more.hidden = list.length <= state.shown;
+  }
+  function chip(label, id) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'outline-action yt-chip'; b.textContent = label; b.dataset.series = id;
+    b.setAttribute('aria-pressed', id === state.active ? 'true' : 'false');
+    b.addEventListener('click', function () {
+      state.active = id; state.shown = PAGE;
+      Array.prototype.forEach.call(bar.querySelectorAll('.yt-chip'), function (c) { c.setAttribute('aria-pressed', c.dataset.series === id ? 'true' : 'false'); });
+      render();
+    });
+    return b;
+  }
+  function buildControls() {
+    if (bar) return;
+    bar = document.createElement('div'); bar.className = 'yt-filters';
+    var search = document.createElement('input');
+    search.type = 'search'; search.className = 'yt-search'; search.setAttribute('aria-description', 'تصفية بالعنوان'); search.title = 'ابحث في عناوين الفيديوهات'; search.setAttribute('aria-label', 'ابحث في فيديوهات القناة');
+    search.addEventListener('input', function () { state.query = search.value; state.shown = PAGE; render(); });
+    var chips = document.createElement('div'); chips.className = 'yt-chips';
+    chips.appendChild(chip('الكل', 'all'));
+    state.series.forEach(function (s) { chips.appendChild(chip(s.name + ' (' + s.count + ')', s.id)); });
+    chips.appendChild(chip('غير مصنّف', 'none'));
+    count = document.createElement('p'); count.className = 'status yt-count';
+    bar.appendChild(search); bar.appendChild(chips); bar.appendChild(count);
+    section.insertBefore(bar, grid);
+    more = document.createElement('button');
+    more.type = 'button'; more.className = 'gold-action yt-more'; more.textContent = 'عرض المزيد'; more.hidden = true;
+    more.addEventListener('click', function () { state.shown += PAGE; render(); });
+    grid.insertAdjacentElement('afterend', more);
+  }
+  function getJson(url) {
+    return fetch(url, { headers: { Accept: 'application/json' } }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  }
   function load() {
     if (loaded) return;
     loaded = true;
-    fetch('/api/youtube-videos', { headers: { Accept: 'application/json' } })
-      .then(function (r) { return r.ok ? r.json() : null; })
+    getJson('/api/youtube-archive')
+      .then(function (data) { return data && data.ok && Array.isArray(data.items) && data.items.length ? data : getJson('/api/youtube-videos'); })
       .then(function (data) {
         var items = data && Array.isArray(data.items) ? data.items.filter(realVideo) : [];
         if (!items.length) { loaded = false; section.hidden = true; grid.textContent = ''; return; }
-        grid.textContent = '';
-        items.slice(0, 12).forEach(function (i) { grid.appendChild(card(i)); });
+        state.all = items; state.series = data && Array.isArray(data.series) ? data.series : [];
+        if (state.series.length || items.length > PAGE) buildControls();
+        render();
         section.hidden = false;
       })
       .catch(function () { loaded = false; });

@@ -27,3 +27,9 @@ test('no placeholder video can be rendered by the shelf code', () => {
   assert.doesNotMatch(src, /فيديو تجريبي/);
   assert.doesNotMatch(src, /placeholder/i);
 });
+
+test('the shelf prefers the full archive route and falls back to the latest-videos route', () => {
+  assert.match(src, /\/api\/youtube-archive/);
+  assert.match(src, /\/api\/youtube-videos/);
+  assert.match(src, /state\.series\.forEach/, 'series chips come from the archive response');
+});
