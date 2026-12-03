@@ -5,6 +5,7 @@ var SHELL = [
   '/v3/',
   '/v3/index.html',
   '/v3/site.css?v=20261203-identity15',
+  '/v3/nudge-v4.css?v=20261203-v4',
   '/v3/hero-featured-400.webp',
   '/v3/council.jpg?v=20261128',
   '/v3/v3.js?v=20261128',
