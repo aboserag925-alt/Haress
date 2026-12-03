@@ -19,3 +19,7 @@ hares-preview.zip
 # Build-time library assets (reproduced by scripts/vendor-pdfjs.sh and scripts/prepare-pdf-books.py)
 app/vendor/pdfjs/
 app/books/
+
+# downloaded wheels are not part of the site
+*.whl
+*.tar.gz

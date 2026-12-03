@@ -463,6 +463,7 @@
     var host = $('mediaItems'); if (!host) return;
     host.replaceChildren();
     var H = window.HaressLibraryMedia;
+    loadLibraryVideos();
     var items = H.filterSort(state.media, currentLibraryFilters());
     if (state.libraryLoadError) { status('mediaStatus', 'تعذر تحميل المكتبة الآن. تحقق من الاتصال ثم أعد المحاولة.', true); return; }
     if (!state.media.length) { status('mediaStatus', 'لا توجد مواد منشورة في المكتبة حتى الآن.'); return; }
@@ -493,22 +494,220 @@
       if (item.uploadedAt) { var date = document.createElement('time'); date.dateTime = item.uploadedAt; date.textContent = new Intl.DateTimeFormat('ar-EG', { dateStyle: 'medium' }).format(new Date(item.uploadedAt)); article.appendChild(date); }
       return article;
     }
-    items.filter(function (item) { return !item.group; }).forEach(function (item) { host.appendChild(buildCard(item)); });
-    H.groupItems(items).forEach(function (group) {
-      var section = document.createElement('section'); section.className = 'v3-library-group';
-      var heading = document.createElement('h3'); heading.className = 'v3-library-group-title';
-      heading.textContent = group.name + ' (' + group.items.length + ')';
-      section.appendChild(heading);
-      var cov = H.coverage(group.items);
-      if (cov.max > 0) {
-        var covLine = document.createElement('p'); covLine.className = 'library-coverage';
-        covLine.textContent = 'الأرقام الموجودة: ' + cov.present.join('، ') + ' · الناقص حتى ' + cov.max + ': ' + (cov.missing.length > 30 ? 'كثير (' + cov.missing.length + ' رقمًا)' : cov.missing.length ? cov.missing.join('، ') : 'لا شيء');
-        section.appendChild(covLine);
-      }
-      group.items.forEach(function (item) { section.appendChild(buildCard(item)); });
-      host.appendChild(section);
-    });
+    items.filter(function (item) { return !item.collection && !item.group; }).forEach(function (item) { host.appendChild(buildCard(item)); });
+    var groups = H.groupItems(items);
+    var archiveHost = $('archiveCollections'), archiveSection = $('audioArchiveSection');
+    if (archiveHost) {
+      archiveHost.replaceChildren();
+      groups.forEach(function (group) { archiveHost.appendChild(buildCollection(group)); });
+      if (archiveSection) archiveSection.hidden = groups.length === 0;
+    } else {
+      groups.forEach(function (group) { host.appendChild(buildCollection(group)); });
+    }
   }
+
+  /* One collapsible section per collection. The list is built the first time the section opens,
+     so a collection with hundreds of rows costs nothing until someone asks for it. */
+  function buildCollection(group) {
+    var section = document.createElement('section'); section.className = 'v3-collection';
+    var bodyId = 'v3-collection-' + String(group.id).replace(/[^\w-]/g, '_');
+    var toggle = document.createElement('button');
+    toggle.type = 'button'; toggle.className = 'v3-collection-toggle';
+    toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-controls', bodyId);
+    var label = document.createElement('span'); label.className = 'v3-collection-label'; label.textContent = group.name;
+    var count = document.createElement('span'); count.className = 'v3-collection-count'; count.textContent = group.items.length + ' مادة';
+    var chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    chevron.setAttribute('viewBox', '0 0 24 24'); chevron.setAttribute('aria-hidden', 'true'); chevron.setAttribute('class', 'v3-collection-chevron');
+    var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'm6 9 6 6 6-6'); path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'currentColor');
+    path.setAttribute('stroke-width', '2'); path.setAttribute('stroke-linecap', 'round'); path.setAttribute('stroke-linejoin', 'round');
+    chevron.appendChild(path);
+    toggle.append(label, count, chevron);
+    var body = document.createElement('div'); body.className = 'v3-collection-body'; body.id = bodyId; body.hidden = true;
+    var built = false;
+    function open() {
+      if (!built) { renderCollectionBody(body, group); built = true; }
+      body.hidden = false; toggle.setAttribute('aria-expanded', 'true'); section.classList.add('is-open');
+    }
+    function close() { body.hidden = true; toggle.setAttribute('aria-expanded', 'false'); section.classList.remove('is-open'); }
+    toggle.addEventListener('click', function () { if (toggle.getAttribute('aria-expanded') === 'true') close(); else open(); });
+    section.append(toggle, body);
+    if (group.items.length === 1) open();
+    return section;
+  }
+
+  function renderCollectionBody(body, group) {
+    var H = window.HaressLibraryMedia;
+    var list = document.createElement('ol'); list.className = 'v3-rows';
+    group.items.forEach(function (item) { list.appendChild(buildRow(item)); });
+    body.appendChild(list);
+  }
+
+  /* Clips: an item can have a video as well as its audio. The map is built from the channel's own
+     uploads and matched by session number, so a row only offers a video when that session exists. */
+  function videoFor(item) {
+    if (!item || !item.number) return null;
+    var group = String(item.group || '');
+    var section = /بخاري/.test(group) ? 'bukhari' : /مسلم/.test(group) ? 'muslim' : '';
+    if (!section || !state.libraryVideos) return null;
+    return (state.libraryVideos.sections || {})[section] && state.libraryVideos.sections[section][String(item.number)] || null;
+  }
+  function loadLibraryVideos() {
+    if (state.libraryVideosPromise) return state.libraryVideosPromise;
+    state.libraryVideosPromise = fetch('/v3/library-videos.json', { credentials: 'omit', headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) { state.libraryVideos = data || null; return data; })
+      .catch(function () { state.libraryVideos = null; return null; });
+    return state.libraryVideosPromise;
+  }
+
+  /* A compact row, not a card: number, title, length, one small play button. */
+  function buildRow(item) {
+    var H = window.HaressLibraryMedia;
+    var li = document.createElement('li'); li.className = 'v3-row'; li.dataset.id = item.id;
+    var num = document.createElement('span'); num.className = 'v3-row-number';
+    num.textContent = item.number > 0 ? String(item.number) : '•';
+    var main = document.createElement('div'); main.className = 'v3-row-main';
+    var title = document.createElement('span'); title.className = 'v3-row-title'; title.textContent = item.title || 'مادة علمية';
+    var meta = document.createElement('span'); meta.className = 'v3-row-meta';
+    var bits = [];
+    if (item.part > 0) bits.push('جزء ' + item.part);
+    var dur = item.durationSeconds > 0 ? H.durationLabel(item) : ''; if (dur && dur !== '—') bits.push(dur);
+    if (item.kind === 'video') bits.push('فيديو');
+    if (item.kind === 'video' && !item.durationSeconds) bits.push('الصوت لم يُرفع بعد');
+    meta.textContent = bits.join(' · ');
+    main.append(title);
+    if (meta.textContent) main.appendChild(meta);
+    var play = document.createElement('button'); play.type = 'button'; play.className = 'v3-row-play';
+    var isVideoRow = item.kind === 'video' && item.youtubeId;
+    play.setAttribute('aria-label', (isVideoRow ? 'تشغيل الفيديو: ' : 'تشغيل الصوت: ') + (item.title || ''));
+    // A video row must not wear the audio triangle: the control says what it will play.
+    play.innerHTML = isVideoRow
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.6" y="5.4" width="18.8" height="13.2" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10.2 9.3v5.4l4.8-2.7z" fill="currentColor"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
+    li.append(num, main);
+    if (item.kind === 'video' && item.youtubeId) {
+      play.addEventListener('click', function () { openVideoRow(li, item, play); });
+    } else {
+      play.addEventListener('click', function () {
+        var url = /^https:\/\//.test(item.url || '') ? item.url : api(item.url);
+        openAudioRow(li, item, url, play);
+      });
+    }
+    var clip = item.kind === 'audio' ? videoFor(item) : null;
+    var controls = document.createElement('div'); controls.className = 'v3-row-controls';
+    controls.appendChild(play);
+    if (clip) {
+      var watch = document.createElement('button'); watch.type = 'button'; watch.className = 'v3-row-watch';
+      watch.textContent = 'فيديو';
+      watch.setAttribute('aria-label', 'تشغيل الفيديو: ' + (item.title || ''));
+      watch.addEventListener('click', function () {
+        openVideoRow(li, { youtubeId: clip.id, title: item.title }, watch);
+      });
+      controls.appendChild(watch);
+    }
+    li.appendChild(controls);
+    if (/^https:\/\/t\.me\/[A-Za-z0-9_]+\/\d+$/.test(item.sourceUrl || '')) {
+      var src = document.createElement('a'); src.className = 'v3-row-src'; src.href = item.sourceUrl;
+      src.textContent = 'المصدر ↗'; src.target = '_blank'; src.rel = 'noopener noreferrer';
+      li.appendChild(src);
+    }
+    return li;
+  }
+
+  /* Audio plays in a small box inside its own row: nothing is fetched until the row is played.
+     The box is the site's own player, not the browser control: a round play/pause button, a thin
+     gold progress line and the times, in the same palette as the rest of the page. */
+  function clock(seconds) {
+    var total = Math.max(0, Math.floor(Number(seconds) || 0));
+    var h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), sec = total % 60;
+    var tail = (h ? String(m).padStart(2, '0') : String(m)) + ':' + String(sec).padStart(2, '0');
+    return h ? h + ':' + tail : tail;
+  }
+  var ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
+  var ICON_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z" fill="currentColor"/></svg>';
+  function paintProgress(seek, ratio) {
+    var pct = Math.max(0, Math.min(100, ratio * 100));
+    seek.style.setProperty('--p', pct + '%');
+    seek.setAttribute('aria-valuetext', Math.round(pct) + '%');
+  }
+  function openAudioRow(li, item, url, play) {
+    var host = li.parentNode;
+    if (host && host.querySelectorAll) {
+      host.querySelectorAll('.v3-row-audio').forEach(function (box) {
+        if (box.parentNode !== li) { var a = box.querySelector('audio'); if (a) a.pause(); }
+      });
+      host.querySelectorAll('.v3-row-play.is-playing').forEach(function (btn) { if (btn !== play) btn.classList.remove('is-playing'); });
+    }
+    var existing = li.querySelector('.v3-row-audio');
+    if (existing) {
+      var existingToggle = existing.querySelector('.v3-row-pp');
+      if (existingToggle) existingToggle.click();
+      return;
+    }
+    var box = document.createElement('div'); box.className = 'v3-row-audio';
+    var audio = document.createElement('audio');
+    audio.className = 'v3-row-audio-el'; audio.preload = 'metadata'; audio.playsInline = true;
+    audio.setAttribute('playsinline', ''); audio.setAttribute('aria-label', item.title || 'تشغيل');
+    audio.src = url;
+    var toggle = document.createElement('button');
+    toggle.type = 'button'; toggle.className = 'v3-row-pp'; toggle.innerHTML = ICON_PLAY;
+    toggle.setAttribute('aria-label', 'تشغيل');
+    var seek = document.createElement('input');
+    seek.type = 'range'; seek.className = 'v3-row-seek'; seek.min = '0'; seek.max = '1000'; seek.value = '0';
+    seek.setAttribute('aria-label', 'موضع التشغيل'); seek.setAttribute('step', '1');
+    paintProgress(seek, 0);
+    var time = document.createElement('span'); time.className = 'v3-row-time';
+    time.textContent = '0:00 / ' + (item.durationSeconds > 0 ? clock(item.durationSeconds) : '--:--');
+    box.append(audio, toggle, seek, time);
+    li.appendChild(box);
+    var dragging = false;
+    function label(state) {
+      toggle.innerHTML = state ? ICON_PAUSE : ICON_PLAY;
+      toggle.setAttribute('aria-label', state ? 'إيقاف مؤقت' : 'تشغيل');
+      if (state) play.classList.add('is-playing'); else play.classList.remove('is-playing');
+    }
+    function paint() {
+      var duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Number(item.durationSeconds) || 0;
+      if (!dragging && duration > 0) paintProgress(seek, audio.currentTime / duration);
+      time.textContent = clock(audio.currentTime) + ' / ' + (duration > 0 ? clock(duration) : '--:--');
+    }
+    toggle.addEventListener('click', function () {
+      if (audio.paused) audio.play().catch(function () { label(false); });
+      else audio.pause();
+    });
+    seek.addEventListener('input', function () {
+      dragging = true;
+      var duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Number(item.durationSeconds) || 0;
+      paintProgress(seek, Number(seek.value) / 1000);
+      if (duration > 0) {
+        try { audio.currentTime = duration * Number(seek.value) / 1000; } catch (error) {}
+        time.textContent = clock(audio.currentTime) + ' / ' + clock(duration);
+      }
+    });
+    seek.addEventListener('change', function () { dragging = false; });
+    audio.addEventListener('play', function () { label(true); });
+    audio.addEventListener('pause', function () { label(false); });
+    audio.addEventListener('timeupdate', paint);
+    audio.addEventListener('loadedmetadata', paint);
+    audio.addEventListener('ended', function () { label(false); paintProgress(seek, 0); time.textContent = '0:00 / ' + clock(audio.duration || item.durationSeconds); });
+    audio.play().catch(function () { label(false); });
+  }
+
+  /* Video entries are shown, not hosted: an embedded YouTube player opens inside the row on demand. */
+  function openVideoRow(li, item, play) {
+    var existing = li.querySelector('.v3-row-video');
+    if (existing) { existing.remove(); play.classList.remove('is-playing'); return; }
+    var frame = document.createElement('div'); frame.className = 'v3-row-video';
+    var iframe = document.createElement('iframe');
+    iframe.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(item.youtubeId) + '?autoplay=1&rel=0';
+    iframe.title = item.title || 'فيديو';
+    iframe.setAttribute('loading', 'lazy');
+    iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture');
+    iframe.setAttribute('allowfullscreen', '');
+    frame.appendChild(iframe); li.appendChild(frame); play.classList.add('is-playing');
+  }
+
 
 
   function closeMediaPlayer() {

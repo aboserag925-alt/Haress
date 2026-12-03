@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const v3 = join(dirname(fileURLToPath(import.meta.url)), '..', 'app', 'v3');
-export const SOURCES = ['fonts.css', 'identity.css', 'royal.css', 'royal-v2.css', 'royal-v3.css', 'royal-v4.css', 'live-now.css', 'royal-v5.css'];
+export const SOURCES = ['fonts.css', 'identity.css', 'royal.css', 'royal-v2.css', 'royal-v3.css', 'royal-v4.css', 'live-now.css', 'royal-v5.css', 'royal-v6.css'];
 
 export function buildBundle() {
   return SOURCES.map(function (name) {

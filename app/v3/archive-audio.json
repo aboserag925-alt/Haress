@@ -1,5 +1,32 @@
 {
  "published": true,
+ "collections": [
+  {
+   "id": "bukhari",
+   "title": "صحيح البخاري",
+   "order": 1,
+   "kind": "audio"
+  },
+  {
+   "id": "muslim",
+   "title": "صحيح مسلم",
+   "order": 2,
+   "kind": "audio"
+  },
+  {
+   "id": "minshawi",
+   "title": "أرشيف الشيخ المنشاوي",
+   "order": 3,
+   "kind": "audio"
+  },
+  {
+   "id": "draft",
+   "title": "مسودة: عنوان غير واضح أو خارج المجالس",
+   "order": 99,
+   "kind": "audio",
+   "hidden": true
+  }
+ ],
  "items": [
   {
    "release": true,
@@ -11,7 +38,8 @@
    "number": 52,
    "durationSeconds": 5168,
    "date": "2026-12-01",
-   "telegramId": 8
+   "telegramId": 8,
+   "collection": "bukhari"
   },
   {
    "release": true,
@@ -23,7 +51,8 @@
    "number": 147,
    "durationSeconds": 22404,
    "date": "2026-12-01",
-   "telegramId": 5
+   "telegramId": 5,
+   "collection": "bukhari"
   },
   {
    "release": true,
@@ -35,7 +64,8 @@
    "number": 1,
    "durationSeconds": 7637,
    "date": "2026-12-01",
-   "telegramId": 11
+   "telegramId": 11,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -47,7 +77,8 @@
    "number": 2,
    "durationSeconds": 6852,
    "date": "2026-12-01",
-   "telegramId": 12
+   "telegramId": 12,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -59,7 +90,8 @@
    "number": 3,
    "durationSeconds": 7677,
    "date": "2026-12-01",
-   "telegramId": 13
+   "telegramId": 13,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -71,7 +103,8 @@
    "number": 4,
    "durationSeconds": 8308,
    "date": "2026-12-01",
-   "telegramId": 14
+   "telegramId": 14,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -83,7 +116,8 @@
    "number": 5,
    "durationSeconds": 3896,
    "date": "2026-12-01",
-   "telegramId": 17
+   "telegramId": 17,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -95,7 +129,8 @@
    "number": 6,
    "durationSeconds": 6722,
    "date": "2026-12-01",
-   "telegramId": 18
+   "telegramId": 18,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -107,7 +142,8 @@
    "number": 7,
    "durationSeconds": 5162,
    "date": "2026-12-01",
-   "telegramId": 19
+   "telegramId": 19,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -119,7 +155,8 @@
    "number": 8,
    "durationSeconds": 8558,
    "date": "2026-12-01",
-   "telegramId": 20
+   "telegramId": 20,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -131,7 +168,8 @@
    "number": 9,
    "durationSeconds": 8199,
    "date": "2026-12-01",
-   "telegramId": 21
+   "telegramId": 21,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -143,7 +181,8 @@
    "number": 10,
    "durationSeconds": 7549,
    "date": "2026-12-01",
-   "telegramId": 22
+   "telegramId": 22,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -155,7 +194,8 @@
    "number": 11,
    "durationSeconds": 7109,
    "date": "2026-12-01",
-   "telegramId": 23
+   "telegramId": 23,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -167,7 +207,8 @@
    "number": 12,
    "durationSeconds": 7251,
    "date": "2026-12-01",
-   "telegramId": 24
+   "telegramId": 24,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -179,7 +220,8 @@
    "number": 13,
    "durationSeconds": 6248,
    "date": "2026-12-01",
-   "telegramId": 25
+   "telegramId": 25,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -191,7 +233,8 @@
    "number": 14,
    "durationSeconds": 4319,
    "date": "2026-12-01",
-   "telegramId": 26
+   "telegramId": 26,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -203,7 +246,8 @@
    "number": 15,
    "durationSeconds": 479,
    "date": "2026-12-01",
-   "telegramId": 27
+   "telegramId": 27,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -215,7 +259,8 @@
    "number": 15,
    "durationSeconds": 6580,
    "date": "2026-12-01",
-   "telegramId": 28
+   "telegramId": 28,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -227,7 +272,8 @@
    "number": 16,
    "durationSeconds": 6216,
    "date": "2026-12-01",
-   "telegramId": 29
+   "telegramId": 29,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -239,7 +285,8 @@
    "number": 17,
    "durationSeconds": 7223,
    "date": "2026-12-01",
-   "telegramId": 30
+   "telegramId": 30,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -251,7 +298,8 @@
    "number": 18,
    "durationSeconds": 5211,
    "date": "2026-12-01",
-   "telegramId": 31
+   "telegramId": 31,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -263,7 +311,8 @@
    "number": 19,
    "durationSeconds": 7229,
    "date": "2026-12-01",
-   "telegramId": 32
+   "telegramId": 32,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -275,7 +324,8 @@
    "number": 20,
    "durationSeconds": 6217,
    "date": "2026-12-01",
-   "telegramId": 33
+   "telegramId": 33,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -287,7 +337,8 @@
    "number": 20,
    "durationSeconds": 600,
    "date": "2026-12-01",
-   "telegramId": 34
+   "telegramId": 34,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -299,7 +350,8 @@
    "number": 21,
    "durationSeconds": 6780,
    "date": "2026-12-01",
-   "telegramId": 35
+   "telegramId": 35,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -311,7 +363,8 @@
    "number": 25,
    "durationSeconds": 8806,
    "date": "2026-12-01",
-   "telegramId": 37
+   "telegramId": 37,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -323,7 +376,8 @@
    "number": 26,
    "durationSeconds": 7477,
    "date": "2026-12-01",
-   "telegramId": 38
+   "telegramId": 38,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -335,7 +389,8 @@
    "number": 27,
    "durationSeconds": 5620,
    "date": "2026-12-01",
-   "telegramId": 39
+   "telegramId": 39,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -347,7 +402,8 @@
    "number": 28,
    "durationSeconds": 6510,
    "date": "2026-12-01",
-   "telegramId": 40
+   "telegramId": 40,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -359,7 +415,8 @@
    "number": 29,
    "durationSeconds": 5255,
    "date": "2026-12-01",
-   "telegramId": 41
+   "telegramId": 41,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -371,7 +428,8 @@
    "number": 30,
    "durationSeconds": 7057,
    "date": "2026-12-01",
-   "telegramId": 42
+   "telegramId": 42,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -383,7 +441,8 @@
    "number": 31,
    "durationSeconds": 5908,
    "date": "2026-12-01",
-   "telegramId": 43
+   "telegramId": 43,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -395,7 +454,8 @@
    "number": 32,
    "durationSeconds": 6826,
    "date": "2026-12-01",
-   "telegramId": 44
+   "telegramId": 44,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -407,7 +467,8 @@
    "number": 33,
    "durationSeconds": 8380,
    "date": "2026-12-01",
-   "telegramId": 45
+   "telegramId": 45,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -419,7 +480,8 @@
    "number": 34,
    "durationSeconds": 6092,
    "date": "2026-12-01",
-   "telegramId": 46
+   "telegramId": 46,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -434,7 +496,8 @@
    "telegramId": 47,
    "alsoTelegramIds": [
     48
-   ]
+   ],
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -449,7 +512,8 @@
    "telegramId": 49,
    "alsoTelegramIds": [
     53
-   ]
+   ],
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -464,7 +528,8 @@
    "telegramId": 50,
    "alsoTelegramIds": [
     54
-   ]
+   ],
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -479,7 +544,8 @@
    "telegramId": 51,
    "alsoTelegramIds": [
     52
-   ]
+   ],
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -491,7 +557,8 @@
    "number": 39,
    "durationSeconds": 6803,
    "date": "2026-12-01",
-   "telegramId": 55
+   "telegramId": 55,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -506,7 +573,8 @@
    "telegramId": 56,
    "alsoTelegramIds": [
     57
-   ]
+   ],
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -521,7 +589,8 @@
    "telegramId": 58,
    "alsoTelegramIds": [
     60
-   ]
+   ],
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -533,7 +602,8 @@
    "number": 42,
    "durationSeconds": 7372,
    "date": "2026-12-01",
-   "telegramId": 62
+   "telegramId": 62,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -548,7 +618,8 @@
    "telegramId": 63,
    "alsoTelegramIds": [
     64
-   ]
+   ],
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -560,7 +631,8 @@
    "number": 44,
    "durationSeconds": 7675,
    "date": "2026-12-01",
-   "telegramId": 65
+   "telegramId": 65,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -575,7 +647,8 @@
    "telegramId": 66,
    "alsoTelegramIds": [
     67
-   ]
+   ],
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -590,7 +663,8 @@
    "telegramId": 68,
    "alsoTelegramIds": [
     69
-   ]
+   ],
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -605,7 +679,8 @@
    "telegramId": 70,
    "alsoTelegramIds": [
     71
-   ]
+   ],
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -620,7 +695,8 @@
    "telegramId": 72,
    "alsoTelegramIds": [
     73
-   ]
+   ],
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -632,7 +708,8 @@
    "number": 50,
    "durationSeconds": 7723,
    "date": "2026-12-01",
-   "telegramId": 79
+   "telegramId": 79,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -647,7 +724,8 @@
    "telegramId": 74,
    "alsoTelegramIds": [
     75
-   ]
+   ],
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -659,7 +737,8 @@
    "number": 52,
    "durationSeconds": 7901,
    "date": "2026-12-01",
-   "telegramId": 76
+   "telegramId": 76,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -674,7 +753,8 @@
    "telegramId": 77,
    "alsoTelegramIds": [
     101
-   ]
+   ],
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -686,7 +766,8 @@
    "number": 53,
    "durationSeconds": 799,
    "date": "2026-12-01",
-   "telegramId": 78
+   "telegramId": 78,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -701,7 +782,8 @@
    "telegramId": 80,
    "alsoTelegramIds": [
     81
-   ]
+   ],
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -716,7 +798,8 @@
    "telegramId": 82,
    "alsoTelegramIds": [
     83
-   ]
+   ],
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -728,7 +811,8 @@
    "number": 57,
    "durationSeconds": 6744,
    "date": "2026-12-01",
-   "telegramId": 84
+   "telegramId": 84,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -740,7 +824,8 @@
    "number": 58,
    "durationSeconds": 5238,
    "date": "2026-12-01",
-   "telegramId": 85
+   "telegramId": 85,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -756,7 +841,8 @@
    "alsoTelegramIds": [
     91,
     97
-   ]
+   ],
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -768,7 +854,8 @@
    "number": 60,
    "durationSeconds": 7325,
    "date": "2026-12-01",
-   "telegramId": 86
+   "telegramId": 86,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -783,7 +870,8 @@
    "telegramId": 87,
    "alsoTelegramIds": [
     88
-   ]
+   ],
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -795,7 +883,8 @@
    "number": 62,
    "durationSeconds": 7723,
    "date": "2026-12-01",
-   "telegramId": 89
+   "telegramId": 89,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -810,7 +899,8 @@
    "telegramId": 92,
    "alsoTelegramIds": [
     95
-   ]
+   ],
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -826,7 +916,8 @@
    "alsoTelegramIds": [
     93,
     96
-   ]
+   ],
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -838,7 +929,8 @@
    "number": 65,
    "durationSeconds": 5542,
    "date": "2026-12-01",
-   "telegramId": 94
+   "telegramId": 94,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -850,7 +942,8 @@
    "number": 66,
    "durationSeconds": 7732,
    "date": "2026-12-01",
-   "telegramId": 98
+   "telegramId": 98,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -865,7 +958,8 @@
    "telegramId": 99,
    "alsoTelegramIds": [
     100
-   ]
+   ],
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -877,7 +971,8 @@
    "number": 68,
    "durationSeconds": 4959,
    "date": "2026-12-01",
-   "telegramId": 102
+   "telegramId": 102,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -893,7 +988,8 @@
    "alsoTelegramIds": [
     103,
     104
-   ]
+   ],
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -905,7 +1001,8 @@
    "number": 0,
    "durationSeconds": 1551,
    "date": "2026-12-01",
-   "telegramId": 6
+   "telegramId": 6,
+   "collection": "minshawi"
   },
   {
    "release": true,
@@ -917,7 +1014,8 @@
    "number": 0,
    "durationSeconds": 1120,
    "date": "2026-12-01",
-   "telegramId": 7
+   "telegramId": 7,
+   "collection": "draft"
   },
   {
    "release": true,
@@ -932,19 +1030,21 @@
    "telegramId": 15,
    "alsoTelegramIds": [
     16
-   ]
+   ],
+   "collection": "draft"
   },
   {
    "release": true,
    "file": "majlis-036.mp3",
-   "title": "مجلس قراءة صحيح 24",
+   "title": "مجلس صحيح مسلم رقم 24 · استراحة أهل الأثر",
    "sheikh": "الدكتور خالد الحارس",
-   "group": "مسودة: عنوان غير واضح أو خارج المجالس",
-   "groupOrder": 9,
-   "number": 0,
+   "group": "مجلس قراءة صحيح مسلم",
+   "groupOrder": 2,
+   "number": 24,
    "durationSeconds": 4138,
    "date": "2026-12-01",
-   "telegramId": 36
+   "telegramId": 36,
+   "collection": "muslim"
   },
   {
    "release": true,
@@ -959,7 +1059,21 @@
    "telegramId": 59,
    "alsoTelegramIds": [
     61
-   ]
+   ],
+   "collection": "draft"
+  },
+  {
+   "release": false,
+   "title": "مجلس صحيح مسلم رقم 54 · استراحة أهل الأثر",
+   "sheikh": "الدكتور خالد الحارس",
+   "group": "مجلس قراءة صحيح مسلم",
+   "groupOrder": 2,
+   "number": 54,
+   "durationSeconds": 0,
+   "date": "2026-10-08",
+   "collection": "muslim",
+   "kind": "video",
+   "youtubeId": "aAggUKw5cLI"
   }
  ]
 }

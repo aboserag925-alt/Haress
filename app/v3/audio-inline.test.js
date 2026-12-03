@@ -38,18 +38,20 @@ test('coverage lists present and missing numbers; groups follow groupOrder', () 
   assert.deepEqual(g.map((x) => x.name), ['ت', 'ب', 'أ']);
   assert.deepEqual(g[0].items.map((i) => i.number), [1, 2]);
 });
-test('real index: published, 74 unique release files, four sections', () => {
+test('real index: published, 74 unique release files plus a video row, four sections', () => {
   assert.equal(real.published, true);
-  assert.equal(real.items.length, 74);
-  assert.equal(new Set(real.items.map((i) => i.file)).size, 74);
+  assert.equal(real.items.filter((i) => i.file).length, 74);
+  assert.equal(new Set(real.items.map((i) => i.file).filter(Boolean)).size, 74);
   const groups = new Set(real.items.map((i) => i.group));
   assert.equal(groups.size, 4);
-  assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, 74);
+  assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, 75);
 });
 
 test('real index: the Minshawi archive is its own section with play and Telegram source', () => {
   const groups = media.groupItems(media.archiveAudioItems(real));
-  assert.deepEqual(groups.map((g) => g.name), ['مجلس قراءة صحيح البخاري', 'مجلس قراءة صحيح مسلم', 'أرشيف الشيخ المنشاوي', 'مسودة: عنوان غير واضح أو خارج المجالس']);
+  // The draft bucket stays in the data file but is hidden from the public page.
+  assert.deepEqual(groups.map((g) => g.id), ['bukhari', 'muslim', 'minshawi']);
+  assert.deepEqual(groups.map((g) => g.name), ['صحيح البخاري', 'صحيح مسلم', 'أرشيف الشيخ المنشاوي']);
   const minshawi = groups[2];
   assert.equal(minshawi.items.length, 1);
   assert.equal(minshawi.items[0].sourceUrl, 'https://t.me/horaseosona/6');
@@ -74,5 +76,31 @@ test('real index: titles are in one format, or are the Minshawi archive, or list
   const draft = real.items.filter((i) => i.groupOrder === 9);
   real.items.filter((i) => i.groupOrder === 1 || i.groupOrder === 2).forEach((i) => assert.match(i.title, /^مجلس صحيح (مسلم|البخاري) رقم \d+( \(جزء \d+\))? · استراحة أهل الأثر$/));
   assert.equal(real.items.filter((i) => i.groupOrder === 3).length, 1);
-  assert.equal(draft.length, 4);
+  assert.equal(draft.length, 3);
+});
+
+test('collections are data: order, titles and a video entry all come from the file', () => {
+  const data = {
+    published: true,
+    collections: [
+      { id: 'b', title: 'الثاني', order: 20 },
+      { id: 'a', title: 'الأول', order: 10 },
+      { id: 'v', title: 'مرئيات', order: 30, kind: 'video' }
+    ],
+    items: [
+      { release: true, file: 'majlis-105.mp3', title: 'ب 2', collection: 'b', number: 2 },
+      { release: true, file: 'majlis-106.mp3', title: 'أ 1', collection: 'a', number: 1 },
+      { release: true, file: 'majlis-107.mp3', title: 'أ 1 جزء 2', collection: 'a', number: 1, part: 2 },
+      { kind: 'video', youtubeId: 'dQw4w9WgXcQ', title: 'مقطع مرئي', collection: 'v', number: 1 },
+      { kind: 'video', youtubeId: 'bad id', title: 'مرفوض', collection: 'v', number: 2 }
+    ]
+  };
+  const items = media.archiveAudioItems(data);
+  assert.equal(items.length, 4);
+  const groups = media.groupItems(items);
+  assert.deepEqual(groups.map((g) => g.name), ['الأول', 'الثاني', 'مرئيات']);
+  assert.deepEqual(groups[0].items.map((i) => i.part), [0, 2]);
+  assert.equal(groups[2].items[0].kind, 'video');
+  assert.equal(groups[2].items[0].youtubeId, 'dQw4w9WgXcQ');
+  assert.equal(groups[2].items[0].url, '');
 });

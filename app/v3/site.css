@@ -11,6 +11,9 @@
 @font-face{font-family:'Noto Naskh Arabic';font-style:normal;font-weight:400 700;font-display:swap;src:url(/v3/fonts/naskh-arabic-400-700.woff2) format('woff2');unicode-range:U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1}
 @font-face{font-family:'Noto Naskh Arabic';font-style:normal;font-weight:400 700;font-display:swap;src:url(/v3/fonts/naskh-latin-400-700.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
 
+@font-face{font-family:'Aref Ruqaa';font-style:normal;font-weight:400;font-display:swap;src:url(/v3/fonts/aref-ruqaa-arabic-400.woff2) format('woff2')}
+@font-face{font-family:'Aref Ruqaa';font-style:normal;font-weight:700;font-display:swap;src:url(/v3/fonts/aref-ruqaa-arabic-700.woff2) format('woff2')}
+
 /* identity.css */
 :root{color-scheme:light;--paper:#f3f3f3;--panel:#fff;--surface:#e8e8e8;--ink:#252525;--forest:#333;--forest-2:#555;--forest-soft:#e4e4e4;--bronze:#9b8766;--bronze-soft:#c8bdab;--muted:#727272;--line:#d8d8d8;--line-soft:#e2e2e2;--paper-white:#fff;--paper-deep:#e9e9e9;--sans:'IBM Plex Sans Arabic',sans-serif;--serif:'Noto Naskh Arabic',serif;--ease:cubic-bezier(.2,.7,.2,1)}
 :root[data-theme=dark]{color-scheme:dark;--paper:#181818;--panel:#292929;--surface:#323232;--ink:#f3f1ed;--forest:#f3f1ed;--forest-2:#fff;--forest-soft:#414141;--bronze:#c7b695;--bronze-soft:#706957;--muted:#b2b0ab;--line:#494949;--line-soft:#3a3a3a;--paper-white:#202020;--paper-deep:#242424}
@@ -471,3 +474,252 @@ body.library-player-open{padding-bottom:260px}
 .yt-title{display:block;padding:8px 10px 10px;font-size:13px;line-height:1.6;font-weight:700;color:#0b2766;text-decoration:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .yt-all{margin-top:10px;display:inline-block}
 @media(max-width:380px){.yt-grid{grid-template-columns:1fr}}
+
+/* Archive collections: a real button per collection, opening to a compact numbered list of rows. */
+.v3-collection{grid-column:1/-1;margin-top:14px;border:1px solid var(--line-soft);border-radius:18px;background:color-mix(in srgb,var(--panel) 80%,transparent);overflow:hidden;box-shadow:0 1px 0 rgba(20,40,28,.04)}
+.v3-collection-toggle{display:flex;align-items:center;gap:14px;width:100%;min-height:66px;padding:12px 20px;border:0;border-radius:0;cursor:pointer;text-align:right;font:600 15px/1.5 var(--sans);color:#f6f1e3;background:linear-gradient(135deg,#14432f 0%,#0f3425 60%,#123a29 100%);position:relative;transition:filter .2s var(--ease),transform .2s var(--ease)}
+.v3-collection-toggle::after{content:"";position:absolute;inset-inline:0;bottom:0;height:2px;background:linear-gradient(90deg,transparent,#d9b45e 20%,#f2d894 50%,#d9b45e 80%,transparent);opacity:.85}
+.v3-collection-toggle:hover{filter:brightness(1.08)}
+.v3-collection-toggle:focus-visible{outline:3px solid #f2d894;outline-offset:-3px}
+.v3-collection-label{flex:1;font-weight:600;letter-spacing:.01em}
+.v3-collection-count{flex:none;font:600 12px var(--sans);color:#f4e3b4;background:rgba(244,227,180,.14);border:1px solid rgba(244,227,180,.32);border-radius:999px;padding:5px 12px;font-variant-numeric:tabular-nums}
+.v3-collection-chevron{flex:none;width:22px;height:22px;color:#f2d894;transition:transform .28s var(--ease)}
+.v3-collection.is-open .v3-collection-chevron{transform:rotate(180deg)}
+.v3-collection-body{padding:0}
+.v3-collection-coverage{margin:0;padding:12px 20px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line-soft);background:color-mix(in srgb,var(--panel) 55%,transparent)}
+.v3-rows{list-style:none;margin:0;padding:0}
+.v3-row{display:grid;grid-template-columns:40px minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid var(--line-soft);min-height:58px}
+.v3-row:first-child{border-top:0}
+.v3-row:hover{background:color-mix(in srgb,var(--panel) 65%,transparent)}
+.v3-row-number{font:600 13px var(--sans);color:var(--bronze);font-variant-numeric:tabular-nums;text-align:center}
+.v3-row-main{min-width:0;display:flex;flex-direction:column;gap:3px}
+.v3-row-title{font-size:14px;line-height:1.65;color:var(--ink)}
+.v3-row-meta{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.v3-row-play{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid #14432f;background:#14432f;color:#f8f2e2;display:grid;place-items:center;cursor:pointer;transition:background .2s var(--ease),color .2s var(--ease),transform .2s var(--ease)}
+.v3-row-play svg{width:16px;height:16px}
+.v3-row-play:hover{background:linear-gradient(135deg,#f8e29a,#d4a43c);color:#14311f;border-color:#d4a43c;transform:translateY(-1px)}
+.v3-row-play.is-playing{background:linear-gradient(135deg,#f8e29a,#d4a43c);color:#14311f}
+.v3-row-src{flex:none;font-size:11px;color:var(--bronze);text-decoration:none;white-space:nowrap}
+.v3-row-src:hover{text-decoration:underline}
+.v3-row-video{grid-column:1/-1;width:100%;aspect-ratio:16/9;margin:8px 0 14px;background:#0d1f16;border-radius:14px;overflow:hidden}
+.v3-row-video iframe{width:100%;height:100%;border:0;display:block}
+@media(max-width:680px){
+  .v3-collection-toggle{min-height:60px;padding:11px 14px;font-size:13.5px;gap:10px}
+  .v3-collection-count{padding:4px 9px;font-size:11px}
+  .v3-row{grid-template-columns:32px minmax(0,1fr) auto;gap:9px;padding:9px 12px}
+  .v3-row-src{display:none}
+  .v3-row-title{font-size:13px;line-height:1.6}
+  .v3-row-play{width:38px;height:38px}
+}
+.v3-row-audio{grid-column:1/-1;display:flex;align-items:center;gap:12px;margin:6px 0 14px;padding:9px 12px;max-width:420px;background:linear-gradient(180deg,#fffdf7,#f7f2e4);border:1px solid rgba(20,67,47,.22);border-radius:14px;box-shadow:0 1px 0 rgba(20,40,28,.05),inset 0 1px 0 #fff}
+.v3-row-audio-el{display:none}
+.v3-row-pp{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid #14432f;background:#14432f;color:#f8f2e2;display:grid;place-items:center;cursor:pointer;transition:background .2s var(--ease),color .2s var(--ease)}
+.v3-row-pp svg{width:14px;height:14px}
+.v3-row-pp:hover,.v3-row-pp:focus-visible{background:linear-gradient(135deg,#f8e29a,#d4a43c);color:#14311f;border-color:#d4a43c}
+.v3-row-pp:focus-visible{outline:3px solid #d4a43c;outline-offset:2px}
+.v3-row-seek{flex:1;min-width:80px;height:4px;margin:0;appearance:none;-webkit-appearance:none;border-radius:999px;cursor:pointer;background:linear-gradient(90deg,#d4a43c 0%,#f2d894 var(--p,0%),rgba(20,67,47,.18) var(--p,0%));outline-offset:6px}
+.v3-row-seek::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:#14432f;border:2px solid #f2d894;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.v3-row-seek::-moz-range-thumb{width:13px;height:13px;border:2px solid #f2d894;border-radius:50%;background:#14432f}
+.v3-row-seek::-moz-range-track{height:4px;border-radius:999px;background:rgba(20,67,47,.18)}
+.v3-row-time{flex:none;font:600 11px var(--sans);color:var(--bronze);font-variant-numeric:tabular-nums;direction:ltr;letter-spacing:.02em}
+@media(max-width:680px){.v3-row-audio{max-width:100%}}
+
+/* royal-v6.css */
+/* Identity pass, page by page. Deep green ground, gold as the only accent, a thin gold frame
+   with ornamental corners, generous margins, and Aref Ruqaa for headings with a readable
+   Naskh/Plex body underneath. This file starts with the audio archive page. */
+:root{
+  --id-green-950:#061C14; --id-green-900:#08251A; --id-green-800:#0C3122; --id-green-700:#11402D;
+  --id-gold:#C9A24B; --id-gold-soft:#E4C983; --id-gold-pale:#F2E2B8;
+  --id-cream:#F7F2E4; --id-ink:#EFE8D6; --id-muted:#B9C7BC;
+  --id-line:rgba(201,162,75,.34); --id-line-soft:rgba(201,162,75,.16);
+  --id-space-1:8px; --id-space-2:14px; --id-space-3:22px; --id-space-4:34px; --id-space-5:52px;
+  --font-display:'Aref Ruqaa','Noto Naskh Arabic',serif;
+}
+#media.scene{
+  position:relative; margin-block:var(--id-space-4); padding:clamp(22px,4vw,var(--id-space-5));
+  border:1px solid var(--id-line); border-radius:26px; color:var(--id-ink);
+  background:radial-gradient(120% 80% at 50% 0%,#0F3A28 0%,var(--id-green-900) 55%,var(--id-green-950) 100%);
+  box-shadow:0 24px 60px rgba(6,28,20,.22), inset 0 1px 0 rgba(242,226,184,.08);
+}
+#media.scene::before,#media.scene::after{
+  content:""; position:absolute; width:54px; height:54px; pointer-events:none; opacity:.85;
+  border:1px solid var(--id-line);
+}
+#media.scene::before{top:12px; inset-inline-start:12px; border-width:1px 0 0 1px; border-start-start-radius:14px}
+#media.scene::after{bottom:12px; inset-inline-end:12px; border-width:0 1px 1px 0; border-end-end-radius:14px}
+#media .scene-heading .eyebrow{color:var(--id-gold-soft); letter-spacing:.14em}
+#media .scene-heading h2{
+  font-family:var(--font-display); font-weight:700; line-height:1.5; letter-spacing:0;
+  background:linear-gradient(100deg,var(--id-gold-pale) 0%,var(--id-gold) 28%,#FFF6DA 45%,var(--id-gold) 62%,var(--id-gold-pale) 100%);
+  background-size:200% 100%; -webkit-background-clip:text; background-clip:text; color:transparent;
+  animation:id-sheen 11s linear infinite;
+}
+@keyframes id-sheen{from{background-position:0% 50%}to{background-position:200% 50%}}
+#media .scene-heading h2 em{font-style:normal; color:inherit}
+#media .scene-heading p{color:var(--id-muted)}
+#media h3{font-family:var(--font-display); font-weight:700; color:var(--id-gold-pale); letter-spacing:0}
+#media .library-index{color:var(--id-muted)}
+#media .library-index b{color:var(--id-gold-soft)}
+#media .archive-note{color:var(--id-muted)}
+#media .v3-collection{border-color:var(--id-line); background:rgba(255,255,255,.02); box-shadow:none}
+#media .v3-collection-toggle{background:linear-gradient(135deg,#0F3A28 0%,#0A2A1D 60%,var(--id-green-800) 100%); color:var(--id-cream)}
+#media .v3-collection-count{color:var(--id-gold-pale); background:rgba(201,162,75,.14); border-color:var(--id-line)}
+#media .v3-collection-chevron{color:var(--id-gold-soft)}
+#media .v3-row{border-top-color:var(--id-line-soft)}
+#media .v3-row:hover{background:rgba(242,226,184,.04)}
+#media .v3-row-number{color:var(--id-gold-soft)}
+#media .v3-row-title{color:var(--id-cream)}
+#media .v3-row-meta{color:var(--id-muted)}
+#media .v3-row-src{color:var(--id-gold-soft)}
+#media .v3-row-play{border-color:var(--id-gold); background:linear-gradient(135deg,var(--id-gold) 0%,#A98431 100%); color:#0A2418}
+#media .v3-row-play:hover,#media .v3-row-play.is-playing{background:linear-gradient(135deg,var(--id-gold-pale) 0%,var(--id-gold) 100%); color:#0A2418; border-color:var(--id-gold-pale)}
+#media .v3-row-audio{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02)); border-color:var(--id-line); box-shadow:none}
+#media .v3-row-pp{background:linear-gradient(135deg,var(--id-gold) 0%,#A98431 100%); border-color:var(--id-gold); color:#0A2418}
+#media .v3-row-pp:hover,#media .v3-row-pp:focus-visible{background:linear-gradient(135deg,var(--id-gold-pale),var(--id-gold)); color:#0A2418}
+#media .v3-row-seek{background:linear-gradient(90deg,var(--id-gold) 0%,var(--id-gold-pale) var(--p,0%),rgba(255,255,255,.14) var(--p,0%))}
+#media .v3-row-seek::-webkit-slider-thumb{background:var(--id-gold-pale); border-color:var(--id-gold)}
+#media .v3-row-seek::-moz-range-thumb{background:var(--id-gold-pale); border-color:var(--id-gold)}
+#media .v3-row-seek::-moz-range-track{background:rgba(255,255,255,.14)}
+#media .v3-row-time{color:var(--id-gold-soft)}
+#media .status{color:var(--id-muted)}
+#media .gold-action{background:linear-gradient(135deg,var(--id-gold-pale),var(--id-gold)); color:#0A2418; border-color:var(--id-gold)}
+#media .outline-action{border-color:var(--id-line); color:var(--id-gold-pale); background:transparent}
+@media (prefers-reduced-motion: reduce){#media .scene-heading h2{animation:none}}
+/* The page itself takes the green ground while the archive page is open, so the identity is the
+   page and not a panel floating on a light sheet. Scoped with :has() so no other page changes yet. */
+body:has(#media:not([hidden])){background:radial-gradient(120% 70% at 50% 0%,#0F3A28 0%,var(--id-green-900) 45%,var(--id-green-950) 100%); color:var(--id-ink)}
+body:has(#media:not([hidden])) .masthead,
+body:has(#media:not([hidden])) .primary-links,
+body:has(#media:not([hidden])) .site-footer{background:transparent; color:var(--id-cream); border-color:var(--id-line-soft)}
+body:has(#media:not([hidden])) .primary-links button{color:var(--id-cream)}
+body:has(#media:not([hidden])) .primary-links button[aria-current="page"],
+body:has(#media:not([hidden])) .primary-links button.is-active{color:var(--id-gold-pale)}
+body:has(#media:not([hidden])) .masthead-mark,
+body:has(#media:not([hidden])) .brand-name{color:var(--id-gold-pale)}
+body:has(#media:not([hidden])) .site-footer a,
+body:has(#media:not([hidden])) .site-footer p{color:var(--id-muted)}
+body:has(#media:not([hidden])) #media.scene{border-color:transparent; box-shadow:none; background:transparent; margin-block:0}
+
+/* ── Shared shell and site-wide tokens ─────────────────────────────────────────────
+   Defined once here, so every page that is converted later only inherits. */
+:root,:root[data-theme=dark],:root[data-theme=light]{
+  color-scheme:dark;
+  --navy:#08251A; --navy-2:#0C3122; --royal:#11402D;
+  --gold:#C9A24B; --gold-2:#A98431;
+  --paper:#061C14; --paper-deep:#08251A; --paper-white:#0C3122;
+  --panel:#0C3122; --surface:#0F3A28;
+  --cream:#F7F2E4; --ink:#EFE8D6; --muted:#B9C7BC;
+  --forest:#11402D; --forest-2:#08251A; --forest-soft:rgba(201,162,75,.12);
+  --bronze:#C9A24B; --bronze-soft:#E4C983;
+  --line:rgba(201,162,75,.34); --line-soft:rgba(201,162,75,.16);
+  --gold-grad:linear-gradient(135deg,#F2E2B8,#C9A24B 55%,#A98431);
+}
+html,body{background:radial-gradient(120% 70% at 50% 0%,#0F3A28 0%,#08251A 45%,#061C14 100%);color:var(--ink)}
+body:before{display:none}
+h1,h2,h3,h4,.scene-heading h2,.section-title{font-family:var(--font-display);font-weight:700;letter-spacing:0}
+/* masthead + nav */
+.masthead{color:var(--cream)}
+.masthead:before,.v3-live:before{background:linear-gradient(120deg,#0A2A1D 0%,#08251A 55%,#061C14 100%);border-bottom:1px solid var(--line-soft)}
+.wordmark b{color:var(--cream)}.wordmark small{color:var(--gold-soft)}
+.mark i{border-color:var(--gold)}
+.primary-links button{color:var(--ink);background:transparent;border:1px solid transparent;border-radius:999px;padding:8px 16px;transition:color .2s,border-color .2s,background .2s}
+.primary-links button:hover{color:var(--gold-pale);border-color:var(--line)}
+.primary-links button:first-child,.primary-links button[aria-current="page"],.primary-links button.is-active{color:var(--gold-pale);border-color:var(--line);background:rgba(201,162,75,.08)}
+.radio-launch{background:var(--gold-grad);color:#0A2418;border:0;font-weight:700}
+.radio-launch span{color:#0A2418}
+.masthead .text-button,.text-button{color:var(--ink)}
+.edition{color:var(--gold-soft)}
+/* live strip and the live box */
+.v3-live{color:var(--muted)}
+.v3-live b{color:var(--cream)}
+.v3-live-dot{background:var(--gold)}
+.v3-live .v3-live-sched{color:var(--gold-soft);text-decoration-color:var(--gold-2)}
+.live-now{color:var(--cream);background:linear-gradient(160deg,#0C3122 0%,#08251A 70%);border:1px solid var(--line);box-shadow:0 0 0 1px rgba(201,162,75,.25),0 16px 38px rgba(0,0,0,.35)}
+.live-now h2,.live-now b{color:var(--gold-pale)}
+.live-now .eyebrow{color:var(--gold-soft)}
+.live-trial{display:inline-flex;align-items:center;padding:3px 10px;border:1px solid var(--gold);border-radius:999px;color:var(--gold-pale);font-size:12px;font-weight:600;letter-spacing:.02em}
+.live-trial-note{color:var(--muted);font-size:13.5px;line-height:1.9;margin:0 0 10px}
+.live-badge:before{background:var(--gold)}
+/* buttons and light surfaces that used white */
+.outline-action{background:transparent;color:var(--gold-pale);border:1px solid var(--line)}
+.outline-action:hover{background:rgba(201,162,75,.1);border-color:var(--gold)}
+.gold-action{background:var(--gold-grad);color:#0A2418;border:0;font-weight:700;box-shadow:0 8px 20px rgba(0,0,0,.28)}
+.v3-resource,.media-filter,.scene-card,.library-fold{background:var(--panel);border:1px solid var(--line-soft);color:var(--ink)}
+/* footer */
+.site-footer{background:transparent;color:var(--muted);border-top:1px solid var(--line-soft)}
+.site-footer a,.site-footer p,.site-footer li{color:var(--muted)}
+.site-footer a:hover{color:var(--gold-pale)}
+
+/* ── Home page ─────────────────────────────────────────────────────────────────── */
+.opening:before{background:radial-gradient(circle at 24% 42%,rgba(201,162,75,.20),transparent 42%),radial-gradient(circle at 82% 8%,rgba(242,226,184,.10),transparent 36%),linear-gradient(180deg,#0A2A1D 0%,#08251A 45%,#061C14 100%)!important}
+.opening:after{background:var(--paper)}
+.opening h1{font-family:var(--font-display);font-weight:700;color:var(--cream);letter-spacing:0;line-height:1.6}
+.opening h1 em{background:linear-gradient(180deg,#FFF6DA,#C9A24B);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:700}
+.opening-kicker,.opening-lede{color:var(--muted)}
+.supervision{color:var(--gold-soft)}
+.opening-aside{background:var(--panel);border-color:var(--line);box-shadow:14px 16px 0 -1px var(--paper-deep),14px 16px 0 0 var(--line)}
+.art-caption{color:var(--muted)}
+.discovery-card{background:linear-gradient(130deg,color-mix(in srgb,var(--panel) 96%,transparent),color-mix(in srgb,var(--panel) 70%,transparent));border-color:var(--line-soft)}
+.discovery-card:hover{border-color:var(--gold)}
+.discovery-icon{background:rgba(201,162,75,.14);color:var(--gold-pale)}
+.discovery-card small{color:var(--gold-soft)}
+.discovery-card b{color:var(--cream)}
+.discovery-card:hover b{color:var(--gold-pale)}
+.signal-row{background:var(--panel);border-color:var(--line-soft)}
+/* One anchor in the top bar: the current page is the only solid gold element, the rest are outline. */
+.primary-links button:first-child,.primary-links button[aria-current="page"],.primary-links button.is-active{background:var(--gold-grad);color:#0A2418;border-color:transparent;font-weight:700}
+.primary-links button:hover{background:rgba(201,162,75,.10);color:var(--gold-pale)}
+.radio-launch,.radio-launch span{background:transparent;color:var(--gold-pale);border:1px solid var(--line);font-weight:600}
+.radio-launch:hover{border-color:var(--gold);color:var(--gold-pale)}
+/* Editorial hero card: the last hardcoded navy surface on the home page. */
+.opening-copy{background:linear-gradient(160deg,rgba(12,49,34,.94),rgba(8,37,26,.96));border-color:var(--line);box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.opening-aside{box-shadow:0 26px 60px rgba(0,0,0,.45),0 0 0 1px var(--line),0 0 60px rgba(201,162,75,.16)}
+.stage-shield svg path{fill:#0C3122;stroke:#C9A24B}
+
+/* A second control on a row that also has a clip on the channel: audio is the primary, video is quiet. */
+.v3-row-watch{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 12px;margin-inline-start:6px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--gold-pale);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.v3-row-watch:hover{border-color:var(--gold);background:rgba(201,162,75,.10)}
+.v3-row-watch.is-playing{border-color:var(--gold);background:rgba(201,162,75,.16)}
+.v3-row-controls{display:flex;align-items:center;gap:6px;flex:none}
+.v3-row-main{min-width:0}
+
+/* The footer was the last blue band on every page: royal-v2 painted it navy and flooded the
+   surrounding area with the same colour through a 100vmax shadow. Both go green. */
+.colophon{background:var(--panel);color:var(--muted);box-shadow:0 0 0 100vmax #08251A;clip-path:inset(0 -100vmax);border-top:1px solid var(--line)}
+.colophon,.colophon a,.colophon span,.colophon button{color:var(--muted)}
+.colophon a:hover,.colophon button:hover{color:var(--gold-pale)}
+
+/* Light cards need dark ink. The books/support cards keep their cream ground, so their text
+   cannot inherit the sage body colour. */
+.book-shop-item{color:#1D2B24;background:#F7F2E4;border-color:rgba(200,147,42,.5)}
+.book-shop-item h3,.book-shop-item p,.book-shop-item .reveal-box span{color:#1D2B24}
+.book-shop-item p{color:#4A5A50}
+.book-shop-item .outline-action{color:#123A2B;border-color:rgba(18,58,43,.35)}
+.book-shop-item .copy-feedback{color:#4A5A50}
+
+/* --navy now resolves to the deep ground, so any heading that inherited it went invisible on
+   the green. Section titles go cream with a gold em, the identity's heading treatment. */
+.section-heading h2,.scene-heading h2,.discovery-heading h2,.v3-subject-head h3{color:var(--cream)}
+.section-heading h2 em,.scene-heading h2 em,.discovery-heading h2 em,.scene-heading em{background:none;color:var(--gold-pale);-webkit-text-fill-color:var(--gold-pale)}
+.section-heading>p:last-child,.scene-heading>p:last-child{color:var(--muted)}
+
+/* Two navy leftovers from royal-v2: the per-section header bar and the desktop active nav pill. */
+.v3-subject-head{background:linear-gradient(135deg,#0C3122 0%,#08251A 100%);border:1px solid var(--line);color:var(--cream)}
+.v3-subject-head h3{color:var(--cream)}
+.side-nav .nav-item.is-active,.side-nav button.is-active{background:rgba(201,162,75,.14);color:var(--gold-pale);border-color:var(--line);box-shadow:none}
+
+/* Desktop side nav kept a cream panel with sage labels: the labels vanished into it. */
+.workspace .side-nav{background:linear-gradient(180deg,#0C3122 0%,#08251A 100%);border:1px solid var(--line);box-shadow:none}
+.side-nav .nav-item{color:var(--muted)}
+.side-nav .nav-item:hover{color:var(--gold-pale);border-color:var(--line-soft)}
+.side-nav-caption{color:var(--gold-soft)}
+
+/* Blue links survived inside scenes (the library's filter toggle was the last one). */
+.scene a:not(.gold-action):not(.outline-action),.scene summary{color:var(--gold-pale)}
+.scene a:hover{color:var(--cream)}
+
+/* Last blue in the tree: the hero caption badge was navy, and the masthead shield glyph navy. */
+.art-caption{background:linear-gradient(135deg,#0C3122,#08251A);color:var(--gold-pale);border:1px solid var(--line)}
+
+.art-caption{background:linear-gradient(135deg,#0C3122,#08251A)!important;color:var(--gold-pale)!important;border:1px solid var(--line)!important}
