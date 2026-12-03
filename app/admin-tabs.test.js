@@ -42,3 +42,12 @@ test('tabs stay hidden until the admin panel is shown, and editing opens the for
   assert.match(page, /MutationObserver/);
   assert.match(page, /fillForm=function\(item\)\{original\(item\);setTab\('add',true\)\}/);
 });
+
+test('the password reset block stays hidden until a recovery link is active', () => {
+  assert.match(page, /\.recovery-panel\{display:grid/);
+  assert.match(page, /\.recovery-panel\[hidden\]\{display:none!important\}/);
+  assert.match(page, /id="adminResetPanel" class="notice recovery-panel" hidden>/);
+  assert.match(page, /function adminRecoveryFromUrl\(\)\{return \/\(\?:\^\|\[#&\?\]\)type=recovery/);
+  assert.match(page, /if\(adminRecoveryFromUrl\(\)\)showAdminRecovery\(''\)/);
+  assert.match(page, /var panel=\$\('adminResetPanel'\);if\(panel\)panel\.hidden=false/);
+});
