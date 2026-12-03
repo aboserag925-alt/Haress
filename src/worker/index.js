@@ -35,6 +35,10 @@ const HOP_BY_HOP_HEADERS = new Set([
 ]);
 
 const STATIC_FONT_PATH = /\.(?:woff2?|ttf|otf)$/i;
+// Shared root scripts without a ?v= suffix: Cloudflare's default is must-revalidate, which costs a
+// round trip on every page view. Five minutes fresh plus a day of background refresh is enough
+// for config files that change only on deploy.
+const SHARED_ROOT_SCRIPTS = new Set(['/auth-client.js', '/runtime-config.js', '/supabase-config.js', '/turnstile-config.js', '/onesignal-config.js']);
 const STATIC_IMAGE_PATH = /\.(?:avif|webp|jpe?g|png|gif|svg|ico)$/i;
 
 // Keep this policy identical to server/security-headers.js (a parity test enforces it).
@@ -807,6 +811,8 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
     } else if (response.ok && STATIC_IMAGE_PATH.test(url.pathname)) {
       // الصور بلا ?v: شهر كامل ثم إعادة تحقق في الخلفية يوم إضافي.
       newHeaders.set('Cache-Control', 'public, max-age=2592000, stale-while-revalidate=86400');
+    } else if (response.ok && SHARED_ROOT_SCRIPTS.has(url.pathname)) {
+      newHeaders.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=86400');
     } else if (privateAssetRequest) {
       newHeaders.set('Cache-Control', 'no-store');
     } else if (response.ok && (url.pathname.endsWith('.html') || url.pathname === '/v3/')) {
