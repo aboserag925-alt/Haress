@@ -1036,15 +1036,15 @@
   {
    "release": true,
    "file": "majlis-036.mp3",
-   "title": "مجلس قراءة صحيح 24",
+   "title": "مجلس صحيح مسلم رقم 24 · استراحة أهل الأثر",
    "sheikh": "الدكتور خالد الحارس",
-   "group": "مسودة: عنوان غير واضح أو خارج المجالس",
-   "groupOrder": 9,
-   "number": 0,
+   "group": "مجلس قراءة صحيح مسلم",
+   "groupOrder": 2,
+   "number": 24,
    "durationSeconds": 4138,
    "date": "2026-12-01",
    "telegramId": 36,
-   "collection": "draft"
+   "collection": "muslim"
   },
   {
    "release": true,

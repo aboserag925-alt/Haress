@@ -76,7 +76,7 @@ test('real index: titles are in one format, or are the Minshawi archive, or list
   const draft = real.items.filter((i) => i.groupOrder === 9);
   real.items.filter((i) => i.groupOrder === 1 || i.groupOrder === 2).forEach((i) => assert.match(i.title, /^مجلس صحيح (مسلم|البخاري) رقم \d+( \(جزء \d+\))? · استراحة أهل الأثر$/));
   assert.equal(real.items.filter((i) => i.groupOrder === 3).length, 1);
-  assert.equal(draft.length, 4);
+  assert.equal(draft.length, 3);
 });
 
 test('collections are data: order, titles and a video entry all come from the file', () => {

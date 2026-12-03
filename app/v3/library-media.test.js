@@ -104,6 +104,6 @@ test('shipped archive index is published (user approved Dec 3 2026) and the draf
   const data = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'archive-audio.json'), 'utf8'));
   assert.equal(data.published, true);
   const draftEntries = data.items.filter((i) => i.collection === 'draft');
-  assert.equal(draftEntries.length, 4, 'the four draft entries stay in the data file');
+  assert.equal(draftEntries.length, 3, 'the remaining draft entries stay in the data file');
   assert.equal(media.archiveAudioItems(data).length, 74 - draftEntries.length);
 });
