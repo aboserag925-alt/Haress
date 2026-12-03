@@ -93,7 +93,7 @@ test('release-hosted audio: URL is built from the file name, never taken from th
   assert.deepEqual(media.archiveAudioItems({ published: false, items: [ok] }), []);
   const out = media.archiveAudioItems({ published: true, items: [ok].concat(evil) });
   assert.equal(out.length, 1);
-  assert.equal(out[0].url, 'https://github.com/aboserag925-alt/haress-audio/releases/download/majalis/majlis-003.mp3');
+  assert.equal(out[0].url, '/audio/majlis-003.mp3');
   assert.equal(out[0].id, 'release:majlis-003.mp3');
   assert.equal(out[0].mimeType, 'audio/mpeg');
   assert.equal(media.mediaType(out[0]), 'audio');

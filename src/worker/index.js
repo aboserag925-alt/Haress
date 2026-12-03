@@ -625,6 +625,53 @@ export async function bookPdfRoute(request, env) {
   return new Response(bodyOf(range.start, length), { status: 206, headers });
 }
 
+// Audio is streamed from the release assets through the Worker, not linked directly, so the
+// response is real audio/mpeg with range support and no attachment disposition. Safari on iOS
+// refuses to play a release asset inline (octet-stream + Content-Disposition: attachment), and
+// the asset host sends no CORS header, so a direct link only plays in Chrome.
+const AUDIO_STREAM_PATH = /^\/audio\/(majlis-[0-9]{3,4}\.(?:mp3|m4a))$/;
+const AUDIO_RELEASE_BASE = 'https://github.com/aboserag925-alt/haress-audio/releases/download/majalis/';
+
+export async function audioStreamRoute(request, env, fetchImpl = globalThis.fetch) {
+  const url = new URL(request.url);
+  const match = AUDIO_STREAM_PATH.exec(url.pathname);
+  if (!match) return null;
+  if (!['GET', 'HEAD'].includes(request.method)) {
+    return new Response(null, { status: 405, headers: { ...SECURITY_HEADERS, Allow: 'GET, HEAD' } });
+  }
+  // Only a name from the fixed release, never an arbitrary destination.
+  const upstreamHeaders = new Headers();
+  const range = request.headers.get('range');
+  if (range) upstreamHeaders.set('range', range);
+  upstreamHeaders.set('accept', '*/*');
+  upstreamHeaders.set('accept-encoding', 'identity');
+  let upstream;
+  try {
+    upstream = await fetchImpl(AUDIO_RELEASE_BASE + match[1], { method: 'GET', headers: upstreamHeaders, redirect: 'follow' });
+  } catch (error) {
+    upstream = null;
+  }
+  if (!upstream || !upstream.ok || !upstream.body) {
+    const status = upstream && [404, 416].includes(upstream.status) ? upstream.status : 502;
+    return new Response(null, { status, headers: { ...SECURITY_HEADERS, 'Cache-Control': 'no-store' } });
+  }
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
+  headers.set('Content-Type', 'audio/mpeg');
+  headers.set('Accept-Ranges', 'bytes');
+  headers.set('Access-Control-Allow-Origin', '*');
+  headers.set('Cache-Control', 'public, max-age=86400');
+  const length = upstream.headers.get('content-length');
+  if (length) headers.set('Content-Length', length);
+  const contentRange = upstream.headers.get('content-range');
+  if (contentRange) headers.set('Content-Range', contentRange);
+  if (request.method === 'HEAD') {
+    if (upstream.body && typeof upstream.body.cancel === 'function') upstream.body.cancel().catch(() => {});
+    return new Response(null, { status: upstream.status, headers });
+  }
+  return new Response(upstream.body, { status: upstream.status, headers });
+}
+
 export async function handleRequest(request, env, fetchImpl = globalThis.fetch, ctx) {
   const discovery = await publicDiscovery(request, env);
   if (discovery) return discovery;
@@ -641,6 +688,8 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   }
   const bookPdf = await bookPdfRoute(request, env);
   if (bookPdf) return bookPdf;
+  const audioStream = await audioStreamRoute(request, env, fetchImpl);
+  if (audioStream) return audioStream;
   const supabaseProxied = await proxyToSupabaseFunction(request, env, fetchImpl);
   if (supabaseProxied) return supabaseProxied;
 

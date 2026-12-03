@@ -71,7 +71,7 @@ test('Identity offline shell caches the active stylesheet and project image', ()
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /'\/v3\/site\.css\?v=[\w-]+'/);
   assert.match(sw, /'\/v3\/royal-v4\.css\?v=20261128-library2'/);
-  assert.match(sw, /'\/v3\/library-media\.js\?v=20261203-library4'/);
+  assert.match(sw, /'\/v3\/library-media\.js\?v=20261203-library5'/);
   assert.match(sw, /'\/v3\/council\.jpg\?v=\d+'/);
   assert.doesNotMatch(sw, /'\/v3\/v3\.css'/);
   assert.match(sw, /library-v4-20261203/);
