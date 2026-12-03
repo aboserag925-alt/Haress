@@ -41,6 +41,7 @@
   function update() {
     var element = panel.querySelector('#libraryPlayerMedia audio');
     if (!element) { message('تحسين الصوت متاح عند تشغيل مادة صوتية.'); return; }
+    if (element.currentSrc && new URL(element.currentSrc, location.href).origin !== location.origin) { message('تحسين الصوت غير متاح للمصادر الخارجية حاليًا.'); preset.value = 'original'; return; }
     var mode = preset.value;
     if (mode === 'original' && !armed) { message('الوضع الأصلي: دون معالجة.'); return; }
     try {
