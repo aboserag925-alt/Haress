@@ -237,3 +237,14 @@ h1,h2,h3,h4,.scene-heading h2,.section-title,.discovery-heading h2,.opening h1{
 .auth-option[data-state="off"] b,.auth-option[data-state="off"] small{color:var(--muted)}
 .auth-divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:11px;margin:6px 0 2px}
 .auth-divider:before,.auth-divider:after{content:"";flex:1;height:1px;background:var(--line-soft)}
+
+/* Password recovery: one quiet line under the sign-in buttons, and a panel that reads like the
+   notice cards around it. Same hairline, radius and type as the rest of the account scene. */
+.auth-reset-line{margin:10px 0 0;text-align:center}
+.link-action{background:none;border:0;padding:6px 8px;font:inherit;font-size:12px;color:var(--gold-pale);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.link-action:hover{color:var(--gold)}
+.recovery-panel{display:grid;gap:10px}
+.recovery-panel p{margin:0}
+.recovery-panel b{color:var(--gold-pale);font-weight:600}
+.recovery-hint{color:var(--muted);font-size:12px;line-height:1.6}
+.recovery-panel .gold-action,.recovery-panel .outline-action{width:100%}

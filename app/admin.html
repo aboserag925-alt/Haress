@@ -89,13 +89,22 @@ button.danger:hover .ui-icon{transform:rotate(-8deg) scale(1.08)}
 #statsPanel .account-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;border:1px solid rgba(201,162,75,.18);border-radius:10px;background:rgba(10,36,24,.5);font-size:13px}
 #statsPanel .account-list .acc-mail{color:#EFE8D6;direction:ltr;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #statsPanel .account-list .acc-when{color:#B9C7BC;flex:0 0 auto}
+.auth-reset-line{margin:10px 0 0;text-align:center}
+.link-action{background:none;border:0;padding:6px 8px;font:inherit;font-size:12px;color:#B18A43;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.link-action:hover{color:#8C6B2F}
+.recovery-panel{display:grid;gap:10px;margin-top:12px}
+.recovery-panel p{margin:0}
+.recovery-panel b{color:#8C6B2F;font-weight:700}
+.recovery-hint{color:#5b6b62;font-size:12px;line-height:1.6}
+.recovery-panel .primary,.recovery-panel button{width:100%}
+.recovery-panel [hidden]{display:none!important}
 #statsStatus{color:#B9C7BC;font-size:13px}
 #statsStatus.error{color:#E8A79B}
 </style>
 </head>
 <body><main class="wrap">
 <header><div><h1 class="admin-title"><svg class="admin-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 42 13.5v21L24 45 6 34.5v-21L24 3Z"/><path d="m24 10 12 7v14l-12 7-12-7V17l12-7Z"/><path d="M24 16v16M16 24h16"/></svg>لوحة إدارة أهل الأثر</h1><p>إدارة المحاضرات ومواعيد البث والتسجيلات</p></div><a class="link" href="./"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6M9 12h12M3 4v16"/></svg>العودة للتطبيق</a></header>
-<section class="panel" id="loginPanel"><h2>دخول المشرف</h2><p class="muted">يلزم حساب أُضيف مسبقًا إلى قائمة المشرفين في Supabase.</p><form id="loginForm" class="grid"><div class="field"><label for="email">البريد الإلكتروني</label><input id="email" type="email" autocomplete="username" required></div><div class="field"><label for="password">كلمة المرور</label><input id="password" type="password" autocomplete="current-password" required></div><div class="field full"><button class="primary" type="submit"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M21 3v18"/></svg>تسجيل الدخول</button></div></form><p class="status" id="loginStatus" role="status"></p></section>
+<section class="panel" id="loginPanel"><h2>دخول المشرف</h2><p class="muted">يلزم حساب أُضيف مسبقًا إلى قائمة المشرفين في Supabase.</p><form id="loginForm" class="grid"><div class="field"><label for="email">البريد الإلكتروني</label><input id="email" type="email" autocomplete="username" required></div><div class="field"><label for="password">كلمة المرور</label><input id="password" type="password" autocomplete="current-password" required></div><div class="field full"><button class="primary" type="submit"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M21 3v18"/></svg>تسجيل الدخول</button></div></form><p class="auth-reset-line"><button id="adminResetBtn" type="button" class="link-action">نسيت كلمة المرور؟</button></p><div id="adminResetPanel" class="notice recovery-panel" hidden><p><b>تعيين كلمة مرور جديدة</b></p><p class="recovery-hint" id="adminRecoveryHint">فتحت رابط الاستعادة من بريدك. اكتب كلمة المرور الجديدة مرتين ثم احفظها.</p><label class="field" for="adminNewPassword">كلمة المرور الجديدة<input id="adminNewPassword" type="password" autocomplete="new-password" minlength="8" placeholder="ثمانية أحرف على الأقل"></label><label class="field" for="adminNewPassword2">تأكيد كلمة المرور<input id="adminNewPassword2" type="password" autocomplete="new-password" minlength="8" placeholder="أعد كتابتها"></label><button id="adminUpdatePasswordBtn" class="primary" type="button">حفظ كلمة المرور الجديدة</button><button id="adminRecoveryRetryBtn" type="button" hidden>اطلب رابطًا جديدًا</button></div><p class="status" id="loginStatus" role="status"></p></section>
 <section class="panel" id="adminPanel" hidden>
 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2 id="formTitle">إضافة محاضرة جديدة</h2><button id="logoutBtn" type="button"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M21 3v18"/></svg>تسجيل الخروج</button></div>
 <form id="lectureForm">
@@ -197,5 +206,27 @@ function startStats(){statsStopped=false;if(statsTimer)return;loadStats();statsT
 function stopStats(){statsStopped=true;if(statsTimer){clearInterval(statsTimer);statsTimer=null}}
 document.addEventListener('visibilitychange',function(){if(document.hidden){if(statsTimer){clearInterval(statsTimer);statsTimer=null}}else if(!statsStopped){startStats()}});
 window.addEventListener('pagehide',stopStats);
-if(!window.ahlAuth||!window.ahlAuth.configured){status('loginStatus','إعداد Supabase غير مكتمل. أضف الرابط والمفتاح العام إلى app/supabase-config.js.',true)}else{window.ahlAuth.init(state=>{if(state.user)showAdmin()})}
+
+/* Password recovery on the admin sign-in */
+function adminRecoveryFromUrl(){return /(?:^|[#&?])type=recovery(?:$|[&#?])/.test(location.hash)||/(?:^|[#&?])type=recovery(?:$|[&#?])/.test(location.search)}
+function adminClearRecoveryUrl(){try{var search=location.search.replace(/([?&])(type|error|error_code|error_description)=[^&]*/g,'$1').replace(/[?&]$/,'');if(search==='?')search='';history.replaceState(null,'',location.pathname+search)}catch(e){}}
+function showAdminRecovery(message){$('loginPanel').hidden=false;$('adminPanel').hidden=true;$('listPanel').hidden=true;$('supervisorPanel').hidden=true;$('statsPanel').hidden=true;var panel=$('adminResetPanel');if(panel)panel.hidden=false;if(message)status('loginStatus',message);var focus=$('adminNewPassword');if(focus)try{focus.focus()}catch(e){}}
+async function askForAdminReset(){
+  var email=$('email').value.trim();
+  if(!email){status('loginStatus','اكتب بريدك الإلكتروني أولًا ثم اضغط «نسيت كلمة المرور».',true);$('email').focus();return;}
+  $('adminResetBtn').disabled=true;
+  try{var result=await window.ahlAuth.requestPasswordReset(email);if(result&&result.error)throw result.error;status('loginStatus','إذا كان البريد مسجلًا، فستصلك رسالة استعادة كلمة المرور. افتح الرابط من بريدك.');}
+  catch(e){status('loginStatus','تعذر إرسال رابط الاستعادة: '+e.message,true);}
+  finally{$('adminResetBtn').disabled=false;}
+}
+async function saveAdminPassword(){
+  var password=$('adminNewPassword').value, again=$('adminNewPassword2').value;
+  if(password.length<8){status('loginStatus','كلمة المرور يجب ألا تقل عن 8 أحرف.',true);$('adminNewPassword').focus();return;}
+  if(password!==again){status('loginStatus','الكلمتان غير متطابقتين.',true);$('adminNewPassword2').focus();return;}
+  $('adminUpdatePasswordBtn').disabled=true;status('loginStatus','جارٍ حفظ كلمة المرور…');
+  try{var result=await window.ahlAuth.updatePassword(password);if(result&&result.error)throw result.error;adminClearRecoveryUrl();$('adminResetPanel').hidden=true;$('adminNewPassword').value='';$('adminNewPassword2').value='';$('adminRecoveryRetryBtn').hidden=true;status('loginStatus','تم تحديث كلمة المرور. سجّل الدخول بها الآن.');$('adminPanel').hidden=true;}
+  catch(e){$('adminRecoveryRetryBtn').hidden=false;status('loginStatus','تعذر تحديث كلمة المرور: '+e.message+' — إن انتهى الرابط فاطلب رابطًا جديدًا.',true);}
+  finally{$('adminUpdatePasswordBtn').disabled=false;}
+}
+if(!window.ahlAuth||!window.ahlAuth.configured){status('loginStatus','إعداد Supabase غير مكتمل. أضف الرابط والمفتاح العام إلى app/supabase-config.js.',true)}else{$('adminResetBtn').addEventListener('click',askForAdminReset);$('adminUpdatePasswordBtn').addEventListener('click',saveAdminPassword);$('adminRecoveryRetryBtn').addEventListener('click',askForAdminReset);if(adminRecoveryFromUrl())showAdminRecovery('');window.ahlAuth.init(state=>{if(state.event==='PASSWORD_RECOVERY'){showAdminRecovery('أدخل كلمة المرور الجديدة لإكمال الاستعادة.');return}if(state.user)showAdmin()})}
 </script></body></html>

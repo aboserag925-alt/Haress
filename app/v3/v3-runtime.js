@@ -8,7 +8,7 @@
   var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   var state = { location: null, prayerTimes: null, compass: null, period: 'morning',
     media: [], lectures: [], lectureLoadError: false, libraryLoadError: false, libraryFilters: { query: '', category: 'all', sheikh: 'all', sort: 'newest' }, mediaCategory: 'all', libraryPromise: null, lecturePromise: null, activePlayer: null, archivePromise: null, prayerAudioLoaded: false, turnstileId: null, suggestionTurnstileId: null, signupTurnstileId: null, turnstilePromise: null,
-    installPrompt: null, account: null, syncTimer: null, nextPrayer: null,
+    installPrompt: null, account: null, recovery: false, syncTimer: null, nextPrayer: null,
     nextPrayerName: '', radioTimer: null, radioMuted: false };
 
   // عدّاد الزيارات الخاص: يُرسل مرة واحدة عند فتح الصفحة وعند فتح عنصر من المكتبة،
@@ -934,11 +934,47 @@
     if(!state.account||!window.ahlAuth||!window.ahlAuth.configured)return;
     clearTimeout(state.syncTimer);state.syncTimer=setTimeout(function(){syncAccount(state.account,false);},600);
   }
+  /* A recovery link lands as /v3/#access_token=...&type=recovery. The panel must open from the
+     URL itself, not only from the auth client's event, so it still appears if the client is slow,
+     fails to load, or the link has expired. */
+  function recoveryFromUrl() {
+    // The hash and the query are checked separately: joining them can put one in the middle of
+    // the other and hide the marker.
+    return /(?:^|[#&?])type=recovery(?:$|[&#?])/.test(location.hash) ||
+      /(?:^|[#&?])type=recovery(?:$|[&#?])/.test(location.search);
+  }
+  function recoveryErrorFromUrl() {
+    var raw = location.hash || location.search;
+    var match = raw.match(/error_description=([^&]+)/);
+    return match ? decodeURIComponent(match[1].replace(/\+/g, ' ')) : '';
+  }
+  function clearRecoveryUrl() {
+    try {
+      if (!/(?:^|[#&?])type=recovery/.test(location.hash + location.search)) return;
+      var search = location.search.replace(/([?&])(type|error|error_code|error_description)=[^&]*/g, '$1').replace(/[?&]$/, '');
+      if (search === '?') search = '';
+      history.replaceState(null, '', location.pathname + search);
+    } catch (e) { /* the address bar is cosmetic; the panel already works */ }
+  }
+  function showRecoveryPanel(message) {
+    state.recovery = true;
+    var form = $('authForm'), signed = $('accountSignedIn');
+    if (form) form.hidden = true;
+    if (signed) signed.hidden = true;
+    var panel = $('passwordResetPanel');
+    if (panel) panel.hidden = false;
+    if (message) status('authMessage', message);
+    navigate('account');
+    var focusTarget = $('newAuthPassword');
+    if (focusTarget) try { focusTarget.focus(); } catch (e) { /* focus is a courtesy */ }
+  }
+
   function accountState(info) {
     var form=$('authForm'), signed=$('accountSignedIn');
     if(!info.configured){state.account=null;$('authConfigMissing').hidden=false;form.hidden=true;signed.hidden=true;status('authMessage','أضف إعدادات Supabase لتفعيل الحسابات.');return;}
     $('authConfigMissing').hidden=true;state.account=info.user;
-    if(info.event==='PASSWORD_RECOVERY'){$('passwordResetPanel').hidden=false;form.hidden=true;signed.hidden=true;status('authMessage','أدخل كلمة المرور الجديدة لإكمال الاستعادة.');return;}
+    if(info.event==='PASSWORD_RECOVERY'){state.recovery=true;showRecoveryPanel('أدخل كلمة المرور الجديدة لإكمال الاستعادة.');return;}
+    if(state.recovery){$('passwordResetPanel').hidden=false;form.hidden=true;signed.hidden=true;return;}
     $('passwordResetPanel').hidden=true;
     if(!info.user){form.hidden=false;signed.hidden=true;status('authMessage','سجّل الدخول أو أنشئ حسابًا بالبريد الإلكتروني.');return;}
     form.hidden=true;signed.hidden=false;$('accountEmail').textContent=info.user.email||'';
@@ -974,6 +1010,8 @@
   }
   function initAuth() {
     renderAuthProviders();
+    if(recoveryFromUrl()){startAuth();showRecoveryPanel('فتحت رابط الاستعادة.');}
+    else if(recoveryErrorFromUrl()){showRecoveryPanel('انتهت صلاحية رابط الاستعادة أو استُخدم من قبل. اطلب رابطًا جديدًا.');$('recoveryRetryBtn').hidden=false;}
     window.addEventListener('haress-v3:navigate',function(event){if(event.detail==='account'){renderAuthProviders();startAuth();}});
     document.addEventListener('click',function(event){
       var t=event.target.closest&&event.target.closest('[data-v3-target="account"]');if(t)startAuth();
@@ -1064,12 +1102,32 @@
       finally{$('resetPasswordBtn').disabled=false;}
     });
     $('updatePasswordBtn').addEventListener('click',async function(){
-      var password=$('newAuthPassword').value;
+      var password=$('newAuthPassword').value, again=$('newAuthPassword2').value;
       if(password.length<8){status('authMessage','كلمة المرور يجب ألا تقل عن 8 أحرف.',true);$('newAuthPassword').focus();return;}
-      $('updatePasswordBtn').disabled=true;
-      try{var result=await window.ahlAuth.updatePassword(password);if(result.error)throw result.error;$('passwordResetPanel').hidden=true;$('newAuthPassword').value='';status('authMessage','تم تحديث كلمة المرور بنجاح.');}
-      catch(e){status('authMessage','تعذر تحديث كلمة المرور: '+e.message,true);}
+      if(password!==again){status('authMessage','الكلمتان غير متطابقتين. أعد كتابة التأكيد.',true);$('newAuthPassword2').focus();return;}
+      $('updatePasswordBtn').disabled=true;status('authMessage','جارٍ حفظ كلمة المرور…');
+      try{
+        var result=await window.ahlAuth.updatePassword(password);
+        if(result.error)throw result.error;
+        state.recovery=false;clearRecoveryUrl();
+        $('passwordResetPanel').hidden=true;$('newAuthPassword').value='';$('newAuthPassword2').value='';$('recoveryRetryBtn').hidden=true;
+        var user=(result.data&&result.data.user)||state.account;
+        if(user){$('accountSignedIn').hidden=false;$('authForm').hidden=true;$('accountEmail').textContent=user.email||'';state.account=user;syncAccount(user,true);}
+        else{$('authForm').hidden=false;}
+        status('authMessage','تم تحديث كلمة المرور. يمكنك الدخول بها الآن.');
+      }catch(e){
+        $('recoveryRetryBtn').hidden=false;
+        status('authMessage','تعذر تحديث كلمة المرور: '+e.message+' — إن انتهت صلاحية الرابط فاطلب رابطًا جديدًا.',true);
+      }
       finally{$('updatePasswordBtn').disabled=false;}
+    });
+    $('recoveryRetryBtn').addEventListener('click',async function(){
+      var email=(state.account&&state.account.email)||$('authEmail').value.trim();
+      if(!email){status('authMessage','اكتب بريدك الإلكتروني في حقل البريد أولًا.',true);$('authForm').hidden=false;$('authEmail').focus();return;}
+      $('recoveryRetryBtn').disabled=true;
+      try{var result=await window.ahlAuth.requestPasswordReset(email);if(result.error)throw result.error;status('authMessage','إذا كان البريد مسجلًا، فستصلك رسالة استعادة جديدة.');}
+      catch(e){status('authMessage','تعذر إرسال رابط الاستعادة: '+e.message,true);}
+      finally{$('recoveryRetryBtn').disabled=false;}
     });
     $('signOutBtn').addEventListener('click',async function(){
       status('authMessage','جارٍ تسجيل الخروج…');try{var result=await window.ahlAuth.signOut();if(result.error)throw result.error;status('authMessage','تم تسجيل الخروج.');}
