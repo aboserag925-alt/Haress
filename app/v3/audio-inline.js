@@ -24,7 +24,9 @@
       var m = /^release:(.+)$/.exec(it.id || '');
       if (!m) return;
       var entry = entries.filter(function (e) { return e.release === true && e.file === m[1]; })[0];
-      if (entry) out[Number(entry.telegramId)] = it;
+      if (!entry) return;
+      out[Number(entry.telegramId)] = it;
+      (Array.isArray(entry.alsoTelegramIds) ? entry.alsoTelegramIds : []).forEach(function (x) { if (Number(x) > 0) out[Number(x)] = it; });
     });
     return out;
   }
