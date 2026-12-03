@@ -647,7 +647,7 @@
     }
     var box = document.createElement('div'); box.className = 'v3-row-audio';
     var audio = document.createElement('audio');
-    audio.className = 'v3-row-audio-el'; audio.preload = 'auto'; audio.playsInline = true;
+    audio.className = 'v3-row-audio-el'; audio.preload = 'metadata'; audio.playsInline = true;
     audio.setAttribute('playsinline', ''); audio.setAttribute('aria-label', item.title || 'تشغيل');
     audio.src = url;
     var toggle = document.createElement('button');
