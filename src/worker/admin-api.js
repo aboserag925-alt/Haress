@@ -490,11 +490,19 @@ function summarizeAccounts(users, today, truncated) {
     dated.push({ email: user.email, created_at: user.created_at, day });
   });
   dated.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  const perDay = new Map();
+  dated.forEach((row) => { perDay.set(row.day, (perDay.get(row.day) || 0) + 1); });
+  const signupSeries = [];
+  for (let i = 29; i >= 0; i -= 1) {
+    const key = dayOffset(today, -i);
+    signupSeries.push({ day: key, hits: perDay.get(key) || 0 });
+  }
   return {
     total: users.length,
     today: todayCount,
     week: weekCount,
     newest: dated.slice(0, 5),
+    perDay: signupSeries,
     truncated,
     fetchedAt: new Date().toISOString()
   };
@@ -638,12 +646,20 @@ async function statsRoute(request, access, pathname, env) {
   if (!namespace) return jsonResponse(200, empty);
 
   const today = cairoDay();
+  const rangeDays = Math.min(Math.max(Number(new URL(request.url).searchParams.get('days')) || 14, 7), 90);
+  const rangeFrom = dayOffset(today, -(rangeDays - 1));
   const query = '?today=' + today + '&yesterday=' + dayOffset(today, -1) + '&weekAgo=' + dayOffset(today, -6);
   const stub = namespace.get(namespace.idFromName('site'));
   const response = await stub.fetch('https://site-stats/summary' + query, { method: 'GET' });
   if (!response.ok) return jsonResponse(502, { error: 'تعذر قراءة الإحصاءات الآن.' });
   const summary = await response.json();
   const accounts = await cachedAccounts(stub, access, today);
+  let series = [];
+  try {
+    const answer = await stub.fetch('https://site-stats/series?days=' + rangeDays + '&from=' + rangeFrom + '&kind=page', { method: 'GET' });
+    const body = await answer.json();
+    series = Array.isArray(body && body.days) ? body.days : [];
+  } catch { series = []; }
   return jsonResponse(200, {
     today: Number(summary.today) || 0,
     yesterday: Number(summary.yesterday) || 0,
@@ -651,6 +667,7 @@ async function statsRoute(request, access, pathname, env) {
     total: Number(summary.total) || 0,
     topPages: Array.isArray(summary.topPages) ? summary.topPages : [],
     topItems: Array.isArray(summary.topItems) ? summary.topItems : [],
+    series,
     accounts,
     ready: true,
     day: today

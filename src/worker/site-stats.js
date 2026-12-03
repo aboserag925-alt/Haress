@@ -78,6 +78,24 @@ export class SiteStats {
       }
       return json(405, { error: 'method' });
     }
+    if (url.pathname === '/series') {
+      const days = Math.min(Math.max(Number(url.searchParams.get('days')) || 14, 1), 90);
+      const from = String(url.searchParams.get('from') || '').slice(0, 10);
+      const start = DAY.test(from) ? from : '0000-00-00';
+      const rows = this.sql.exec(
+        'SELECT day, SUM(hits) AS hits FROM views WHERE kind = ? AND day >= ? GROUP BY day ORDER BY day ASC',
+        url.searchParams.get('kind') === 'item' ? 'item' : 'page', start
+      ).toArray();
+      const byDay = new Map(rows.map((row) => [row.day, Number(row.hits) || 0]));
+      const out = [];
+      const base = DAY.test(from) ? new Date(from + 'T12:00:00Z') : new Date();
+      for (let i = days - 1; i >= 0; i -= 1) {
+        const d = new Date(base.getTime() - i * 86400000);
+        const key = d.toISOString().slice(0, 10);
+        out.push({ day: key, hits: byDay.get(key) || 0 });
+      }
+      return json(200, { days: out });
+    }
     if (url.pathname === '/summary') {
       const today = String(url.searchParams.get('today') || '').slice(0, 10);
       const yesterday = String(url.searchParams.get('yesterday') || '').slice(0, 10);

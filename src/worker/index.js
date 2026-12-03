@@ -676,6 +676,14 @@ export async function audioStreamRoute(request, env, fetchImpl = globalThis.fetc
 }
 
 export async function handleRequest(request, env, fetchImpl = globalThis.fetch, ctx) {
+  // لوحة المشرف صفحة مستقلة لها عنوان قصير نظيف (/dashboard) بدل امتداد الملف.
+  if (['GET', 'HEAD'].includes(request.method)) {
+    const dashboardUrl = new URL(request.url);
+    if (dashboardUrl.pathname === '/dashboard' || dashboardUrl.pathname === '/dashboard/') {
+      dashboardUrl.pathname = '/dashboard/index.html';
+      request = new Request(dashboardUrl.href, request);
+    }
+  }
   const discovery = await publicDiscovery(request, env);
   if (discovery) return discovery;
   // Keep V3 assets and service-worker scope isolated, with a reversible entry redirect.
