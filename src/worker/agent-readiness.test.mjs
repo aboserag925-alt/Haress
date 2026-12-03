@@ -89,7 +89,7 @@ test('catalog describes existing read routes, with honest failure responses and 
 test('sitemap lists public page URLs only and never account, admin, fragment or API URLs',async()=>{
  const response=await get('/sitemap.xml');assert.match(response.headers.get('Content-Type'),/^application\/xml/);
  const xml=await response.text();const urls=[...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);
- assert.deepEqual(urls,['https://hares.aboserag925.workers.dev/','https://hares.aboserag925.workers.dev/v3/']);
+ assert.deepEqual(urls,['https://horrass96.com/v3/']);
  assert.doesNotMatch(xml,/admin|account|\/api\/|#/);
 });
 test('non-GET requests are not converted to successful discovery responses',async()=>{
@@ -106,7 +106,7 @@ test('approved robots policy separates public retrieval from training and advert
  assert.match(robots,/User-agent: OAI-SearchBot\r?\nUser-agent: Claude-SearchBot\r?\nUser-agent: Claude-User\r?\nAllow: \//);
  assert.equal((robots.match(/Disallow: \/api\//g)||[]).length,2);
  assert.equal((robots.match(/Disallow: \/admin\.html/g)||[]).length,2);
- assert.match(robots,/Sitemap: https:\/\/hares\.aboserag925\.workers\.dev\/sitemap\.xml/);
+ assert.match(robots,/Sitemap: https:\/\/horrass96\.com\/sitemap\.xml/);
 });
 
  test('provisional identity entry preserves query/hash and leaves private/assets routes untouched', async()=>{
