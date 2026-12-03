@@ -1,5 +1,7 @@
 'use strict';
 
+import { cairoDay, dayOffset } from './site-stats.js';
+
 /**
  * Lectures, admin and health routes served natively by the Cloudflare Worker.
  *
@@ -328,6 +330,7 @@ async function suggestionsAdminRoute(request, access, pathname) {
 }
 
 const NOT_ADMIN_SUPERVISORS = 'هذه العملية متاحة للمشرفين فقط.';
+const NOT_ADMIN_STATS = 'هذه الإحصاءات متاحة للمشرفين فقط.';
 const SUPERVISOR_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /**
@@ -408,6 +411,42 @@ async function supervisorsRoute(request, access, pathname) {
 }
 
 /**
+ * Private visitor statistics for the admin panel.
+ *
+ * The counters live in the SiteStats Durable Object; this route only reads them, and only for a
+ * signed-in supervisor. Numbers are Cairo calendar days, the day the sheikh and his students
+ * actually live in.
+ */
+async function statsRoute(request, access, pathname, env) {
+  if (request.method !== 'GET' || pathname !== '/api/admin/stats') {
+    return jsonResponse(405, { error: METHOD_NOT_SUPPORTED }, { Allow: 'GET, OPTIONS' });
+  }
+  const admin = await access.authenticateAdmin(request);
+  if (!admin) return jsonResponse(403, { error: NOT_ADMIN_STATS });
+
+  const empty = { today: 0, yesterday: 0, week: 0, total: 0, topPages: [], topItems: [], ready: false };
+  const namespace = env && env.SITE_STATS;
+  if (!namespace) return jsonResponse(200, empty);
+
+  const today = cairoDay();
+  const query = '?today=' + today + '&yesterday=' + dayOffset(today, -1) + '&weekAgo=' + dayOffset(today, -6);
+  const stub = namespace.get(namespace.idFromName('site'));
+  const response = await stub.fetch('https://site-stats/summary' + query, { method: 'GET' });
+  if (!response.ok) return jsonResponse(502, { error: 'تعذر قراءة الإحصاءات الآن.' });
+  const summary = await response.json();
+  return jsonResponse(200, {
+    today: Number(summary.today) || 0,
+    yesterday: Number(summary.yesterday) || 0,
+    week: Number(summary.week) || 0,
+    total: Number(summary.total) || 0,
+    topPages: Array.isArray(summary.topPages) ? summary.topPages : [],
+    topItems: Array.isArray(summary.topItems) ? summary.topItems : [],
+    ready: true,
+    day: today
+  });
+}
+
+/**
  * Returns a Response for the routes above, or null to let the request continue
  * (to the next handler, and finally to Railway).
  */
@@ -423,8 +462,9 @@ export async function adminApiRoute(request, env, fetchImpl) {
   const isLectureAdmin = pathname === '/api/admin/session' || pathname === '/api/admin/lectures';
   const isSuggestionAdmin = pathname.startsWith('/api/admin/suggestions');
   const isSupervisorAdmin = pathname.startsWith('/api/admin/supervisors');
+  const isStatsAdmin = pathname === '/api/admin/stats';
   const isHealth = pathname === '/api/health';
-  if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isSupervisorAdmin && !isHealth) return null;
+  if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isSupervisorAdmin && !isStatsAdmin && !isHealth) return null;
 
   const access = supabaseAccess(env, fetchImpl);
   if (!access) return null;
@@ -439,6 +479,7 @@ export async function adminApiRoute(request, env, fetchImpl) {
     return request.method === 'GET' ? jsonResponse(200, { ok: true }) : null;
   }
   try {
+    if (isStatsAdmin) return await statsRoute(request, access, pathname, env);
     if (isSupervisorAdmin) return await supervisorsRoute(request, access, pathname);
     if (isSuggestionAdmin) return await suggestionsAdminRoute(request, access, pathname);
     return await lectureRoute(request, access, pathname);

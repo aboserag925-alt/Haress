@@ -11,6 +11,16 @@
     installPrompt: null, account: null, syncTimer: null, nextPrayer: null,
     nextPrayerName: '', radioTimer: null, radioMuted: false };
 
+  // عدّاد الزيارات الخاص: يُرسل مرة واحدة عند فتح الصفحة وعند فتح عنصر من المكتبة،
+  // ولا ينتظر ردًّا ولا يضع أي كوكيز ولا يعطّل الصفحة إن فشل.
+  function track(kind, name) {
+    try {
+      var body = JSON.stringify({ kind: kind, name: String(name || '').slice(0, 120) });
+      if (navigator.sendBeacon && navigator.sendBeacon(api('/api/track'), body)) return;
+      fetch(api('/api/track'), { method: 'POST', body: body, keepalive: true, credentials: 'omit' }).catch(function () {});
+    } catch (e) { /* العدّاد لا يوقف الصفحة أبدًا */ }
+  }
+
   function status(id, message, error) {
     var el = $(id); if (!el) return;
     el.textContent = message; el.classList.toggle('error', !!error);
@@ -745,6 +755,7 @@
     if (!url || !isDirectMediaUrl(url, type, item.mimeType || item.mime_type)) {
       status('libraryPlayerStatus', 'رابط الوسائط غير مباشر أو غير مدعوم داخل المشغل.', true); return;
     }
+    track('item', item.id || item.number || item.title);
     closeMediaPlayer();
     var panel = $('libraryPlayer'), host = $('libraryPlayerMedia');
     if (!panel || !host) return;
@@ -1128,6 +1139,7 @@
     renderAdhkar(); updatePrayerTimes(); updateQibla(); initRadio(); initAuth();
     setInterval(updateScheduleClock,1000);setInterval(updatePrayerCountdown,1000);setInterval(updatePrayerTimes,60000);
     if('serviceWorker' in navigator) navigator.serviceWorker.register('/v3/sw.js',{scope:'/v3/'}).catch(function(){});
+    track('page', location.pathname || '/v3/');
     document.body.classList.add('v3-ready');
     var opening=document.querySelector('.opening');if(opening&&!reduced)opening.classList.add('is-revealed');
     window.dispatchEvent(new CustomEvent('haress-v3:ready'));

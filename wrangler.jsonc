@@ -10,9 +10,15 @@
     "TELEGRAM_MEDIA_GROUP_ID": "-1002660217755"
   },
   "durable_objects": {
-    "bindings": [{ "name": "MEDIA_BOT_QUEUE", "class_name": "MediaBotQueue" }]
+    "bindings": [
+      { "name": "MEDIA_BOT_QUEUE", "class_name": "MediaBotQueue" },
+      { "name": "SITE_STATS", "class_name": "SiteStats" }
+    ]
   },
-  "migrations": [{ "tag": "media-bot-queue-v1", "new_sqlite_classes": ["MediaBotQueue"] }],
+  "migrations": [
+    { "tag": "media-bot-queue-v1", "new_sqlite_classes": ["MediaBotQueue"] },
+    { "tag": "site-stats-v1", "new_sqlite_classes": ["SiteStats"] }
+  ],
   "observability": {
     "enabled": true
   },
