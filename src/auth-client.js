@@ -76,6 +76,17 @@ window.ahlAuth = {
   updatePassword: function (password) {
     return requireClient().auth.updateUser({ password: password });
   },
+  // Sign in with a Supabase auth provider (X/Twitter today). The provider itself is enabled in
+  // the Supabase dashboard, so a button is only shown when the site is told it exists; the call
+  // stays harmless otherwise. Supabase sends the browser back to redirectTo with the session in
+  // the URL, and init() above already picks that up.
+  signInWithProvider: function (provider, redirectTo) {
+    var target = redirectTo || new URL('/v3/', window.location.origin).toString();
+    return requireClient().auth.signInWithOAuth({
+      provider: provider,
+      options: { redirectTo: target }
+    });
+  },
   signOut: function () {
     return requireClient().auth.signOut();
   },

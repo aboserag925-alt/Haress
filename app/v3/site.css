@@ -749,3 +749,18 @@ h1,h2,h3,h4,.scene-heading h2,.section-title,.discovery-heading h2,.opening h1{
 .yt-title,.yt-card .yt-title{color:var(--gold-pale);font-weight:600}
 .yt-card .yt-source,.yt-source{color:var(--muted)}
 .yt-library h3{color:var(--gold-pale)}
+
+/* Sign-in options: four cards, always visible, each honest about whether it works yet. */
+.auth-options{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 6px}
+.auth-option{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px;border-radius:14px;border:1px solid var(--line-soft);background:linear-gradient(180deg,rgba(13,52,36,.85) 0%,rgba(8,37,26,.9) 100%);color:var(--ink);text-align:right;font:inherit;cursor:pointer;transition:border-color .2s,transform .2s}
+.auth-option b{font-size:13px;font-weight:600;color:var(--cream);line-height:1.5}
+.auth-option small{font-size:11px;color:var(--muted)}
+.auth-mark{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;border:1px solid var(--line-soft);color:var(--gold-pale)}
+.auth-option[data-state="on"]{border-color:var(--gold)}
+.auth-option[data-state="on"]:hover{border-color:var(--gold-pale);transform:translateY(-1px)}
+.auth-option[data-state="on"] small{color:var(--gold-pale)}
+.auth-option[data-state="off"]{opacity:.72;cursor:not-allowed;background:rgba(8,37,26,.55)}
+.auth-option[data-state="off"] .auth-mark{color:var(--muted);border-color:var(--line-soft)}
+.auth-option[data-state="off"] b{color:var(--muted)}
+.auth-divider{grid-column:1 / -1;display:flex;align-items:center;gap:10px;color:var(--muted);font-size:11px;margin:8px 0 2px}
+.auth-divider:before,.auth-divider:after{content:"";flex:1;height:1px;background:var(--line-soft)}

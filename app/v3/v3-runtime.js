@@ -962,13 +962,64 @@
     return /(?:^|[#&?])(?:access_token|refresh_token|code|error_code|type)=/.test(location.hash+location.search);
   }
   function initAuth() {
-    window.addEventListener('haress-v3:navigate',function(event){if(event.detail==='account')startAuth();});
+    renderAuthProviders();
+    window.addEventListener('haress-v3:navigate',function(event){if(event.detail==='account'){renderAuthProviders();startAuth();}});
     document.addEventListener('click',function(event){
       var t=event.target.closest&&event.target.closest('[data-v3-target="account"]');if(t)startAuth();
     });
     if(authNeededNow()){
       if(/(?:^|[#&?])(?:access_token|refresh_token|code|error_code|type)=/.test(location.hash+location.search))startAuth();
       else if(window.requestIdleCallback)requestIdleCallback(startAuth,{timeout:2500});else setTimeout(startAuth,1500);
+    }
+    // Sign-in options. Four cards are always visible, and each one tells the truth about itself.
+    // The truth comes from the project's own public settings endpoint (/auth/v1/settings), which
+    // lists exactly which providers are enabled, so a card can never drift out of sync with the
+    // dashboard. A card is clickable only when its provider is on there.
+    var providerHost = $('authOptions');
+    var PROVIDER_COPY = {
+      google: { label: 'الدخول بحساب Google', off: 'غير مفعّل بعد' },
+      phone: { label: 'الدخول برقم الهاتف', off: 'يحتاج مزوّد رسائل SMS' },
+      facebook: { label: 'الدخول بحساب Facebook', off: 'غير مفعّل بعد' },
+      twitter: { label: 'الدخول بحساب X', off: 'بانتظار اعتماد بيانات X' }
+    };
+    function paintProvider(card, on, note) {
+      card.setAttribute('data-state', on ? 'on' : 'off');
+      card.setAttribute('aria-disabled', on ? 'false' : 'true');
+      var text = card.querySelector('.auth-option-note');
+      if (text) text.textContent = on ? 'متاح الآن' : (note || 'غير متاح');
+      card.onclick = on ? function () {
+        if (!window.ahlAuth || !window.ahlAuth.signInWithProvider) { status('authMessage', 'تسجيل الدخول بهذه الطريقة غير متاح الآن.', true); return; }
+        var name = card.getAttribute('data-provider');
+        status('authMessage', 'جارٍ التحويل إلى ' + ((PROVIDER_COPY[name] || {}).label || name) + '…');
+        try { window.ahlAuth.signInWithProvider(name, location.origin + '/v3/'); }
+        catch (error) { status('authMessage', 'تعذر بدء تسجيل الدخول: ' + error.message, true); }
+      } : null;
+    }
+    function renderAuthProviders() {
+      if (!providerHost) return;
+      var cards = providerHost.querySelectorAll('[data-provider]');
+      cards.forEach(function (card) {
+        var copy = PROVIDER_COPY[card.getAttribute('data-provider')] || {};
+        var label = card.querySelector('b');
+        if (label && copy.label) label.textContent = copy.label;
+      });
+      var override = Array.isArray(window.AHL_AUTH_PROVIDERS) ? window.AHL_AUTH_PROVIDERS : null;
+      if (override) { cards.forEach(function (card) { paintProvider(card, override.indexOf(card.getAttribute('data-provider')) >= 0); }); return; }
+      var cfg = window.AHL_SUPABASE_CONFIG || {};
+      if (!cfg.url || !cfg.anonKey) return;
+      fetch(String(cfg.url).replace(/\/+$/, '') + '/auth/v1/settings', { headers: { apikey: cfg.anonKey }, credentials: 'omit' })
+        .then(function (response) { return response.ok ? response.json() : null; })
+        .then(function (data) {
+          var external = (data && data.external) || {};
+          cards.forEach(function (card) {
+            var name = card.getAttribute('data-provider');
+            var on = name === 'phone' ? data && data.phone === true : external[name] === true;
+            paintProvider(card, on, (PROVIDER_COPY[name] || {}).off);
+          });
+        })
+        .catch(function () {
+          cards.forEach(function (card) { paintProvider(card, false, 'تعذر التحقق الآن'); });
+        });
     }
     $('authForm').addEventListener('submit',async function(event){
       event.preventDefault();if(!$('authForm').reportValidity())return;
