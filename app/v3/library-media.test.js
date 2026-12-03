@@ -100,8 +100,8 @@ test('release-hosted audio: URL is built from the file name, never taken from th
   assert.equal(media.archiveAudioItems({ published: true, items: [{ release: true, file: 'majlis-012.m4a', title: 't' }] })[0].mimeType, 'audio/mp4');
 });
 
-test('shipped archive index stays unpublished (items stay hidden until published is true)', () => {
+test('shipped archive index is published (user approved Dec 3 2026, all sections incl. draft)', () => {
   const data = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'archive-audio.json'), 'utf8'));
-  assert.equal(data.published, false);
-  assert.deepEqual(media.archiveAudioItems(data), []);
+  assert.equal(data.published, true);
+  assert.equal(media.archiveAudioItems(data).length, 102);
 });
