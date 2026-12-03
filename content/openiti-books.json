@@ -1,0 +1,95 @@
+{
+  "source": "OpenITI corpus (https://github.com/OpenITI), texts derived from المكتبة الشاملة. Pinned to the commit in each entry.",
+  "terms": "https://openiti.org/docs/Terms%20of%20Use.html",
+  "copyright_position": "https://openiti.org/docs/Copyright_Questions.html",
+  "entries": [
+    {
+      "id": "sahih-bukhari",
+      "title_ar": "صحيح البخاري",
+      "author_ar": "الإمام محمد بن إسماعيل البخاري",
+      "died_ah": 256,
+      "subject": "الحديث",
+      "repo": "0275AH",
+      "commit": "44e1c36738a2bf5c14dafa232a6ae1891e6171cd",
+      "path": "data/0256Bukhari/0256Bukhari.Sahih/0256Bukhari.Sahih.Shamela0001681-ara1",
+      "sha256": "16f95173b9ea1927b577ff85dc7e2a8351b8287e4ea9863782c4c5fc87ac8132"
+    },
+    {
+      "id": "sahih-muslim",
+      "title_ar": "صحيح مسلم",
+      "author_ar": "الإمام مسلم بن الحجاج",
+      "died_ah": 261,
+      "subject": "الحديث",
+      "repo": "0275AH",
+      "commit": "44e1c36738a2bf5c14dafa232a6ae1891e6171cd",
+      "path": "data/0261Muslim/0261Muslim.Sahih/0261Muslim.Sahih.Shamela0001727-ara1.mARkdown",
+      "sha256": "8126f063f53504b68d6e9e133cec049c10acf498c501f5f4897013efc1e56d9e"
+    },
+    {
+      "id": "aqida-wasitiyya",
+      "title_ar": "العقيدة الواسطية",
+      "author_ar": "شيخ الإسلام ابن تيمية",
+      "died_ah": 728,
+      "subject": "العقيدة",
+      "repo": "0750AH",
+      "commit": "3a235a291ba442ce3795048254675dc0a2361f52",
+      "path": "data/0728IbnTaymiyya/0728IbnTaymiyya.CaqidaWasitiyya/0728IbnTaymiyya.CaqidaWasitiyya.Shamela0022665-ara1",
+      "sha256": "398238663c5e1f7f2855c1dbb1aa412cd6c8b4edf308c68db55bda75d5d4f840"
+    },
+    {
+      "id": "hamawiyya",
+      "title_ar": "الفتوى الحموية الكبرى",
+      "author_ar": "شيخ الإسلام ابن تيمية",
+      "died_ah": 728,
+      "subject": "العقيدة",
+      "repo": "0750AH",
+      "commit": "3a235a291ba442ce3795048254675dc0a2361f52",
+      "path": "data/0728IbnTaymiyya/0728IbnTaymiyya.HamawiyyaKubra/0728IbnTaymiyya.HamawiyyaKubra.Shamela0018381-ara1",
+      "sha256": "8a8a41c5e6b0ed90656d8436b7c46bb79ee6afe897394109c296a5d442379167"
+    },
+    {
+      "id": "muqaddima-usul-tafsir",
+      "title_ar": "مقدمة في أصول التفسير",
+      "author_ar": "شيخ الإسلام ابن تيمية",
+      "died_ah": 728,
+      "subject": "التفسير وأصوله",
+      "repo": "0750AH",
+      "commit": "3a235a291ba442ce3795048254675dc0a2361f52",
+      "path": "data/0728IbnTaymiyya/0728IbnTaymiyya.MuqaddimaFiUsulTafsir/0728IbnTaymiyya.MuqaddimaFiUsulTafsir.Shamela0012081-ara1",
+      "sha256": "eb5cf54102e9a301a87a83449c4f16c6913d0541fa071ab39c1533b18b195f0f"
+    },
+    {
+      "id": "kitab-tawhid",
+      "title_ar": "كتاب التوحيد الذي هو حق الله على العبيد",
+      "author_ar": "الإمام محمد بن عبد الوهاب",
+      "died_ah": 1206,
+      "subject": "العقيدة",
+      "repo": "1225AH",
+      "commit": "4ec30fc763750fc1233d3774c4416b28c5c8b886",
+      "path": "data/1206IbnCabdWahhab/1206IbnCabdWahhab.Tawhid/1206IbnCabdWahhab.Tawhid.Shamela0011318-ara1",
+      "sha256": "5df1ce920ce56b51b4119cea53ad83235ded63c0f329e233dcbfc91f1e96c44e"
+    },
+    {
+      "id": "thalathat-usul",
+      "title_ar": "ثلاثة الأصول وأدلتها",
+      "author_ar": "الإمام محمد بن عبد الوهاب",
+      "died_ah": 1206,
+      "subject": "العقيدة",
+      "repo": "1225AH",
+      "commit": "4ec30fc763750fc1233d3774c4416b28c5c8b886",
+      "path": "data/1206IbnCabdWahhab/1206IbnCabdWahhab.ThalathatUsul/1206IbnCabdWahhab.ThalathatUsul.Shamela0011126-ara1",
+      "sha256": "6bda525151f54f45b19c80960326140d6534444e6ee81f6c89f6c856c42e614f"
+    },
+    {
+      "id": "fath-majid",
+      "title_ar": "فتح المجيد شرح كتاب التوحيد",
+      "author_ar": "الشيخ عبد الرحمن بن حسن آل الشيخ",
+      "died_ah": 1285,
+      "subject": "العقيدة",
+      "repo": "1300AH",
+      "commit": "62cf0e5c8f5db601ee369c58db6426be7123212a",
+      "path": "data/1285IbnHasanAlShaykh/1285IbnHasanAlShaykh.FathMajid/1285IbnHasanAlShaykh.FathMajid.Shamela0002386-ara1",
+      "sha256": "8a0f08bc03d76595234544ae4086c2df96b0ea50b6de842dc952ed4f6e2a68d2"
+    }
+  ]
+}

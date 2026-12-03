@@ -89,6 +89,13 @@ jobs:
           test "$(find app/books -name '*.pdf' | wc -l)" = "35"
           test -z "$(find app/books -name '*.pdf' -size +20M)"
 
+      # Readable text books (OpenITI, pinned commits + sha256 in content/openiti-books.json). Not stored
+      # in git. If GitHub is unreachable the step fails soft and the site simply shows no text-books list.
+      - name: Build readable text books (OpenITI)
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        run: node scripts/prepare-openiti-books.mjs
+
       - name: Verify generated Supabase configuration without exposing key
         env:
           EXPECTED_SUPABASE_URL: ${{ github.event_name == 'pull_request' && 'https://bevyztwoijjzfngutnys.supabase.co' || 'https://uzepglfimareggswjzlf.supabase.co' }}

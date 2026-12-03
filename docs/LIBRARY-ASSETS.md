@@ -8,3 +8,7 @@ The production Worker serves a PDF reader and 35 PDF parts that are not stored i
 - Rights basis (from the manifest): NYU states it believes the materials are in the public domain and offers a takedown route. This is a belief statement, not a licence. Keep attribution and honour takedowns.
 
 Run both before `wrangler deploy` so the deployed assets match production.
+
+## Readable text books (OpenITI)
+
+scripts/prepare-openiti-books.mjs downloads the curated texts in content/openiti-books.json (pinned commits, sha256-verified) and writes chunked JSON to app/v3/texts/ (gitignored). The deploy workflow runs it as a soft-failing step; with no output the books list stays hidden. Licence basis and caveats: see the PR that added it.
