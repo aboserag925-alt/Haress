@@ -107,12 +107,20 @@ button.danger:hover .ui-icon{transform:rotate(-8deg) scale(1.08)}
 #usernamesPanel h3{margin:22px 0 4px;color:#173F35}
 #statsStatus{color:#B9C7BC;font-size:13px}
 #statsStatus.error{color:#E8A79B}
+/* Admin tabs: one section at a time, thumb-sized, no horizontal scroll */
+.admin-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin:0 0 16px}
+.admin-tabs[hidden]{display:none}
+.admin-tabs button{min-height:48px;padding:8px 10px;font-size:15px;font-weight:700;border-radius:14px;white-space:normal;line-height:1.25}
+.admin-tabs button[aria-selected="true"]{background:linear-gradient(135deg,#F2E2B8,#C9A24B 55%,#A98431)!important;color:#0A2418!important;border:0!important}
+.admin-tabs .tab-exit{opacity:.85}
+body:not([data-active-tab="lectures"]) [data-tabpanel="lectures"],body:not([data-active-tab="add"]) [data-tabpanel="add"],body:not([data-active-tab="supervisors"]) [data-tabpanel="supervisors"],body:not([data-active-tab="audit"]) [data-tabpanel="audit"],body:not([data-active-tab="stats"]) [data-tabpanel="stats"]{display:none!important}
 </style>
 </head>
 <body><main class="wrap">
 <header><div><h1 class="admin-title"><svg class="admin-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 42 13.5v21L24 45 6 34.5v-21L24 3Z"/><path d="m24 10 12 7v14l-12 7-12-7V17l12-7Z"/><path d="M24 16v16M16 24h16"/></svg>لوحة إدارة أهل الأثر</h1><p>إدارة المحاضرات ومواعيد البث والتسجيلات</p></div><a class="link" href="./"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6M9 12h12M3 4v16"/></svg>العودة للتطبيق</a><a class="link" href="/dashboard">لوحة المشرف</a></header>
 <section class="panel" id="loginPanel"><h2>دخول المشرف</h2><p class="muted">يلزم حساب أُضيف مسبقًا إلى قائمة المشرفين في Supabase.</p><form id="loginForm" class="grid"><div class="field"><label for="email">اسم المستخدم أو البريد الإلكتروني</label><input id="email" type="text" autocomplete="username" required placeholder="Admin"></div><div class="field"><label for="password">كلمة المرور</label><input id="password" type="password" autocomplete="current-password" required></div><div class="field full"><button class="primary" type="submit"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M21 3v18"/></svg>تسجيل الدخول</button></div></form><p class="auth-reset-line"><button id="adminResetBtn" type="button" class="link-action">نسيت كلمة المرور؟</button></p><div id="adminResetPanel" class="notice recovery-panel" hidden><p><b>تعيين كلمة مرور جديدة</b></p><p class="recovery-hint" id="adminRecoveryHint">فتحت رابط الاستعادة من بريدك. اكتب كلمة المرور الجديدة مرتين ثم احفظها.</p><label class="field" for="adminNewPassword">كلمة المرور الجديدة<input id="adminNewPassword" type="password" autocomplete="new-password" minlength="8" placeholder="ثمانية أحرف على الأقل"></label><label class="field" for="adminNewPassword2">تأكيد كلمة المرور<input id="adminNewPassword2" type="password" autocomplete="new-password" minlength="8" placeholder="أعد كتابتها"></label><button id="adminUpdatePasswordBtn" class="primary" type="button">حفظ كلمة المرور الجديدة</button><button id="adminRecoveryRetryBtn" type="button" hidden>اطلب رابطًا جديدًا</button></div><p class="status" id="loginStatus" role="status"></p></section>
-<section class="panel" id="adminPanel" hidden>
+<nav class="admin-tabs" id="adminTabs" role="tablist" aria-label="أقسام لوحة الإدارة" hidden><button type="button" role="tab" data-tab="lectures">المحاضرات</button><button type="button" role="tab" data-tab="add">إضافة محاضرة</button><button type="button" role="tab" data-tab="supervisors">المشرفون</button><button type="button" role="tab" data-tab="audit">سجل الإجراءات</button><button type="button" role="tab" data-tab="stats">الزيارات</button><button type="button" class="tab-exit" id="tabExitBtn">تسجيل الخروج</button></nav>
+<section class="panel" id="adminPanel" data-tabpanel="add" hidden>
 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2 id="formTitle">إضافة محاضرة جديدة</h2><button id="logoutBtn" type="button"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M21 3v18"/></svg>تسجيل الخروج</button></div>
 <form id="lectureForm">
 <input id="lectureId" type="hidden">
@@ -130,8 +138,8 @@ button.danger:hover .ui-icon{transform:rotate(-8deg) scale(1.08)}
 </div><div class="actions"><button class="primary" type="submit" id="saveBtn"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2ZM7 3v6h10V3M7 21v-8h10v8"/></svg><span>حفظ المحاضرة</span></button><button type="button" id="resetBtn"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg>تفريغ النموذج</button></div>
 </form><p class="status" id="adminStatus" role="status"></p>
 </section>
-<section class="panel" id="listPanel" hidden><h2>مكتبة المحاضرات</h2><div class="stats" aria-label="ملخص المحاضرات"><div class="stat"><strong id="totalCount">0</strong><span>إجمالي المحاضرات</span></div><div class="stat"><strong id="publishedCount">0</strong><span>منشورة</span></div><div class="stat"><strong id="draftCount">0</strong><span>مسودات</span></div></div><div class="filters"><input id="lectureSearch" type="search" placeholder="ابحث بعنوان المحاضرة أو تصنيفها" aria-label="البحث في المحاضرات"><select id="statusFilter" aria-label="تصفية حسب حالة النشر"><option value="all">كل الحالات</option><option value="published">منشورة</option><option value="draft">مسودة</option><option value="archived">أرشيف</option></select></div><div class="items" id="lectureList"><p class="muted">جارٍ التحميل…</p></div></section>
-<section class="panel" id="supervisorPanel" hidden>
+<section class="panel" id="listPanel" data-tabpanel="lectures" hidden><h2>مكتبة المحاضرات</h2><div class="stats" aria-label="ملخص المحاضرات"><div class="stat"><strong id="totalCount">0</strong><span>إجمالي المحاضرات</span></div><div class="stat"><strong id="publishedCount">0</strong><span>منشورة</span></div><div class="stat"><strong id="draftCount">0</strong><span>مسودات</span></div></div><div class="filters"><input id="lectureSearch" type="search" placeholder="ابحث بعنوان المحاضرة أو تصنيفها" aria-label="البحث في المحاضرات"><select id="statusFilter" aria-label="تصفية حسب حالة النشر"><option value="all">كل الحالات</option><option value="published">منشورة</option><option value="draft">مسودة</option><option value="archived">أرشيف</option></select></div><div class="items" id="lectureList"><p class="muted">جارٍ التحميل…</p></div></section>
+<section class="panel" id="supervisorPanel" data-tabpanel="supervisors" hidden>
 <h2>المشرفون</h2>
 <p class="muted">المشرف يستطيع الدخول إلى هذه اللوحة وإدارة المحاضرات والمكتبة. أضف بريد الحساب بعد أن ينشئه صاحبه من صفحة الموقع.</p>
 <p id="supervisorNote" class="muted" hidden>القائمة للعرض فقط. إضافة المشرفين وإزالتهم من حساب صاحب الموقع وحده.</p>
@@ -150,13 +158,13 @@ button.danger:hover .ui-icon{transform:rotate(-8deg) scale(1.08)}
 <ul class="supervisor-list" id="usernameList"></ul>
 </div>
 </section>
-<section class="panel" id="auditPanel" hidden>
+<section class="panel" id="auditPanel" data-tabpanel="audit" hidden>
 <h2>سجل الإجراءات</h2>
 <p class="muted">كل إجراء إداري مسجل باسم صاحبه ووقته: من أضاف مشرفًا أو أزاله، ومن عدّل محاضرة أو اسم دخول.</p>
 <ul class="audit-list" id="auditList"></ul>
 <p class="status" id="auditStatus" role="status"></p>
 
-<section class="panel" id="statsPanel" hidden>
+<section class="panel" id="statsPanel" data-tabpanel="stats" hidden>
 <h2>الزيارات</h2>
 <p class="stats-stamp" id="statsUpdated">آخر تحديث —</p>
 <p class="muted">أرقام خاصة لا تظهر للزائر: عدد فتحات الموقع وصفحاته، وأي عناصر المكتبة تُفتح. تُحسب بأيام القاهرة.</p>
@@ -264,4 +272,13 @@ function renderAudit(items){const list=$('auditList');list.textContent='';if(!it
 async function loadAudit(){try{const result=await request(auditApi);renderAudit(result.items||[])}catch(error){status('auditStatus',error.message,true)}}
 $('usernameForm').addEventListener('submit',async function(event){event.preventDefault();const username=$('usernameName').value.trim().toLowerCase(),email=$('usernameEmail').value.trim();if(!username||!email)return;$('saveUsernameBtn').disabled=true;try{await request(usernamesApi,{method:'POST',body:JSON.stringify({username:username,email:email})});status('usernameStatus','تم حفظ اسم الدخول.');$('usernameForm').reset();await loadUsernames();loadAudit()}catch(error){status('usernameStatus',error.message,true)}finally{$('saveUsernameBtn').disabled=false}});
 if(!window.ahlAuth||!window.ahlAuth.configured){status('loginStatus','إعداد Supabase غير مكتمل. أضف الرابط والمفتاح العام إلى app/supabase-config.js.',true)}else{$('adminResetBtn').addEventListener('click',askForAdminReset);$('adminUpdatePasswordBtn').addEventListener('click',saveAdminPassword);$('adminRecoveryRetryBtn').addEventListener('click',askForAdminReset);if(adminRecoveryFromUrl())showAdminRecovery('');window.ahlAuth.init(state=>{if(state.event==='PASSWORD_RECOVERY'){showAdminRecovery('أدخل كلمة المرور الجديدة لإكمال الاستعادة.');return}if(state.user)showAdmin()})}
+
+(function(){var KEY='adminTab',TABS=['lectures','add','supervisors','audit','stats'],nav=document.getElementById('adminTabs');
+function saved(){try{var v=localStorage.getItem(KEY);return TABS.indexOf(v)>-1?v:'lectures'}catch(e){return 'lectures'}}
+function setTab(name,focus){if(TABS.indexOf(name)<0)name='lectures';document.body.setAttribute('data-active-tab',name);nav.querySelectorAll('[data-tab]').forEach(function(b){var on=b.getAttribute('data-tab')===name;b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1});try{localStorage.setItem(KEY,name)}catch(e){}if(focus){var p=document.querySelector('[data-tabpanel="'+name+'"]');if(p&&p.scrollIntoView)p.scrollIntoView({block:'start'})}}
+nav.addEventListener('click',function(e){var b=e.target.closest('[data-tab]');if(b)setTab(b.getAttribute('data-tab'),true)});
+document.getElementById('tabExitBtn').addEventListener('click',function(){document.getElementById('logoutBtn').click()});
+var panel=document.getElementById('adminPanel');function sync(){nav.hidden=panel.hidden}
+new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:['hidden']});sync();setTab(saved(),false);
+var original=fillForm;fillForm=function(item){original(item);setTab('add',true)};window.ahlAdminSetTab=setTab})();
 </script></body></html>
