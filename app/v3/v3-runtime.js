@@ -540,7 +540,7 @@
     var cov = H.coverage(group.items);
     if (cov.max > 0) {
       var covLine = document.createElement('p'); covLine.className = 'v3-collection-coverage';
-      covLine.textContent = 'الموجود: ' + cov.present.join('، ') + ' · الناقص حتى ' + cov.max + ': ' + (cov.missing.length > 30 ? 'كثير (' + cov.missing.length + ' رقمًا)' : cov.missing.length ? cov.missing.join('، ') : 'لا شيء');
+      covLine.textContent = 'أرقام موجودة: ' + cov.present.length + ' · الناقص حتى ' + cov.max + ': ' + (cov.missing.length > 30 ? 'كثير (' + cov.missing.length + ' رقمًا)' : cov.missing.length ? cov.missing.join('، ') : 'لا شيء');
       body.appendChild(covLine);
     }
     var list = document.createElement('ol'); list.className = 'v3-rows';
