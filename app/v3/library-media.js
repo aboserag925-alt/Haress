@@ -69,7 +69,9 @@
   var ARCHIVE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{2,99}$/;
   // Audio can also live as assets of the public GitHub release aboserag925-alt/haress-audio (tag majalis).
   // An entry then has "release": true and "file"; the URL is built here, never taken from the data file.
-  var RELEASE_BASE = 'https://github.com/aboserag925-alt/haress-audio/releases/download/majalis/';
+  // Streamed through the Worker at /audio/, not linked to the release host: iOS Safari will not
+  // play an asset sent as application/octet-stream with Content-Disposition: attachment.
+  var RELEASE_BASE = '/audio/';
   var RELEASE_FILE = /^majlis-\d{3,4}\.(mp3|m4a)$/;
   function archiveAudioItems(data) {
     if (!data || data.published !== true || !Array.isArray(data.items)) return [];

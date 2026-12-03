@@ -15,7 +15,7 @@ test('unpublished index gives no in-site player', () => {
 test('published index maps telegram post id to a fixed release URL', () => {
   const m = inline.indexByPost({ published: true, items: [entry, { release: true, file: '../x.mp3', title: 'bad', telegramId: 9 }, { release: true, file: 'majlis-004.mp3', title: 'no id' }] }, media);
   assert.deepEqual(Object.keys(m), ['3']);
-  assert.match(m[3].url, /^https:\/\/github\.com\/aboserag925-alt\/haress-audio\/releases\/download\/majalis\/majlis-003\.mp3$/);
+  assert.equal(m[3].url, '/audio/majlis-003.mp3');
   assert.equal(m[3].sourceUrl, 'https://t.me/horaseosona/3');
 });
 test('library item carries a telegram source link only with a valid id', () => {
@@ -53,7 +53,7 @@ test('real index: the Minshawi archive is its own section with play and Telegram
   const minshawi = groups[2];
   assert.equal(minshawi.items.length, 1);
   assert.equal(minshawi.items[0].sourceUrl, 'https://t.me/horaseosona/6');
-  assert.match(minshawi.items[0].url, /releases\/download\/majalis\/majlis-006\.mp3$/);
+  assert.equal(minshawi.items[0].url, '/audio/majlis-006.mp3');
   assert.equal(minshawi.items[0].sheikh, 'الشيخ محمد صديق المنشاوي');
   assert.equal(minshawi.items[0].number, 0);
   const byPost = inline.indexByPost(real, media);
