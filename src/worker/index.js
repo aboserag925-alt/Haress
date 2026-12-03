@@ -531,9 +531,11 @@ async function telegramLibraryRoute(request, fetchImpl) {
 import { paytabsRoute } from './paytabs.js';
 import { publicApiRoute } from './public-api.js';
 import { adminApiRoute } from './admin-api.js';
+import { cairoDay, dayOffset } from './site-stats.js';
 import { approvalApiRoute } from './approval-api.js';
 import { mediaWebhookRoute } from './media-bot.js';
 export { MediaBotQueue } from './media-bot.js';
+export { SiteStats } from './site-stats.js';
 
 // Book PDFs are ~10-13 MB parts. Workers static assets answer a Range request for them with the
 // whole file (200), so pdf.js had to download every part in full before showing page 1, which
@@ -711,6 +713,30 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
 
   const nativePublic = await publicApiRoute(request, env, fetchImpl);
   if (nativePublic) return nativePublic;
+
+  // Private visitor counter: the page posts here once per load, and the answer is always 204 so
+  // the visitor never waits on it. Nothing is written for a bot-looking request and nothing is
+  // returned that a client could use.
+  if (new URL(request.url).pathname === '/api/track') {
+    if (request.method !== 'POST') return new Response(null, { status: 204 });
+    try {
+      const body = await request.json();
+      const stats = env && env.SITE_STATS;
+      if (stats) {
+        const kind = body && body.kind === 'item' ? 'item' : 'page';
+        const name = String((body && body.name) || '').slice(0, 120);
+        if (name) {
+          const id = stats.idFromName('site');
+          await stats.get(id).fetch('https://site-stats/hit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ day: cairoDay(), kind, name })
+          });
+        }
+      }
+    } catch { /* counting must never surface an error to the visitor */ }
+    return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+  }
 
   // Lectures, admin and health routes: served by the Worker once the public Supabase key is
   // configured; otherwise they continue to the Railway proxy below.
