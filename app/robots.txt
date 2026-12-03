@@ -17,4 +17,4 @@ User-agent: GPTBot
 User-agent: ClaudeBot
 Disallow: /
 
-Sitemap: https://hares.aboserag925.workers.dev/sitemap.xml
+Sitemap: https://horrass96.com/sitemap.xml
