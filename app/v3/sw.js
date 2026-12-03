@@ -8,7 +8,7 @@ var SHELL = [
   '/v3/hero-featured-400.webp',
   '/v3/council.jpg?v=20261128',
   '/v3/v3.js?v=20261128',
-  '/v3/v3-runtime.js?v=20261203-bundle27',
+  '/v3/v3-runtime.js?v=20261203-bundle28',
   '/v3/v3-books.js?v=20261128-library2',
   '/v3/library-media.js?v=20261203-library5',
   '/v3/royal-v4.css?v=20261128-library2',

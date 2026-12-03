@@ -819,7 +819,7 @@
     try{
       await loadTurnstile();
       if(state.signupTurnstileId===null)state.signupTurnstileId=window.turnstile.render($('signupTurnstile'),{
-        sitekey:siteKey(),theme:'light',language:'ar',
+        sitekey:siteKey(),action:'auth',theme:'light',language:'ar',
         callback:function(){status('signupTurnstileStatus','اكتمل التحقق الأمني.');},
         'expired-callback':function(){status('signupTurnstileStatus','انتهت صلاحية التحقق. أعد التحقق.');},
         'error-callback':function(){status('signupTurnstileStatus','تعذر إكمال التحقق الأمني.',true);}
@@ -1095,10 +1095,16 @@
     }
     $('authForm').addEventListener('submit',async function(event){
       event.preventDefault();if(!$('authForm').reportValidity())return;
+      var loginToken='';
+      if(siteKey()){
+        if(!await prepareSignupTurnstile())return;
+        loginToken=window.turnstile.getResponse(state.signupTurnstileId)||'';
+        if(!loginToken){status('authMessage','أكمل التحقق الأمني أولًا.',true);return;}
+      }
       $('signInBtn').disabled=true;$('signUpBtn').disabled=true;status('authMessage','جارٍ تسجيل الدخول…');
-      try{var result=await window.ahlAuth.signIn($('authEmail').value.trim(),$('authPassword').value);if(result.error)throw result.error;status('authMessage','تم تسجيل الدخول.');}
+      try{var result=siteKey()?await window.ahlAuth.signInGated($('authEmail').value.trim(),$('authPassword').value,loginToken):await window.ahlAuth.signIn($('authEmail').value.trim(),$('authPassword').value);if(result.error)throw result.error;status('authMessage','تم تسجيل الدخول.');}
       catch(e){status('authMessage','تعذر تسجيل الدخول: '+e.message,true);}
-      finally{$('signInBtn').disabled=false;$('signUpBtn').disabled=false;}
+      finally{$('signInBtn').disabled=false;$('signUpBtn').disabled=false;if(window.turnstile&&state.signupTurnstileId!==null)window.turnstile.reset(state.signupTurnstileId);}
     });
     $('signUpBtn').addEventListener('click',async function(){
       if(!$('authForm').reportValidity())return;
@@ -1110,12 +1116,13 @@
         if(!captcha){status('authMessage','أكمل التحقق الأمني أولًا.',true);return;}
       }
       $('signInBtn').disabled=true;$('signUpBtn').disabled=true;status('authMessage','جارٍ إنشاء الحساب…');
-      try{var result=await window.ahlAuth.signUp($('authEmail').value.trim(),$('authPassword').value,captcha);if(result.error)throw result.error;
-        status('authMessage',result.data.session?'تم إنشاء الحساب وتسجيل الدخول.':'تم إنشاء الحساب. افتح رسالة البريد لتأكيد العنوان ثم سجّل الدخول.');}
+      try{var result=siteKey()?await window.ahlAuth.signUpGated($('authEmail').value.trim(),$('authPassword').value,captcha):await window.ahlAuth.signUp($('authEmail').value.trim(),$('authPassword').value,captcha);if(result.error)throw result.error;
+        status('authMessage',(result.data&&result.data.session)?'تم إنشاء الحساب وتسجيل الدخول.':'تم إنشاء الحساب. افتح رسالة البريد لتأكيد العنوان ثم سجّل الدخول.');}
       catch(e){status('authMessage','تعذر إنشاء الحساب: '+e.message,true);}
       finally{$('signInBtn').disabled=false;$('signUpBtn').disabled=false;if(window.turnstile&&state.signupTurnstileId!==null)window.turnstile.reset(state.signupTurnstileId);}
     });
     $('signupConsent').addEventListener('change',function(){if(this.checked&&siteKey())prepareSignupTurnstile();});
+    $('authForm').addEventListener('focusin',function(){if(siteKey()&&state.signupTurnstileId===null)prepareSignupTurnstile();});
     $('resetPasswordBtn').addEventListener('click',async function(){
       var email=$('authEmail').value.trim();
       if(!email||!$('authEmail').checkValidity()){status('authMessage','أدخل بريدك الإلكتروني الصحيح أولًا.',true);$('authEmail').focus();return;}

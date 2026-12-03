@@ -530,6 +530,7 @@ async function telegramLibraryRoute(request, fetchImpl) {
 
 import { paytabsRoute } from './paytabs.js';
 import { publicApiRoute } from './public-api.js';
+import { authGateRoute } from './auth-gate.js';
 import { adminApiRoute } from './admin-api.js';
 import { cairoDay, dayOffset } from './site-stats.js';
 import { approvalApiRoute } from './approval-api.js';
@@ -719,6 +720,9 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   // عندما تكتمل إعداداتها؛ وإلا يكمل الطلب إلى وكيل Railway الحالي كما هو.
   const mediaWebhook = await mediaWebhookRoute(request, env, ctx);
   if (mediaWebhook) return mediaWebhook;
+
+  const authGate = await authGateRoute(request, env, fetchImpl);
+  if (authGate) return authGate;
 
   const nativePublic = await publicApiRoute(request, env, fetchImpl);
   if (nativePublic) return nativePublic;
