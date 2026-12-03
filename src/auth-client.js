@@ -34,6 +34,26 @@ function requireClient() {
   return client;
 }
 
+async function gatedRequest(kind, email, password, turnstileToken) {
+  requireClient();
+  let response;
+  try {
+    response = await fetch('/api/auth/' + kind, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8', apikey: config.anonKey },
+      body: JSON.stringify({ email: email, password: password, turnstileToken: turnstileToken || '' })
+    });
+  } catch {
+    return { data: null, error: new Error('تعذر الاتصال بالخادم. تحقق من الاتصال وحاول مجددًا.') };
+  }
+  let payload = null;
+  try { payload = JSON.parse(await response.text()); } catch { payload = null; }
+  if (!response.ok) {
+    return { data: null, error: new Error((payload && payload.error) || 'تعذر إكمال الطلب. حاول مرة أخرى.') };
+  }
+  return { data: payload || {}, error: null };
+}
+
 window.ahlAuth = {
   configured,
   init: function (onStateChange) {
@@ -63,6 +83,27 @@ window.ahlAuth = {
   signUp: function (email, password, captchaToken) {
     const options = captchaToken ? { captchaToken: captchaToken } : undefined;
     return requireClient().auth.signUp({ email: email, password: password, options: options });
+  },
+  // Sign-in and sign-up through the Worker, which verifies the Cloudflare Turnstile token on the
+  // server before anything reaches Supabase. Results keep the supabase-js shape ({data,error}).
+  signInGated: async function (email, password, turnstileToken) {
+    const answer = await gatedRequest('login', email, password, turnstileToken);
+    if (answer.error) return { data: { user: null, session: null }, error: answer.error };
+    const set = await requireClient().auth.setSession({
+      access_token: answer.data.access_token,
+      refresh_token: answer.data.refresh_token
+    });
+    return set;
+  },
+  signUpGated: async function (email, password, turnstileToken) {
+    const answer = await gatedRequest('signup', email, password, turnstileToken);
+    if (answer.error) return { data: { user: null, session: null }, error: answer.error };
+    const data = answer.data || {};
+    if (data.access_token && data.refresh_token) {
+      await requireClient().auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token });
+      return { data: { user: data.user || null, session: data }, error: null };
+    }
+    return { data: { user: data.user || data, session: null }, error: null };
   },
   getAccessToken: async function () {
     const result = await requireClient().auth.getSession();
