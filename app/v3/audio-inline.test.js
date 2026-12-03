@@ -38,25 +38,41 @@ test('coverage lists present and missing numbers; groups follow groupOrder', () 
   assert.deepEqual(g.map((x) => x.name), ['ت', 'ب', 'أ']);
   assert.deepEqual(g[0].items.map((i) => i.number), [1, 2]);
 });
-test('real index: published, 102 unique release files, three sections', () => {
+test('real index: published, 74 unique release files, four sections', () => {
   assert.equal(real.published, true);
-  assert.equal(real.items.length, 76);
-  assert.equal(new Set(real.items.map((i) => i.file)).size, 76);
+  assert.equal(real.items.length, 74);
+  assert.equal(new Set(real.items.map((i) => i.file)).size, 74);
   const groups = new Set(real.items.map((i) => i.group));
-  assert.equal(groups.size, 3);
-  assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, 76);
+  assert.equal(groups.size, 4);
+  assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, 74);
+});
+
+test('real index: the Minshawi archive is its own section with play and Telegram source', () => {
+  const groups = media.groupItems(media.archiveAudioItems(real));
+  assert.deepEqual(groups.map((g) => g.name), ['مجلس قراءة صحيح البخاري', 'مجلس قراءة صحيح مسلم', 'أرشيف الشيخ المنشاوي', 'مسودة: عنوان غير واضح أو خارج المجالس']);
+  const minshawi = groups[2];
+  assert.equal(minshawi.items.length, 1);
+  assert.equal(minshawi.items[0].sourceUrl, 'https://t.me/horaseosona/6');
+  assert.match(minshawi.items[0].url, /releases\/download\/majalis\/majlis-006\.mp3$/);
+  assert.equal(minshawi.items[0].sheikh, 'الشيخ محمد صديق المنشاوي');
+  assert.equal(minshawi.items[0].number, 0);
+  const byPost = inline.indexByPost(real, media);
+  assert.equal(byPost[6].url, minshawi.items[0].url);
 });
 test('duplicate posts map to the canonical file', () => {
   const m = inline.indexByPost({ published: true, items: [Object.assign({}, entry, { alsoTelegramIds: [103, 104] })] }, media);
   assert.deepEqual(Object.keys(m).sort(), ['103', '104', '3']);
   assert.equal(m[103].url, m[3].url);
 });
-test('real index: every Telegram post of the 102 is still covered', () => {
+test('real index: every listed Telegram post is covered, and the two removed lectures are not', () => {
   const m = inline.indexByPost(real, media);
-  assert.equal(Object.keys(m).length, 102);
+  assert.equal(Object.keys(m).length, 100);
+  assert.equal(m[9], undefined);
+  assert.equal(m[10], undefined);
 });
-test('real index: titles are in one format or are listed draft titles', () => {
+test('real index: titles are in one format, or are the Minshawi archive, or listed draft titles', () => {
   const draft = real.items.filter((i) => i.groupOrder === 9);
-  real.items.filter((i) => i.groupOrder !== 9).forEach((i) => assert.match(i.title, /^مجلس صحيح (مسلم|البخاري) رقم \d+( \(جزء \d+\))? · استراحة أهل الأثر$/));
-  assert.equal(draft.length, 7);
+  real.items.filter((i) => i.groupOrder === 1 || i.groupOrder === 2).forEach((i) => assert.match(i.title, /^مجلس صحيح (مسلم|البخاري) رقم \d+( \(جزء \d+\))? · استراحة أهل الأثر$/));
+  assert.equal(real.items.filter((i) => i.groupOrder === 3).length, 1);
+  assert.equal(draft.length, 4);
 });

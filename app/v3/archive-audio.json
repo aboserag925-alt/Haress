@@ -899,9 +899,9 @@
    "release": true,
    "file": "majlis-006.mp3",
    "title": "تلاوة حاشعة جداً من سورة المؤمنون للشيخ محمد صديق المنشاوي رحمه…",
-   "sheikh": "الدكتور خالد الحارس",
-   "group": "مسودة: عنوان غير واضح أو خارج المجالس",
-   "groupOrder": 9,
+   "sheikh": "الشيخ محمد صديق المنشاوي",
+   "group": "أرشيف الشيخ المنشاوي",
+   "groupOrder": 3,
    "number": 0,
    "durationSeconds": 1551,
    "date": "2026-12-01",
@@ -918,30 +918,6 @@
    "durationSeconds": 1120,
    "date": "2026-12-01",
    "telegramId": 7
-  },
-  {
-   "release": true,
-   "file": "majlis-009.mp3",
-   "title": "تسلسل الحوادث بن تيمية",
-   "sheikh": "الدكتور خالد الحارس",
-   "group": "مسودة: عنوان غير واضح أو خارج المجالس",
-   "groupOrder": 9,
-   "number": 0,
-   "durationSeconds": 318,
-   "date": "2026-12-01",
-   "telegramId": 9
-  },
-  {
-   "release": true,
-   "file": "majlis-010.mp3",
-   "title": "حوار في الاستغاثة و التوسل",
-   "sheikh": "الدكتور خالد الحارس",
-   "group": "مسودة: عنوان غير واضح أو خارج المجالس",
-   "groupOrder": 9,
-   "number": 0,
-   "durationSeconds": 3311,
-   "date": "2026-12-01",
-   "telegramId": 10
   },
   {
    "release": true,
