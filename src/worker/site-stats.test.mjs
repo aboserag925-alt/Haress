@@ -17,9 +17,11 @@ const TOKENS = {
 function fakeStats(handler) {
   const hits = [];
   const summaries = [];
+  const cache = new Map();
   return {
     hits,
     summaries,
+    cache,
     namespace: {
       idFromName: (name) => 'id:' + name,
       get: (id) => ({
@@ -28,6 +30,17 @@ function fakeStats(handler) {
           if (target.pathname === '/hit') {
             hits.push({ id, body: JSON.parse(String(init && init.body)) });
             return new Response(null, { status: 204 });
+          }
+          if (target.pathname === '/cache') {
+            const key = target.searchParams.get('key');
+            if ((init && init.method) === 'POST') {
+              const body = JSON.parse(String(init.body));
+              cache.set(key, { value: body.value, updatedAt: body.updatedAt });
+              return new Response(null, { status: 204 });
+            }
+            const row = cache.get(key);
+            if (!row) return new Response(JSON.stringify({ error: 'miss' }), { status: 404 });
+            return new Response(JSON.stringify(row), { status: 200 });
           }
           summaries.push(target.search);
           return new Response(JSON.stringify(handler ? handler() : { today: 4, yesterday: 2, week: 9, total: 30, topPages: [{ name: '/v3/', hits: 6 }], topItems: [{ name: 'majlis-007', hits: 3 }] }), {
@@ -39,7 +52,8 @@ function fakeStats(handler) {
   };
 }
 
-function fakeSupabase(admins) {
+function fakeSupabase(admins, accounts) {
+  const accountCalls = [];
   async function fetchImpl(url, init) {
     const target = new URL(String(url));
     const headers = new Headers((init && init.headers) || {});
@@ -48,9 +62,17 @@ function fakeSupabase(admins) {
       const token = (headers.get('authorization') || '').replace(/^Bearer /, '');
       return TOKENS[token] ? reply(200, TOKENS[token]) : reply(401, {});
     }
+    if (target.pathname === '/auth/v1/admin/users') {
+      const all = accounts || [];
+      const page = Number(target.searchParams.get('page') || 1);
+      const perPage = Number(target.searchParams.get('per_page') || 50);
+      accountCalls.push({ page, perPage });
+      return reply(200, { users: all.slice((page - 1) * perPage, page * perPage) });
+    }
     if (target.pathname === '/rest/v1/admin_users') return reply(200, admins.map((row) => ({ ...row })));
     return reply(404, {});
   }
+  fetchImpl.accountCalls = accountCalls;
   return fetchImpl;
 }
 
@@ -175,4 +197,98 @@ test('an unconfigured deployment reports zeroes instead of failing the panel', a
   assert.equal(res.body.ready, false);
   assert.equal(res.body.today, 0);
   assert.equal(res.body.total, 0);
+});
+
+function accountsFixture() {
+  const today = cairoDay(new Date());
+  const yesterday = dayOffset(today, -1);
+  const old = dayOffset(today, -40);
+  return [
+    { id: 'u1', email: 'khaled@example.test', created_at: today + 'T09:00:00Z' },
+    { id: 'u2', email: 'student@example.test', created_at: today + 'T07:00:00Z' },
+    { id: 'u3', email: 'third@example.test', created_at: yesterday + 'T20:00:00Z' },
+    { id: 'u4', email: 'early@example.test', created_at: old + 'T10:00:00Z' }
+  ];
+}
+
+test('the panel counts real accounts, today and the last seven days', async () => {
+  const stats = fakeStats();
+  const fake = fakeSupabase([{ user_id: ADMIN }], accountsFixture());
+  const res = await call('/api/admin/stats', { headers: { Authorization: 'Bearer admin-token' }, fetchImpl: fake }, productionEnv(stats));
+  assert.equal(res.status, 200);
+  assert.equal(res.body.accounts.total, 4);
+  assert.equal(res.body.accounts.today, 2);
+  assert.equal(res.body.accounts.week, 3);
+  assert.equal(res.body.accounts.truncated, false);
+  assert.match(res.body.accounts.fetchedAt, /^\d{4}-\d{2}-\d{2}T/);
+});
+
+test('the newest accounts come back with email and date, newest first', async () => {
+  const stats = fakeStats();
+  const fake = fakeSupabase([{ user_id: ADMIN }], accountsFixture());
+  const res = await call('/api/admin/stats', { headers: { Authorization: 'Bearer admin-token' }, fetchImpl: fake }, productionEnv(stats));
+  const newest = res.body.accounts.newest;
+  assert.equal(newest.length, 4);
+  assert.equal(newest[0].email, 'khaled@example.test');
+  assert.equal(newest[1].email, 'student@example.test');
+  assert.equal(newest[3].email, 'early@example.test');
+  assert.match(newest[0].day, /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test('a short page is the whole list, so counting stops at one request', async () => {
+  const stats = fakeStats();
+  const fake = fakeSupabase([{ user_id: ADMIN }], accountsFixture());
+  await call('/api/admin/stats', { headers: { Authorization: 'Bearer admin-token' }, fetchImpl: fake }, productionEnv(stats));
+  assert.equal(fake.accountCalls.length, 1);
+  assert.equal(fake.accountCalls[0].perPage, 1000);
+});
+
+test('the count is cached, so reopening the panel does not page the auth service', async () => {
+  const stats = fakeStats();
+  const fake = fakeSupabase([{ user_id: ADMIN }], accountsFixture());
+  const first = await call('/api/admin/stats', { headers: { Authorization: 'Bearer admin-token' }, fetchImpl: fake }, productionEnv(stats));
+  const second = await call('/api/admin/stats', { headers: { Authorization: 'Bearer admin-token' }, fetchImpl: fake }, productionEnv(stats));
+  assert.equal(fake.accountCalls.length, 1);
+  assert.deepEqual(second.body.accounts, first.body.accounts);
+  assert.equal(stats.cache.has('accounts'), true);
+});
+
+test('an auth failure keeps the last good count instead of blanking the panel', async () => {
+  const stats = fakeStats();
+  const fake = fakeSupabase([{ user_id: ADMIN }], accountsFixture());
+  await call('/api/admin/stats', { headers: { Authorization: 'Bearer admin-token' }, fetchImpl: fake }, productionEnv(stats));
+  // Expire the cache, then make the auth service fail.
+  const cached = stats.cache.get('accounts');
+  stats.cache.set('accounts', { value: cached.value, updatedAt: Date.now() - 11 * 60 * 1000 });
+  const broken = async (url, init) => {
+    const target = new URL(String(url));
+    const headers = new Headers((init && init.headers) || {});
+    if (target.pathname === '/auth/v1/user') return { ok: true, status: 200, json: async () => TOKENS['admin-token'] };
+    if (target.pathname === '/rest/v1/admin_users') return { ok: true, status: 200, json: async () => [{ user_id: ADMIN }] };
+    return { ok: false, status: 500, json: async () => ({}) };
+  };
+  const res = await call('/api/admin/stats', { headers: { Authorization: 'Bearer admin-token' }, fetchImpl: broken }, productionEnv(stats));
+  assert.equal(res.status, 200);
+  assert.equal(res.body.accounts.total, 4);
+});
+
+test('accounts are never served to a visitor who is not a supervisor', async () => {
+  const stats = fakeStats();
+  const fake = fakeSupabase([], accountsFixture());
+  const res = await call('/api/admin/stats', { headers: { Authorization: 'Bearer user-token' }, fetchImpl: fake }, productionEnv(stats));
+  assert.equal(res.status, 403);
+  assert.equal(fake.accountCalls.length, 0);
+  assert.equal(JSON.stringify(res.body).includes('@example.test'), false);
+});
+
+test('the public beacon returns no account data at all', async () => {
+  const stats = fakeStats();
+  const res = await call('/api/track', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind: 'page', name: '/v3/' }),
+    fetchImpl: fakeSupabase([], accountsFixture())
+  }, productionEnv(stats));
+  assert.equal(res.status, 204);
+  assert.equal(res.body, '');
 });

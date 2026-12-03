@@ -25,6 +25,11 @@ export class SiteStats {
     this.state = state;
     this.env = env;
     this.sql = state.storage.sql;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS cache (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_at INTEGER NOT NULL
+    )`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS views (
       day TEXT NOT NULL,
       kind TEXT NOT NULL,
@@ -50,6 +55,28 @@ export class SiteStats {
         day, kind, name
       );
       return new Response(null, { status: 204 });
+    }
+    if (url.pathname === '/cache') {
+      const key = String(url.searchParams.get('key') || '').slice(0, 40);
+      if (!key) return json(400, { error: 'key' });
+      if (request.method === 'GET') {
+        const row = this.sql.exec('SELECT value, updated_at FROM cache WHERE key = ?', key).toArray()[0];
+        if (!row) return json(404, { error: 'miss' });
+        let value = null;
+        try { value = JSON.parse(row.value); } catch { return json(404, { error: 'miss' }); }
+        return json(200, { value, updatedAt: Number(row.updated_at) || 0 });
+      }
+      if (request.method === 'POST') {
+        let body = null;
+        try { body = await request.json(); } catch { return json(400, { error: 'body' }); }
+        if (!body || typeof body.value === 'undefined') return json(400, { error: 'value' });
+        this.sql.exec(
+          'INSERT INTO cache (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+          key, JSON.stringify(body.value), Number(body.updatedAt) || Date.now()
+        );
+        return new Response(null, { status: 204 });
+      }
+      return json(405, { error: 'method' });
     }
     if (url.pathname === '/summary') {
       const today = String(url.searchParams.get('today') || '').slice(0, 10);
