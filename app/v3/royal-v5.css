@@ -54,3 +54,43 @@
 .yt-title{display:block;padding:8px 10px 10px;font-size:13px;line-height:1.6;font-weight:700;color:#0b2766;text-decoration:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .yt-all{margin-top:10px;display:inline-block}
 @media(max-width:380px){.yt-grid{grid-template-columns:1fr}}
+
+/* Archive collections: a real button per collection, opening to a compact numbered list of rows. */
+.v3-collection{grid-column:1/-1;margin-top:14px;border:1px solid var(--line-soft);border-radius:18px;background:color-mix(in srgb,var(--panel) 80%,transparent);overflow:hidden;box-shadow:0 1px 0 rgba(20,40,28,.04)}
+.v3-collection-toggle{display:flex;align-items:center;gap:14px;width:100%;min-height:66px;padding:12px 20px;border:0;border-radius:0;cursor:pointer;text-align:right;font:600 15px/1.5 var(--sans);color:#f6f1e3;background:linear-gradient(135deg,#14432f 0%,#0f3425 60%,#123a29 100%);position:relative;transition:filter .2s var(--ease),transform .2s var(--ease)}
+.v3-collection-toggle::after{content:"";position:absolute;inset-inline:0;bottom:0;height:2px;background:linear-gradient(90deg,transparent,#d9b45e 20%,#f2d894 50%,#d9b45e 80%,transparent);opacity:.85}
+.v3-collection-toggle:hover{filter:brightness(1.08)}
+.v3-collection-toggle:focus-visible{outline:3px solid #f2d894;outline-offset:-3px}
+.v3-collection-label{flex:1;font-weight:600;letter-spacing:.01em}
+.v3-collection-count{flex:none;font:600 12px var(--sans);color:#f4e3b4;background:rgba(244,227,180,.14);border:1px solid rgba(244,227,180,.32);border-radius:999px;padding:5px 12px;font-variant-numeric:tabular-nums}
+.v3-collection-chevron{flex:none;width:22px;height:22px;color:#f2d894;transition:transform .28s var(--ease)}
+.v3-collection.is-open .v3-collection-chevron{transform:rotate(180deg)}
+.v3-collection-body{padding:0}
+.v3-collection-coverage{margin:0;padding:12px 20px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line-soft);background:color-mix(in srgb,var(--panel) 55%,transparent)}
+.v3-rows{list-style:none;margin:0;padding:0}
+.v3-row{display:grid;grid-template-columns:40px minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid var(--line-soft);min-height:58px}
+.v3-row:first-child{border-top:0}
+.v3-row:hover{background:color-mix(in srgb,var(--panel) 65%,transparent)}
+.v3-row-number{font:600 13px var(--sans);color:var(--bronze);font-variant-numeric:tabular-nums;text-align:center}
+.v3-row-main{min-width:0;display:flex;flex-direction:column;gap:3px}
+.v3-row-title{font-size:14px;line-height:1.65;color:var(--ink)}
+.v3-row-meta{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.v3-row-play{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid #14432f;background:#14432f;color:#f8f2e2;display:grid;place-items:center;cursor:pointer;transition:background .2s var(--ease),color .2s var(--ease),transform .2s var(--ease)}
+.v3-row-play svg{width:16px;height:16px}
+.v3-row-play:hover{background:linear-gradient(135deg,#f8e29a,#d4a43c);color:#14311f;border-color:#d4a43c;transform:translateY(-1px)}
+.v3-row-play.is-playing{background:linear-gradient(135deg,#f8e29a,#d4a43c);color:#14311f}
+.v3-row-src{flex:none;font-size:11px;color:var(--bronze);text-decoration:none;white-space:nowrap}
+.v3-row-src:hover{text-decoration:underline}
+.v3-row-video{grid-column:1/-1;width:100%;aspect-ratio:16/9;margin:8px 0 14px;background:#0d1f16;border-radius:14px;overflow:hidden}
+.v3-row-video iframe{width:100%;height:100%;border:0;display:block}
+@media(max-width:680px){
+  .v3-collection-toggle{min-height:60px;padding:11px 14px;font-size:13.5px;gap:10px}
+  .v3-collection-count{padding:4px 9px;font-size:11px}
+  .v3-row{grid-template-columns:32px minmax(0,1fr) auto;gap:9px;padding:9px 12px}
+  .v3-row-src{display:none}
+  .v3-row-title{font-size:13px;line-height:1.6}
+  .v3-row-play{width:38px;height:38px}
+}
+.v3-row-audio{grid-column:1/-1;margin:4px 0 12px;padding:8px 10px;max-width:420px;background:color-mix(in srgb,var(--panel) 85%,transparent);border:1px solid var(--line-soft);border-radius:14px}
+.v3-row-audio audio{display:block;width:100%;height:38px;border-radius:9px;background:transparent}
+@media(max-width:680px){.v3-row-audio{max-width:100%}}

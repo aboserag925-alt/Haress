@@ -493,22 +493,129 @@
       if (item.uploadedAt) { var date = document.createElement('time'); date.dateTime = item.uploadedAt; date.textContent = new Intl.DateTimeFormat('ar-EG', { dateStyle: 'medium' }).format(new Date(item.uploadedAt)); article.appendChild(date); }
       return article;
     }
-    items.filter(function (item) { return !item.group; }).forEach(function (item) { host.appendChild(buildCard(item)); });
-    H.groupItems(items).forEach(function (group) {
-      var section = document.createElement('section'); section.className = 'v3-library-group';
-      var heading = document.createElement('h3'); heading.className = 'v3-library-group-title';
-      heading.textContent = group.name + ' (' + group.items.length + ')';
-      section.appendChild(heading);
-      var cov = H.coverage(group.items);
-      if (cov.max > 0) {
-        var covLine = document.createElement('p'); covLine.className = 'library-coverage';
-        covLine.textContent = 'الأرقام الموجودة: ' + cov.present.join('، ') + ' · الناقص حتى ' + cov.max + ': ' + (cov.missing.length > 30 ? 'كثير (' + cov.missing.length + ' رقمًا)' : cov.missing.length ? cov.missing.join('، ') : 'لا شيء');
-        section.appendChild(covLine);
-      }
-      group.items.forEach(function (item) { section.appendChild(buildCard(item)); });
-      host.appendChild(section);
-    });
+    items.filter(function (item) { return !item.collection && !item.group; }).forEach(function (item) { host.appendChild(buildCard(item)); });
+    H.groupItems(items).forEach(function (group) { host.appendChild(buildCollection(group)); });
   }
+
+  /* One collapsible section per collection. The list is built the first time the section opens,
+     so a collection with hundreds of rows costs nothing until someone asks for it. */
+  function buildCollection(group) {
+    var section = document.createElement('section'); section.className = 'v3-collection';
+    var bodyId = 'v3-collection-' + String(group.id).replace(/[^\w-]/g, '_');
+    var toggle = document.createElement('button');
+    toggle.type = 'button'; toggle.className = 'v3-collection-toggle';
+    toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-controls', bodyId);
+    var label = document.createElement('span'); label.className = 'v3-collection-label'; label.textContent = group.name;
+    var count = document.createElement('span'); count.className = 'v3-collection-count'; count.textContent = group.items.length + ' مادة';
+    var chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    chevron.setAttribute('viewBox', '0 0 24 24'); chevron.setAttribute('aria-hidden', 'true'); chevron.setAttribute('class', 'v3-collection-chevron');
+    var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'm6 9 6 6 6-6'); path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'currentColor');
+    path.setAttribute('stroke-width', '2'); path.setAttribute('stroke-linecap', 'round'); path.setAttribute('stroke-linejoin', 'round');
+    chevron.appendChild(path);
+    toggle.append(label, count, chevron);
+    var body = document.createElement('div'); body.className = 'v3-collection-body'; body.id = bodyId; body.hidden = true;
+    var built = false;
+    function open() {
+      if (!built) { renderCollectionBody(body, group); built = true; }
+      body.hidden = false; toggle.setAttribute('aria-expanded', 'true'); section.classList.add('is-open');
+    }
+    function close() { body.hidden = true; toggle.setAttribute('aria-expanded', 'false'); section.classList.remove('is-open'); }
+    toggle.addEventListener('click', function () { if (toggle.getAttribute('aria-expanded') === 'true') close(); else open(); });
+    section.append(toggle, body);
+    if (group.items.length === 1) open();
+    return section;
+  }
+
+  function renderCollectionBody(body, group) {
+    var H = window.HaressLibraryMedia;
+    var cov = H.coverage(group.items);
+    if (cov.max > 0) {
+      var covLine = document.createElement('p'); covLine.className = 'v3-collection-coverage';
+      covLine.textContent = 'الموجود: ' + cov.present.join('، ') + ' · الناقص حتى ' + cov.max + ': ' + (cov.missing.length > 30 ? 'كثير (' + cov.missing.length + ' رقمًا)' : cov.missing.length ? cov.missing.join('، ') : 'لا شيء');
+      body.appendChild(covLine);
+    }
+    var list = document.createElement('ol'); list.className = 'v3-rows';
+    group.items.forEach(function (item) { list.appendChild(buildRow(item)); });
+    body.appendChild(list);
+  }
+
+  /* A compact row, not a card: number, title, length, one small play button. */
+  function buildRow(item) {
+    var H = window.HaressLibraryMedia;
+    var li = document.createElement('li'); li.className = 'v3-row'; li.dataset.id = item.id;
+    var num = document.createElement('span'); num.className = 'v3-row-number';
+    num.textContent = item.number > 0 ? String(item.number) : '•';
+    var main = document.createElement('div'); main.className = 'v3-row-main';
+    var title = document.createElement('span'); title.className = 'v3-row-title'; title.textContent = item.title || 'مادة علمية';
+    var meta = document.createElement('span'); meta.className = 'v3-row-meta';
+    var bits = [];
+    if (item.part > 0) bits.push('جزء ' + item.part);
+    var dur = H.durationLabel(item); if (dur && dur !== '—') bits.push(dur);
+    if (item.kind === 'video') bits.push('فيديو');
+    meta.textContent = bits.join(' · ');
+    main.append(title);
+    if (meta.textContent) main.appendChild(meta);
+    var play = document.createElement('button'); play.type = 'button'; play.className = 'v3-row-play';
+    play.setAttribute('aria-label', 'تشغيل: ' + (item.title || ''));
+    play.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
+    li.append(num, main);
+    if (item.kind === 'video' && item.youtubeId) {
+      play.addEventListener('click', function () { openVideoRow(li, item, play); });
+    } else {
+      play.addEventListener('click', function () {
+        var url = /^https:\/\//.test(item.url || '') ? item.url : api(item.url);
+        openAudioRow(li, item, url, play);
+      });
+    }
+    li.appendChild(play);
+    if (/^https:\/\/t\.me\/[A-Za-z0-9_]+\/\d+$/.test(item.sourceUrl || '')) {
+      var src = document.createElement('a'); src.className = 'v3-row-src'; src.href = item.sourceUrl;
+      src.textContent = 'المصدر ↗'; src.target = '_blank'; src.rel = 'noopener noreferrer';
+      li.appendChild(src);
+    }
+    return li;
+  }
+
+  /* Audio plays in a small box inside its own row: nothing is fetched until the row is played. */
+  function openAudioRow(li, item, url, play) {
+    var host = li.parentNode;
+    if (host && host.querySelectorAll) {
+      host.querySelectorAll('.v3-row-audio').forEach(function (box) {
+        if (box.parentNode !== li) { var a = box.querySelector('audio'); if (a) a.pause(); }
+      });
+      host.querySelectorAll('.v3-row-play.is-playing').forEach(function (btn) { if (btn !== play) btn.classList.remove('is-playing'); });
+    }
+    var existing = li.querySelector('.v3-row-audio');
+    if (existing) {
+      var current = existing.querySelector('audio');
+      if (current) { if (current.paused) current.play().catch(function () {}); else current.pause(); }
+      return;
+    }
+    var box = document.createElement('div'); box.className = 'v3-row-audio';
+    var audio = document.createElement('audio');
+    audio.controls = true; audio.preload = 'auto'; audio.playsInline = true;
+    audio.setAttribute('playsinline', ''); audio.setAttribute('aria-label', item.title || 'تشغيل');
+    audio.src = url;
+    box.appendChild(audio); li.appendChild(box); play.classList.add('is-playing');
+    audio.addEventListener('ended', function () { play.classList.remove('is-playing'); });
+    audio.play().catch(function () { play.classList.remove('is-playing'); });
+  }
+
+  /* Video entries are shown, not hosted: an embedded YouTube player opens inside the row on demand. */
+  function openVideoRow(li, item, play) {
+    var existing = li.querySelector('.v3-row-video');
+    if (existing) { existing.remove(); play.classList.remove('is-playing'); return; }
+    var frame = document.createElement('div'); frame.className = 'v3-row-video';
+    var iframe = document.createElement('iframe');
+    iframe.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(item.youtubeId) + '?autoplay=1&rel=0';
+    iframe.title = item.title || 'فيديو';
+    iframe.setAttribute('loading', 'lazy');
+    iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture');
+    iframe.setAttribute('allowfullscreen', '');
+    frame.appendChild(iframe); li.appendChild(frame); play.classList.add('is-playing');
+  }
+
 
 
   function closeMediaPlayer() {

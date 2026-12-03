@@ -71,31 +71,60 @@
   // An entry then has "release": true and "file"; the URL is built here, never taken from the data file.
   var RELEASE_BASE = 'https://github.com/aboserag925-alt/haress-audio/releases/download/majalis/';
   var RELEASE_FILE = /^majlis-\d{3,4}\.(mp3|m4a)$/;
+  // Collections are data, not code: each entry names one, and the file declares its title and order.
+  // A new collection (another book, a lecture series, a video series) is a data change only.
+  function collectionMeta(data) {
+    var out = {};
+    var list = data && Array.isArray(data.collections) ? data.collections : [];
+    list.forEach(function (c) {
+      if (!c || !c.id) return;
+      out[String(c.id)] = {
+        id: String(c.id),
+        title: String(c.title || c.id),
+        order: Number(c.order) > 0 ? Number(c.order) : 50,
+        kind: c.kind ? String(c.kind) : 'audio'
+      };
+    });
+    return out;
+  }
+  var YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
   function archiveAudioItems(data) {
     if (!data || data.published !== true || !Array.isArray(data.items)) return [];
+    var meta = collectionMeta(data);
     var items = [];
     data.items.forEach(function (entry) {
       if (!entry || typeof entry !== 'object') return;
       var identifier = String(entry.identifier || ''), file = String(entry.file || '');
       var title = String(entry.title || '').trim();
       var onRelease = entry.release === true;
-      if (onRelease) {
+      var video = String(entry.kind || '') === 'video';
+      var youtubeId = video && YOUTUBE_ID.test(String(entry.youtubeId || '')) ? String(entry.youtubeId) : '';
+      if (video) {
+        if (!youtubeId || !title) return;
+      } else if (onRelease) {
         if (!RELEASE_FILE.test(file) || !title) return;
       } else if (!ARCHIVE_ID.test(identifier) || !title || !/^[^/\\]+\.(mp3|m4a|ogg|opus|wav|flac)$/i.test(file)) return;
       var parts = [entry.book, entry.part].filter(Boolean).map(String);
       var duration = Number(entry.durationSeconds);
+      var collectionId = entry.collection ? String(entry.collection) : (entry.group ? String(entry.group).trim() : '');
+      var declared = meta[collectionId];
       items.push({
-        id: onRelease ? 'release:' + file : 'archive:' + identifier + '/' + file,
+        id: video ? 'youtube:' + youtubeId : (onRelease ? 'release:' + file : 'archive:' + identifier + '/' + file),
         title: title,
         sheikh: entry.sheikh ? String(entry.sheikh) : '',
-        category: 'audio',
+        category: video ? 'video' : 'audio',
+        kind: video ? 'video' : 'audio',
+        youtubeId: youtubeId,
+        collection: collectionId,
+        collectionTitle: declared ? declared.title : (entry.group ? String(entry.group).trim() : ''),
         group: entry.group ? String(entry.group).trim() : '',
         number: Number(entry.number) > 0 ? Number(entry.number) : 0,
-        groupOrder: Number(entry.groupOrder) > 0 ? Number(entry.groupOrder) : 0,
+        part: Number(entry.part) > 0 ? Number(entry.part) : 0,
+        groupOrder: declared ? declared.order : (Number(entry.groupOrder) > 0 ? Number(entry.groupOrder) : 0),
         description: parts.join(' · '),
-        kind: 'audio',
+        kind: video ? 'video' : 'audio',
         mimeType: /\.m4a$/i.test(file) ? 'audio/mp4' : 'audio/mpeg',
-        url: onRelease ? RELEASE_BASE + file : 'https://archive.org/download/' + identifier + '/' + encodeURIComponent(file),
+        url: video ? '' : (onRelease ? RELEASE_BASE + file : 'https://archive.org/download/' + identifier + '/' + encodeURIComponent(file)),
         sourceUrl: Number.isInteger(Number(entry.telegramId)) && Number(entry.telegramId) > 0 ? 'https://t.me/horaseosona/' + Number(entry.telegramId) : '',
         detailsUrl: onRelease ? 'https://github.com/aboserag925-alt/haress-audio/releases/tag/majalis' : 'https://archive.org/details/' + identifier,
         durationSeconds: Number.isFinite(duration) && duration > 0 ? duration : 0,
@@ -106,17 +135,19 @@
   }
   // Items that carry a group (book/series), grouped, groups A-Z (Arabic), items by number inside each group.
   function groupItems(items) {
-    var map = new Map();
+    var map = new Map(), titles = new Map();
     items.forEach(function (item) {
-      var name = item.group || '';
-      if (!name) return;
-      if (!map.has(name)) map.set(name, []);
-      map.get(name).push(item);
+      var id = item.collection || item.group || '';
+      if (!id) return;
+      if (!map.has(id)) { map.set(id, []); titles.set(id, item.collectionTitle || item.group || id); }
+      map.get(id).push(item);
     });
-    function order(name) { var o = map.get(name)[0].groupOrder; return o > 0 ? o : 50; }
-    return Array.from(map.keys()).sort(function (a, b) { return order(a) - order(b) || a.localeCompare(b, 'ar'); }).map(function (name) {
-      var list = map.get(name).slice().sort(function (a, b) { return (a.number || 0) - (b.number || 0); });
-      return { name: name, items: list };
+    function order(id) { var o = map.get(id)[0].groupOrder; return o > 0 ? o : 50; }
+    return Array.from(map.keys()).sort(function (a, b) { return order(a) - order(b) || a.localeCompare(b, 'ar'); }).map(function (id) {
+      var list = map.get(id).slice().sort(function (a, b) {
+        return (a.number || 0) - (b.number || 0) || (a.part || 0) - (b.part || 0) || String(a.title).localeCompare(String(b.title), 'ar');
+      });
+      return { id: id, name: titles.get(id), items: list };
     });
   }
   /* Which majlis numbers a section has and which are missing up to its highest number. */
@@ -136,7 +167,7 @@
     } catch (error) { return ''; }
   }
   var api = { text: text, unique: unique, search: search, filterSort: filterSort,
-    mediaType: mediaType, durationLabel: durationLabel, archiveAudioItems: archiveAudioItems, groupItems: groupItems, coverage: coverage, progressKey: progressKey, safeUrl: safeUrl, fetchList: fetchList };
+    mediaType: mediaType, durationLabel: durationLabel, archiveAudioItems: archiveAudioItems, collectionMeta: collectionMeta, groupItems: groupItems, coverage: coverage, progressKey: progressKey, safeUrl: safeUrl, fetchList: fetchList };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.HaressLibraryMedia = api;
 })(typeof window !== 'undefined' ? window : globalThis);
