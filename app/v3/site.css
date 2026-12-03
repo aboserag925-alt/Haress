@@ -465,15 +465,17 @@ body.library-player-open{padding-bottom:260px}
 .library-fold .library-controls{padding:4px 14px 14px;margin:0;border:0;box-shadow:none;background:none}
 
 /* Library: YouTube videos (compact, lazy, click to play). */
-.yt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.yt-card{border:1px solid rgba(200,147,42,.45);border-radius:14px;background:var(--cream,#fffbf0);overflow:hidden}
+.yt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}
+.yt-card{border:1px solid rgba(200,147,42,.45);border-radius:9px;background:var(--cream,#fffbf0);overflow:hidden}
+.yt-card:has(iframe){grid-column:1/-1}
 .yt-card iframe{width:100%;aspect-ratio:16/9;border:0;display:block}
 .yt-stage{border-radius:0}
-.yt-play{width:40px;height:40px}
-.yt-play:before{border-width:8px 0 8px 13px}
-.yt-title{display:block;padding:8px 10px 10px;font-size:13px;line-height:1.6;font-weight:700;color:#0b2766;text-decoration:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.yt-play{width:26px;height:26px}
+.yt-play:before{border-width:5px 0 5px 8px}
+.yt-title{display:block;padding:4px 6px 2px;font-size:11px;line-height:1.45;font-weight:700;color:#0b2766;text-decoration:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.yt-source{padding:0 6px 5px!important;font-size:10px!important}
 .yt-all{margin-top:10px;display:inline-block}
-@media(max-width:380px){.yt-grid{grid-template-columns:1fr}}
+@media(min-width:700px){.yt-grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}}
 
 /* Archive collections: a real button per collection, opening to a compact numbered list of rows. */
 .v3-collection{grid-column:1/-1;margin-top:14px;border:1px solid var(--line-soft);border-radius:18px;background:color-mix(in srgb,var(--panel) 80%,transparent);overflow:hidden;box-shadow:0 1px 0 rgba(20,40,28,.04)}
@@ -523,6 +525,13 @@ body.library-player-open{padding-bottom:260px}
 .v3-row-seek::-moz-range-track{height:4px;border-radius:999px;background:rgba(20,67,47,.18)}
 .v3-row-time{flex:none;font:600 11px var(--sans);color:var(--bronze);font-variant-numeric:tabular-nums;direction:ltr;letter-spacing:.02em}
 @media(max-width:680px){.v3-row-audio{max-width:100%}}
+.yt-filters{display:grid;gap:8px;margin:0 0 12px}
+.yt-search{width:100%;padding:10px 12px;border:1px solid rgba(200,147,42,.45);border-radius:12px;font:inherit;background:var(--cream,#fffbf0)}
+.yt-chips{display:flex;flex-wrap:wrap;gap:6px}
+.yt-chip{padding:6px 10px;font-size:12px}
+.yt-chip[aria-pressed="true"]{background:var(--gold,#c8932a);color:#fff}
+.yt-more{margin-top:10px}
+.yt-label{display:grid;gap:4px}
 
 /* royal-v6.css */
 /* Identity pass, page by page. Deep green ground, gold as the only accent, a thin gold frame
