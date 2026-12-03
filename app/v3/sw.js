@@ -1,9 +1,11 @@
 'use strict';
 var CACHE_NAMESPACE = 'haress-v3-cache-';
-var CACHE_NAME = CACHE_NAMESPACE + 'library-v4-20261203';
+var CACHE_NAME = CACHE_NAMESPACE + 'opening-20261203';
 var SHELL = [
   '/v3/',
   '/v3/index.html',
+  '/v3/opening.css?v=1',
+  '/v3/opening.webp',
   '/v3/site.css?v=20261203-identity8',
   '/v3/hero-featured-400.webp',
   '/v3/council.jpg?v=20261128',
@@ -13,7 +15,7 @@ var SHELL = [
   '/v3/library-media.js?v=20261203-library5',
   '/v3/royal-v4.css?v=20261128-library2',
   '/v3/v3-adapter.js?v=20261128',
-  '/v3/manifest.json?v=20261128'
+  '/v3/manifest.json?v=2026120302'
 ];
 // Files the page loads from outside /v3/. adhan is required for prayer times offline.
 var EXTERNAL = ['/vendor/adhan.umd.min.js?v=20261128', '/supabase-config.js', '/runtime-config.js', '/turnstile-config.js', '/onesignal-config.js'];
