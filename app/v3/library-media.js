@@ -82,7 +82,8 @@
         id: String(c.id),
         title: String(c.title || c.id),
         order: Number(c.order) > 0 ? Number(c.order) : 50,
-        kind: c.kind ? String(c.kind) : 'audio'
+        kind: c.kind ? String(c.kind) : 'audio',
+        hidden: c.hidden === true
       };
     });
     return out;
@@ -108,6 +109,9 @@
       var duration = Number(entry.durationSeconds);
       var collectionId = entry.collection ? String(entry.collection) : (entry.group ? String(entry.group).trim() : '');
       var declared = meta[collectionId];
+      // A collection marked hidden stays in the data file but never reaches the public page
+      // (the draft bucket of unverified titles is one of these).
+      if (declared && declared.hidden) return;
       items.push({
         id: video ? 'youtube:' + youtubeId : (onRelease ? 'release:' + file : 'archive:' + identifier + '/' + file),
         title: title,

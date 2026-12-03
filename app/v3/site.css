@@ -508,6 +508,15 @@ body.library-player-open{padding-bottom:260px}
   .v3-row-title{font-size:13px;line-height:1.6}
   .v3-row-play{width:38px;height:38px}
 }
-.v3-row-audio{grid-column:1/-1;margin:4px 0 12px;padding:8px 10px;max-width:420px;background:color-mix(in srgb,var(--panel) 85%,transparent);border:1px solid var(--line-soft);border-radius:14px}
-.v3-row-audio audio{display:block;width:100%;height:38px;border-radius:9px;background:transparent}
+.v3-row-audio{grid-column:1/-1;display:flex;align-items:center;gap:12px;margin:6px 0 14px;padding:9px 12px;max-width:420px;background:linear-gradient(180deg,#fffdf7,#f7f2e4);border:1px solid rgba(20,67,47,.22);border-radius:14px;box-shadow:0 1px 0 rgba(20,40,28,.05),inset 0 1px 0 #fff}
+.v3-row-audio-el{display:none}
+.v3-row-pp{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid #14432f;background:#14432f;color:#f8f2e2;display:grid;place-items:center;cursor:pointer;transition:background .2s var(--ease),color .2s var(--ease)}
+.v3-row-pp svg{width:14px;height:14px}
+.v3-row-pp:hover,.v3-row-pp:focus-visible{background:linear-gradient(135deg,#f8e29a,#d4a43c);color:#14311f;border-color:#d4a43c}
+.v3-row-pp:focus-visible{outline:3px solid #d4a43c;outline-offset:2px}
+.v3-row-seek{flex:1;min-width:80px;height:4px;margin:0;appearance:none;-webkit-appearance:none;border-radius:999px;cursor:pointer;background:linear-gradient(90deg,#d4a43c 0%,#f2d894 var(--p,0%),rgba(20,67,47,.18) var(--p,0%));outline-offset:6px}
+.v3-row-seek::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:#14432f;border:2px solid #f2d894;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.v3-row-seek::-moz-range-thumb{width:13px;height:13px;border:2px solid #f2d894;border-radius:50%;background:#14432f}
+.v3-row-seek::-moz-range-track{height:4px;border-radius:999px;background:rgba(20,67,47,.18)}
+.v3-row-time{flex:none;font:600 11px var(--sans);color:var(--bronze);font-variant-numeric:tabular-nums;direction:ltr;letter-spacing:.02em}
 @media(max-width:680px){.v3-row-audio{max-width:100%}}

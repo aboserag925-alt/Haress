@@ -49,8 +49,9 @@ test('real index: published, 74 unique release files, four sections', () => {
 
 test('real index: the Minshawi archive is its own section with play and Telegram source', () => {
   const groups = media.groupItems(media.archiveAudioItems(real));
-  assert.deepEqual(groups.map((g) => g.id), ['bukhari', 'muslim', 'minshawi', 'draft']);
-  assert.deepEqual(groups.map((g) => g.name), ['صحيح البخاري', 'صحيح مسلم', 'أرشيف الشيخ المنشاوي', 'مسودة: عنوان غير واضح أو خارج المجالس']);
+  // The draft bucket stays in the data file but is hidden from the public page.
+  assert.deepEqual(groups.map((g) => g.id), ['bukhari', 'muslim', 'minshawi']);
+  assert.deepEqual(groups.map((g) => g.name), ['صحيح البخاري', 'صحيح مسلم', 'أرشيف الشيخ المنشاوي']);
   const minshawi = groups[2];
   assert.equal(minshawi.items.length, 1);
   assert.equal(minshawi.items[0].sourceUrl, 'https://t.me/horaseosona/6');

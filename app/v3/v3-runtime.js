@@ -537,12 +537,6 @@
 
   function renderCollectionBody(body, group) {
     var H = window.HaressLibraryMedia;
-    var cov = H.coverage(group.items);
-    if (cov.max > 0) {
-      var covLine = document.createElement('p'); covLine.className = 'v3-collection-coverage';
-      covLine.textContent = 'أرقام موجودة: ' + cov.present.length + ' · الناقص حتى ' + cov.max + ': ' + (cov.missing.length > 30 ? 'كثير (' + cov.missing.length + ' رقمًا)' : cov.missing.length ? cov.missing.join('، ') : 'لا شيء');
-      body.appendChild(covLine);
-    }
     var list = document.createElement('ol'); list.className = 'v3-rows';
     group.items.forEach(function (item) { list.appendChild(buildRow(item)); });
     body.appendChild(list);
@@ -585,7 +579,22 @@
     return li;
   }
 
-  /* Audio plays in a small box inside its own row: nothing is fetched until the row is played. */
+  /* Audio plays in a small box inside its own row: nothing is fetched until the row is played.
+     The box is the site's own player, not the browser control: a round play/pause button, a thin
+     gold progress line and the times, in the same palette as the rest of the page. */
+  function clock(seconds) {
+    var total = Math.max(0, Math.floor(Number(seconds) || 0));
+    var h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), sec = total % 60;
+    var tail = (h ? String(m).padStart(2, '0') : String(m)) + ':' + String(sec).padStart(2, '0');
+    return h ? h + ':' + tail : tail;
+  }
+  var ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
+  var ICON_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z" fill="currentColor"/></svg>';
+  function paintProgress(seek, ratio) {
+    var pct = Math.max(0, Math.min(100, ratio * 100));
+    seek.style.setProperty('--p', pct + '%');
+    seek.setAttribute('aria-valuetext', Math.round(pct) + '%');
+  }
   function openAudioRow(li, item, url, play) {
     var host = li.parentNode;
     if (host && host.querySelectorAll) {
@@ -596,18 +605,57 @@
     }
     var existing = li.querySelector('.v3-row-audio');
     if (existing) {
-      var current = existing.querySelector('audio');
-      if (current) { if (current.paused) current.play().catch(function () {}); else current.pause(); }
+      var existingToggle = existing.querySelector('.v3-row-pp');
+      if (existingToggle) existingToggle.click();
       return;
     }
     var box = document.createElement('div'); box.className = 'v3-row-audio';
     var audio = document.createElement('audio');
-    audio.controls = true; audio.preload = 'auto'; audio.playsInline = true;
+    audio.className = 'v3-row-audio-el'; audio.preload = 'auto'; audio.playsInline = true;
     audio.setAttribute('playsinline', ''); audio.setAttribute('aria-label', item.title || 'تشغيل');
     audio.src = url;
-    box.appendChild(audio); li.appendChild(box); play.classList.add('is-playing');
-    audio.addEventListener('ended', function () { play.classList.remove('is-playing'); });
-    audio.play().catch(function () { play.classList.remove('is-playing'); });
+    var toggle = document.createElement('button');
+    toggle.type = 'button'; toggle.className = 'v3-row-pp'; toggle.innerHTML = ICON_PLAY;
+    toggle.setAttribute('aria-label', 'تشغيل');
+    var seek = document.createElement('input');
+    seek.type = 'range'; seek.className = 'v3-row-seek'; seek.min = '0'; seek.max = '1000'; seek.value = '0';
+    seek.setAttribute('aria-label', 'موضع التشغيل'); seek.setAttribute('step', '1');
+    paintProgress(seek, 0);
+    var time = document.createElement('span'); time.className = 'v3-row-time';
+    time.textContent = '0:00 / ' + (item.durationSeconds > 0 ? clock(item.durationSeconds) : '--:--');
+    box.append(audio, toggle, seek, time);
+    li.appendChild(box);
+    var dragging = false;
+    function label(state) {
+      toggle.innerHTML = state ? ICON_PAUSE : ICON_PLAY;
+      toggle.setAttribute('aria-label', state ? 'إيقاف مؤقت' : 'تشغيل');
+      if (state) play.classList.add('is-playing'); else play.classList.remove('is-playing');
+    }
+    function paint() {
+      var duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Number(item.durationSeconds) || 0;
+      if (!dragging && duration > 0) paintProgress(seek, audio.currentTime / duration);
+      time.textContent = clock(audio.currentTime) + ' / ' + (duration > 0 ? clock(duration) : '--:--');
+    }
+    toggle.addEventListener('click', function () {
+      if (audio.paused) audio.play().catch(function () { label(false); });
+      else audio.pause();
+    });
+    seek.addEventListener('input', function () {
+      dragging = true;
+      var duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Number(item.durationSeconds) || 0;
+      paintProgress(seek, Number(seek.value) / 1000);
+      if (duration > 0) {
+        try { audio.currentTime = duration * Number(seek.value) / 1000; } catch (error) {}
+        time.textContent = clock(audio.currentTime) + ' / ' + clock(duration);
+      }
+    });
+    seek.addEventListener('change', function () { dragging = false; });
+    audio.addEventListener('play', function () { label(true); });
+    audio.addEventListener('pause', function () { label(false); });
+    audio.addEventListener('timeupdate', paint);
+    audio.addEventListener('loadedmetadata', paint);
+    audio.addEventListener('ended', function () { label(false); paintProgress(seek, 0); time.textContent = '0:00 / ' + clock(audio.duration || item.durationSeconds); });
+    audio.play().catch(function () { label(false); });
   }
 
   /* Video entries are shown, not hosted: an embedded YouTube player opens inside the row on demand. */

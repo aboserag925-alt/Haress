@@ -62,8 +62,12 @@
     // The bar is fixed to the bottom of the screen, so reserve its height at the end of the page
     // while it is open (text is never hidden behind it) and give the space back when it closes.
     var basePad = document.body.style.paddingBottom;
+    // It floats over the page, so it steps out of the way once someone scrolls into the list.
+    function onScroll() { bar.style.display = root.scrollY > 160 ? 'none' : 'flex'; }
+    root.addEventListener('scroll', onScroll, { passive: true });
     function close() {
       document.removeEventListener('keydown', onKey);
+      root.removeEventListener('scroll', onScroll);
       document.body.style.paddingBottom = basePad;
       if (bar.parentNode) bar.parentNode.removeChild(bar);
     }
@@ -79,6 +83,7 @@
     });
     bar.appendChild(x); bar.appendChild(msg); bar.appendChild(ok); bar.appendChild(no);
     document.body.appendChild(bar);
+    onScroll();
     document.body.style.paddingBottom = 'calc(' + (basePad || '0px') + ' + ' + (bar.offsetHeight + 24) + 'px)';
   }
   function init() {
