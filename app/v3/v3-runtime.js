@@ -589,8 +589,9 @@
         openAudioRow(li, item, url, play);
       });
     }
-    li.appendChild(play);
     var clip = item.kind === 'audio' ? videoFor(item) : null;
+    var controls = document.createElement('div'); controls.className = 'v3-row-controls';
+    controls.appendChild(play);
     if (clip) {
       var watch = document.createElement('button'); watch.type = 'button'; watch.className = 'v3-row-watch';
       watch.textContent = 'فيديو';
@@ -598,8 +599,9 @@
       watch.addEventListener('click', function () {
         openVideoRow(li, { youtubeId: clip.id, title: item.title }, watch);
       });
-      li.appendChild(watch);
+      controls.appendChild(watch);
     }
+    li.appendChild(controls);
     if (/^https:\/\/t\.me\/[A-Za-z0-9_]+\/\d+$/.test(item.sourceUrl || '')) {
       var src = document.createElement('a'); src.className = 'v3-row-src'; src.href = item.sourceUrl;
       src.textContent = 'المصدر ↗'; src.target = '_blank'; src.rel = 'noopener noreferrer';
