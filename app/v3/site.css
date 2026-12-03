@@ -638,6 +638,8 @@ h1,h2,h3,h4,.scene-heading h2,.section-title{font-family:var(--font-display);fon
 .live-now{color:var(--cream);background:linear-gradient(160deg,#0C3122 0%,#08251A 70%);border:1px solid var(--line);box-shadow:0 0 0 1px rgba(201,162,75,.25),0 16px 38px rgba(0,0,0,.35)}
 .live-now h2,.live-now b{color:var(--gold-pale)}
 .live-now .eyebrow{color:var(--gold-soft)}
+.live-trial{display:inline-flex;align-items:center;padding:3px 10px;border:1px solid var(--gold);border-radius:999px;color:var(--gold-pale);font-size:12px;font-weight:600;letter-spacing:.02em}
+.live-trial-note{color:var(--muted);font-size:13.5px;line-height:1.9;margin:0 0 10px}
 .live-badge:before{background:var(--gold)}
 /* buttons and light surfaces that used white */
 .outline-action{background:transparent;color:var(--gold-pale);border:1px solid var(--line)}
