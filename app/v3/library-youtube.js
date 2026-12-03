@@ -90,12 +90,13 @@
     var search = document.createElement('input');
     search.type = 'search'; search.className = 'yt-search'; search.setAttribute('aria-description', 'تصفية بالعنوان'); search.title = 'ابحث في عناوين الفيديوهات'; search.setAttribute('aria-label', 'ابحث في فيديوهات القناة');
     search.addEventListener('input', function () { state.query = search.value; state.shown = PAGE; render(); });
+    var lab = document.createElement('label'); lab.className = 'status yt-label'; lab.textContent = 'ابحث بعنوان الفيديو'; lab.appendChild(search);
     var chips = document.createElement('div'); chips.className = 'yt-chips';
     chips.appendChild(chip('الكل', 'all'));
     state.series.forEach(function (s) { chips.appendChild(chip(s.name + ' (' + s.count + ')', s.id)); });
     chips.appendChild(chip('غير مصنّف', 'none'));
     count = document.createElement('p'); count.className = 'status yt-count';
-    bar.appendChild(search); bar.appendChild(chips); bar.appendChild(count);
+    bar.appendChild(lab); bar.appendChild(chips); bar.appendChild(count);
     section.insertBefore(bar, grid);
     more = document.createElement('button');
     more.type = 'button'; more.className = 'gold-action yt-more'; more.textContent = 'عرض المزيد'; more.hidden = true;

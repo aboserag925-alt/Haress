@@ -109,3 +109,4 @@
 .yt-chip{padding:6px 10px;font-size:12px}
 .yt-chip[aria-pressed="true"]{background:var(--gold,#c8932a);color:#fff}
 .yt-more{margin-top:10px}
+.yt-label{display:grid;gap:4px}
