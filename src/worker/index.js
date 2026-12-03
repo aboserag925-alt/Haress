@@ -536,6 +536,7 @@ import { approvalApiRoute } from './approval-api.js';
 import { mediaWebhookRoute } from './media-bot.js';
 export { MediaBotQueue } from './media-bot.js';
 export { SiteStats } from './site-stats.js';
+export { AdminDirectory } from './admin-directory.js';
 
 // Book PDFs are ~10-13 MB parts. Workers static assets answer a Range request for them with the
 // whole file (200), so pdf.js had to download every part in full before showing page 1, which
@@ -736,6 +737,24 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
       }
     } catch { /* counting must never surface an error to the visitor */ }
     return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+  }
+
+  // Username sign-in for the admin page: a short username is turned into the email of a real
+  // account, and the password still goes to Supabase Auth. Only a registered username answers.
+  if (new URL(request.url).pathname === '/api/admin/lookup') {
+    if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
+    try {
+      const body = await request.json();
+      const username = String((body && body.username) || '').trim().toLowerCase();
+      if (!/^[a-z0-9][a-z0-9._-]{2,23}$/.test(username)) return new Response(JSON.stringify({ error: 'not found' }), { status: 404, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+      const directory = env && env.ADMIN_DIRECTORY;
+      if (!directory) return new Response(JSON.stringify({ error: 'not found' }), { status: 404, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+      const stub = directory.get(directory.idFromName('admin'));
+      const answer = await stub.fetch('https://admin-directory/lookup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username }) });
+      return new Response(await answer.text(), { status: answer.status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+    } catch {
+      return new Response(JSON.stringify({ error: 'not found' }), { status: 404, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+    }
   }
 
   // Lectures, admin and health routes: served by the Worker once the public Supabase key is

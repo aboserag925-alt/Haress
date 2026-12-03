@@ -11,6 +11,7 @@ const SECOND = 'bbbbbbbb-2222-4222-8222-222222222222';
 const OUTSIDER = 'cccccccc-3333-4333-8333-333333333333';
 const TOKENS = {
   'admin-token': { id: ADMIN, email: 'admin@example.test' },
+  'second-token': { id: SECOND, email: 'second@example.test' },
   'user-token': { id: OUTSIDER, email: 'user@example.test' }
 };
 
@@ -50,8 +51,8 @@ function makeFake(state) {
   return { calls, fetchImpl };
 }
 
-async function call(req, fake) {
-  const env = { DEPLOYMENT_ENV: 'production', SUPABASE_URL: SUPABASE, SUPABASE_ANON_KEY: 'anon-key', SUPABASE_SERVICE_ROLE_KEY: 'service-key', PROXY_SHARED_SECRET: 's' };
+async function call(req, fake, envOverride) {
+  const env = Object.assign({ DEPLOYMENT_ENV: 'production', SUPABASE_URL: SUPABASE, SUPABASE_ANON_KEY: 'anon-key', SUPABASE_SERVICE_ROLE_KEY: 'service-key', PROXY_SHARED_SECRET: 's', OWNER_ADMIN_EMAILS: 'admin@example.test' }, envOverride || {});
   const request = new Request(ORIGIN + req.path, { method: req.method || 'GET', headers: req.headers || {}, body: req.body });
   const res = await handleRequest(request, env, fake.fetchImpl);
   const text = await res.text();
@@ -138,4 +139,53 @@ test('the service key is used for the table write and never leaves the Worker', 
   const write = fake.calls.find((c) => c.method === 'POST' && c.path.startsWith('/rest/v1/admin_users'));
   assert.equal(write.auth, 'Bearer service-key');
   assert.ok(!JSON.stringify(res.body).includes('service-key'));
+});
+
+test('a supervisor who is not the owner can read the list but cannot change it', async () => {
+  const state = baseState();
+  const fake = makeFake(state);
+  const second = { authorization: 'Bearer second-token', 'content-type': 'application/json' };
+  const list = await call({ path: '/api/admin/supervisors', headers: second }, fake);
+  assert.equal(list.status, 200, 'the list stays readable for every supervisor');
+  assert.equal(list.body.canManage, false);
+  assert.equal(list.body.items.length, 2);
+  const add = await call({ method: 'POST', path: '/api/admin/supervisors', headers: second, body: JSON.stringify({ email: 'user@example.test' }) }, fake);
+  assert.equal(add.status, 403);
+  const remove = await call({ method: 'DELETE', path: '/api/admin/supervisors/' + ADMIN, headers: second }, fake);
+  assert.equal(remove.status, 403);
+  assert.equal(state.admins.length, 2, 'nothing was written');
+  assert.equal(fake.calls.filter((c) => c.method === 'POST' || c.method === 'DELETE').length, 0, 'no write reached Supabase');
+});
+
+test('the owner may add and remove, and the list says so', async () => {
+  const state = baseState();
+  const fake = makeFake(state);
+  const list = await call({ path: '/api/admin/supervisors', headers: admin }, fake);
+  assert.equal(list.body.canManage, true);
+  const add = await call({ method: 'POST', path: '/api/admin/supervisors', headers: admin, body: JSON.stringify({ email: 'user@example.test' }) }, fake);
+  assert.equal(add.status, 201);
+  const remove = await call({ method: 'DELETE', path: '/api/admin/supervisors/' + SECOND, headers: admin }, fake);
+  assert.equal(remove.status, 200);
+});
+
+test('with no owner configured nobody can manage, and the list still reads', async () => {
+  const state = baseState();
+  const fake = makeFake(state);
+  const noOwner = { OWNER_ADMIN_EMAILS: '', OWNER_ADMIN_IDS: '' };
+  const list = await call({ path: '/api/admin/supervisors', headers: admin }, fake, noOwner);
+  assert.equal(list.status, 200);
+  assert.equal(list.body.canManage, false);
+  const add = await call({ method: 'POST', path: '/api/admin/supervisors', headers: admin, body: JSON.stringify({ email: 'user@example.test' }) }, fake, noOwner);
+  assert.equal(add.status, 403);
+  const remove = await call({ method: 'DELETE', path: '/api/admin/supervisors/' + SECOND, headers: admin }, fake, noOwner);
+  assert.equal(remove.status, 403);
+  assert.equal(state.admins.length, 2);
+});
+
+test('the owner can be named by id, and the email match ignores case', async () => {
+  const fake = makeFake(baseState());
+  const byId = await call({ path: '/api/admin/supervisors', headers: admin }, fake, { OWNER_ADMIN_EMAILS: '', OWNER_ADMIN_IDS: ADMIN });
+  assert.equal(byId.body.canManage, true);
+  const byEmail = await call({ path: '/api/admin/supervisors', headers: admin }, fake, { OWNER_ADMIN_EMAILS: 'ADMIN@example.test' });
+  assert.equal(byEmail.body.canManage, true);
 });
