@@ -410,6 +410,86 @@ async function supervisorsRoute(request, access, pathname) {
   return jsonResponse(404, { error: 'المسار غير موجود.' });
 }
 
+const ACCOUNTS_TTL_MS = 10 * 60 * 1000;
+const ACCOUNTS_PAGE = 1000;
+const ACCOUNTS_MAX_PAGES = 10;
+
+/**
+ * Real registered accounts, read with the service role.
+ *
+ * The auth admin endpoint has no total counter, so the only honest count is the users it lists.
+ * We ask for 1000 per page and stop at the first short page, which is one request for a small
+ * site and a handful for a large one; the result is cached in the stats object for ten minutes so
+ * opening the panel repeatedly does not page the auth service at all.
+ */
+async function fetchAccounts(access) {
+  const users = [];
+  let truncated = false;
+  for (let page = 1; page <= ACCOUNTS_MAX_PAGES; page += 1) {
+    const body = await access.service('/auth/v1/admin/users?page=' + page + '&per_page=' + ACCOUNTS_PAGE);
+    const list = Array.isArray(body) ? body : (body && Array.isArray(body.users) ? body.users : []);
+    list.forEach((user) => {
+      if (!user || !user.id) return;
+      users.push({
+        id: String(user.id),
+        email: user.email ? String(user.email) : null,
+        created_at: user.created_at || user.createdAt || null
+      });
+    });
+    if (list.length < ACCOUNTS_PAGE) return { users, truncated };
+    if (page === ACCOUNTS_MAX_PAGES) truncated = true;
+  }
+  return { users, truncated };
+}
+
+function summarizeAccounts(users, today, truncated) {
+  const weekAgo = dayOffset(today, -6);
+  let todayCount = 0;
+  let weekCount = 0;
+  const dated = [];
+  users.forEach((user) => {
+    if (!user.created_at) return;
+    const when = new Date(user.created_at);
+    if (Number.isNaN(when.getTime())) return;
+    const day = cairoDay(when);
+    if (day === today) todayCount += 1;
+    if (day >= weekAgo) weekCount += 1;
+    dated.push({ email: user.email, created_at: user.created_at, day });
+  });
+  dated.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  return {
+    total: users.length,
+    today: todayCount,
+    week: weekCount,
+    newest: dated.slice(0, 5),
+    truncated,
+    fetchedAt: new Date().toISOString()
+  };
+}
+
+async function cachedAccounts(stub, access, today) {
+  const read = await stub.fetch('https://site-stats/cache?key=accounts', { method: 'GET' });
+  let cached = null;
+  if (read.ok) {
+    const payload = await read.json();
+    if (payload && payload.value) cached = { value: payload.value, updatedAt: Number(payload.updatedAt) || 0 };
+  }
+  if (cached && Date.now() - cached.updatedAt < ACCOUNTS_TTL_MS) return cached.value;
+  try {
+    const { users, truncated } = await fetchAccounts(access);
+    const value = summarizeAccounts(users, today, truncated);
+    await stub.fetch('https://site-stats/cache?key=accounts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ value, updatedAt: Date.now() })
+    });
+    return value;
+  } catch {
+    // The auth service being unreachable must not blank the panel: the last good count stands.
+    return cached ? cached.value : null;
+  }
+}
+
 /**
  * Private visitor statistics for the admin panel.
  *
@@ -424,7 +504,7 @@ async function statsRoute(request, access, pathname, env) {
   const admin = await access.authenticateAdmin(request);
   if (!admin) return jsonResponse(403, { error: NOT_ADMIN_STATS });
 
-  const empty = { today: 0, yesterday: 0, week: 0, total: 0, topPages: [], topItems: [], ready: false };
+  const empty = { today: 0, yesterday: 0, week: 0, total: 0, topPages: [], topItems: [], accounts: null, ready: false };
   const namespace = env && env.SITE_STATS;
   if (!namespace) return jsonResponse(200, empty);
 
@@ -434,6 +514,7 @@ async function statsRoute(request, access, pathname, env) {
   const response = await stub.fetch('https://site-stats/summary' + query, { method: 'GET' });
   if (!response.ok) return jsonResponse(502, { error: 'تعذر قراءة الإحصاءات الآن.' });
   const summary = await response.json();
+  const accounts = await cachedAccounts(stub, access, today);
   return jsonResponse(200, {
     today: Number(summary.today) || 0,
     yesterday: Number(summary.yesterday) || 0,
@@ -441,6 +522,7 @@ async function statsRoute(request, access, pathname, env) {
     total: Number(summary.total) || 0,
     topPages: Array.isArray(summary.topPages) ? summary.topPages : [],
     topItems: Array.isArray(summary.topItems) ? summary.topItems : [],
+    accounts,
     ready: true,
     day: today
   });

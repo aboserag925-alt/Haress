@@ -18,10 +18,36 @@ test('the admin page carries the private visit panel and reads the admin stats r
   assert.match(page, /statsApi=apiBase\+'\/api\/admin\/stats'/);
 });
 
+test('the panel also counts real accounts, with the newest few and their dates', () => {
+  assert.match(page, /id="accTotal"/);
+  assert.match(page, /id="accToday"/);
+  assert.match(page, /id="accWeek"/);
+  assert.match(page, /id="accNewest"/);
+  assert.match(page, /function renderAccounts\(accounts\)/);
+  assert.match(page, /renderAccounts\(result\.accounts\)/);
+  assert.match(page, /acc-mail/);
+  assert.match(page, /accountWhen\(row\.created_at\)/);
+});
+
 test('the visit panel is only shown after the admin session check', () => {
   const sessionAt = page.indexOf("apiBase+'/api/admin/session'");
   const showAt = page.indexOf("$('statsPanel').hidden=false");
   assert.ok(sessionAt > 0 && showAt > sessionAt, 'the panel is revealed inside the verified-admin path');
+});
+
+test('the panel refreshes itself every ten seconds and pauses while the tab is hidden', () => {
+  assert.match(page, /id="statsUpdated"/);
+  assert.match(page, /setInterval\(function\(\)\{if\(document\.hidden\)return;loadStats\(\)\},10000\)/);
+  assert.match(page, /addEventListener\('visibilitychange'/);
+  assert.match(page, /if\(document\.hidden\)\{if\(statsTimer\)\{clearInterval\(statsTimer\);statsTimer=null\}\}/);
+  assert.match(page, /else if\(!statsStopped\)\{startStats\(\)\}/);
+  assert.match(page, /window\.addEventListener\('pagehide',stopStats\)/);
+});
+
+test('a refresh that changes nothing leaves the page alone', () => {
+  assert.match(page, /function setQuiet\(id,text\)\{const el=\$\(id\);if\(!el\|\|el\.textContent===text\)return;el\.textContent=text\}/);
+  assert.match(page, /function changed\(key,value\)\{const next=JSON\.stringify/);
+  assert.match(page, /if\(!changed\(listId,items\)\)return;/);
 });
 
 test('the panel holds no key and no third-party tracker', () => {

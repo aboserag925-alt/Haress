@@ -79,6 +79,16 @@ button.danger:hover .ui-icon{transform:rotate(-8deg) scale(1.08)}
 .stats-rank .rank-name{color:#EFE8D6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:left}
 .stats-rank .rank-hits{color:#F2E2B8;font-variant-numeric:tabular-nums;flex:0 0 auto}
 .stats-empty{color:#8C9B90;font-size:13px;margin:6px 0 0}
+#statsPanel .stats-stamp{color:#8C9B90;font-size:12px;margin:0 0 6px;font-variant-numeric:tabular-nums}
+#statsPanel .stats-rank,#statsPanel .account-list{min-height:0}
+#statsPanel .stat strong{min-width:2ch;display:block}
+#statsPanel .stats-sub{margin:22px 0 0;padding-top:18px;border-top:1px solid rgba(201,162,75,.18)}
+#statsPanel .stats-sub h3{color:#D8CBAA;font-size:14px;font-weight:600;margin:0 0 4px}
+#statsPanel .stats-note{color:#8C9B90;font-size:12px;margin:0}
+#statsPanel .account-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+#statsPanel .account-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;border:1px solid rgba(201,162,75,.18);border-radius:10px;background:rgba(10,36,24,.5);font-size:13px}
+#statsPanel .account-list .acc-mail{color:#EFE8D6;direction:ltr;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#statsPanel .account-list .acc-when{color:#B9C7BC;flex:0 0 auto}
 #statsStatus{color:#B9C7BC;font-size:13px}
 #statsStatus.error{color:#E8A79B}
 </style>
@@ -117,6 +127,7 @@ button.danger:hover .ui-icon{transform:rotate(-8deg) scale(1.08)}
 </section>
 <section class="panel" id="statsPanel" hidden>
 <h2>الزيارات</h2>
+<p class="stats-stamp" id="statsUpdated">آخر تحديث —</p>
 <p class="muted">أرقام خاصة لا تظهر للزائر: عدد فتحات الموقع وصفحاته، وأي عناصر المكتبة تُفتح. تُحسب بأيام القاهرة.</p>
 <div class="stats" aria-label="ملخص الزيارات">
 <div class="stat"><strong id="statToday">0</strong><span>اليوم</span></div>
@@ -127,6 +138,18 @@ button.danger:hover .ui-icon{transform:rotate(-8deg) scale(1.08)}
 <div class="stats-columns">
 <div><h3>أكثر الصفحات فتحًا (٧ أيام)</h3><ul class="stats-rank" id="statsTopPages"></ul><p class="stats-empty" id="statsPagesEmpty" hidden>لا زيارات مسجلة بعد.</p></div>
 <div><h3>أكثر عناصر المكتبة فتحًا (٧ أيام)</h3><ul class="stats-rank" id="statsTopItems"></ul><p class="stats-empty" id="statsItemsEmpty" hidden>لا عناصر مسجلة بعد.</p></div>
+</div>
+<div class="stats-sub">
+<h3>الحسابات المسجلة</h3>
+<p class="stats-note" id="statsAccountsNote">تُقرأ من خدمة الحسابات، وتُحدَّث كل عشر دقائق.</p>
+<div class="stats" aria-label="ملخص الحسابات">
+<div class="stat"><strong id="accTotal">0</strong><span>إجمالي الحسابات</span></div>
+<div class="stat"><strong id="accToday">0</strong><span>حسابات اليوم</span></div>
+<div class="stat"><strong id="accWeek">0</strong><span>آخر ٧ أيام</span></div>
+</div>
+<h3 style="margin-top:16px">أحدث الحسابات</h3>
+<ul class="account-list" id="accNewest"></ul>
+<p class="stats-empty" id="accEmpty" hidden>لا حسابات مسجلة بعد.</p>
 </div>
 <p class="status" id="statsStatus" role="status"></p>
 </section>
@@ -143,7 +166,7 @@ function fillForm(item){$('lectureId').value=item.id;$('title').value=item.title
 function render(){const list=$('lectureList');list.textContent='';$('totalCount').textContent=items.length;$('publishedCount').textContent=items.filter(item=>item.status==='published').length;$('draftCount').textContent=items.filter(item=>item.status==='draft').length;const query=$('lectureSearch').value.trim().toLocaleLowerCase('ar');const state=$('statusFilter').value;const visible=items.filter(item=>(state==='all'||item.status===state)&&(!query||[item.title,item.category,item.sheikh,item.description].some(value=>String(value||'').toLocaleLowerCase('ar').includes(query))));if(!visible.length){list.textContent=items.length?'لا توجد نتائج مطابقة للبحث أو التصفية.':'لا توجد محاضرات بعد. أضف أول محاضرة من النموذج أعلاه.';return}visible.forEach(item=>{const article=document.createElement('article');article.className='item';const content=document.createElement('div');const title=document.createElement('h3');title.textContent=item.title;const meta=document.createElement('p');meta.textContent=(item.starts_at?new Date(item.starts_at).toLocaleString('ar-EG')+' · ':'')+(item.category||'محاضرة')+' · '+(item.sheikh||'الشيخ غير محدد')+' · '+(item.duration_seconds==null?'المدة غير محددة':Math.floor(item.duration_seconds/60)+':'+String(item.duration_seconds%60).padStart(2,'0'))+' · '+({audio:'صوت',video:'فيديو',document:'مكتوب'}[item.content_type]||'غير محدد')+' · '+({published:'منشورة',draft:'مسودة',archived:'أرشيف'}[item.status]||item.status);content.append(title,meta);const actions=document.createElement('div');actions.className='actions';const edit=document.createElement('button');edit.type='button';edit.innerHTML='<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20Z"/></svg>تعديل';edit.onclick=()=>fillForm(item);const remove=document.createElement('button');remove.type='button';remove.innerHTML='<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg>حذف';remove.className='danger';remove.onclick=async()=>{if(!confirm('هل تريد حذف هذه المحاضرة؟'))return;try{await request(api+'/'+item.id,{method:'DELETE'});await load()}catch(e){status('adminStatus',e.message,true)}};actions.append(edit,remove);article.append(content,actions);list.append(article)})}
 async function load(){const result=await request(api.replace('/api/lectures','/api/admin/lectures'));items=result.items||[];render()}
 $('loginForm').addEventListener('submit',async event=>{event.preventDefault();try{const result=await window.ahlAuth.signIn($('email').value.trim(),$('password').value);if(result.error)throw result.error;await showAdmin()}catch(error){status('loginStatus',error.message,true)}});
-async function showAdmin(){try{await request(apiBase+'/api/admin/session');await load();$('loginPanel').hidden=true;$('adminPanel').hidden=false;$('listPanel').hidden=false;$('supervisorPanel').hidden=false;$('statsPanel').hidden=false;status('adminStatus','تم التحقق من صلاحيات المشرف.');loadSupervisors();loadStats()}catch(error){status('loginStatus',error.message,true);await window.ahlAuth.signOut()}}
+async function showAdmin(){try{await request(apiBase+'/api/admin/session');await load();$('loginPanel').hidden=true;$('adminPanel').hidden=false;$('listPanel').hidden=false;$('supervisorPanel').hidden=false;$('statsPanel').hidden=false;status('adminStatus','تم التحقق من صلاحيات المشرف.');loadSupervisors();startStats()}catch(error){status('loginStatus',error.message,true);await window.ahlAuth.signOut()}}
 $('lectureForm').addEventListener('submit',async event=>{event.preventDefault();const id=$('lectureId').value;const starts=$('startsAt').value;const payload={title:$('title').value.trim(),category:$('category').value.trim(),description:$('description').value,starts_at:starts?new Date(starts).toISOString():null,stream_url:$('streamUrl').value.trim()||null,recording_url:$('recordingUrl').value.trim()||null,sheikh:$('lectureSheikh').value.trim(),duration_seconds:$('lectureDuration').value===''?null:Number($('lectureDuration').value),content_type:$('lectureContentType').value,status:$('status').value};$('saveBtn').disabled=true;try{await request(id?api+'/'+id:api,{method:id?'PATCH':'POST',body:JSON.stringify(payload)});status('adminStatus','تم حفظ المحاضرة.');resetForm();await load()}catch(error){status('adminStatus',error.message,true)}finally{$('saveBtn').disabled=false}});
 $('lectureSearch').addEventListener('input',render);$('statusFilter').addEventListener('change',render);$('resetBtn').onclick=resetForm;$('logoutBtn').onclick=async()=>{await window.ahlAuth.signOut();location.reload()};
 
@@ -158,7 +181,21 @@ $('supervisorForm').addEventListener('submit',async function(event){event.preven
 /* Private visitor statistics */
 const statsApi=apiBase+'/api/admin/stats';
 function statNumber(value){try{return Number(value||0).toLocaleString('ar-EG')}catch(e){return String(value||0)}}
-function renderRank(listId,emptyId,rows){const list=$(listId);const empty=$(emptyId);list.textContent='';const items=Array.isArray(rows)?rows:[];if(!items.length){empty.hidden=false;return}empty.hidden=true;items.forEach(function(row){const li=document.createElement('li');const name=document.createElement('span');name.className='rank-name';name.textContent=row.name||'';name.title=row.name||'';const hits=document.createElement('span');hits.className='rank-hits';hits.textContent=statNumber(row.hits);li.appendChild(name);li.appendChild(hits);list.appendChild(li)})}
-async function loadStats(){try{const result=await request(statsApi);$('statToday').textContent=statNumber(result.today);$('statYesterday').textContent=statNumber(result.yesterday);$('statWeek').textContent=statNumber(result.week);$('statTotal').textContent=statNumber(result.total);renderRank('statsTopPages','statsPagesEmpty',result.topPages);renderRank('statsTopItems','statsItemsEmpty',result.topItems);status('statsStatus',result.ready?'':'العدّاد غير مهيأ على هذا النشر بعد.')}catch(error){status('statsStatus',error.message,true)}}
+const statsSeen={};
+function setQuiet(id,text){const el=$(id);if(!el||el.textContent===text)return;el.textContent=text}
+function changed(key,value){const next=JSON.stringify(value==null?null:value);if(statsSeen[key]===next)return false;statsSeen[key]=next;return true}
+function renderRank(listId,emptyId,rows){const items=Array.isArray(rows)?rows:[];if(!changed(listId,items))return;const list=$(listId);const empty=$(emptyId);list.textContent='';if(!items.length){empty.hidden=false;return}empty.hidden=true;items.forEach(function(row){const li=document.createElement('li');const name=document.createElement('span');name.className='rank-name';name.textContent=row.name||'';name.title=row.name||'';const hits=document.createElement('span');hits.className='rank-hits';hits.textContent=statNumber(row.hits);li.appendChild(name);li.appendChild(hits);list.appendChild(li)})}
+function accountWhen(value){if(!value)return '';const d=new Date(value);if(isNaN(d.getTime()))return '';try{return d.toLocaleDateString('ar-EG',{day:'numeric',month:'long',year:'numeric'})}catch(e){return String(value).slice(0,10)}}
+function renderAccounts(accounts){if(!accounts){setQuiet('accTotal',statNumber(0));setQuiet('accToday',statNumber(0));setQuiet('accWeek',statNumber(0));$('accEmpty').hidden=false;setQuiet('statsAccountsNote','تعذر قراءة الحسابات الآن.');return}
+setQuiet('accTotal',statNumber(accounts.total));setQuiet('accToday',statNumber(accounts.today));setQuiet('accWeek',statNumber(accounts.week));
+const newest=Array.isArray(accounts.newest)?accounts.newest:[];if(changed('accNewest',newest)){const list=$('accNewest');list.textContent='';if(!newest.length){$('accEmpty').hidden=false}else{$('accEmpty').hidden=true;newest.forEach(function(row){const li=document.createElement('li');const mail=document.createElement('span');mail.className='acc-mail';mail.textContent=row.email||'—';mail.title=row.email||'';const when=document.createElement('span');when.className='acc-when';when.textContent=accountWhen(row.created_at);li.appendChild(mail);li.appendChild(when);list.appendChild(li)})}}
+const stamp=accounts.fetchedAt?new Date(accounts.fetchedAt):null;const fresh=stamp&&!isNaN(stamp.getTime())?stamp.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):'';setQuiet('statsAccountsNote','تُقرأ من خدمة الحسابات بصلاحية الخادم. آخر تحديث: '+(fresh||'غير معروف')+(accounts.truncated?' (العدد تقديري لكبر عدد الحسابات).':''))}
+let statsBusy=false,statsTimer=null,statsStopped=false;
+function statsStamp(){const el=$('statsUpdated');if(!el)return;try{el.textContent='آخر تحديث '+new Date().toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}catch(e){el.textContent=''}}
+async function loadStats(){if(statsBusy||statsStopped)return;statsBusy=true;try{const result=await request(statsApi);setQuiet('statToday',statNumber(result.today));setQuiet('statYesterday',statNumber(result.yesterday));setQuiet('statWeek',statNumber(result.week));setQuiet('statTotal',statNumber(result.total));renderRank('statsTopPages','statsPagesEmpty',result.topPages);renderRank('statsTopItems','statsItemsEmpty',result.topItems);renderAccounts(result.accounts);status('statsStatus',result.ready?'':'العدّاد غير مهيأ على هذا النشر بعد.');statsStamp()}catch(error){status('statsStatus',error.message,true)}finally{statsBusy=false}}
+function startStats(){statsStopped=false;if(statsTimer)return;loadStats();statsTimer=setInterval(function(){if(document.hidden)return;loadStats()},10000)}
+function stopStats(){statsStopped=true;if(statsTimer){clearInterval(statsTimer);statsTimer=null}}
+document.addEventListener('visibilitychange',function(){if(document.hidden){if(statsTimer){clearInterval(statsTimer);statsTimer=null}}else if(!statsStopped){startStats()}});
+window.addEventListener('pagehide',stopStats);
 if(!window.ahlAuth||!window.ahlAuth.configured){status('loginStatus','إعداد Supabase غير مكتمل. أضف الرابط والمفتاح العام إلى app/supabase-config.js.',true)}else{window.ahlAuth.init(state=>{if(state.user)showAdmin()})}
 </script></body></html>
