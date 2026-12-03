@@ -149,3 +149,8 @@ h1,h2,h3,h4,.scene-heading h2,.section-title{font-family:var(--font-display);fon
 .opening-copy{background:linear-gradient(160deg,rgba(12,49,34,.94),rgba(8,37,26,.96));border-color:var(--line);box-shadow:0 20px 50px rgba(0,0,0,.35)}
 .opening-aside{box-shadow:0 26px 60px rgba(0,0,0,.45),0 0 0 1px var(--line),0 0 60px rgba(201,162,75,.16)}
 .stage-shield svg path{fill:#0C3122;stroke:#C9A24B}
+
+/* A second control on a row that also has a clip on the channel: audio is the primary, video is quiet. */
+.v3-row-watch{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 12px;margin-inline-start:6px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--gold-pale);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.v3-row-watch:hover{border-color:var(--gold);background:rgba(201,162,75,.10)}
+.v3-row-watch.is-playing{border-color:var(--gold);background:rgba(201,162,75,.16)}

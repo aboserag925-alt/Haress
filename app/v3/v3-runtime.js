@@ -463,6 +463,7 @@
     var host = $('mediaItems'); if (!host) return;
     host.replaceChildren();
     var H = window.HaressLibraryMedia;
+    loadLibraryVideos();
     var items = H.filterSort(state.media, currentLibraryFilters());
     if (state.libraryLoadError) { status('mediaStatus', 'تعذر تحميل المكتبة الآن. تحقق من الاتصال ثم أعد المحاولة.', true); return; }
     if (!state.media.length) { status('mediaStatus', 'لا توجد مواد منشورة في المكتبة حتى الآن.'); return; }
@@ -542,6 +543,24 @@
     body.appendChild(list);
   }
 
+  /* Clips: an item can have a video as well as its audio. The map is built from the channel's own
+     uploads and matched by session number, so a row only offers a video when that session exists. */
+  function videoFor(item) {
+    if (!item || !item.number) return null;
+    var group = String(item.group || '');
+    var section = /بخاري/.test(group) ? 'bukhari' : /مسلم/.test(group) ? 'muslim' : '';
+    if (!section || !state.libraryVideos) return null;
+    return (state.libraryVideos.sections || {})[section] && state.libraryVideos.sections[section][String(item.number)] || null;
+  }
+  function loadLibraryVideos() {
+    if (state.libraryVideosPromise) return state.libraryVideosPromise;
+    state.libraryVideosPromise = fetch('/v3/library-videos.json', { credentials: 'omit', headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) { state.libraryVideos = data || null; return data; })
+      .catch(function () { state.libraryVideos = null; return null; });
+    return state.libraryVideosPromise;
+  }
+
   /* A compact row, not a card: number, title, length, one small play button. */
   function buildRow(item) {
     var H = window.HaressLibraryMedia;
@@ -571,6 +590,16 @@
       });
     }
     li.appendChild(play);
+    var clip = item.kind === 'audio' ? videoFor(item) : null;
+    if (clip) {
+      var watch = document.createElement('button'); watch.type = 'button'; watch.className = 'v3-row-watch';
+      watch.textContent = 'فيديو';
+      watch.setAttribute('aria-label', 'تشغيل الفيديو: ' + (item.title || ''));
+      watch.addEventListener('click', function () {
+        openVideoRow(li, { youtubeId: clip.id, title: item.title }, watch);
+      });
+      li.appendChild(watch);
+    }
     if (/^https:\/\/t\.me\/[A-Za-z0-9_]+\/\d+$/.test(item.sourceUrl || '')) {
       var src = document.createElement('a'); src.className = 'v3-row-src'; src.href = item.sourceUrl;
       src.textContent = 'المصدر ↗'; src.target = '_blank'; src.rel = 'noopener noreferrer';
