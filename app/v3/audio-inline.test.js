@@ -40,9 +40,23 @@ test('coverage lists present and missing numbers; groups follow groupOrder', () 
 });
 test('real index: published, 102 unique release files, three sections', () => {
   assert.equal(real.published, true);
-  assert.equal(real.items.length, 102);
-  assert.equal(new Set(real.items.map((i) => i.file)).size, 102);
+  assert.equal(real.items.length, 76);
+  assert.equal(new Set(real.items.map((i) => i.file)).size, 76);
   const groups = new Set(real.items.map((i) => i.group));
   assert.equal(groups.size, 3);
-  assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, 102);
+  assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, 76);
+});
+test('duplicate posts map to the canonical file', () => {
+  const m = inline.indexByPost({ published: true, items: [Object.assign({}, entry, { alsoTelegramIds: [103, 104] })] }, media);
+  assert.deepEqual(Object.keys(m).sort(), ['103', '104', '3']);
+  assert.equal(m[103].url, m[3].url);
+});
+test('real index: every Telegram post of the 102 is still covered', () => {
+  const m = inline.indexByPost(real, media);
+  assert.equal(Object.keys(m).length, 102);
+});
+test('real index: titles are in one format or are listed draft titles', () => {
+  const draft = real.items.filter((i) => i.groupOrder === 9);
+  real.items.filter((i) => i.groupOrder !== 9).forEach((i) => assert.match(i.title, /^مجلس صحيح (مسلم|البخاري) رقم \d+( \(جزء \d+\))? · استراحة أهل الأثر$/));
+  assert.equal(draft.length, 7);
 });
