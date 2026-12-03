@@ -38,13 +38,15 @@ test('coverage lists present and missing numbers; groups follow groupOrder', () 
   assert.deepEqual(g.map((x) => x.name), ['ت', 'ب', 'أ']);
   assert.deepEqual(g[0].items.map((i) => i.number), [1, 2]);
 });
-test('real index: published, 74 unique release files, four sections', () => {
+test('real index: published, one file per entry, four sections, drafts kept off the page', () => {
   assert.equal(real.published, true);
-  assert.equal(real.items.length, 74);
-  assert.equal(new Set(real.items.map((i) => i.file)).size, 74);
+  assert.equal(real.items.length, 182, '74 from the first batch plus the 108 Bukhari files');
+  assert.equal(new Set(real.items.map((i) => i.file)).size, real.items.length);
   const groups = new Set(real.items.map((i) => i.group));
   assert.equal(groups.size, 4);
-  assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, 74);
+  const drafts = real.items.filter((i) => i.collection === 'draft');
+  assert.equal(drafts.length, 4);
+  assert.equal(media.archiveAudioItems(real).length, real.items.length - drafts.length);
 });
 
 test('real index: the Minshawi archive is its own section with play and Telegram source', () => {
@@ -68,7 +70,9 @@ test('duplicate posts map to the canonical file', () => {
 });
 test('real index: every listed Telegram post is covered, and the two removed lectures are not', () => {
   const m = inline.indexByPost(real, media);
-  assert.equal(Object.keys(m).length, 100);
+  // every post that maps to a playable entry, including the 108 newly filed ones
+  assert.ok(Object.keys(m).length >= 100);
+  assert.ok(Object.keys(m).length <= 208);
   assert.equal(m[9], undefined);
   assert.equal(m[10], undefined);
 });

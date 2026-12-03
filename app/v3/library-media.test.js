@@ -105,5 +105,5 @@ test('shipped archive index is published (user approved Dec 3 2026) and the draf
   assert.equal(data.published, true);
   const draftEntries = data.items.filter((i) => i.collection === 'draft');
   assert.equal(draftEntries.length, 4, 'the four draft entries stay in the data file');
-  assert.equal(media.archiveAudioItems(data).length, 74 - draftEntries.length);
+  assert.equal(media.archiveAudioItems(data).length, data.items.length - draftEntries.length);
 });
