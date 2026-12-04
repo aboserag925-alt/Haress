@@ -89,7 +89,7 @@ test('mobile drawer: hamburger, ask button, real sections incl. sponsors, close 
 });
 test('payment compliance: price in digits and words, no extra fees, 90 days, 5 working days, same card, Paymob consent', () => {
   const terms = read('terms.html'), sub = read('subscription.html'), refund = read('refund.html'), priv = read('privacy.html');
-  [terms, sub].forEach((h) => { assert.match(h, /249/); assert.match(h, /مائتان وتسعة وأربعون جنيهًا مصريًا/); assert.match(h, /ولا (نضيف|تُضاف)[^.]*رسوم/); assert.match(h, /Paymob/); assert.match(h, /href="\/v3\/privacy\.html"/); });
+  [terms, sub].forEach((h) => { assert.match(h, /5 (دولارات|USD)/); assert.match(h, /خمسة دولارات أمريكية/); assert.match(h, /50 (دولارًا|USD)/); assert.match(h, /خمسون دولارًا أمريكيًا/); assert.doesNotMatch(h, /جنيه|EGP|٢٤٩|249/); assert.match(h, /ولا (نضيف|تُضاف)[^.]*رسوم/); assert.match(h, /Paymob/); assert.match(h, /href="\/v3\/privacy\.html"/); });
   assert.match(refund, /٩٠ يومًا/); assert.match(refund, /٥ أيام عمل/); assert.match(refund, /نفس البطاقة أو المحفظة/);
   assert.match(priv, /Paymob/);
   assert.doesNotMatch(refund, /ضمان رضا (كامل|مطلق)|استرجاع (مضمون|تلقائي) /);
