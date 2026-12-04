@@ -860,3 +860,12 @@ body.drawer-is-open{overflow:hidden}
 @media(max-width:680px){.shield.brand-portrait{width:46px;height:46px}}
 .about-portrait{display:block;width:168px;height:168px;margin:6px auto 18px;border-radius:50%;object-fit:cover;box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 0 2px rgba(201,162,75,.4)}
 @media(max-width:680px){.about-portrait{width:140px;height:140px}}
+
+/* Khaled identity: the hero shows the whole circular portrait, not a cropped poster */
+.council-art img{object-fit:contain!important;object-position:50% 50%!important;-webkit-mask-image:none!important;mask-image:none!important}
+.opening-aside,.council-art{background:transparent!important}
+.council-art picture{display:flex;width:100%;height:100%;justify-content:center;align-items:center}
+.council-art img{width:auto!important;max-width:100%;height:100%!important;max-height:100%;aspect-ratio:1200/1280}
+@media(min-width:861px){.opening-aside{left:0!important;width:50%!important}}
+.council-art{width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important}
+.council-art img{background:transparent!important;border-radius:24px}
