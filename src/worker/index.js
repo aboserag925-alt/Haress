@@ -35,6 +35,7 @@ const HOP_BY_HOP_HEADERS = new Set([
 ]);
 
 const STATIC_FONT_PATH = /\.(?:woff2?|ttf|otf)$/i;
+const SHARED_ROOT_SCRIPTS = new Set(['/auth-client.js', '/runtime-config.js', '/supabase-config.js', '/turnstile-config.js', '/onesignal-config.js']);
 const STATIC_IMAGE_PATH = /\.(?:avif|webp|jpe?g|png|gif|svg|ico)$/i;
 
 // Keep this policy identical to server/security-headers.js (a parity test enforces it).
@@ -566,6 +567,7 @@ async function telegramLibraryRoute(request, fetchImpl) {
 
 import { paytabsRoute } from './paytabs.js';
 import { publicApiRoute } from './public-api.js';
+import { authGateRoute } from './auth-gate.js';
 import { adminApiRoute } from './admin-api.js';
 import { cairoDay, dayOffset } from './site-stats.js';
 import { approvalApiRoute } from './approval-api.js';
@@ -759,6 +761,9 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   const mediaWebhook = await mediaWebhookRoute(request, env, ctx);
   if (mediaWebhook) return mediaWebhook;
 
+  const authGate = await authGateRoute(request, env, fetchImpl);
+  if (authGate) return authGate;
+
   const nativePublic = await publicApiRoute(request, env, fetchImpl);
   if (nativePublic) return nativePublic;
 
@@ -842,6 +847,8 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
     } else if (response.ok && STATIC_IMAGE_PATH.test(url.pathname)) {
       // الصور بلا ?v: شهر كامل ثم إعادة تحقق في الخلفية يوم إضافي.
       newHeaders.set('Cache-Control', 'public, max-age=2592000, stale-while-revalidate=86400');
+    } else if (response.ok && SHARED_ROOT_SCRIPTS.has(url.pathname)) {
+      newHeaders.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=86400');
     } else if (privateAssetRequest) {
       newHeaders.set('Cache-Control', 'no-store');
     } else if (response.ok && (url.pathname.endsWith('.html') || url.pathname === '/v3/')) {

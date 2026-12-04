@@ -19,7 +19,7 @@ test('the account scene offers «نسيت كلمة المرور» as its own vis
 
 test('the reset entry asks Supabase to send the recovery email for the typed address', () => {
   assert.match(runtime, /\$\('resetPasswordBtn'\)\.addEventListener\('click',async function\(\)\{/);
-  assert.match(runtime, /window\.ahlAuth\.requestPasswordReset\(email\)/);
+  assert.match(runtime, /window\.ahlAuth\.requestPasswordReset\(email,captcha\)/);
   assert.match(runtime, /أدخل بريدك الإلكتروني الصحيح أولًا/);
 });
 

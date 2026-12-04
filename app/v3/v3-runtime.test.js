@@ -74,7 +74,7 @@ test('Identity offline shell caches the active stylesheet and project image', ()
   assert.match(sw, /'\/v3\/library-media\.js\?v=20261203-library5'/);
   assert.match(sw, /'\/v3\/council\.jpg\?v=\d+'/);
   assert.doesNotMatch(sw, /'\/v3\/v3\.css'/);
-  assert.match(sw, /library-v4-20261203/);
+  assert.match(sw, /library-v4-20261204-captcha1/);
 });
 
 test('V3.1 page has no root base URL and keeps fragment navigation local', () => {
@@ -124,7 +124,7 @@ test('account recovery exposes reset and update actions and handles the recovery
   assert.match(runtime, /info\.event===['"]PASSWORD_RECOVERY['"]/);
   assert.match(runtime, /\$\(['"]resetPasswordBtn['"]\)\.addEventListener/);
   assert.match(runtime, /\$\(['"]updatePasswordBtn['"]\)\.addEventListener/);
-  assert.match(authClient, /auth\.resetPasswordForEmail\(email,\s*\{\s*redirectTo:\s*redirectTo\s*\}\)/);
+  assert.match(authClient, /auth\.resetPasswordForEmail\(email,\s*\{\s*redirectTo:\s*redirectTo,.*captchaToken/);
   assert.match(authClient, /auth\.updateUser\(\{\s*password:\s*password\s*\}\)/);
 });
 
@@ -186,7 +186,7 @@ test('v3 service worker caches the adhan bundle and other page files from outsid
   assert.match(sw, /'\/vendor\/adhan\.umd\.min\.js\?v=\d+'/);
   assert.match(html, /<script defer src="\/vendor\/adhan\.umd\.min\.js\?v=\d+"><\/script>/);
   assert.match(sw, /isExternal\(url\.pathname\)/);
-  assert.match(sw, /library-v4-20261203/);
+  assert.match(sw, /library-v4-20261204-captcha1/);
   assert.ok(fs.existsSync(path.join(root, '..', 'vendor', 'adhan.umd.min.js')));
 });
 
