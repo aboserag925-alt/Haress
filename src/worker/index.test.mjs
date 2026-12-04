@@ -51,12 +51,18 @@ describe('Haress Worker: /api/* routing without a catch-all proxy', () => {
     assert.equal(res.headers.get('cache-control'), 'no-store');
   });
 
-  for (const route of ['/api/admin/audit', '/api/admin/lookup', '/api/broadcast']) {
+  for (const route of ['/api/admin/audit', '/api/broadcast']) {
     it('answers ' + route + ' natively with 404 instead of hopping to Railway', async () => {
       const res = await handleRequest(makeRequest('https://worker.example' + route), env, forbiddenFetch);
       assert.equal(res.status, 404);
     });
   }
+
+  it('keeps /api/admin/lookup as a POST-only native route, 405 for GET and never a backend hop', async () => {
+    const res = await handleRequest(makeRequest('https://worker.example/api/admin/lookup'), env, forbiddenFetch);
+    assert.equal(res.status, 405);
+    assert.equal(res.headers.get('allow'), 'POST');
+  });
 
   it('keeps the backend URL out of the 404 body and headers', async () => {
     const secretEnv = { API_BACKEND_URL: 'https://secret-backend.example.com' };
