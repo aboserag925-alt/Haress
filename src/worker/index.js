@@ -34,6 +34,9 @@ const HOP_BY_HOP_HEADERS = new Set([
   'x-proxy-secret'
 ]);
 
+// Each section of the v3 site has its own shareable address. They all serve the same page; the page
+// reads the path and opens the matching view (app/v3/routes.js keeps the list in step with this one).
+const V3_VIEW_PATH = /^\/v3\/(?:worship(?:\/(?:qibla|adhkar))?|library(?:\/hadith(?:\/bukhari)?)?|sections|questions|council|account|suggestions|sponsors|greats|lectures)\/?$/;
 const STATIC_FONT_PATH = /\.(?:woff2?|ttf|otf)$/i;
 const SHARED_ROOT_SCRIPTS = new Set(['/auth-client.js', '/runtime-config.js', '/supabase-config.js', '/turnstile-config.js', '/onesignal-config.js']);
 const STATIC_IMAGE_PATH = /\.(?:avif|webp|jpe?g|png|gif|svg|ico)$/i;
@@ -811,6 +814,12 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   // and /api/broadcast land here on purpose: the first two belong to the admin work that defines
   // them, and /api/broadcast is a realtime client default path, not one of our routes.
   if (apiPathFrom(new URL(request.url).pathname)) return apiNotFound();
+
+  if (['GET', 'HEAD'].includes(request.method) && V3_VIEW_PATH.test(new URL(request.url).pathname)) {
+    const viewUrl = new URL(request.url);
+    viewUrl.pathname = '/v3/';
+    request = new Request(viewUrl.href, request);
+  }
 
   // خدمة الأصول الثابتة عبر ربط Cloudflare Assets (إن توفر).
   const assets = env && env.ASSETS;
