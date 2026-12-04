@@ -722,21 +722,50 @@
     audio.play().catch(function () { label(false); });
   }
 
-  /* Video entries are shown, not hosted: an embedded YouTube player opens inside the row on demand. */
+  /* Video entries are shown, not hosted: a modal over the same page opens an autoplay youtube-nocookie
+     embed (16:9) with a close button and a share button. Audio keeps the in-row site player. */
   function openVideoRow(li, item, play) {
-    var existing = li.querySelector('.v3-row-video');
-    if (existing) { existing.remove(); play.classList.remove('is-playing'); return; }
-    var frame = document.createElement('div'); frame.className = 'v3-row-video';
+    closeVideoModal();
+    var id = String(item.youtubeId || '');
+    var watchUrl = 'https://www.youtube.com/watch?v=' + encodeURIComponent(id);
+    var overlay = document.createElement('div'); overlay.className = 'v3-video-modal'; overlay.id = 'v3VideoModal';
+    overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', item.title || 'فيديو');
+    var box = document.createElement('div'); box.className = 'v3-video-box';
+    var bar = document.createElement('div'); bar.className = 'v3-video-bar';
+    var title = document.createElement('span'); title.className = 'v3-video-title'; title.textContent = item.title || 'فيديو';
+    var share = document.createElement('button'); share.type = 'button'; share.className = 'v3-video-btn v3-video-share';
+    share.textContent = 'مشاركة'; share.setAttribute('aria-label', 'مشاركة الفيديو');
+    var close = document.createElement('button'); close.type = 'button'; close.className = 'v3-video-btn v3-video-close';
+    close.textContent = '\u00d7'; close.setAttribute('aria-label', 'إغلاق الفيديو');
+    bar.append(title, share, close);
+    var frame = document.createElement('div'); frame.className = 'v3-video-frame';
     var iframe = document.createElement('iframe');
-    iframe.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(item.youtubeId) + '?autoplay=1&rel=0';
+    iframe.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) + '?autoplay=1&rel=0';
     iframe.title = item.title || 'فيديو';
-    iframe.setAttribute('loading', 'lazy');
     iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture');
     iframe.setAttribute('allowfullscreen', '');
-    frame.appendChild(iframe); li.appendChild(frame); play.classList.add('is-playing');
+    frame.appendChild(iframe);
+    box.append(bar, frame); overlay.appendChild(box);
+    var note = document.createElement('span'); note.className = 'v3-video-note'; note.setAttribute('role', 'status'); bar.after(note);
+    share.addEventListener('click', async function () {
+      try {
+        if (navigator.share) await navigator.share({ title: item.title || 'فيديو', url: watchUrl });
+        else { await navigator.clipboard.writeText(watchUrl); note.textContent = 'تم نسخ رابط الفيديو.'; }
+      } catch (e) { if (e.name !== 'AbortError') note.textContent = 'تعذرت المشاركة.'; }
+    });
+    close.addEventListener('click', closeVideoModal);
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) closeVideoModal(); });
+    overlay._opener = play || null;
+    document.body.appendChild(overlay); document.body.classList.add('v3-video-open');
+    close.focus();
   }
-
-
+  function closeVideoModal() {
+    var m = document.getElementById('v3VideoModal'); if (!m) return;
+    var opener = m._opener; m.remove(); document.body.classList.remove('v3-video-open');
+    if (opener && opener.focus) { try { opener.focus({ preventScroll: true }); } catch (e) {} }
+  }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeVideoModal(); });
 
   function closeMediaPlayer() {
     var panel = $('libraryPlayer'), host = $('libraryPlayerMedia');

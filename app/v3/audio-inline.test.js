@@ -104,3 +104,10 @@ test('collections are data: order, titles and a video entry all come from the fi
   assert.equal(groups[2].items[0].youtubeId, 'dQw4w9WgXcQ');
   assert.equal(groups[2].items[0].url, '');
 });
+test('video opens in a modal with close and share; audio keeps the in-row player', () => {
+  assert.match(runtime, /function openVideoRow[\s\S]*v3VideoModal[\s\S]*youtube-nocookie\.com\/embed\/[\s\S]*autoplay=1/);
+  assert.match(runtime, /v3-video-close/);
+  assert.match(runtime, /v3-video-share/);
+  assert.match(runtime, /e\.key === 'Escape'\) closeVideoModal/);
+  assert.match(runtime, /function openAudioRow/);
+});
