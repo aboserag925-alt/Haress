@@ -19,6 +19,8 @@ function healthyBackend(overrides) {
   const handlers = Object.assign({
     health: () => response(200, { ok: true }),
     lectures: () => response(200, { items: [] }),
+    library: () => response(200, { items: [] }),
+    questions: () => response(405, { error: 'method' }),
     allowed: () => response(204, undefined, { 'access-control-allow-origin': ORIGIN }),
     blocked: () => response(403, { error: 'blocked' })
   }, overrides || {});
@@ -27,6 +29,8 @@ function healthyBackend(overrides) {
     if (init.method === 'OPTIONS') {
       return init.headers.Origin === ORIGIN ? handlers.allowed() : handlers.blocked();
     }
+    if (url.endsWith('/api/library')) return handlers.library();
+    if (url.endsWith('/api/questions')) return handlers.questions();
     return handlers.lectures();
   };
 }
@@ -37,7 +41,7 @@ test('remote smoke check passes against a healthy backend', async () => {
     origin: ORIGIN,
     fetchImpl: healthyBackend()
   });
-  assert.equal(passed.length, 4);
+  assert.equal(passed.length, 6);
 });
 
 test('remote smoke check fails when health is not ok', async () => {
@@ -60,6 +64,38 @@ test('remote smoke check fails when lectures are not returned', async () => {
     }),
     /api\/lectures/
   );
+});
+
+test('remote smoke check fails when the library manifest is not served', async () => {
+  await assert.rejects(
+    runRemoteSmokeCheck({
+      backendUrl: 'https://api.example',
+      origin: ORIGIN,
+      fetchImpl: healthyBackend({ library: () => response(404, { error: 'not found' }) })
+    }),
+    /api\/library/
+  );
+});
+
+test('remote smoke check fails when the questions route falls through to a 404', async () => {
+  await assert.rejects(
+    runRemoteSmokeCheck({
+      backendUrl: 'https://api.example',
+      origin: ORIGIN,
+      fetchImpl: healthyBackend({ questions: () => response(404, { error: 'not found' }) })
+    }),
+    /api\/questions/
+  );
+});
+
+test('remote smoke check skips the CORS checks when the site and the API share an origin', async () => {
+  const passed = await runRemoteSmokeCheck({
+    backendUrl: 'https://haress.example',
+    origin: 'https://haress.example',
+    fetchImpl: healthyBackend()
+  });
+  assert.equal(passed.length, 5);
+  assert.match(passed[passed.length - 1], /CORS not applicable/);
 });
 
 test('remote smoke check fails when CORS does not allow the frontend origin', async () => {

@@ -93,11 +93,17 @@ test('an unknown username and a wrong password give the same answer', async () =
   assert.doesNotMatch(unknown.text + wrong.text, /@/);
 });
 
-test('a correct password for a non-supervisor account gets no session', async () => {
+test('a correct password for a non-supervisor account answers exactly like a wrong password', async () => {
   resetLoginRateLimit();
-  const res = await post('/api/admin/login', { username: 'member', password: 'right' });
-  assert.equal(res.status, 403);
-  assert.equal(res.body.access_token, undefined);
+  const member = await post('/api/admin/login', { username: 'member', password: 'right' });
+  const wrong = await post('/api/admin/login', { username: 'admin', password: 'wrong' });
+  // 401, not 403: a distinct answer here would confirm to a password sprayer that the password it
+  // tried is valid for a member account.
+  assert.equal(member.status, 401);
+  assert.equal(member.status, wrong.status);
+  assert.deepEqual(member.body, wrong.body);
+  assert.equal(member.body.access_token, undefined);
+  assert.doesNotMatch(member.text, /@|مشرف/);
 });
 
 test('attempts are limited per address', async () => {

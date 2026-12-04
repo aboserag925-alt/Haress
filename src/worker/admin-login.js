@@ -11,9 +11,11 @@ import { jsonResponse, readJsonBody, supabaseAccess } from './admin-api.js';
  * /api/admin/lookup answered any anonymous caller with the supervisor's email, which is exactly
  * the value an attacker wants for phishing and for password-spraying.
  *
- * Unknown username and wrong password answer the same 401, so the route does not confirm which
- * usernames exist. Only accounts listed in public.admin_users get a session, so this cannot be
- * used as a general login oracle for ordinary member accounts.
+ * Unknown username, wrong password, and a correct password for an account that is not a supervisor
+ * all answer the same 401 with the same message. Only accounts listed in public.admin_users get a
+ * session. Answering 403 "not registered as a supervisor" after a correct password would confirm
+ * to whoever is spraying stolen passwords that the password works on a member account, so the
+ * answer must not change once the password check passes.
  *
  * Rate limit: ten attempts per address per ten minutes, counted in the isolate's memory. Like the
  * question form's limiter this is best effort across isolates; it is enough to make a spray
@@ -28,7 +30,6 @@ const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_ATTEMPTS = 10;
 
 const BAD_CREDENTIALS = 'اسم المستخدم أو كلمة المرور غير صحيحة.';
-const NOT_ADMIN = 'هذا الحساب غير مسجل كمشرف.';
 const TOO_MANY = 'محاولات دخول كثيرة. انتظر عشر دقائق ثم حاول مرة أخرى.';
 const UNAVAILABLE = 'تسجيل الدخول غير متاح الآن. حاول بعد قليل.';
 const METHOD_NOT_SUPPORTED = 'طريقة الطلب غير مدعومة.';
@@ -137,7 +138,9 @@ export async function adminLoginRoute(request, env, fetchImpl) {
   } catch {
     return jsonResponse(503, { error: UNAVAILABLE });
   }
-  if (!Array.isArray(admins) || !admins.length) return jsonResponse(403, { error: NOT_ADMIN });
+  // A real account that is not a supervisor gets the same 401 as a wrong password: a different
+  // answer here would tell a password sprayer that the password it just tried is valid.
+  if (!Array.isArray(admins) || !admins.length) return jsonResponse(401, { error: BAD_CREDENTIALS });
 
   // Only the session goes back: no email, no account metadata.
   return jsonResponse(200, {
