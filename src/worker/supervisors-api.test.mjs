@@ -162,24 +162,30 @@ test('the owner may add and remove, and the list says so', async () => {
   const fake = makeFake(state);
   const list = await call({ path: '/api/admin/supervisors', headers: admin }, fake);
   assert.equal(list.body.canManage, true);
+  assert.equal(list.body.ownerConfigured, true);
   const add = await call({ method: 'POST', path: '/api/admin/supervisors', headers: admin, body: JSON.stringify({ email: 'user@example.test' }) }, fake);
   assert.equal(add.status, 201);
   const remove = await call({ method: 'DELETE', path: '/api/admin/supervisors/' + SECOND, headers: admin }, fake);
   assert.equal(remove.status, 200);
 });
 
-test('with no owner configured nobody can manage, and the list still reads', async () => {
+test('with no owner configured nobody can manage, and the answer names the missing setting', async () => {
   const state = baseState();
   const fake = makeFake(state);
   const noOwner = { OWNER_ADMIN_EMAILS: '', OWNER_ADMIN_IDS: '' };
   const list = await call({ path: '/api/admin/supervisors', headers: admin }, fake, noOwner);
   assert.equal(list.status, 200);
   assert.equal(list.body.canManage, false);
+  // The page tells "you are not the owner" apart from "this deployment has no owner": the list
+  // carries the flag, and a write answers with a message that names the setting to add.
+  assert.equal(list.body.ownerConfigured, false);
   const add = await call({ method: 'POST', path: '/api/admin/supervisors', headers: admin, body: JSON.stringify({ email: 'user@example.test' }) }, fake, noOwner);
-  assert.equal(add.status, 403);
+  assert.equal(add.status, 503);
+  assert.match(add.body.error, /OWNER_ADMIN_IDS/);
+  assert.equal(add.body.ownerConfigured, false);
   const remove = await call({ method: 'DELETE', path: '/api/admin/supervisors/' + SECOND, headers: admin }, fake, noOwner);
-  assert.equal(remove.status, 403);
-  assert.equal(state.admins.length, 2);
+  assert.equal(remove.status, 503);
+  assert.equal(state.admins.length, 2, 'nothing was written');
 });
 
 test('the owner can be named by id, and the email match ignores case', async () => {

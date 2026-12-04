@@ -106,7 +106,8 @@ export async function runSmokeCheck(options = {}) {
   }
 }
 
-// Checks a deployed backend: health, public lectures, and CORS for the real frontend origin.
+// Checks a deployed backend: health, public lectures, the library manifest, the questions route and
+// CORS for the real frontend origin. Every call is a read-only GET; nothing is written.
 // Usage: node scripts/smoke-check.mjs --backend https://api.example.com --origin https://site.example
 export async function runRemoteSmokeCheck(options = {}) {
   const fetchImpl = options.fetchImpl || fetch;
@@ -140,23 +141,50 @@ export async function runRemoteSmokeCheck(options = {}) {
   }
   passed.push('/api/lectures');
 
-  const allowed = await call('/api/lectures', {
-    method: 'OPTIONS',
-    headers: { Origin: origin, 'Access-Control-Request-Method': 'GET' }
-  });
-  if (allowed.status !== 204 || allowed.headers.get('access-control-allow-origin') !== origin) {
-    throw new Error('CORS does not allow ' + origin + ' (add it to ALLOWED_ORIGINS on the server)');
+  // The library manifest: a 200 with an items array means the Worker found its storage settings and
+  // read the manifest. An empty array still passes (the manifest can legitimately be empty) but the
+  // count is reported so a deploy that empties the library is visible in the log.
+  const library = await call('/api/library');
+  const libraryBody = await library.json().catch(() => null);
+  if (library.status !== 200 || !libraryBody || !Array.isArray(libraryBody.items)) {
+    throw new Error('/api/library did not return {"items":[...]} (status ' + library.status + ')');
   }
-  passed.push('CORS allows ' + origin);
+  passed.push('/api/library (' + libraryBody.items.length + ' items)');
 
-  const blocked = await call('/api/lectures', {
-    method: 'OPTIONS',
-    headers: { Origin: 'https://not-allowed.invalid', 'Access-Control-Request-Method': 'GET' }
-  });
-  if (blocked.status !== 403) {
-    throw new Error('CORS accepted an unknown origin (status ' + blocked.status + ')');
+  // /api/questions is POST-only, so a GET proves the route is registered without sending a question:
+  // 405 comes from the route itself, while 404 means the Worker was missing its Telegram or storage
+  // settings and the request fell through to the native not-found answer.
+  const questions = await call('/api/questions');
+  if (questions.status !== 405) {
+    throw new Error('/api/questions is not served by the Worker (status ' + questions.status + ', expected 405 for GET)');
   }
-  passed.push('CORS rejects unknown origins');
+  passed.push('/api/questions (route live)');
+
+  // The Worker serves the site and /api from one origin, and a same-origin request needs no CORS
+  // header at all, so these checks only mean something when the backend lives on another origin
+  // (the Railway deployment). Comparing hosts keeps a same-origin smoke run green instead of
+  // failing on a header the browser never asks for.
+  if (new URL(origin).host === parsed.host) {
+    passed.push('CORS not applicable (frontend and backend share an origin)');
+  } else {
+    const allowed = await call('/api/lectures', {
+      method: 'OPTIONS',
+      headers: { Origin: origin, 'Access-Control-Request-Method': 'GET' }
+    });
+    if (allowed.status !== 204 || allowed.headers.get('access-control-allow-origin') !== origin) {
+      throw new Error('CORS does not allow ' + origin + ' (add it to ALLOWED_ORIGINS on the server)');
+    }
+    passed.push('CORS allows ' + origin);
+
+    const blocked = await call('/api/lectures', {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://not-allowed.invalid', 'Access-Control-Request-Method': 'GET' }
+    });
+    if (blocked.status !== 403) {
+      throw new Error('CORS accepted an unknown origin (status ' + blocked.status + ')');
+    }
+    passed.push('CORS rejects unknown origins');
+  }
 
   return passed;
 }

@@ -332,6 +332,9 @@ async function suggestionsAdminRoute(request, access, pathname) {
 const NOT_ADMIN_SUPERVISORS = 'هذه العملية متاحة للمشرفين فقط.';
 const NOT_ADMIN_STATS = 'هذه الإحصاءات متاحة للمشرفين فقط.';
 const NOT_OWNER_SUPERVISORS = 'إدارة المشرفين متاحة لصاحب الحساب فقط. القائمة ظاهرة للعرض دون إضافة أو إزالة.';
+// A worker with no owner named cannot be managed by anyone. Say that plainly instead of answering
+// "owner only", which reads like the caller simply is not the owner.
+const OWNER_NOT_CONFIGURED = 'لم يُضبط مالك الموقع على العامل (OWNER_ADMIN_IDS أو OWNER_ADMIN_EMAILS)، فلا يمكن لأي حساب إضافة مشرفين أو إزالتهم. اضبط السر في المستودع ثم أعد النشر.';
 const SUPERVISOR_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /**
@@ -382,6 +385,11 @@ export function isOwner(admin, env) {
   return (id && ids.includes(id)) || (email && emails.includes(email));
 }
 
+/** Whether this deployment names an owner at all (see OWNER_NOT_CONFIGURED). */
+export function ownerConfigured(env) {
+  return ownerList(env && env.OWNER_ADMIN_IDS).length > 0 || ownerList(env && env.OWNER_ADMIN_EMAILS).length > 0;
+}
+
 /**
  * The owner's email address, for seeding the owner's username on first use.
  *
@@ -409,6 +417,7 @@ async function supervisorsRoute(request, access, pathname, env) {
   const admin = await access.authenticateAdmin(request);
   if (!admin) return jsonResponse(403, { error: NOT_ADMIN_SUPERVISORS });
   const owner = isOwner(admin, env);
+  const configured = ownerConfigured(env);
 
   const target = pathname.match(new RegExp('^/api/admin/supervisors/(' + UUID + ')$', 'i'));
 
@@ -421,10 +430,11 @@ async function supervisorsRoute(request, access, pathname, env) {
       email: emails.get(String(row.user_id)) || null,
       created_at: row.created_at || null
     }));
-    return jsonResponse(200, { items, me: admin.id, canManage: owner });
+    return jsonResponse(200, { items, me: admin.id, canManage: owner, ownerConfigured: configured });
   }
 
   if (method === 'POST' && pathname === '/api/admin/supervisors') {
+    if (!configured) return jsonResponse(503, { error: OWNER_NOT_CONFIGURED, ownerConfigured: false });
     if (!owner) return jsonResponse(403, { error: NOT_OWNER_SUPERVISORS });
     const body = await readJsonBody(request, 4096, 'حجم الطلب كبير.');
     const email = String((body && body.email) || '').trim().toLowerCase();
@@ -446,6 +456,7 @@ async function supervisorsRoute(request, access, pathname, env) {
   }
 
   if (method === 'DELETE' && target) {
+    if (!configured) return jsonResponse(503, { error: OWNER_NOT_CONFIGURED, ownerConfigured: false });
     if (!owner) return jsonResponse(403, { error: NOT_OWNER_SUPERVISORS });
     const id = target[1].toLowerCase();
     const rows = await access.service('/rest/v1/admin_users?select=user_id');
@@ -597,6 +608,7 @@ async function usernamesRoute(request, access, pathname, env) {
   }
   const admin = await access.authenticateAdmin(request);
   if (!admin) return jsonResponse(403, { error: NOT_ADMIN_SUPERVISORS });
+  if (!ownerConfigured(env)) return jsonResponse(503, { error: OWNER_NOT_CONFIGURED, ownerConfigured: false });
   if (!isOwner(admin, env)) return jsonResponse(403, { error: NOT_OWNER_SUPERVISORS });
   const directory = env && env.ADMIN_DIRECTORY;
   if (!directory) return jsonResponse(200, { items: [], ready: false });
