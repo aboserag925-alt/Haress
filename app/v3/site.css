@@ -784,3 +784,13 @@ h1,h2,h3,h4,.scene-heading h2,.section-title,.discovery-heading h2,.opening h1{
 .recovery-panel b{color:var(--gold-pale);font-weight:600}
 .recovery-hint{color:var(--muted);font-size:12px;line-height:1.6}
 .recovery-panel .gold-action,.recovery-panel .outline-action{width:100%}
+
+.sponsors{max-width:680px;margin:36px auto 8px;padding:22px 20px;border:1px solid var(--line);border-radius:16px;text-align:center;color:var(--muted);font-size:13px;line-height:2}
+.sponsors h2{font-size:22px;font-weight:500;margin:0 0 6px;color:var(--gold-pale)}
+.sponsors p{margin:4px 0}
+.sponsors-empty{font-size:12px;opacity:.8}
+.sponsors-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.sponsor-official{margin:10px 0 16px}
+.sponsor-label{font-size:12px;letter-spacing:.04em;color:var(--gold-pale)}
+.sponsor-official img{display:block;margin:8px auto;height:300px;width:auto;max-width:100%;border-radius:12px;background:#fff}
+.sponsor-name{font-size:16px;color:var(--gold-pale)}
