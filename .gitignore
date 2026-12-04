@@ -23,3 +23,6 @@ app/books/
 # downloaded wheels are not part of the site
 *.whl
 *.tar.gz
+
+# Local Wrangler runtime state and generated bundles
+.wrangler/
