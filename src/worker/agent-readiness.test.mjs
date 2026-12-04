@@ -73,7 +73,7 @@ test('private and unsupported protocol routes remain absent and API failures rem
   assert.doesNotMatch(response.headers.get('Content-Type')||'',/^text\/markdown/);
  }
  const response=await get('/api/v1',{Accept:'text/markdown'});
- assert.equal(response.status,503);
+ assert.equal(response.status,404);
 });
 test('catalog describes existing read routes, with honest failure responses and no write operations',async()=>{
  const response=await get('/.well-known/api-catalog');

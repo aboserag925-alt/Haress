@@ -19,37 +19,43 @@ function capturingFetch() {
   return { captured, fetchImpl };
 }
 
-const env = { API_BACKEND_URL: 'https://api.example.com', PROXY_SHARED_SECRET: 'worker-secret' };
+// The library proxy is the one remaining path that forwards to the recovered origin.
+const env = {
+  DEPLOYMENT_ENV: 'production',
+  LIBRARY_BACKEND_URL: 'https://haress-production.up.railway.app',
+  PROXY_SHARED_SECRET: 'worker-secret'
+};
+const LIBRARY_PATH = '/api/library';
 
 describe('Worker: client IP forwarding', () => {
-  it('forwards the real visitor IP and the shared secret', async () => {
+  it('forwards the real visitor IP and never the shared secret', async () => {
     const { captured, fetchImpl } = capturingFetch();
-    const request = new Request('https://site.example/api/health', {
+    const request = new Request('https://site.example' + LIBRARY_PATH, {
       headers: { 'cf-connecting-ip': '203.0.113.7' }
     });
     await handleRequest(request, env, fetchImpl);
     assert.equal(captured.headers.get('x-client-ip'), '203.0.113.7');
-    assert.equal(captured.headers.get('x-proxy-secret'), 'worker-secret');
+    assert.equal(captured.headers.get('x-proxy-secret'), null);
   });
 
   it('drops a visitor-supplied x-client-ip and x-proxy-secret', async () => {
     const { captured, fetchImpl } = capturingFetch();
-    const request = new Request('https://site.example/api/health', {
+    const request = new Request('https://site.example' + LIBRARY_PATH, {
       headers: { 'x-client-ip': '1.2.3.4', 'x-proxy-secret': 'guess' }
     });
-    await handleRequest(request, { API_BACKEND_URL: 'https://api.example.com' }, fetchImpl);
+    await handleRequest(request, { DEPLOYMENT_ENV: 'production', LIBRARY_BACKEND_URL: 'https://haress-production.up.railway.app' }, fetchImpl);
     assert.equal(captured.headers.get('x-client-ip'), null);
     assert.equal(captured.headers.get('x-proxy-secret'), null);
   });
 
   it('overwrites a forged x-client-ip with the real one', async () => {
     const { captured, fetchImpl } = capturingFetch();
-    const request = new Request('https://site.example/api/health', {
+    const request = new Request('https://site.example' + LIBRARY_PATH, {
       headers: { 'cf-connecting-ip': '203.0.113.7', 'x-client-ip': '1.2.3.4', 'x-proxy-secret': 'guess' }
     });
     await handleRequest(request, env, fetchImpl);
     assert.equal(captured.headers.get('x-client-ip'), '203.0.113.7');
-    assert.equal(captured.headers.get('x-proxy-secret'), 'worker-secret');
+    assert.equal(captured.headers.get('x-proxy-secret'), null);
   });
 });
 

@@ -116,10 +116,11 @@ test('sixth attempt from one address is rate limited like Railway (5 per window)
   assert.deepEqual(statuses, [200, 200, 200, 200, 200, 429]);
 });
 
-test('falls back to Railway while the public Supabase key is not set', async () => {
+test('answers 404 while the public Supabase key is not set, without reaching Railway', async () => {
   const env = { DEPLOYMENT_ENV: 'production', SUPABASE_URL: SUPABASE, SUPABASE_SERVICE_ROLE_KEY: 'service-key', API_BACKEND_URL: 'https://haress-production.up.railway.app', PROXY_SHARED_SECRET: 's' };
   const hosts = [];
   const fetchImpl = async (url) => { hosts.push(new URL(String(url)).hostname); return new Response('{}', { status: 200 }); };
-  await handleRequest(new Request(ORIGIN + PATH, { method: 'POST', headers: auth, body: JSON.stringify(ok) }), env, fetchImpl);
-  assert.deepEqual(hosts, ['haress-production.up.railway.app']);
+  const res = await handleRequest(new Request(ORIGIN + PATH, { method: 'POST', headers: auth, body: JSON.stringify(ok) }), env, fetchImpl);
+  assert.deepEqual(hosts, []);
+  assert.equal(res.status, 404);
 });
