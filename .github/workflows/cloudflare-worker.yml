@@ -28,7 +28,7 @@ jobs:
       # Production builds use the production environment for public Supabase build inputs.
       name: ${{ github.event_name == 'pull_request' && 'Preview-Build-CI' || 'Main' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -90,9 +90,18 @@ jobs:
           test -z "$(find app/books -name '*.pdf' -size +20M)"
 
       # Readable text books (OpenITI, pinned commits + sha256 in content/openiti-books.json). Not stored
-      # in git. If GitHub is unreachable the step fails soft and the site simply shows no text-books list.
-      - name: Build readable text books (OpenITI)
+      # in git: ~250 MB rebuilt on the runner, so it is cached by manifest hash between deploys. If GitHub
+      # is unreachable the step fails soft and the site simply shows no text-books list.
+      - name: Restore readable text books (OpenITI) from cache
         if: github.event_name != 'pull_request'
+        id: texts-cache
+        uses: actions/cache@v4
+        with:
+          path: app/v3/texts
+          key: openiti-texts-${{ hashFiles('content/openiti-books.json') }}
+
+      - name: Build readable text books (OpenITI)
+        if: github.event_name != 'pull_request' && steps.texts-cache.outputs.cache-hit != 'true'
         continue-on-error: true
         run: node scripts/prepare-openiti-books.mjs
 
@@ -231,7 +240,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.confirm_production == true && github.ref == 'refs/heads/main'
     needs: build-and-test
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     environment:
       name: Main
       url: https://hares.aboserag925.workers.dev

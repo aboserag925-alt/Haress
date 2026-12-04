@@ -35,7 +35,7 @@ describe('OpenITI parser', () => {
 describe('curated manifest', () => {
   const manifest = JSON.parse(readFileSync(new URL('../content/openiti-books.json', import.meta.url), 'utf8'));
   it('pins every book to a commit and a sha256, and names the licence sources', () => {
-    assert.ok(manifest.entries.length >= 8);
+    assert.ok(manifest.entries.length >= 30);
     for (const e of manifest.entries) {
       assert.match(e.commit, /^[0-9a-f]{40}$/, e.id);
       assert.match(e.sha256, /^[0-9a-f]{64}$/, e.id);
@@ -43,5 +43,12 @@ describe('curated manifest', () => {
     }
     assert.match(manifest.terms, /openiti\.org/);
     assert.match(manifest.copyright_position, /Copyright_Questions/);
+  });
+  it('puts every book in a declared section and keeps the Shia set its own section', () => {
+    const ids = manifest.sections.map((s) => s.id);
+    for (const e of manifest.entries) assert.ok(ids.includes(e.section), e.id);
+    assert.ok(manifest.entries.filter((e) => e.section === 'shia').length >= 6);
+    assert.ok(manifest.entries.filter((e) => e.section === 'hadith').length >= 12);
+    assert.equal(new Set(manifest.entries.map((e) => e.id)).size, manifest.entries.length, 'ids must be unique');
   });
 });

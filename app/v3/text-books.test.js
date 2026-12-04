@@ -12,6 +12,20 @@ test('the text-books list only shows what the build produced and stays hidden ot
   assert.match(list, /if \(!books\.length\) return;/);
   assert.match(html, /id="textBooksSection"[^>]*hidden/);
 });
+
+test('the Shia collection is its own labelled, hidden-by-default section', () => {
+  assert.match(html, /id="shiaBooksSection"[^>]*hidden/);
+  assert.match(html, /id="shiaBooksHeading">كتب الشيعة الإمامية</);
+  assert.match(list, /b\.section === 'shia'/);
+  assert.match(list, /if \(shia\.length && shiaSection && shiaHost\)/);
+});
+
+test('both library sections say they are free and separate from the paid sections', () => {
+  assert.match(html, /المكتبة مجانية بالكامل، ومنفصلة عن الأقسام المدفوعة/);
+  assert.match(html, /مجانية مثل بقية المكتبة، ومنفصلة عن الأقسام المدفوعة/);
+  assert.match(reader, /هذه المكتبة مجانية ومنفصلة عن الأقسام المدفوعة/);
+});
+
 test('the reader renders text with textContent only and sanitises the book id', () => {
   assert.doesNotMatch(reader, /innerHTML/);
   assert.match(reader, /replace\(\/\[\^a-z0-9-\]\/g, ''\)/);

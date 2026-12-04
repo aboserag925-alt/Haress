@@ -29,8 +29,8 @@ export function parseOpenITI(raw) {
     para = (para === null ? '' : para + ' ') + line;
   }
   flush();
-  // Strip OpenITI milestone and page-number residue from paragraph text.
-  for (const b of blocks) if (b[0] === 2) b[1] = b[1].replace(/\bms\d+\b/g, '').replace(PAGE, '').replace(/\s+/g, ' ').trim();
+  // Strip OpenITI milestone and page-number residue from every block, headings included.
+  for (const b of blocks) b[1] = b[1].replace(/\bms\d+\b/g, '').replace(PAGE, '').replace(/\s+/g, ' ').trim();
   return { meta, blocks: blocks.filter((b) => b[1]) };
 }
 
@@ -54,7 +54,14 @@ export function chunkBlocks(blocks, maxChars = 60000) {
 // (the hadith collections) only the «كتاب ...» headings are kept so the list stays usable.
 export function buildToc(chunks, limit = 400) {
   const all = [];
-  chunks.forEach((chunk, i) => chunk.forEach((b) => { if (b[0] === 1 && !/^[\d\s\-–.]+$/.test(b[1])) all.push({ t: b[1].slice(0, 120), c: i + 1 }); }));
+  // A heading that is only a printed page reference («[ص: 221]») is not a section title.
+  const noise = /^\[?\s*(?:ص|ج|page)?\s*[:.]?\s*\d+\s*\]?$/i;
+  chunks.forEach((chunk, i) => chunk.forEach((b) => {
+    if (b[0] !== 1) return;
+    const t = b[1].slice(0, 120);
+    if (!t || noise.test(t) || /^[\d\s\-–.]+$/.test(t)) return;
+    all.push({ t, c: i + 1 });
+  }));
   if (all.length <= limit) return all;
   const books = all.filter((h) => /^\[?\s*كتاب\b/.test(h.t));
   return (books.length >= 3 && books.length <= limit ? books : all.filter((_, i) => i % Math.ceil(all.length / limit) === 0));

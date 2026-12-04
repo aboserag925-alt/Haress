@@ -11,4 +11,8 @@ Run both before `wrangler deploy` so the deployed assets match production.
 
 ## Readable text books (OpenITI)
 
-scripts/prepare-openiti-books.mjs downloads the curated texts in content/openiti-books.json (pinned commits, sha256-verified) and writes chunked JSON to app/v3/texts/ (gitignored). The deploy workflow runs it as a soft-failing step; with no output the books list stays hidden. Licence basis and caveats: see the PR that added it.
+scripts/prepare-openiti-books.mjs downloads the curated texts in content/openiti-books.json (pinned commits, sha256-verified) and writes chunked JSON to app/v3/texts/ (gitignored). The deploy workflow runs it as a soft-failing step and caches the output by manifest hash; with no output the books list stays hidden.
+
+The curated set is 35 books in five labelled groups: الحديث والسنة، التفسير وعلوم القرآن، العقيدة، كتب السلف: الرجال والسير والرقائق، and كتب الشيعة الإمامية (its own section). The texts are classical works in the public domain; OpenITI's terms and copyright position are recorded in the manifest and linked from each book's reader page. The library is free and kept separate from the site's paid sections, per the owner's decision of 4 December 2026.
+
+Roughly 250 MB of generated JSON. Workers static assets have no total size limit (100,000 files, 25 MiB per file on Workers Paid), so the shelf fits; the build-and-test and deploy job timeouts were raised to 45 minutes for it.

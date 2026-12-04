@@ -53,7 +53,7 @@
     });
     if (!m.toc || !m.toc.length) $('trTocBox').hidden = true;
     var src = $('trSource');
-    src.textContent = 'النص من مشروع OpenITI (مأخوذ من المكتبة الشاملة)، ويُعرض هنا للقراءة والتعلم دون ربح. ';
+    src.textContent = 'النص من مشروع OpenITI (مأخوذ من المكتبة الشاملة)، ويُعرض هنا للقراءة والتعلم. هذه المكتبة مجانية ومنفصلة عن الأقسام المدفوعة. ';
     var a = document.createElement('a'); a.href = m.source_uri; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'ملف المصدر ↗';
     src.appendChild(a);
     go(chunk);

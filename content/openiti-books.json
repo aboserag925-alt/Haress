@@ -2,6 +2,28 @@
   "source": "OpenITI corpus (https://github.com/OpenITI), texts derived from المكتبة الشاملة. Pinned to the commit in each entry.",
   "terms": "https://openiti.org/docs/Terms%20of%20Use.html",
   "copyright_position": "https://openiti.org/docs/Copyright_Questions.html",
+  "sections": [
+    {
+      "id": "hadith",
+      "title": "الحديث والسنة"
+    },
+    {
+      "id": "tafsir",
+      "title": "التفسير وعلوم القرآن"
+    },
+    {
+      "id": "aqida",
+      "title": "العقيدة"
+    },
+    {
+      "id": "salaf",
+      "title": "كتب السلف: الرجال والسير والرقائق"
+    },
+    {
+      "id": "shia",
+      "title": "كتب الشيعة الإمامية"
+    }
+  ],
   "entries": [
     {
       "id": "sahih-bukhari",
@@ -9,6 +31,7 @@
       "author_ar": "الإمام محمد بن إسماعيل البخاري",
       "died_ah": 256,
       "subject": "الحديث",
+      "section": "hadith",
       "repo": "0275AH",
       "commit": "44e1c36738a2bf5c14dafa232a6ae1891e6171cd",
       "path": "data/0256Bukhari/0256Bukhari.Sahih/0256Bukhari.Sahih.Shamela0001681-ara1",
@@ -20,10 +43,191 @@
       "author_ar": "الإمام مسلم بن الحجاج",
       "died_ah": 261,
       "subject": "الحديث",
+      "section": "hadith",
       "repo": "0275AH",
       "commit": "44e1c36738a2bf5c14dafa232a6ae1891e6171cd",
       "path": "data/0261Muslim/0261Muslim.Sahih/0261Muslim.Sahih.Shamela0001727-ara1.mARkdown",
       "sha256": "8126f063f53504b68d6e9e133cec049c10acf498c501f5f4897013efc1e56d9e"
+    },
+    {
+      "id": "sunan-abi-dawud",
+      "title_ar": "سنن أبي داود",
+      "author_ar": "الإمام أبو داود السجستاني",
+      "died_ah": 275,
+      "subject": "الحديث",
+      "section": "hadith",
+      "repo": "0275AH",
+      "commit": "44e1c36738a2bf5c14dafa232a6ae1891e6171cd",
+      "path": "data/0275AbuDawudSijistani/0275AbuDawudSijistani.Sunan/0275AbuDawudSijistani.Sunan.Shamela0001726-ara1",
+      "sha256": "f153a439d58e7fbeded321cd6ba9cba3b5402c5d3b3286ca3dde9b620d6feef6"
+    },
+    {
+      "id": "sunan-tirmidhi",
+      "title_ar": "سنن الترمذي (الجامع)",
+      "author_ar": "الإمام أبو عيسى الترمذي",
+      "died_ah": 279,
+      "subject": "الحديث",
+      "section": "hadith",
+      "repo": "0300AH",
+      "commit": "01a1544130e0236850ef2698923ad01575c5bd7c",
+      "path": "data/0279Tirmidhi/0279Tirmidhi.Sunan/0279Tirmidhi.Sunan.Shamela0001435-ara1",
+      "sha256": "965e8032d319ca639eebeac0f213a154acb379e3faaf49fd9a46b1f9289ec6e2"
+    },
+    {
+      "id": "sunan-nasai",
+      "title_ar": "سنن النسائي (المجتبى)",
+      "author_ar": "الإمام أبو عبد الرحمن النسائي",
+      "died_ah": 303,
+      "subject": "الحديث",
+      "section": "hadith",
+      "repo": "0325AH",
+      "commit": "089e665b4958e0f145a46941987fb81cf3dda1b8",
+      "path": "data/0303Nasai/0303Nasai.SunanSughra/0303Nasai.SunanSughra.Shamela0000829-ara1",
+      "sha256": "be25ffbca47a4274c181e8955c1f91e5abaeabcebb826c0ef1997650ea27c50c"
+    },
+    {
+      "id": "sunan-ibn-maja",
+      "title_ar": "سنن ابن ماجه",
+      "author_ar": "الإمام أبو عبد الله بن ماجه",
+      "died_ah": 273,
+      "subject": "الحديث",
+      "section": "hadith",
+      "repo": "0275AH",
+      "commit": "44e1c36738a2bf5c14dafa232a6ae1891e6171cd",
+      "path": "data/0273IbnMaja/0273IbnMaja.Sunan/0273IbnMaja.Sunan.Shamela0001198-ara1",
+      "sha256": "a8ca427804457198efc8cb516bb5ad91da500a9d8fe1a697a7e11e5239a07782"
+    },
+    {
+      "id": "muwatta-malik",
+      "title_ar": "الموطأ",
+      "author_ar": "الإمام مالك بن أنس",
+      "died_ah": 179,
+      "subject": "الحديث",
+      "section": "hadith",
+      "repo": "0200AH",
+      "commit": "599f22fe249871f602efe2e0ddc801d3742960a3",
+      "path": "data/0179MalikIbnAnas/0179MalikIbnAnas.Muwatta/0179MalikIbnAnas.Muwatta.Shamela0001699-ara1.completed",
+      "sha256": "1402840d20bf094e127d75450d0e77df82ca2f056c9c426300f6758a3ca1d3fb"
+    },
+    {
+      "id": "musnad-ahmad",
+      "title_ar": "مسند الإمام أحمد بن حنبل",
+      "author_ar": "الإمام أحمد بن حنبل",
+      "died_ah": 241,
+      "subject": "الحديث",
+      "section": "hadith",
+      "repo": "0250AH",
+      "commit": "0cc00c0646c81988c75a3815fe6d9a5fa65ce592",
+      "path": "data/0241IbnHanbal/0241IbnHanbal.Musnad/0241IbnHanbal.Musnad.Shamela0013157-ara1",
+      "sha256": "888450dca26f07e26cd095f1123efd7b3911acab07ff584db64227631d547964"
+    },
+    {
+      "id": "sunan-darimi",
+      "title_ar": "سنن الدارمي",
+      "author_ar": "الإمام عبد الله بن عبد الرحمن الدارمي",
+      "died_ah": 255,
+      "subject": "الحديث",
+      "section": "hadith",
+      "repo": "0275AH",
+      "commit": "44e1c36738a2bf5c14dafa232a6ae1891e6171cd",
+      "path": "data/0255CabdAllahDarimi/0255CabdAllahDarimi.Sunan/0255CabdAllahDarimi.Sunan.Shamela0021795-ara3",
+      "sha256": "d069cc7479eada66986d971ed6860787a7829a6a8bbe95f299c1ef8c129858b3"
+    },
+    {
+      "id": "sahih-ibn-khuzayma",
+      "title_ar": "صحيح ابن خزيمة",
+      "author_ar": "الإمام ابن خزيمة النيسابوري",
+      "died_ah": 311,
+      "subject": "الحديث",
+      "section": "hadith",
+      "repo": "0325AH",
+      "commit": "089e665b4958e0f145a46941987fb81cf3dda1b8",
+      "path": "data/0311IbnKhuzaymaNaysaburi/0311IbnKhuzaymaNaysaburi.Sahih/0311IbnKhuzaymaNaysaburi.Sahih.Shamela0001446-ara1",
+      "sha256": "b3116a9e35c673225045c58dfd1a4d1ca7a094fd9257d2fbdb35bb3184a5138a"
+    },
+    {
+      "id": "riyad-salihin",
+      "title_ar": "رياض الصالحين",
+      "author_ar": "الإمام يحيى بن شرف النووي",
+      "died_ah": 676,
+      "subject": "الحديث",
+      "section": "hadith",
+      "repo": "0700AH",
+      "commit": "be0d457b3830bdef87b286d7e619726a36ac5fc9",
+      "path": "data/0676Nawawi/0676Nawawi.RiyadSalihin/0676Nawawi.RiyadSalihin.Shamela0012014-ara1.mARkdown",
+      "sha256": "568d7787f83eb14f9141d3b01a1e998ccf104857fef3b9b47c789a338ed51e81"
+    },
+    {
+      "id": "bulugh-maram",
+      "title_ar": "بلوغ المرام من أدلة الأحكام",
+      "author_ar": "الحافظ ابن حجر العسقلاني",
+      "died_ah": 852,
+      "subject": "الحديث",
+      "section": "hadith",
+      "repo": "0875AH",
+      "commit": "60c4742b5d77bee2058148bf0f22125727a338a6",
+      "path": "data/0852IbnHajarCasqalani/0852IbnHajarCasqalani.BulughMaram/0852IbnHajarCasqalani.BulughMaram.Shamela0009111-ara1",
+      "sha256": "07ead668673e2e0d2d6a17afb01717e4805daf5beeb98cc53840b9f0cad8f45f"
+    },
+    {
+      "id": "arbacun-nawawiyya",
+      "title_ar": "الأربعون النووية",
+      "author_ar": "الإمام يحيى بن شرف النووي",
+      "died_ah": 676,
+      "subject": "الحديث",
+      "section": "hadith",
+      "repo": "0700AH",
+      "commit": "be0d457b3830bdef87b286d7e619726a36ac5fc9",
+      "path": "data/0676Nawawi/0676Nawawi.ArbacunaNawawiyya/0676Nawawi.ArbacunaNawawiyya.Shamela0012836-ara1.mARkdown",
+      "sha256": "bd24252bb5baa7175e504fc36536c62b9d797a662c1965a7ed520c8d79ba7431"
+    },
+    {
+      "id": "mishkat-masabih",
+      "title_ar": "مشكاة المصابيح",
+      "author_ar": "الخطيب التبريزي",
+      "died_ah": 741,
+      "subject": "الحديث",
+      "section": "hadith",
+      "repo": "0750AH",
+      "commit": "3a235a291ba442ce3795048254675dc0a2361f52",
+      "path": "data/0741KhatibTabrizi/0741KhatibTabrizi.MishkatMasabih/0741KhatibTabrizi.MishkatMasabih.Shamela0008360-ara1",
+      "sha256": "cc1e80b9332477bc5e8e2f14e1c679eafa4ba5ce92cbc88a7e1476467d6cfa40"
+    },
+    {
+      "id": "tafsir-tabari",
+      "title_ar": "جامع البيان (تفسير الطبري)",
+      "author_ar": "الإمام ابن جرير الطبري",
+      "died_ah": 310,
+      "subject": "التفسير",
+      "section": "tafsir",
+      "repo": "0325AH",
+      "commit": "089e665b4958e0f145a46941987fb81cf3dda1b8",
+      "path": "data/0310Tabari/0310Tabari.JamicBayan/0310Tabari.JamicBayan.Shamela0000043-ara1",
+      "sha256": "e5b4a303a1919072b06e6480e95133e7a54643d017ff13c68566ca8baf39cefd"
+    },
+    {
+      "id": "tafsir-ibn-kathir",
+      "title_ar": "تفسير القرآن العظيم",
+      "author_ar": "الحافظ ابن كثير الدمشقي",
+      "died_ah": 774,
+      "subject": "التفسير",
+      "section": "tafsir",
+      "repo": "0775AH",
+      "commit": "61b0c7891699554aeff8dffdb8b1a2a59d2d22ab",
+      "path": "data/0774IbnKathir/0774IbnKathir.TafsirQuran/0774IbnKathir.TafsirQuran.Shamela0008473-ara1.mARkdown",
+      "sha256": "669ff708771b355da390ccf976cce974514b34101e91b0a02ddea8298faa6e89"
+    },
+    {
+      "id": "muqaddima-usul-tafsir",
+      "title_ar": "مقدمة في أصول التفسير",
+      "author_ar": "شيخ الإسلام ابن تيمية",
+      "died_ah": 728,
+      "subject": "التفسير وأصوله",
+      "section": "tafsir",
+      "repo": "0750AH",
+      "commit": "3a235a291ba442ce3795048254675dc0a2361f52",
+      "path": "data/0728IbnTaymiyya/0728IbnTaymiyya.MuqaddimaFiUsulTafsir/0728IbnTaymiyya.MuqaddimaFiUsulTafsir.Shamela0012081-ara1",
+      "sha256": "eb5cf54102e9a301a87a83449c4f16c6913d0541fa071ab39c1533b18b195f0f"
     },
     {
       "id": "aqida-wasitiyya",
@@ -31,6 +235,7 @@
       "author_ar": "شيخ الإسلام ابن تيمية",
       "died_ah": 728,
       "subject": "العقيدة",
+      "section": "aqida",
       "repo": "0750AH",
       "commit": "3a235a291ba442ce3795048254675dc0a2361f52",
       "path": "data/0728IbnTaymiyya/0728IbnTaymiyya.CaqidaWasitiyya/0728IbnTaymiyya.CaqidaWasitiyya.Shamela0022665-ara1",
@@ -42,21 +247,11 @@
       "author_ar": "شيخ الإسلام ابن تيمية",
       "died_ah": 728,
       "subject": "العقيدة",
+      "section": "aqida",
       "repo": "0750AH",
       "commit": "3a235a291ba442ce3795048254675dc0a2361f52",
       "path": "data/0728IbnTaymiyya/0728IbnTaymiyya.HamawiyyaKubra/0728IbnTaymiyya.HamawiyyaKubra.Shamela0018381-ara1",
       "sha256": "8a8a41c5e6b0ed90656d8436b7c46bb79ee6afe897394109c296a5d442379167"
-    },
-    {
-      "id": "muqaddima-usul-tafsir",
-      "title_ar": "مقدمة في أصول التفسير",
-      "author_ar": "شيخ الإسلام ابن تيمية",
-      "died_ah": 728,
-      "subject": "التفسير وأصوله",
-      "repo": "0750AH",
-      "commit": "3a235a291ba442ce3795048254675dc0a2361f52",
-      "path": "data/0728IbnTaymiyya/0728IbnTaymiyya.MuqaddimaFiUsulTafsir/0728IbnTaymiyya.MuqaddimaFiUsulTafsir.Shamela0012081-ara1",
-      "sha256": "eb5cf54102e9a301a87a83449c4f16c6913d0541fa071ab39c1533b18b195f0f"
     },
     {
       "id": "kitab-tawhid",
@@ -64,6 +259,7 @@
       "author_ar": "الإمام محمد بن عبد الوهاب",
       "died_ah": 1206,
       "subject": "العقيدة",
+      "section": "aqida",
       "repo": "1225AH",
       "commit": "4ec30fc763750fc1233d3774c4416b28c5c8b886",
       "path": "data/1206IbnCabdWahhab/1206IbnCabdWahhab.Tawhid/1206IbnCabdWahhab.Tawhid.Shamela0011318-ara1",
@@ -75,6 +271,7 @@
       "author_ar": "الإمام محمد بن عبد الوهاب",
       "died_ah": 1206,
       "subject": "العقيدة",
+      "section": "aqida",
       "repo": "1225AH",
       "commit": "4ec30fc763750fc1233d3774c4416b28c5c8b886",
       "path": "data/1206IbnCabdWahhab/1206IbnCabdWahhab.ThalathatUsul/1206IbnCabdWahhab.ThalathatUsul.Shamela0011126-ara1",
@@ -86,10 +283,167 @@
       "author_ar": "الشيخ عبد الرحمن بن حسن آل الشيخ",
       "died_ah": 1285,
       "subject": "العقيدة",
+      "section": "aqida",
       "repo": "1300AH",
       "commit": "62cf0e5c8f5db601ee369c58db6426be7123212a",
       "path": "data/1285IbnHasanAlShaykh/1285IbnHasanAlShaykh.FathMajid/1285IbnHasanAlShaykh.FathMajid.Shamela0002386-ara1",
       "sha256": "8a0f08bc03d76595234544ae4086c2df96b0ea50b6de842dc952ed4f6e2a68d2"
+    },
+    {
+      "id": "muqaddima-ibn-salah",
+      "title_ar": "مقدمة ابن الصلاح (علوم الحديث)",
+      "author_ar": "الإمام ابن الصلاح الشهرزوري",
+      "died_ah": 643,
+      "subject": "علوم الحديث",
+      "section": "salaf",
+      "repo": "0650AH",
+      "commit": "15542bc9cc4373c7d7132735050ca1335060fd26",
+      "path": "data/0643IbnSalahShahrazuri/0643IbnSalahShahrazuri.MuqaddimatCulumHadith/0643IbnSalahShahrazuri.MuqaddimatCulumHadith.Shamela0022870-ara1",
+      "sha256": "cf88abe8d45583d9fa49121afa25c07cea3c1caa0df7fc0f23a7a71ecd91181f"
+    },
+    {
+      "id": "kifaya-fi-cilm-riwaya",
+      "title_ar": "الكفاية في علم الرواية",
+      "author_ar": "الخطيب البغدادي",
+      "died_ah": 463,
+      "subject": "علوم الحديث",
+      "section": "salaf",
+      "repo": "0475AH",
+      "commit": "cc9beb0d9645e8cdce892556423b9926a127054f",
+      "path": "data/0463KhatibBaghdadi/0463KhatibBaghdadi.KifayaFiCilmRiwaya/0463KhatibBaghdadi.KifayaFiCilmRiwaya.Shamela0013055-ara1",
+      "sha256": "8329169a809ad7a537154729abe4cce55159d78242a4da3f74ea2b6320b5ae09"
+    },
+    {
+      "id": "siyar-aclam-nubala",
+      "title_ar": "سير أعلام النبلاء",
+      "author_ar": "الإمام الذهبي",
+      "died_ah": 748,
+      "subject": "التراجم والسير",
+      "section": "salaf",
+      "repo": "0750AH",
+      "commit": "3a235a291ba442ce3795048254675dc0a2361f52",
+      "path": "data/0748Dhahabi/0748Dhahabi.SiyarAclamNubala/0748Dhahabi.SiyarAclamNubala.Shamela0022669-ara2",
+      "sha256": "01622567b3007fcd50f084f63c7a19d8eff54c498f8b0eaebdd0c35e59484577"
+    },
+    {
+      "id": "musannaf-ibn-abi-shayba",
+      "title_ar": "المصنف",
+      "author_ar": "الإمام ابن أبي شيبة",
+      "died_ah": 235,
+      "subject": "الحديث والأثر",
+      "section": "salaf",
+      "repo": "0250AH",
+      "commit": "0cc00c0646c81988c75a3815fe6d9a5fa65ce592",
+      "path": "data/0235IbnAbiShayba/0235IbnAbiShayba.Musannaf/0235IbnAbiShayba.Musannaf.Shamela0009944-ara1",
+      "sha256": "80253f6c652d3feb1d8ac6bb301b55ecf072d44c22709fbb628545e2fe1fbb61"
+    },
+    {
+      "id": "madarij-salikin",
+      "title_ar": "مدارج السالكين",
+      "author_ar": "الإمام ابن قيم الجوزية",
+      "died_ah": 751,
+      "subject": "الرقائق والسلوك",
+      "section": "salaf",
+      "repo": "0775AH",
+      "commit": "61b0c7891699554aeff8dffdb8b1a2a59d2d22ab",
+      "path": "data/0751IbnQayyimJawziyya/0751IbnQayyimJawziyya.MadarijSalikin/0751IbnQayyimJawziyya.MadarijSalikin.Shamela0008370-ara1",
+      "sha256": "bedb9f721dbdc23ac7c65c952f75b4a789901a9cb46d3a56ae5eed32d4c617f0"
+    },
+    {
+      "id": "wabil-sayyib",
+      "title_ar": "الوابل الصيب من الكلم الطيب",
+      "author_ar": "الإمام ابن قيم الجوزية",
+      "died_ah": 751,
+      "subject": "الرقائق والسلوك",
+      "section": "salaf",
+      "repo": "0775AH",
+      "commit": "61b0c7891699554aeff8dffdb8b1a2a59d2d22ab",
+      "path": "data/0751IbnQayyimJawziyya/0751IbnQayyimJawziyya.WabilSayyib/0751IbnQayyimJawziyya.WabilSayyib.Shamela0000216-ara1",
+      "sha256": "fc103f6cee94015a46446a3f9ded46360d87afc6ec9282cbf9c49233091441db"
+    },
+    {
+      "id": "fawaid-ibn-qayyim",
+      "title_ar": "الفوائد",
+      "author_ar": "الإمام ابن قيم الجوزية",
+      "died_ah": 751,
+      "subject": "الرقائق والسلوك",
+      "section": "salaf",
+      "repo": "0775AH",
+      "commit": "61b0c7891699554aeff8dffdb8b1a2a59d2d22ab",
+      "path": "data/0751IbnQayyimJawziyya/0751IbnQayyimJawziyya.Fawaid/0751IbnQayyimJawziyya.Fawaid.Shamela0006832-ara1",
+      "sha256": "2a7590f281191ebb4595cbc3e212f4b713fe22caab871f47067fd4763420abd8"
+    },
+    {
+      "id": "al-kafi",
+      "title_ar": "الكافي",
+      "author_ar": "الشيخ الكليني",
+      "died_ah": 329,
+      "subject": "الحديث",
+      "section": "shia",
+      "repo": "0350AH",
+      "commit": "3f52b87dc367365000b32f815a3d0077451c46f4",
+      "path": "data/0329IbnYacqubKulayni/0329IbnYacqubKulayni.Kafi/0329IbnYacqubKulayni.Kafi.Shia001122Vols-ara1.mARkdown",
+      "sha256": "7cd0df733916b9a32e4d6785d4d3f8f443905d988eaf1e4b2a5012902032fdd9"
+    },
+    {
+      "id": "bihar-anwar",
+      "title_ar": "بحار الأنوار",
+      "author_ar": "العلامة المجلسي",
+      "died_ah": 1111,
+      "subject": "الحديث",
+      "section": "shia",
+      "repo": "1125AH",
+      "commit": "fd85c92138663f09924b9a0323f674614394e4c1",
+      "path": "data/1111Majlisi/1111Majlisi.BiharAnwar/1111Majlisi.BiharAnwar.Shia001432Vols-ara1",
+      "sha256": "8431b249d618a95e435c779ab9fc6c4f8c9abc57614e93ba5058aeefc00587ee"
+    },
+    {
+      "id": "nahj-balagha",
+      "title_ar": "نهج البلاغة",
+      "author_ar": "الشريف الرضي",
+      "died_ah": 406,
+      "subject": "الأدب والخطابة",
+      "section": "shia",
+      "repo": "0425AH",
+      "commit": "3a3c829e55a1e4fb614aa857e0d85f51d6a9f0ee",
+      "path": "data/0406SharifRadi/0406SharifRadi.NahjBalagha/0406SharifRadi.NahjBalagha.Shia20200618-ara1.mARkdown",
+      "sha256": "eae1127a8e95f90f85892086a29b5030196817be1ccce86164f118f0f1f3409f"
+    },
+    {
+      "id": "man-la-yahduruhu-faqih",
+      "title_ar": "من لا يحضره الفقيه",
+      "author_ar": "الشيخ الصدوق",
+      "died_ah": 381,
+      "subject": "الفقه والحديث",
+      "section": "shia",
+      "repo": "0400AH",
+      "commit": "5bb6966d8df2ed22b1bff5cdbe29bb9c24f3ca29",
+      "path": "data/0381IbnBabawayhSaduq/0381IbnBabawayhSaduq.ManLaYahduruhuFaqih/0381IbnBabawayhSaduq.ManLaYahduruhuFaqih.Shia001149Vols-ara1.mARkdown",
+      "sha256": "e9a5bd43b7414f01fd7abb47788c606dca6d1a254191fdc9ef06f3e73622f141"
+    },
+    {
+      "id": "tahdhib-ahkam",
+      "title_ar": "تهذيب الأحكام",
+      "author_ar": "الشيخ الطوسي",
+      "died_ah": 460,
+      "subject": "الفقه والحديث",
+      "section": "shia",
+      "repo": "0475AH",
+      "commit": "cc9beb0d9645e8cdce892556423b9926a127054f",
+      "path": "data/0460ShaykhTusi/0460ShaykhTusi.TahdhibAhkam/0460ShaykhTusi.TahdhibAhkam.Shia001161Vols-ara1.completed",
+      "sha256": "e51e93ac927d37a404361b5fa9006ec59b1745b5a04299c39aac27e780e587ad"
+    },
+    {
+      "id": "istibsar",
+      "title_ar": "الاستبصار فيما اختلف من الأخبار",
+      "author_ar": "الشيخ الطوسي",
+      "died_ah": 460,
+      "subject": "الفقه والحديث",
+      "section": "shia",
+      "repo": "0475AH",
+      "commit": "cc9beb0d9645e8cdce892556423b9926a127054f",
+      "path": "data/0460ShaykhTusi/0460ShaykhTusi.Istibsar/0460ShaykhTusi.Istibsar.Shia001157Vols-ara1.completed",
+      "sha256": "17d7fee567770f6d9a380ecaf7805806cb1d6f1268622ee39cf6e352fea8772f"
     }
   ]
 }
