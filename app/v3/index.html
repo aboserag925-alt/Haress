@@ -23,7 +23,7 @@
 <link rel="preload" href="/v3/fonts/naskh-arabic-400-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/v3/hero-bg.svg" as="image" fetchpriority="high">
 <link rel="preload" as="image" type="image/avif" fetchpriority="high" imagesrcset="/v3/hero-featured-400.avif 400w, /v3/hero-featured-600.avif 600w, /v3/hero-featured-800.avif 800w" imagesizes="(max-width:680px) 92vw, 365px">
-<link rel="stylesheet" href="/v3/site.css?v=20261204-sponsors6">
+<link rel="stylesheet" href="/v3/site.css?v=20261204-sponsors10">
 <script defer src="/supabase-config.js"></script>
 <script defer src="/runtime-config.js"></script>
 <script defer src="/vendor/adhan.umd.min.js?v=20261128"></script>
@@ -319,19 +319,12 @@
   </main>
 
   <section id="sponsors" class="sponsors" aria-labelledby="sponsorsTitle">
-    <header class="sponsors-head"><span class="sponsors-rule" aria-hidden="true"></span><h2 id="sponsorsTitle">الرعاة</h2><span class="sponsors-rule" aria-hidden="true"></span></header>
-    <div class="sponsor-card">
-      <div class="sponsor-seal"><img src="/v3/sponsor-msheireb.webp" alt="شعار أكاديمية مشيرب الرياضية القطرية" width="189" height="440" loading="lazy" decoding="async"></div>
-      <div class="sponsor-body">
-        <span class="sponsor-label">الراعي الرسمي</span>
-        <p class="sponsor-name">أكاديمية مشيرب الرياضية القطرية</p>
-        <p class="sponsor-thanks">شكرًا لدعمكم المنصة ومشاركتكم في نشر العلم.</p>
-      </div>
-    </div>
-    <div class="sponsors-invite">
-      <p>هل ترغب في أن يظهر اسمك بين رعاة المنصة؟ راسلنا وسنردّ عليك بالتفاصيل.</p>
-      <div class="sponsors-actions"><a class="sponsor-btn sponsor-btn-gold" href="mailto:d2157524@gmail.com?subject=%D8%B7%D9%84%D8%A8%20%D8%B1%D8%B9%D8%A7%D9%8A%D8%A9%20-%20%D8%A7%D8%B3%D8%AA%D8%B1%D8%A7%D8%AD%D8%A9%20%D8%A3%D9%87%D9%84%20%D8%A7%D9%84%D8%A3%D8%AB%D8%B1">طلب رعاية بالبريد</a><a class="sponsor-btn" href="https://t.me/kha171976" target="_blank" rel="noopener noreferrer">طلب رعاية عبر تليجرام ↗</a></div>
-    </div>
+    <h2 id="sponsorsTitle">الرعاة</h2>
+    <ul class="sponsor-grid">
+      <li class="sponsor-tile"><img src="/v3/sponsor-msheireb.webp" alt="أكاديمية مشيرب الرياضية القطرية" title="أكاديمية مشيرب الرياضية القطرية" width="189" height="440" loading="lazy" decoding="async"></li>
+    </ul>
+    <p class="sponsors-invite">لطلب أن يظهر اسمك بين الرعاة، راسلنا:</p>
+    <p class="sponsors-links"><a href="mailto:d2157524@gmail.com?subject=%D8%B7%D9%84%D8%A8%20%D8%B1%D8%B9%D8%A7%D9%8A%D8%A9%20-%20%D8%A7%D8%B3%D8%AA%D8%B1%D8%A7%D8%AD%D8%A9%20%D8%A3%D9%87%D9%84%20%D8%A7%D9%84%D8%A3%D8%AB%D8%B1">البريد الإلكتروني</a><a href="https://t.me/kha171976" target="_blank" rel="noopener noreferrer">تليجرام ↗</a></p>
   </section>
 
   <footer class="colophon"><span>استراحة أهل الأثر</span><nav class="footer-legal" aria-label="صفحات الموقع"><a href="/v3/about.html">عن المنصة</a><a href="/v3/contact.html">اتصل بنا</a><a href="/v3/terms.html">الشروط والأحكام</a><a href="/v3/privacy.html">سياسة الخصوصية</a><a href="/v3/refund.html">الاسترجاع والإلغاء</a></nav><span>القرآن والسنة بفهم أهل السنة</span><span>تصميم محمد سراج</span><div class="footer-actions"><button id="pushBtn" class="text-button" type="button" hidden>تنبيهات الدروس والبث<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-inline-start:6px"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button><button class="text-button" type="button" onclick="share()">مشاركة المجلس ↗</button><button class="text-button" type="button" onclick="document.getElementById('supportDialog').showModal()">دعم المجلس ↗</button><button id="inst" class="install-fab" type="button" onclick="install()" hidden>تثبيت التطبيق</button></div></footer>
