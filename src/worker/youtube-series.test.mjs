@@ -21,8 +21,17 @@ describe('youtube series grouping', () => {
   });
   it('counts series and leaves unmatched videos ungrouped', () => {
     const g = groupArchive([{ id: 'aaaaaaaaaaa', title: 'مجلس قراءة صحيح مسلم 5' }, { id: 'bbbbbbbbbbb', title: 'درس عام' }]);
-    assert.deepEqual(g.series, [{ id: 'muslim', name: 'قراءة وشرح صحيح مسلم', count: 1 }]);
+    assert.deepEqual(g.series, [{ id: 'muslim', name: 'قراءة وشرح صحيح مسلم', kind: 'series', count: 1 }]);
     assert.equal(g.items[1].series, '');
+  });
+  it('puts debates and refutations in their own group, marked as debates', () => {
+    assert.equal(seriesOf('مناظرة في الأسماء والصفات مع الشيعي أبو حسن العراقي'), 'munazarat');
+    assert.equal(seriesOf('الرد على تخاريف عبدالله الشريف'), 'munazarat');
+    assert.equal(seriesOf('تفنيد الشبهات وكشف البدع'), 'munazarat');
+    // a teaching episode stays with its series even when the title also reads like a refutation
+    assert.equal(seriesOf('شرح العقيدة الواسطية | الرد على شبهة الجهمية 12'), 'wasitiyya');
+    const g = groupArchive([{ id: 'aaaaaaaaaaa', title: 'الرد على طعن أحمد الإمامي' }]);
+    assert.deepEqual(g.series, [{ id: 'munazarat', name: 'المناظرات والحوارات', kind: 'debate', count: 1 }]);
   });
 });
 

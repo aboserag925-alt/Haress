@@ -31,5 +31,12 @@ test('no placeholder video can be rendered by the shelf code', () => {
 test('the shelf prefers the full archive route and falls back to the latest-videos route', () => {
   assert.match(src, /\/api\/youtube-archive/);
   assert.match(src, /\/api\/youtube-videos/);
-  assert.match(src, /state\.series\.forEach/, 'series chips come from the archive response');
+  assert.match(src, /state\.series\.filter/, 'series chips come from the archive response');
+});
+
+test('debates and refutations are rendered as their own block, apart from the teaching series', () => {
+  assert.match(src, /s\.kind !== 'debate'/, 'teaching chips exclude the debate series');
+  assert.match(src, /s\.kind === 'debate' && s\.count > 0/);
+  assert.match(src, /head\.textContent = 'المناظرات والحوارات'/);
+  assert.match(src, /box\.className = 'yt-debates'/);
 });

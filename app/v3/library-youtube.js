@@ -93,10 +93,22 @@
     var lab = document.createElement('label'); lab.className = 'status yt-label'; lab.textContent = 'ابحث بعنوان الفيديو'; lab.appendChild(search);
     var chips = document.createElement('div'); chips.className = 'yt-chips';
     chips.appendChild(chip('الكل', 'all'));
-    state.series.forEach(function (s) { chips.appendChild(chip(s.name + ' (' + s.count + ')', s.id)); });
+    state.series.filter(function (s) { return s.kind !== 'debate'; }).forEach(function (s) { chips.appendChild(chip(s.name + ' (' + s.count + ')', s.id)); });
     chips.appendChild(chip('غير مصنّف', 'none'));
     count = document.createElement('p'); count.className = 'status yt-count';
     bar.appendChild(lab); bar.appendChild(chips); bar.appendChild(count);
+    // Debates and refutations sit in their own block, apart from the teaching series.
+    var debates = state.series.filter(function (s) { return s.kind === 'debate' && s.count > 0; });
+    if (debates.length) {
+      var box = document.createElement('div'); box.className = 'yt-debates';
+      var head = document.createElement('h4'); head.className = 'yt-debates-heading'; head.textContent = 'المناظرات والحوارات';
+      var note = document.createElement('p'); note.className = 'status yt-debates-note';
+      note.textContent = 'مناظرات الشيخ وردوده على أشخاص وفرق بعينها، مجموعة هنا بدل أن تبقى غير مصنّفة.';
+      var dchips = document.createElement('div'); dchips.className = 'yt-chips';
+      debates.forEach(function (s) { dchips.appendChild(chip(s.name + ' (' + s.count + ')', s.id)); });
+      box.appendChild(head); box.appendChild(note); box.appendChild(dchips);
+      bar.appendChild(box);
+    }
     section.insertBefore(bar, grid);
     more = document.createElement('button');
     more.type = 'button'; more.className = 'gold-action yt-more'; more.textContent = 'عرض المزيد'; more.hidden = true;
