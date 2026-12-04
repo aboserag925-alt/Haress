@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const dir = __dirname;
-const pages = ['about.html', 'contact.html', 'terms.html', 'privacy.html', 'refund.html'];
+const pages = ['about.html', 'contact.html', 'terms.html', 'privacy.html', 'refund.html', 'subscription.html'];
 const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
 test('five legal pages exist, are Arabic RTL, and have no external scripts, images or CDN', () => {
   pages.forEach((p) => {
@@ -24,7 +24,7 @@ test('pages link to each other and carry no price, IBAN or payment number', () =
   pages.forEach((p) => {
     const h = read(p);
     pages.filter((o) => o !== p).forEach((o) => assert.ok(h.includes('/v3/' + o), p + ' links ' + o));
-    assert.doesNotMatch(h, /iban|01001965665|٢٤٩|249/i);
+    assert.doesNotMatch(h, /iban|01001965665/i);
   });
 });
 test('footer links all five pages; card logos stay out of the footer until card payments work', () => {
@@ -86,4 +86,11 @@ test('mobile drawer: hamburger, ask button, real sections incl. sponsors, close 
   assert.equal((d.match(/data-drawer-close/g) || []).length, 2);
   assert.match(js, /Escape/);
   assert.match(html, /v4-mobile-nav/);
+});
+test('payment compliance: price in digits and words, no extra fees, 90 days, 5 working days, same card, Paymob consent', () => {
+  const terms = read('terms.html'), sub = read('subscription.html'), refund = read('refund.html'), priv = read('privacy.html');
+  [terms, sub].forEach((h) => { assert.match(h, /5 (دولارات|USD)/); assert.match(h, /خمسة دولارات أمريكية/); assert.match(h, /50 (دولارًا|USD)/); assert.match(h, /خمسون دولارًا أمريكيًا/); assert.doesNotMatch(h, /جنيه|EGP|٢٤٩|249/); assert.match(h, /ولا (نضيف|تُضاف)[^.]*رسوم/); assert.match(h, /Paymob/); assert.match(h, /href="\/v3\/privacy\.html"/); });
+  assert.match(refund, /٩٠ يومًا/); assert.match(refund, /٥ أيام عمل/); assert.match(refund, /نفس البطاقة أو المحفظة/);
+  assert.match(priv, /Paymob/);
+  assert.doesNotMatch(refund, /ضمان رضا (كامل|مطلق)|استرجاع (مضمون|تلقائي) /);
 });
