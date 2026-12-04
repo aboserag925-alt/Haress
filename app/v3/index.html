@@ -37,7 +37,7 @@
 <script defer src="/v3/audio-preview.js?v=ap6"></script>
 <script defer src="/v3/v3.js?v=20261128"></script>
 <script defer src="/v3/library-media.js?v=20261203-library5"></script>
-<script defer src="/v3/v3-runtime.js?v=20261203-bundle27"></script>
+<script defer src="/v3/v3-runtime.js?v=20261204-captcha1"></script>
 <script defer src="/v3/live-now.js?v=20261202-live2"></script>
 <script defer src="/v3/library-youtube.js?v=20261203-yt4"></script>
 <script defer src="/v3/v3-books.js?v=20261128-library2"></script>
@@ -289,6 +289,7 @@
               <label class="field" for="newAuthPassword">كلمة المرور الجديدة<input id="newAuthPassword" type="password" autocomplete="new-password" minlength="8" placeholder="ثمانية أحرف على الأقل"></label>
               <label class="field" for="newAuthPassword2">تأكيد كلمة المرور<input id="newAuthPassword2" type="password" autocomplete="new-password" minlength="8" placeholder="أعد كتابتها"></label>
               <button id="updatePasswordBtn" class="gold-action" type="button">حفظ كلمة المرور الجديدة</button>
+              <div id="recoveryTurnstile" class="question-turnstile" hidden aria-label="التحقق الأمني لاستعادة كلمة المرور"></div>
               <button id="recoveryRetryBtn" class="outline-action" type="button" hidden>اطلب رابطًا جديدًا</button>
             </div>
             <div id="accountSignedIn" hidden><p>تم تسجيل الدخول بالبريد:</p><p id="accountEmail" class="account-email"></p><p id="syncStatus" class="status" role="status" aria-live="polite">جاري مزامنة بيانات الحساب…</p><a id="adminEntry" class="outline-action admin-entry" href="/admin" hidden>لوحة المشرف <span aria-hidden="true">←</span></a><button id="signOutBtn" class="outline-action" type="button">تسجيل الخروج</button></div>
