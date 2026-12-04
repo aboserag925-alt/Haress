@@ -360,9 +360,11 @@ async function listAuthUsers(access) {
  * Who may manage supervisors.
  *
  * Being a supervisor is membership in public.admin_users. Being the owner is a separate thing,
- * named in configuration (OWNER_ADMIN_IDS / OWNER_ADMIN_EMAILS in wrangler.jsonc), so a supervisor
- * cannot promote themselves or remove the owner. With nothing configured, nobody can manage: the
- * rule fails closed rather than falling back to "any supervisor".
+ * named in configuration, so a supervisor cannot promote themselves or remove the owner:
+ * OWNER_ADMIN_IDS (the owner's Supabase user id) is safe to keep in wrangler.jsonc, and
+ * OWNER_ADMIN_EMAILS belongs in a Worker secret (or the OWNER_ADMIN_EMAILS repository secret the
+ * deploy workflow passes in), never in the public config file. With nothing configured, nobody can
+ * manage: the rule fails closed rather than falling back to "any supervisor".
  */
 function ownerList(value) {
   return String(value || '')
@@ -378,6 +380,25 @@ export function isOwner(admin, env) {
   const id = String(admin.id || '').toLowerCase();
   const email = String(admin.email || '').toLowerCase();
   return (id && ids.includes(id)) || (email && emails.includes(email));
+}
+
+/**
+ * The owner's email address, for seeding the owner's username on first use.
+ *
+ * The address is configured directly, or read back from the owner's user id: that way a deployment
+ * that only names OWNER_ADMIN_IDS still gets the owner's username seeded.
+ */
+async function ownerEmailFor(env, access) {
+  const configured = ownerList(env && env.OWNER_ADMIN_EMAILS)[0];
+  if (configured) return configured;
+  const id = ownerList(env && env.OWNER_ADMIN_IDS)[0];
+  if (!id) return '';
+  try {
+    const users = await listAuthUsers(access);
+    return users.get(id) || '';
+  } catch {
+    return '';
+  }
 }
 
 async function supervisorsRoute(request, access, pathname, env) {
@@ -588,7 +609,7 @@ async function usernamesRoute(request, access, pathname, env) {
   });
 
   if (method === 'GET' && pathname === '/api/admin/usernames') {
-    const ownerEmail = ownerList(env.OWNER_ADMIN_EMAILS)[0] || '';
+    const ownerEmail = await ownerEmailFor(env, access);
     if (ownerEmail) {
       try { await send('/seed', { email: ownerEmail }); } catch { /* seeding is a convenience */ }
     }

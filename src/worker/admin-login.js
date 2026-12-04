@@ -1,0 +1,149 @@
+'use strict';
+
+import { jsonResponse, readJsonBody, supabaseAccess } from './admin-api.js';
+
+/**
+ * Username sign-in for the admin pages.
+ *
+ * A supervisor types a short username instead of an email address. The Worker resolves the
+ * username to an account in the AdminDirectory Durable Object, signs in to Supabase Auth on the
+ * server, and hands the browser a session. The email address never leaves the Worker: the old
+ * /api/admin/lookup answered any anonymous caller with the supervisor's email, which is exactly
+ * the value an attacker wants for phishing and for password-spraying.
+ *
+ * Unknown username and wrong password answer the same 401, so the route does not confirm which
+ * usernames exist. Only accounts listed in public.admin_users get a session, so this cannot be
+ * used as a general login oracle for ordinary member accounts.
+ *
+ * Rate limit: ten attempts per address per ten minutes, counted in the isolate's memory. Like the
+ * question form's limiter this is best effort across isolates; it is enough to make a spray
+ * expensive. When the admin form has solved the Turnstile challenge, the token is passed to Supabase
+ * Auth with the password grant, so Supabase's CAPTCHA protection still applies to this path.
+ */
+
+const USERNAME = /^[a-z0-9][a-z0-9._-]{2,23}$/;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const BODY_LIMIT = 4096;
+const RATE_WINDOW_MS = 10 * 60 * 1000;
+const RATE_ATTEMPTS = 10;
+
+const BAD_CREDENTIALS = 'اسم المستخدم أو كلمة المرور غير صحيحة.';
+const NOT_ADMIN = 'هذا الحساب غير مسجل كمشرف.';
+const TOO_MANY = 'محاولات دخول كثيرة. انتظر عشر دقائق ثم حاول مرة أخرى.';
+const UNAVAILABLE = 'تسجيل الدخول غير متاح الآن. حاول بعد قليل.';
+const METHOD_NOT_SUPPORTED = 'طريقة الطلب غير مدعومة.';
+
+const attempts = new Map();
+
+/** Test seam: the limiter is module state, so tests start from a clean window. */
+export function resetLoginRateLimit() {
+  attempts.clear();
+}
+
+function clientAddress(request) {
+  const forwarded = request.headers.get('cf-connecting-ip');
+  return (forwarded && forwarded.trim()) || 'unknown';
+}
+
+function withinRateLimit(address, now) {
+  if (attempts.size > 10000) {
+    for (const [key, entry] of attempts) {
+      if (entry.resetAt <= now) attempts.delete(key);
+    }
+  }
+  let entry = attempts.get(address);
+  if (!entry || entry.resetAt <= now) {
+    entry = { count: 0, resetAt: now + RATE_WINDOW_MS };
+    attempts.set(address, entry);
+  }
+  if (entry.count >= RATE_ATTEMPTS) return false;
+  entry.count += 1;
+  return true;
+}
+
+async function resolveEmail(identifier, directory, fetchImpl) {
+  if (identifier.includes('@')) return EMAIL.test(identifier) ? identifier : '';
+  if (!USERNAME.test(identifier)) return '';
+  const stub = directory.get(directory.idFromName('admin'));
+  const answer = await stub.fetch('https://admin-directory/lookup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: identifier })
+  });
+  const found = await answer.json().catch(() => ({}));
+  const email = String((found && found.email) || '').trim().toLowerCase();
+  return EMAIL.test(email) ? email : '';
+}
+
+async function passwordGrant(access, email, password, captchaToken, fetchImpl) {
+  const response = await fetchImpl(access.origin + '/auth/v1/token?grant_type=password', {
+    method: 'POST',
+    headers: { apikey: access.anonKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify(captchaToken ? { email, password, gotrue_meta_security: { captcha_token: captchaToken } } : { email, password }),
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) return null;
+  const session = await response.json();
+  if (!session || !session.access_token || !session.refresh_token) return null;
+  return session;
+}
+
+export async function adminLoginRoute(request, env, fetchImpl) {
+  if (new URL(request.url).pathname !== '/api/admin/login') return null;
+  if (request.method !== 'POST') return jsonResponse(405, { error: METHOD_NOT_SUPPORTED }, { Allow: 'POST' });
+
+  const access = supabaseAccess(env, fetchImpl);
+  const directory = env && env.ADMIN_DIRECTORY;
+  if (!access || !directory) return jsonResponse(503, { error: UNAVAILABLE });
+
+  if (!withinRateLimit(clientAddress(request), Date.now())) {
+    return jsonResponse(429, { error: TOO_MANY }, { 'Retry-After': String(RATE_WINDOW_MS / 1000) });
+  }
+
+  let body = null;
+  try {
+    body = await readJsonBody(request, BODY_LIMIT, 'حجم الطلب كبير.');
+  } catch (error) {
+    return jsonResponse((error && error.statusCode) || 400, { error: BAD_CREDENTIALS });
+  }
+
+  const identifier = String((body && body.username) || '').trim().toLowerCase();
+  const password = String((body && body.password) || '');
+  const captchaToken = String((body && body.turnstileToken) || '').slice(0, 4096);
+  if (!identifier || !password || password.length > 200) return jsonResponse(401, { error: BAD_CREDENTIALS });
+
+  let email = '';
+  try {
+    email = await resolveEmail(identifier, directory, fetchImpl);
+  } catch {
+    return jsonResponse(503, { error: UNAVAILABLE });
+  }
+  if (!email) return jsonResponse(401, { error: BAD_CREDENTIALS });
+
+  let session = null;
+  try {
+    session = await passwordGrant(access, email, password, captchaToken, fetchImpl);
+  } catch {
+    return jsonResponse(503, { error: UNAVAILABLE });
+  }
+  if (!session) return jsonResponse(401, { error: BAD_CREDENTIALS });
+
+  const userId = String((session.user && session.user.id) || '');
+  if (!userId) return jsonResponse(401, { error: BAD_CREDENTIALS });
+
+  let admins = [];
+  try {
+    admins = await access.service('/rest/v1/admin_users?select=user_id&user_id=eq.' + encodeURIComponent(userId) + '&limit=1');
+  } catch {
+    return jsonResponse(503, { error: UNAVAILABLE });
+  }
+  if (!Array.isArray(admins) || !admins.length) return jsonResponse(403, { error: NOT_ADMIN });
+
+  // Only the session goes back: no email, no account metadata.
+  return jsonResponse(200, {
+    access_token: session.access_token,
+    refresh_token: session.refresh_token,
+    expires_in: Number(session.expires_in) || 3600,
+    user: { id: userId }
+  });
+}

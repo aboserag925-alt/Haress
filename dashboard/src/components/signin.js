@@ -1,5 +1,5 @@
 import { el, setText } from './dom.js';
-import { lookup } from '../api.js';
+import { signInSession } from '../api.js';
 
 // شاشة الدخول: اسم مستخدم قصير أو بريد، وكلمة المرور تذهب إلى Supabase وحدها.
 export function signInCard({ onSignedIn }) {
@@ -22,8 +22,7 @@ export function signInCard({ onSignedIn }) {
     button.disabled = true;
     setText(status, 'جارٍ التحقق…');
     try {
-      const email = await lookup(user.value);
-      const result = await window.ahlAuth.signIn(email, pass.value);
+      const result = await signInSession(user.value, pass.value);
       if (result.error) throw result.error;
       setText(status, '');
       onSignedIn(result.data && result.data.user);

@@ -3,7 +3,6 @@
   "compatibility_date": "2026-11-05",
   "main": "src/worker/index.js",
   "vars": {
-    "OWNER_ADMIN_EMAILS": "aboserag925@gmail.com",
     "OWNER_ADMIN_IDS": "",
     "DEPLOYMENT_ENV": "production",
     "API_BACKEND_URL": "https://haress-production.up.railway.app",
