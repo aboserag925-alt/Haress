@@ -869,3 +869,6 @@ body.drawer-is-open{overflow:hidden}
 @media(min-width:861px){.opening-aside{left:0!important;width:50%!important}}
 .council-art{width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important}
 .council-art img{background:transparent!important;border-radius:24px}
+.fb-follow{margin-top:22px;padding:22px;border:1px solid var(--gold-2,#d4a43c);border-radius:14px;background:color-mix(in srgb,var(--panel) 78%,transparent);display:grid;gap:10px;justify-items:start}
+.fb-follow h3{margin:0;font-size:18px;font-weight:500;color:var(--forest)}
+.fb-follow p{margin:0;font-size:13px;color:var(--muted)}
