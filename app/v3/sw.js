@@ -4,7 +4,7 @@ var CACHE_NAME = CACHE_NAMESPACE + 'library-v4-20261204-captcha1';
 var SHELL = [
   '/v3/',
   '/v3/index.html',
-  '/v3/site.css?v=20261203-identity15',
+  '/v3/site.css?v=20261204-sponsors4',
   '/v3/nudge-v4.css?v=20261203-v45',
   '/v3/nudge-media.js?v=20261203-v4b',
   '/v3/hero-featured-400.webp',

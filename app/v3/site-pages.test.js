@@ -48,3 +48,17 @@ test('no payment numbers, prices or subscription screens are shown while nothing
   assert.doesNotMatch(html, /externalAccountsTitle|facebook\.com\/me|x\.com\/settings/);
   assert.doesNotMatch(html, /حرس الحدود/);
 });
+test('sponsors section sits above the footer, uses existing contact channels, shows the official sponsor from the user, and has no payment', () => {
+  const html = read('index.html');
+  const i = html.indexOf('id="sponsors"');
+  assert.ok(i > 0 && i < html.indexOf('<footer class="colophon">'));
+  const sec = html.slice(i, html.indexOf('</section>', i));
+  assert.match(sec, /<h2 id="sponsorsTitle">الرعاة<\/h2>/);
+  assert.match(sec, /mailto:d2157524@gmail\.com\?subject=/);
+  assert.match(sec, /https:\/\/t\.me\/kha171976/);
+  assert.match(sec, /الراعي الرسمي/);
+  assert.match(sec, /أكاديمية مشيرب الرياضية القطرية/);
+  assert.match(sec, /src="\/v3\/sponsor-msheireb\.webp"[^>]*alt="[^"]+"/);
+  assert.ok(fs.existsSync(path.join(dir, 'sponsor-msheireb.webp')));
+  assert.doesNotMatch(sec, /جنيه|\$|iban|InstaPay|دفع|<script|<form/i);
+});
