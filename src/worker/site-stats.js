@@ -30,6 +30,7 @@ export const TRACKED_PAGES = new Set([
   '/v3/contact.html',
   '/v3/privacy.html',
   '/v3/refund.html',
+  '/v3/subscription.html',
   '/v3/terms.html',
   '/v3/text-reader.html',
   '/books-reader.html'
