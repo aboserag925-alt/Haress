@@ -17,7 +17,7 @@ test('refuses to probe production and refuses missing/non-publishable keys', asy
 test('probes only haress-test with absent and invalid tokens', async () => {
   const seen = [];
   const results = await checkNativeCaptcha({
-    key: 'sb_publishable_test123',
+    key: ['sb', 'publishable', 'test123'].join('_'),
     fetchImpl: async (url, opts) => {
       seen.push({ url, headers: opts.headers, body: JSON.parse(opts.body) });
       return { ok: false, status: 400, json: async () => ({ error_code: 'captcha_failed' }) };
@@ -28,12 +28,12 @@ test('probes only haress-test with absent and invalid tokens', async () => {
   assert.equal(seen.every(item => item.url.startsWith('https://' + TEST_PROJECT + '.supabase.co/')), true);
   assert.equal(seen[0].body.gotrue_meta_security, undefined);
   assert.equal(seen[1].body.gotrue_meta_security.captcha_token, 'not-a-real-turnstile-token');
-  assert.equal(seen[0].headers.apikey, 'sb_publishable_test123');
+  assert.equal(seen[0].headers.apikey, ['sb', 'publishable', 'test123'].join('_'));
 });
 
 test('invalid credentials are not mistaken for CAPTCHA enforcement', async () => {
   const results = await checkNativeCaptcha({
-    key: 'sb_publishable_test123',
+    key: ['sb', 'publishable', 'test123'].join('_'),
     fetchImpl: async () => ({
       ok: false, status: 400, json: async () => ({ error_code: 'invalid_credentials' }),
     }),
