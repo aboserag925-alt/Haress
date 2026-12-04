@@ -387,7 +387,7 @@
     categories.forEach(function (value) {
       var item = all.find(function (candidate) { return candidate.category === value; });
       var option = document.createElement('option'); option.value = value;
-      option.textContent = item && item.categoryName ? item.categoryName : (value === 'books' ? 'كتب PDF' : value);
+      option.textContent = item && item.categoryName ? item.categoryName : (value === 'books' ? 'كتب PDF' : value === 'audio' ? 'صوتيات' : value === 'video' ? 'مرئيات' : value);
       categorySelect.appendChild(option);
     });
     sheikhSelect.replaceChildren();
