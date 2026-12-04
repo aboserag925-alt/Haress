@@ -671,7 +671,7 @@ export async function bookPdfRoute(request, env) {
 // response is real audio/mpeg with range support and no attachment disposition. Safari on iOS
 // refuses to play a release asset inline (octet-stream + Content-Disposition: attachment), and
 // the asset host sends no CORS header, so a direct link only plays in Chrome.
-const AUDIO_STREAM_PATH = /^\/audio\/(majlis-[0-9]{3,4}\.(?:mp3|m4a))$/;
+const AUDIO_STREAM_PATH = /^\/audio\/((?:majlis-[0-9]{3,4}|estraha-[0-9]{3,6}|academy-[0-9]{3,6}|recrdings-[0-9]{1,6})\.(?:mp3|m4a))$/;
 const AUDIO_RELEASE_BASE = 'https://github.com/aboserag925-alt/haress-audio/releases/download/majalis/';
 
 export async function audioStreamRoute(request, env, fetchImpl = globalThis.fetch) {

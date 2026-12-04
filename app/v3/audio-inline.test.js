@@ -38,20 +38,20 @@ test('coverage lists present and missing numbers; groups follow groupOrder', () 
   assert.deepEqual(g.map((x) => x.name), ['ت', 'ب', 'أ']);
   assert.deepEqual(g[0].items.map((i) => i.number), [1, 2]);
 });
-test('real index: published, 182 unique release files plus a video row, four sections', () => {
+test('real index: published, 190 unique release files plus a video row, five sections', () => {
   assert.equal(real.published, true);
-  assert.equal(real.items.filter((i) => i.file).length, 182);
-  assert.equal(new Set(real.items.map((i) => i.file).filter(Boolean)).size, 182);
+  assert.equal(real.items.filter((i) => i.file).length, 190);
+  assert.equal(new Set(real.items.map((i) => i.file).filter(Boolean)).size, 190);
   const groups = new Set(real.items.map((i) => i.group));
-  assert.equal(groups.size, 4);
-  assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, 183);
+  assert.equal(groups.size, 5);
+  assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, 191);
 });
 
 test('real index: the Minshawi archive is its own section with play and Telegram source', () => {
   const groups = media.groupItems(media.archiveAudioItems(real));
   // The draft bucket stays in the data file but is hidden from the public page.
-  assert.deepEqual(groups.map((g) => g.id), ['bukhari', 'muslim', 'minshawi']);
-  assert.deepEqual(groups.map((g) => g.name), ['صحيح البخاري', 'صحيح مسلم', 'أرشيف الشيخ المنشاوي']);
+  assert.deepEqual(groups.map((g) => g.id), ['bukhari', 'muslim', 'minshawi', 'manarat']);
+  assert.deepEqual(groups.map((g) => g.name), ['صحيح البخاري', 'صحيح مسلم', 'أرشيف الشيخ المنشاوي', 'منارات المحدثين في علم مصطلح الحديث']);
   const minshawi = groups[2];
   assert.equal(minshawi.items.length, 1);
   assert.equal(minshawi.items[0].sourceUrl, 'https://t.me/horaseosona/6');
@@ -68,7 +68,7 @@ test('duplicate posts map to the canonical file', () => {
 });
 test('real index: every listed Telegram post is covered, and the two removed lectures are not', () => {
   const m = inline.indexByPost(real, media);
-  assert.equal(Object.keys(m).length, 208);
+  assert.equal(Object.keys(m).length, 214);
   assert.equal(m[9], undefined);
   assert.equal(m[10], undefined);
 });
