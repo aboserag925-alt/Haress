@@ -42,11 +42,9 @@ test('no draft notes and no "temporary" label are shown on public pages', () => 
   assert.doesNotMatch(read('contact.html'), /مؤقتة/);
   assert.match(read('contact.html'), /<h2>تليجرام<\/h2>/);
 });
-test('price appears only inside the hidden subscription preview section', () => {
+test('no payment numbers, prices or subscription screens are shown while nothing is for sale', () => {
   const html = read('index.html');
-  const start = html.indexOf('<section id="subscribe" hidden');
-  const end = html.indexOf('</section>', start);
-  const outside = html.slice(0, start) + html.slice(end);
-  assert.doesNotMatch(outside, /٢٤٩ جنيه/);
-  assert.ok(html.slice(start, end).includes('٢٤٩ جنيهًا'));
+  assert.doesNotMatch(html, /id="subscribe"|id="mybooks"|٢٤٩ جنيه/);
+  assert.doesNotMatch(html, /externalAccountsTitle|facebook\.com\/me|x\.com\/settings/);
+  assert.doesNotMatch(html, /حرس الحدود/);
 });
