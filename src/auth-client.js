@@ -61,6 +61,11 @@ window.ahlAuth = {
     const options = captchaToken ? { captchaToken: captchaToken } : undefined;
     return requireClient().auth.signInWithPassword({ email: email, password: password, options: options });
   },
+  // A session minted by the Worker's admin sign-in route: the username is resolved and the password
+  // checked on the server, and the browser receives only the session, never the account's email.
+  setSession: function (accessToken, refreshToken) {
+    return requireClient().auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+  },
   signUp: function (email, password, captchaToken) {
     const options = captchaToken ? { captchaToken: captchaToken } : undefined;
     return requireClient().auth.signUp({ email: email, password: password, options: options });

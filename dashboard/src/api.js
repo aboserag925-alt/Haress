@@ -19,17 +19,19 @@ export async function get(path) {
   return data;
 }
 
-export async function lookup(username) {
+// Sign in on the Worker: it resolves a username to the account, checks the password with Supabase
+// and returns only a session. The account's email address never reaches the browser.
+export async function signInSession(username, password) {
   const raw = String(username || '').trim();
-  if (raw.includes('@')) return raw;
-  const response = await fetch(base + '/api/admin/lookup', {
+  if (raw.includes('@')) return window.ahlAuth.signIn(raw, password);
+  const response = await fetch(base + '/api/admin/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: raw })
+    body: JSON.stringify({ username: raw, password })
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok || !data.email) throw new Error('لا يوجد اسم دخول بهذا الاسم. استخدم بريدك الإلكتروني.');
-  return data.email;
+  if (!response.ok || !data.access_token) throw new Error((data && data.error) || 'اسم المستخدم أو كلمة المرور غير صحيحة.');
+  return window.ahlAuth.setSession(data.access_token, data.refresh_token);
 }
 
 export const endpoints = {

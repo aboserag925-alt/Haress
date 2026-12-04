@@ -278,9 +278,21 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          OWNER_ADMIN_IDS: ${{ secrets.OWNER_ADMIN_IDS }}
+          OWNER_ADMIN_EMAILS: ${{ secrets.OWNER_ADMIN_EMAILS }}
         run: |
           test -n "$SUPABASE_PUBLISHABLE_KEY" || { echo "Missing Main environment publishable key"; exit 1; }
-          npx --yes wrangler@4 deploy --var "SUPABASE_PUBLISHABLE_KEY:$SUPABASE_PUBLISHABLE_KEY"
+          # The owner's account is no longer named in wrangler.jsonc (that file is public). Without
+          # one of these, the worker would deploy with no owner and the owner could not manage
+          # supervisors, so the deploy stops here instead.
+          if [ -z "$OWNER_ADMIN_IDS" ] && [ -z "$OWNER_ADMIN_EMAILS" ]; then
+            echo "Missing owner configuration: set the OWNER_ADMIN_IDS (Supabase user id) or OWNER_ADMIN_EMAILS repository secret."
+            exit 1
+          fi
+          owner_vars=""
+          if [ -n "$OWNER_ADMIN_IDS" ]; then owner_vars="$owner_vars --var OWNER_ADMIN_IDS:$OWNER_ADMIN_IDS"; fi
+          if [ -n "$OWNER_ADMIN_EMAILS" ]; then owner_vars="$owner_vars --var OWNER_ADMIN_EMAILS:$OWNER_ADMIN_EMAILS"; fi
+          npx --yes wrangler@4 deploy --var "SUPABASE_PUBLISHABLE_KEY:$SUPABASE_PUBLISHABLE_KEY" $owner_vars
 
       - name: Verify production public suggestions route and CORS
         env:

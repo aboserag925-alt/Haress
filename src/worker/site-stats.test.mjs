@@ -292,3 +292,47 @@ test('the public beacon returns no account data at all', async () => {
   assert.equal(res.status, 204);
   assert.equal(res.body, '');
 });
+
+test('the beacon only counts known pages and plain item ids', async () => {
+  const stats = fakeStats();
+  const send = (kind, name) => call('/api/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, name }), fetchImpl: fakeSupabase([]) }, productionEnv(stats));
+  await send('page', '/wp-login.php');
+  await send('page', '/v3/?x=' + 'a'.repeat(40));
+  await send('page', '/v3/about.html');
+  await send('item', 'مجلس صحيح البخاري رقم 52');
+  await send('item', '<script>alert(1)</script>');
+  await send('item', 'bukhari-12');
+  const counted = stats.hits.map((h) => h.body.kind + ':' + h.body.name);
+  assert.deepEqual(counted, ['page:/v3/about.html', 'item:bukhari-12']);
+});
+
+test('every shipped v3 page is on the tracked list', async () => {
+  const { TRACKED_PAGES } = await import('./site-stats.js');
+  const fs = await import('node:fs');
+  const files = fs.readdirSync(new URL('../../app/v3/', import.meta.url)).filter((f) => f.endsWith('.html'));
+  assert.ok(files.length > 0);
+  for (const f of files) assert.ok(TRACKED_PAGES.has('/v3/' + f), f);
+});
+
+test('the daily cap stops new names but keeps counting names already seen', async () => {
+  const { SiteStats, NEW_NAMES_PER_DAY } = await import('./site-stats.js');
+  const rows = new Map();
+  const sql = {
+    exec(query, ...args) {
+      const q = query.replace(/\s+/g, ' ');
+      const out = (list) => ({ toArray: () => list, one: () => list[0] });
+      if (/^CREATE TABLE/i.test(q)) return out([]);
+      if (/SELECT 1 AS seen/.test(q)) return out(rows.has(args.join('|')) ? [{ seen: 1 }] : []);
+      if (/SELECT count\(\*\)/.test(q)) return out([{ n: [...rows.keys()].filter((k) => k.startsWith(args[0] + '|' + args[1] + '|')).length }]);
+      if (/^INSERT INTO views/.test(q)) { const k = args.slice(0, 3).join('|'); rows.set(k, (rows.get(k) || 0) + 1); return out([]); }
+      return out([]);
+    }
+  };
+  const object = new SiteStats({ storage: { sql } }, {});
+  const hit = (name) => object.fetch(new Request('https://site-stats/hit', { method: 'POST', body: JSON.stringify({ day: '2026-12-04', kind: 'item', name }) }));
+  for (let i = 0; i < NEW_NAMES_PER_DAY.item; i += 1) await hit('id-' + i);
+  await hit('brand-new');
+  await hit('id-0');
+  assert.equal(rows.has('2026-12-04|item|brand-new'), false);
+  assert.equal(rows.get('2026-12-04|item|id-0'), 2);
+});

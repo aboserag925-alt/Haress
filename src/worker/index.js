@@ -565,7 +565,8 @@ import { paytabsRoute } from './paytabs.js';
 import { publicApiRoute } from './public-api.js';
 import { authGateRoute } from './auth-gate.js';
 import { adminApiRoute } from './admin-api.js';
-import { cairoDay, dayOffset } from './site-stats.js';
+import { adminLoginRoute } from './admin-login.js';
+import { cairoDay, dayOffset, trackNameProblem } from './site-stats.js';
 import { approvalApiRoute } from './approval-api.js';
 import { mediaWebhookRoute } from './media-bot.js';
 import { groupArchive } from './youtube-series.js';
@@ -774,7 +775,7 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
       if (stats) {
         const kind = body && body.kind === 'item' ? 'item' : 'page';
         const name = String((body && body.name) || '').slice(0, 120);
-        if (name) {
+        if (name && !trackNameProblem(kind, name)) {
           const id = stats.idFromName('site');
           await stats.get(id).fetch('https://site-stats/hit', {
             method: 'POST',
@@ -787,23 +788,13 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
     return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
   }
 
-  // Username sign-in for the admin page: a short username is turned into the email of a real
-  // account, and the password still goes to Supabase Auth. Only a registered username answers.
-  if (new URL(request.url).pathname === '/api/admin/lookup') {
-    if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
-    try {
-      const body = await request.json();
-      const username = String((body && body.username) || '').trim().toLowerCase();
-      if (!/^[a-z0-9][a-z0-9._-]{2,23}$/.test(username)) return new Response(JSON.stringify({ error: 'not found' }), { status: 404, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
-      const directory = env && env.ADMIN_DIRECTORY;
-      if (!directory) return new Response(JSON.stringify({ error: 'not found' }), { status: 404, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
-      const stub = directory.get(directory.idFromName('admin'));
-      const answer = await stub.fetch('https://admin-directory/lookup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username }) });
-      return new Response(await answer.text(), { status: answer.status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
-    } catch {
-      return new Response(JSON.stringify({ error: 'not found' }), { status: 404, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
-    }
-  }
+  // Username sign-in for the admin pages: the Worker takes the username and the password,
+  // signs in to Supabase itself, and returns the session. The account's email address is never
+  // sent to the browser (the old /api/admin/lookup answered anonymous callers with it).
+  const adminLogin = await adminLoginRoute(request, env, fetchImpl);
+  if (adminLogin) return adminLogin;
+
+  // /api/admin/lookup is gone: it falls through to the native /api 404 below.
 
   // Lectures, admin and health routes: served by the Worker once the public Supabase key is
   // configured; otherwise they continue to the Railway proxy below.
