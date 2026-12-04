@@ -1200,7 +1200,7 @@
     event.preventDefault();
     el.setAttribute('tabindex', '-1');
     el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
-    el.focus({ preventScroll: true });
+    if (event.detail === 0) el.focus({ preventScroll: true });
   });
   document.addEventListener('click', function (event) {
     var btn = event.target.closest && event.target.closest('[data-reveal-number]'); if (!btn) return;
