@@ -9,7 +9,15 @@ export const SERIES = [
   { id: 'manarat', name: 'منارات المحدثين في علم مصطلح الحديث', test: /منارات\s+المحدثين|مصطلح\s+الحديث|مصلح\s+الحديث/ },
   { id: 'manahij', name: 'مناهج البيان في أصول التفسير', test: /مناهج\s+البيان/ },
   { id: 'usul', name: 'أصول الفقه (مدارج الاستنباط)', test: /مدارج\s+الاستنباط|شرح\s+أصول\s+الفقه/ },
-  { id: 'aisha', name: 'موسوعة علم أم المؤمنين عائشة', test: /موسوعة\s+علم\s+أم\s+المؤمنين/ }
+  { id: 'aisha', name: 'موسوعة علم أم المؤمنين عائشة', test: /موسوعة\s+علم\s+أم\s+المؤمنين/ },
+  // Refutations, debates and answers to named people and sects. Last, so a teaching series always
+  // claims its own episodes first.
+  {
+    id: 'munazarat',
+    name: 'المناظرات والحوارات',
+    kind: 'debate',
+    test: /مناظر|محاور[ةه]|حوار|الرد\s+على|رد\s+على|ردود|نقد|تعليق(?:ي)?\s+على|طعن|تفنيد|شبهات|يجيب|أدعو|مواجه|بيان\s+حول|كشف\s+البدع|تحذير/
+  }
 ];
 
 // Arabic diacritics and tatweel are removed so «مَنَاهِجُ البَيَان» matches «مناهج البيان».
@@ -37,6 +45,6 @@ export function groupArchive(items) {
   });
   const counts = new Map();
   for (const item of out) if (item.series) counts.set(item.series, (counts.get(item.series) || 0) + 1);
-  const series = SERIES.filter((s) => counts.has(s.id)).map((s) => ({ id: s.id, name: s.name, count: counts.get(s.id) }));
+  const series = SERIES.filter((s) => counts.has(s.id)).map((s) => ({ id: s.id, name: s.name, kind: s.kind || 'series', count: counts.get(s.id) }));
   return { items: out, series };
 }
