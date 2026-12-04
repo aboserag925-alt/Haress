@@ -62,3 +62,10 @@ test('sponsors section sits above the footer, uses existing contact channels, sh
   assert.ok(fs.existsSync(path.join(dir, 'sponsor-msheireb.webp')));
   assert.doesNotMatch(sec, /جنيه|\$|iban|InstaPay|دفع|<script|<form/i);
 });
+test('sponsors link is in the top nav, the side index and the mobile nav, and scrolls to the section', () => {
+  const html = read('index.html');
+  assert.equal((html.match(/data-scroll-to="sponsors"/g) || []).length, 3);
+  assert.match(html, /<nav class="primary-links"[^>]*>.*data-scroll-to="sponsors">الرعاة<\/button><\/nav>/);
+  assert.match(html, /<nav class="v4-mobile-nav"[^>]*>.*data-scroll-to="sponsors">الرعاة<\/button><\/nav>/);
+  assert.match(read('v3-runtime.js'), /\[data-scroll-to\]/);
+});

@@ -1195,6 +1195,14 @@
     catch(e){if(feedback)feedback.textContent='تعذر النسخ. يمكنك نسخ الرقم يدويًا.';}
   };
   document.addEventListener('click', function (event) {
+    var link = event.target.closest && event.target.closest('[data-scroll-to]'); if (!link) return;
+    var el = document.getElementById(link.getAttribute('data-scroll-to')); if (!el) return;
+    event.preventDefault();
+    el.setAttribute('tabindex', '-1');
+    el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+    el.focus({ preventScroll: true });
+  });
+  document.addEventListener('click', function (event) {
     var btn = event.target.closest && event.target.closest('[data-reveal-number]'); if (!btn) return;
     var scope = btn.parentElement, target = scope.querySelector('.reveal-target');
     var box = btn.nextElementSibling && btn.nextElementSibling.classList.contains('reveal-box') ? btn.nextElementSibling : scope;
