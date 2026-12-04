@@ -57,21 +57,30 @@ window.ahlAuth = {
       onStateChange({ configured: false, user: null, event: 'CONFIG_ERROR' });
     });
   },
-  signIn: function (email, password) {
-    return requireClient().auth.signInWithPassword({ email: email, password: password });
+  signIn: function (email, password, captchaToken) {
+    const options = captchaToken ? { captchaToken: captchaToken } : undefined;
+    return requireClient().auth.signInWithPassword({ email: email, password: password, options: options });
   },
   signUp: function (email, password, captchaToken) {
     const options = captchaToken ? { captchaToken: captchaToken } : undefined;
     return requireClient().auth.signUp({ email: email, password: password, options: options });
+  },
+  // Compatibility aliases for callers migrated from the Worker gate.
+  // The Auth server, rather than the public Worker route, validates CAPTCHA.
+  signInGated: function (email, password, captchaToken) {
+    return this.signIn(email, password, captchaToken);
+  },
+  signUpGated: function (email, password, captchaToken) {
+    return this.signUp(email, password, captchaToken);
   },
   getAccessToken: async function () {
     const result = await requireClient().auth.getSession();
     if (result.error) throw result.error;
     return result.data.session ? result.data.session.access_token : null;
   },
-  requestPasswordReset: function (email) {
+  requestPasswordReset: function (email, captchaToken) {
     const redirectTo = new URL(window.location.pathname, window.location.origin).toString();
-    return requireClient().auth.resetPasswordForEmail(email, { redirectTo: redirectTo });
+    return requireClient().auth.resetPasswordForEmail(email, { redirectTo: redirectTo, ...(captchaToken ? { captchaToken: captchaToken } : {}) });
   },
   updatePassword: function (password) {
     return requireClient().auth.updateUser({ password: password });

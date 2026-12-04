@@ -12,6 +12,7 @@ skills-lock.json
 .agents/
 
 # Local automation artifacts
+.wrangler/
 wrangler-dry-run.log
 wrangler-error.txt
 hares-preview.zip
