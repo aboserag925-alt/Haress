@@ -41,9 +41,10 @@
 <script defer src="/v3/live-now.js?v=20261202-live2"></script>
 <script defer src="/v3/library-youtube.js?v=20261203-yt4"></script>
 <script defer src="/v3/v3-books.js?v=20261128-library2"></script>
+<script defer src="/v3/text-books.js?v=20261204-2"></script>
 <script defer src="/v3/v3-adapter.js?v=20261128"></script>
 
-<style>.footer-legal{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px}.footer-legal a{text-decoration:underline}</style>
+<style>.footer-legal{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px}.footer-legal a{text-decoration:underline}.text-books-group{margin:26px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line-soft,#2b4a3a);font-size:15px;font-weight:700;color:var(--gold-pale,#f2d9a4)}.text-books-note{font-size:12px;color:var(--muted,#a9b7ae)}</style>
 <link rel="stylesheet" href="/v3/nudge-v4.css?v=20261203-v45">
 </head>
 <body>
@@ -193,6 +194,8 @@
           </div>
           </details>
           <section class="library-results" aria-labelledby="lecturesHeading"><h3 id="lecturesHeading">المحاضرات والدروس</h3><p id="lecturesStatus" class="status" role="status" aria-live="polite">جارٍ تحميل المحاضرات…</p><div id="lectureItems" class="editorial-library"></div></section>
+          <section class="library-results" id="textBooksSection" aria-labelledby="textBooksHeading" hidden><h3 id="textBooksHeading">كتب للقراءة داخل الموقع</h3><p>نصوص كاملة قابلة للقراءة والتنقل بين أجزائها، من مشروع OpenITI (المأخوذ من المكتبة الشاملة). لكل كتاب بيان طبعته ومصدره.</p><p class="text-books-note">المكتبة مجانية بالكامل، ومنفصلة عن الأقسام المدفوعة في الموقع.</p><div id="textBookItems"></div></section>
+          <section class="library-results" id="shiaBooksSection" aria-labelledby="shiaBooksHeading" hidden><h3 id="shiaBooksHeading">كتب الشيعة الإمامية</h3><p>مجموعة مستقلة داخل المكتبة، تُعرض كما وردت من مصادرها للقراءة والاطلاع. مجانية مثل بقية المكتبة، ومنفصلة عن الأقسام المدفوعة.</p><div id="shiaBookItems" class="editorial-library"></div></section>
           <section class="library-results" aria-labelledby="booksHeading"><h3 id="booksHeading">كتب PDF</h3><p>نسخ مصورة من مقتنيات المكتبات الجامعية، مع بيان نطاق كل نسخة ومصدرها.</p><p id="booksStatus" class="status" role="status" aria-live="polite">جارٍ تحميل الكتب…</p><div id="bookItems" class="editorial-library"></div></section>
           <section class="library-results yt-library" id="ytSection" aria-labelledby="ytHeading" hidden><h3 id="ytHeading">فيديوهات من قناة الشيخ على يوتيوب</h3><div id="ytItems" class="yt-grid"></div><a class="outline-action yt-all" href="https://www.youtube.com/@Khaled_Najm" target="_blank" rel="noopener noreferrer">كل الفيديوهات على يوتيوب ↗</a></section>
           <section class="library-results" aria-labelledby="mediaHeading"><h3 id="mediaHeading">مواد المكتبة</h3><p id="mediaStatus" class="status" role="status" aria-live="polite">جارٍ تحميل المكتبة…</p><div id="mediaItems" class="editorial-library"></div></section>

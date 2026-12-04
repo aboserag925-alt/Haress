@@ -1,0 +1,18 @@
+:root{color-scheme:light}
+body{margin:0;background:#fffbf0;color:#1c2a22;font-family:"Amiri","Noto Naskh Arabic","Traditional Arabic",serif;line-height:2.1}
+.tr-bar{position:sticky;top:0;background:#0f2a20;color:#f2d9a4;padding:10px 14px;display:flex;gap:12px;align-items:center;z-index:2}
+.tr-bar h1{font-size:18px;margin:0;font-weight:700}
+.tr-back{color:#f2d9a4;text-decoration:none;font-size:14px;white-space:nowrap}
+.tr-main{max-width:760px;margin:0 auto;padding:14px}
+.tr-meta,.tr-status,.tr-source{font-size:13px;color:#5a5f55;line-height:1.8}
+.tr-nav{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:10px 0}
+.tr-nav button,.tr-nav select{font:inherit;font-size:15px;padding:6px 12px;border:1px solid #c8932a;border-radius:10px;background:#fff;color:#1c2a22}
+.tr-toc{margin:8px 0;font-size:15px}
+.tr-toc ol{max-height:260px;overflow:auto;padding-inline-start:22px;margin:6px 0}
+.tr-toc a{color:#7a5410;text-decoration:none;cursor:pointer}
+.tr-text{font-size:21px}
+.tr-text p{margin:0 0 10px}
+.tr-text h2{font-size:23px;color:#7a5410;margin:22px 0 8px;line-height:1.7}
+.tr-text .tr-num{display:inline-block;font-size:13px;color:#7a5410;border:1px solid #c8932a;border-radius:8px;padding:0 8px;margin:6px 0}
+.tr-text .tr-page{display:block;font-size:12px;color:#8a8f84;border-top:1px dashed #d9cfb5;margin:14px 0 4px;padding-top:2px}
+.tr-source{border-top:1px solid #e3d7b8;margin-top:22px;padding-top:10px}
