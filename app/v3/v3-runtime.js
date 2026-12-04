@@ -145,7 +145,7 @@
     return state.archivePromise;
   }
   function navigate(id) {
-    var ids = ['sched','prayers','qibla','adhkar','media','archive','q','about','account','suggestions','sponsors','mybooks','subscribe','greats','tgaudio'];
+    var ids = ['sched','prayers','qibla','adhkar','media','archive','q','about','account','members','suggestions','sponsors','mybooks','subscribe','greats','tgaudio'];
     if (ids.indexOf(id) < 0) return;
     ids.forEach(function (key) { var el = $(key); if (el) el.hidden = key !== id; });
     var scheduleView = id === 'sched';
@@ -168,6 +168,7 @@
     if (id === 'prayers') loadPrayerAudio();
     if (id === 'archive') loadArchiveAssets();
     if (id === 'account' && typeof startAuth === 'function') startAuth();
+    if (id === 'members') { if (typeof startAuth === 'function') startAuth(); if (window.HaressMembers) window.HaressMembers.open(); }
     if (id === 'adhkar') renderAdhkar();
     if (id === 'qibla') updateQibla();
   }
@@ -1046,10 +1047,11 @@
     if(info.event==='PASSWORD_RECOVERY'){state.recovery=true;showRecoveryPanel('أدخل كلمة المرور الجديدة لإكمال الاستعادة.');return;}
     if(state.recovery){$('passwordResetPanel').hidden=false;form.hidden=true;signed.hidden=true;refreshAdminEntry(null);return;}
     $('passwordResetPanel').hidden=true;
-    if(!info.user){form.hidden=false;signed.hidden=true;refreshAdminEntry(null);status('authMessage','سجّل الدخول أو أنشئ حسابًا بالبريد الإلكتروني.');return;}
+    if(!info.user){form.hidden=false;signed.hidden=true;refreshAdminEntry(null);if(window.HaressMembers)window.HaressMembers.onAuth(null);status('authMessage','سجّل الدخول أو أنشئ حسابًا بالبريد الإلكتروني.');return;}
     form.hidden=true;signed.hidden=false;$('accountEmail').textContent=info.user.email||'';
     status('authMessage','تسجيل الدخول محفوظ تلقائيًا على هذا الجهاز.');
     refreshAdminEntry(info.user);
+    if(window.HaressMembers)window.HaressMembers.onAuth(info.user);
     syncAccount(info.user,true);
   }
   /* The auth bundle (~224 KB) is loaded only when needed: a saved session, an auth link

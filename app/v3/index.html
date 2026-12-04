@@ -37,6 +37,7 @@
 <script defer src="/v3/v3.js?v=20261128"></script>
 <script defer src="/v3/library-media.js?v=20261204-library6"></script>
 <script defer src="/v3/v3-runtime.js?v=20261204-drawer2"></script>
+<script defer src="/v3/members.js?v=20261205-members1"></script>
 <script defer src="/v3/live-now.js?v=20261202-live2"></script>
 <script defer src="/v3/library-youtube.js?v=20261204-yt5"></script>
 <script defer src="/v3/v3-books.js?v=20261128-library2"></script>
@@ -45,6 +46,7 @@
 
 <style>.footer-legal{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px}.footer-legal a{text-decoration:underline}.text-books-group{margin:26px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line-soft,#2b4a3a);font-size:15px;font-weight:700;color:var(--gold-pale,#f2d9a4)}.text-books-note{font-size:12px;color:var(--muted,#a9b7ae)}.yt-debates{margin:14px 0 4px;padding:12px 14px;border:1px solid var(--line-soft,#2b4a3a);border-radius:14px}.yt-debates-heading{margin:0 0 4px;font-size:15px;font-weight:700;color:var(--gold-pale,#f2d9a4)}.yt-debates-note{margin:0 0 8px;font-size:12px}</style>
 <link rel="stylesheet" href="/v3/nudge-v4.css?v=20261204-nav1">
+<link rel="stylesheet" href="/v3/members.css?v=20261205-members1">
 </head>
 <body>
 <a class="skip-link" href="#main">تجاوز إلى المحتوى</a>
@@ -57,6 +59,7 @@
     </a>
     <nav class="primary-links" aria-label="التنقل الرئيسي"><button type="button" data-v3-target="sched">الرئيسية</button><button type="button" data-v3-target="media">المكتبة</button><button type="button" data-v3-target="archive">الأقسام</button><button type="button" data-v3-target="about">عن المجلس</button><button type="button" data-v3-target="q">تواصل</button><button type="button" data-v3-target="suggestions">اقتراحات</button><button type="button" data-v3-target="sponsors">الرعاة</button></nav><div class="masthead-meta">
       <span class="edition">القرآن والسنة بفهم أهل السنة</span>
+      <button class="member-chip" id="memberChip" type="button" data-v3-target="members" aria-label="قسم المشتركين" hidden><span aria-hidden="true">✦</span> مشترك</button>
       <button class="radio-launch" id="quranRadioButton" type="button" aria-expanded="false" aria-controls="quranRadioPanel">استمع إلى القرآن <span aria-hidden="true">◖</span></button>
       <button class="icon-button" type="button" data-v3-theme-toggle aria-label="تبديل المظهر">◐</button>
       <button class="text-button" type="button" onclick="share()">مشاركة <span aria-hidden="true">↗</span></button>
@@ -124,6 +127,7 @@
         <button class="nav-item" id="t10" type="button" data-v3-target="sponsors" aria-pressed="false"><i>10</i><span>الرعاة</span></button>
         <button class="nav-item" id="t11" type="button" data-v3-target="greats" aria-pressed="false" hidden><i>11</i><span>عظماء الإسلام</span></button>
         <button class="nav-item" id="t12" type="button" data-v3-target="tgaudio" aria-pressed="false" hidden><i>12</i><span>التسجيلات الصوتية</span></button>
+        <button class="nav-item" id="t13" type="button" data-v3-target="members" aria-pressed="false"><i>13</i><span>قسم المشتركين</span></button>
         <span class="index-caption">اختر بابًا للقراءة</span>
       </aside>
       <div class="content-stage">
@@ -291,8 +295,54 @@
               <div id="recoveryTurnstile" class="question-turnstile" hidden aria-label="التحقق الأمني لاستعادة كلمة المرور"></div>
               <button id="recoveryRetryBtn" class="outline-action" type="button" hidden>اطلب رابطًا جديدًا</button>
             </div>
-            <div id="accountSignedIn" hidden><p>تم تسجيل الدخول بالبريد:</p><p id="accountEmail" class="account-email"></p><p id="syncStatus" class="status" role="status" aria-live="polite">جاري مزامنة بيانات الحساب…</p><a id="adminEntry" class="outline-action admin-entry" href="/admin" hidden>لوحة المشرف <span aria-hidden="true">←</span></a><button id="signOutBtn" class="outline-action" type="button">تسجيل الخروج</button></div>
+            <div id="accountSignedIn" hidden><p>تم تسجيل الدخول بالبريد:</p><p><span id="accountEmail" class="account-email"></span><span id="accountMemberBadge" class="member-badge" hidden>✦ مشترك</span></p><p id="syncStatus" class="status" role="status" aria-live="polite">جاري مزامنة بيانات الحساب…</p><a id="adminEntry" class="outline-action admin-entry" href="/admin" hidden>لوحة المشرف <span aria-hidden="true">←</span></a><button id="signOutBtn" class="outline-action" type="button">تسجيل الخروج</button></div>
             <p class="notice">تتولى Supabase المصادقة الآمنة وحفظ جلسة الدخول. تُزامن الأذكار وطريقة الحساب فقط؛ لا نرفع إحداثيات موقعك.</p>
+          </div>
+        </section>
+
+        <section id="members" hidden tabindex="-1" class="scene members-scene" aria-labelledby="membersTitle">
+          <header class="scene-heading"><p class="eyebrow">لأعضاء الاشتراك</p><h2 id="membersTitle">قسم <em>المشتركين</em></h2><p>الدروس المسلسلة، وأرشيف الصوتيات، وكل جديد قبل نشره للناس. يُفتح لمن فعّلت إدارة المجلس اشتراكه على حسابه.</p></header>
+          <p id="membersStatus" class="status" role="status" aria-live="polite" hidden></p>
+
+          <div id="membersWelcome" class="scene-card member-welcome" hidden aria-labelledby="membersWelcomeTitle">
+            <p class="member-welcome-star" aria-hidden="true">✦</p>
+            <h3 id="membersWelcomeTitle"></h3>
+            <p id="membersWelcomeBody"></p>
+            <p id="membersWelcomeSignature" class="member-welcome-sign"></p>
+            <div id="membersWelcomeEarlyWrap" hidden>
+              <h4>جديد قبل نشره للعامة</h4>
+              <ul id="membersWelcomeEarly" class="member-list"></ul>
+            </div>
+            <button id="membersWelcomeDone" class="gold-action" type="button">تم، جزاك الله خيرًا</button>
+          </div>
+
+          <div id="membersSignedOut" class="scene-card member-gate" hidden>
+            <p>قسم المشتركين يفتح بحساب المجلس. سجّل الدخول ثم ارجع إلى هنا.</p>
+            <button id="membersSignedIn" class="gold-action" type="button" data-v3-target="account">تسجيل الدخول</button>
+          </div>
+
+          <div id="membersPreview" class="scene-card member-gate" hidden>
+            <h3>ما يوجد في قسم المشتركين</h3>
+            <div class="member-counts">
+              <div class="member-count"><strong id="membersCountLessons">—</strong><span>درس مسلسل</span></div>
+              <div class="member-count"><strong id="membersCountArchive">—</strong><span>تسجيل صوتي</span></div>
+              <div class="member-count"><strong id="membersCountEarly">—</strong><span>جديد قبل النشر</span></div>
+            </div>
+            <h4>من الدروس</h4>
+            <ul id="membersPreviewLessons" class="member-list"></ul>
+            <div class="member-cta">
+              <p><b>الاشتراك يُفعّل يدويًا من إدارة المجلس</b> على حسابك نفسه، ثم يُفتح لك القسم. أرسل طلبك على تيليجرام أو بالبريد.</p>
+              <div class="member-cta-actions">
+                <a id="membersContactTelegram" class="gold-action" href="https://t.me/kha171976" target="_blank" rel="noopener noreferrer">اطلب الاشتراك على تيليجرام</a>
+                <a id="membersContactEmail" class="outline-action" href="mailto:d2157524@gmail.com">أو بالبريد</a>
+              </div>
+            </div>
+          </div>
+
+          <div id="membersLibrary" hidden>
+            <section class="library-results"><h3>الدروس المسلسلة</h3><ul id="memberLessons" class="member-list"></ul></section>
+            <section class="library-results"><h3>أرشيف الصوتيات</h3><ul id="memberArchive" class="member-list"></ul></section>
+            <section class="library-results" id="memberEarlyWrap" hidden><h3>وصول مبكر</h3><ul id="memberEarly" class="member-list"></ul></section>
           </div>
         </section>
 
@@ -349,7 +399,7 @@
   <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="قائمة الموقع">
     <div class="drawer-head"><strong>أهل الأثر</strong><button class="drawer-close" type="button" data-drawer-close aria-label="إغلاق القائمة">&times;</button></div>
     <div class="drawer-top"><button class="drawer-ask" type="button" data-v3-target="q">اكتب سؤالك</button><button class="drawer-theme" type="button" id="drawerTheme">تبديل المظهر <span aria-hidden="true">◐</span></button></div>
-    <nav class="drawer-links" aria-label="أقسام الموقع"><button type="button" class="drawer-link" data-v3-target="sched">الرئيسية / البرنامج</button><button type="button" class="drawer-link" data-v3-target="prayers">المواقيت</button><button type="button" class="drawer-link" data-v3-target="qibla">القبلة</button><button type="button" class="drawer-link" data-v3-target="adhkar">الأذكار</button><button type="button" class="drawer-link" data-v3-target="media">المكتبة</button><button type="button" class="drawer-link" data-v3-target="archive">الأقسام</button><button type="button" class="drawer-link" data-v3-target="about">عن المجلس</button><button type="button" class="drawer-link" data-v3-target="account">حسابي / دخول الطلاب</button><button type="button" class="drawer-link" data-v3-target="suggestions">اقتراحات</button><button type="button" class="drawer-link" hidden data-v3-target="greats">عظماء الإسلام</button><button type="button" class="drawer-link" hidden data-v3-target="tgaudio">التسجيلات الصوتية</button><button type="button" class="drawer-link" data-v3-target="sponsors">الرعاة</button></nav>
+    <nav class="drawer-links" aria-label="أقسام الموقع"><button type="button" class="drawer-link" data-v3-target="sched">الرئيسية / البرنامج</button><button type="button" class="drawer-link" data-v3-target="prayers">المواقيت</button><button type="button" class="drawer-link" data-v3-target="qibla">القبلة</button><button type="button" class="drawer-link" data-v3-target="adhkar">الأذكار</button><button type="button" class="drawer-link" data-v3-target="media">المكتبة</button><button type="button" class="drawer-link" data-v3-target="archive">الأقسام</button><button type="button" class="drawer-link" data-v3-target="about">عن المجلس</button><button type="button" class="drawer-link" data-v3-target="account">حسابي / دخول الطلاب</button><button type="button" class="drawer-link" data-v3-target="members">قسم المشتركين</button><button type="button" class="drawer-link" data-v3-target="suggestions">اقتراحات</button><button type="button" class="drawer-link" hidden data-v3-target="greats">عظماء الإسلام</button><button type="button" class="drawer-link" hidden data-v3-target="tgaudio">التسجيلات الصوتية</button><button type="button" class="drawer-link" data-v3-target="sponsors">الرعاة</button></nav>
   </aside>
 </div>
 <script defer src="/v3/drawer.js?v=20261204-drawer2"></script>
