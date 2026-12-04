@@ -62,3 +62,13 @@ test('sponsors section sits above the footer, uses existing contact channels, sh
   assert.ok(fs.existsSync(path.join(dir, 'sponsor-msheireb.webp')));
   assert.doesNotMatch(sec, /جنيه|\$|iban|InstaPay|دفع|<script|<form/i);
 });
+test('support dialog shows no payment number and points to the existing contact channels', () => {
+  const html = read('index.html');
+  const a = html.indexOf('id="supportDialog"');
+  const d = html.slice(a, html.indexOf('</dialog>', a));
+  assert.doesNotMatch(d, /01001965665|data-reveal-number|data-support-number|إنستا باي|copySupportNumber/);
+  assert.match(d, /https:\/\/t\.me\/kha171976/);
+  assert.match(d, /mailto:d2157524@gmail\.com/);
+  assert.equal((html.match(/showModal\(\)/g) || []).length >= 2, true);
+  assert.doesNotMatch(html, /01001965665/);
+});
