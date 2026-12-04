@@ -145,7 +145,7 @@
     return state.archivePromise;
   }
   function navigate(id) {
-    var ids = ['sched','prayers','qibla','adhkar','media','archive','q','about','account','suggestions','mybooks','subscribe','greats','tgaudio'];
+    var ids = ['sched','prayers','qibla','adhkar','media','archive','q','about','account','suggestions','sponsors','mybooks','subscribe','greats','tgaudio'];
     if (ids.indexOf(id) < 0) return;
     ids.forEach(function (key) { var el = $(key); if (el) el.hidden = key !== id; });
     var scheduleView = id === 'sched';
