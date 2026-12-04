@@ -16,3 +16,11 @@ test('footer links to Facebook and no Facebook script or iframe loads', () => {
   assert.ok(f.includes('href="' + FB + '"'));
   assert.doesNotMatch(html, /connect\.facebook\.net|<iframe[^>]+facebook/i);
 });
+test('contact page and app home link to the same Facebook account safely', () => {
+  const c = fs.readFileSync(path.join(__dirname, 'contact.html'), 'utf8');
+  assert.match(c, /href="https:\/\/www\.facebook\.com\/khttab\.negmeldeen" target="_blank" rel="noopener noreferrer"/);
+  assert.doesNotMatch(c, /<script|<iframe/i);
+  const a = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(a, /href="https:\/\/www\.facebook\.com\/khttab\.negmeldeen" target="_blank" rel="noopener noreferrer"/);
+  assert.doesNotMatch(a, /connect\.facebook\.net|facebook\.com\/tr|<iframe[^>]+facebook/i);
+});
