@@ -4,7 +4,7 @@ var CACHE_NAME = CACHE_NAMESPACE + 'library-v4-20261204-captcha1';
 var SHELL = [
   '/v3/',
   '/v3/index.html',
-  '/v3/site.css?v=20261204-rows1',
+  '/v3/site.css?v=20261204-portrait1',
   '/v3/nudge-v4.css?v=20261204-nav1',
   '/v3/nudge-media.js?v=20261203-v4b',
   '/v3/hero-featured-400.webp',
@@ -12,6 +12,7 @@ var SHELL = [
   '/v3/v3.js?v=20261128',
   '/v3/drawer.js?v=20261204-drawer2',
   '/v3/routes.js?v=20261204-routes1',
+  '/v3/sheikh-portrait-320.webp',
   '/v3/v3-runtime.js?v=20261204-drawer2',
   '/v3/v3-books.js?v=20261128-library2',
   '/v3/library-media.js?v=20261203-library5',
