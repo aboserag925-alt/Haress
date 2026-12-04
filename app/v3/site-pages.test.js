@@ -66,8 +66,21 @@ test('sponsors section sits above the footer, uses existing contact channels, sh
 });
 test('sponsors link is in the top nav, the side index and the mobile nav, and scrolls to the section', () => {
   const html = read('index.html');
-  assert.equal((html.match(/data-scroll-to="sponsors"/g) || []).length, 3);
+  assert.equal((html.match(/data-scroll-to="sponsors"/g) || []).length, 4);
   assert.match(html, /<nav class="primary-links"[^>]*>.*data-scroll-to="sponsors">الرعاة<\/button><\/nav>/);
   assert.match(html, /<nav class="v4-mobile-nav"[^>]*>.*data-scroll-to="sponsors">الرعاة<\/button><\/nav>/);
   assert.match(read('v3-runtime.js'), /\[data-scroll-to\]/);
+});
+test('mobile drawer: hamburger, ask button, real sections incl. sponsors, close controls', () => {
+  const fs2 = require('fs'), path2 = require('path');
+  const html = fs2.readFileSync(path2.join(__dirname, 'index.html'), 'utf8');
+  const js = fs2.readFileSync(path2.join(__dirname, 'drawer.js'), 'utf8');
+  assert.match(html, /id="drawerOpen"[^>]*aria-controls="siteDrawer"/);
+  const d = html.slice(html.indexOf('id="siteDrawer"'));
+  assert.match(d, /class="drawer-ask"[^>]*data-v3-target="q">اكتب سؤالك/);
+  assert.match(d, /data-scroll-to="sponsors">الرعاة/);
+  for (const id of ['sched', 'media', 'about', 'suggestions']) assert.match(d, new RegExp('drawer-link"[^>]*data-v3-target="' + id + '"'));
+  assert.equal((d.match(/data-drawer-close/g) || []).length, 2);
+  assert.match(js, /Escape/);
+  assert.match(html, /v4-mobile-nav/);
 });
