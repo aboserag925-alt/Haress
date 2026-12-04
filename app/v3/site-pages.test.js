@@ -52,6 +52,7 @@ test('sponsors section sits above the footer, uses existing contact channels, sh
   const html = read('index.html');
   const i = html.indexOf('id="sponsors"');
   assert.ok(i > 0 && i < html.indexOf('<footer class="colophon">'));
+  assert.ok(i > html.indexOf('</main>') - 4000 && i < html.indexOf('</main>'));
   const sec = html.slice(i, html.indexOf('</section>', i));
   assert.match(sec, /<h2 id="sponsorsTitle">الرعاة<\/h2>/);
   assert.match(sec, /mailto:d2157524@gmail\.com\?subject=/);
@@ -64,12 +65,14 @@ test('sponsors section sits above the footer, uses existing contact channels, sh
   assert.ok(fs.existsSync(path.join(dir, 'sponsor-msheireb.webp')));
   assert.doesNotMatch(sec, /جنيه|\$|iban|InstaPay|دفع|<script|<form/i);
 });
-test('sponsors link is in the top nav, the side index and the mobile nav, and scrolls to the section', () => {
+test('sponsors link is in the top nav, the side index, the mobile nav and the drawer, and opens its own view', () => {
   const html = read('index.html');
-  assert.equal((html.match(/data-scroll-to="sponsors"/g) || []).length, 4);
-  assert.match(html, /<nav class="primary-links"[^>]*>.*data-scroll-to="sponsors">الرعاة<\/button><\/nav>/);
-  assert.match(html, /<nav class="v4-mobile-nav"[^>]*>.*data-scroll-to="sponsors">الرعاة<\/button><\/nav>/);
-  assert.match(read('v3-runtime.js'), /\[data-scroll-to\]/);
+  assert.equal((html.match(/data-v3-target="sponsors"/g) || []).length, 4);
+  assert.doesNotMatch(html, /data-scroll-to="sponsors"/);
+  assert.match(html, /<section id="sponsors" hidden/);
+  assert.match(read('v3-runtime.js'), /'suggestions','sponsors'/);
+  assert.match(html, /<nav class="primary-links"[^>]*>.*data-v3-target="sponsors">الرعاة<\/button><\/nav>/);
+  assert.match(html, /<nav class="v4-mobile-nav"[^>]*>.*data-v3-target="sponsors">الرعاة<\/button><\/nav>/);
 });
 test('mobile drawer: hamburger, ask button, real sections incl. sponsors, close controls', () => {
   const fs2 = require('fs'), path2 = require('path');
@@ -78,7 +81,7 @@ test('mobile drawer: hamburger, ask button, real sections incl. sponsors, close 
   assert.match(html, /id="drawerOpen"[^>]*aria-controls="siteDrawer"/);
   const d = html.slice(html.indexOf('id="siteDrawer"'));
   assert.match(d, /class="drawer-ask"[^>]*data-v3-target="q">اكتب سؤالك/);
-  assert.match(d, /data-scroll-to="sponsors">الرعاة/);
+  assert.match(d, /data-v3-target="sponsors">الرعاة/);
   for (const id of ['sched', 'media', 'about', 'suggestions']) assert.match(d, new RegExp('drawer-link"[^>]*data-v3-target="' + id + '"'));
   assert.equal((d.match(/data-drawer-close/g) || []).length, 2);
   assert.match(js, /Escape/);
