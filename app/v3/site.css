@@ -841,3 +841,15 @@ h1,h2,h3,h4,.scene-heading h2,.section-title,.discovery-heading h2,.opening h1{
 .drawer-link.is-current{background:rgba(201,162,75,.16);color:var(--gold-pale);font-weight:800;box-shadow:inset 3px 0 0 var(--gold-soft)}
 .drawer-link:focus-visible,.drawer-ask:focus-visible,.drawer-theme:focus-visible,.drawer-close:focus-visible{outline:2px solid var(--gold-soft);outline-offset:2px}
 body.drawer-is-open{overflow:hidden}
+
+/* Compact lesson rows on phones: one-line title (ellipsis), time under it, 44px tap target */
+@media(max-width:680px){
+.v3-row{grid-template-columns:26px minmax(0,1fr) auto;gap:8px;padding:4px 10px;min-height:52px}
+.v3-row-main{gap:0}
+.v3-row-title{font-size:13.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v3-row-meta{font-size:11.5px;line-height:1.4}
+.v3-row-play{width:44px;height:44px}
+.v3-row-play svg{width:17px;height:17px}
+.v3-row-watch{min-height:44px}
+.v3-row-number{font-size:12px}
+}
