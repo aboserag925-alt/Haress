@@ -36,7 +36,7 @@ const HOP_BY_HOP_HEADERS = new Set([
 
 // Each section of the v3 site has its own shareable address. They all serve the same page; the page
 // reads the path and opens the matching view (app/v3/routes.js keeps the list in step with this one).
-const V3_VIEW_PATH = /^\/v3\/(?:worship(?:\/(?:qibla|adhkar))?|library(?:\/hadith(?:\/bukhari)?)?|sections|questions|council|account|suggestions|sponsors|greats|lectures)\/?$/;
+const V3_VIEW_PATH = /^\/v3\/(?:worship(?:\/(?:qibla|adhkar))?|library(?:\/hadith(?:\/bukhari)?)?|sections|questions|council|account|suggestions|sponsors|greats|lectures|members)\/?$/;
 const STATIC_FONT_PATH = /\.(?:woff2?|ttf|otf)$/i;
 const SHARED_ROOT_SCRIPTS = new Set(['/auth-client.js', '/runtime-config.js', '/supabase-config.js', '/turnstile-config.js', '/onesignal-config.js']);
 const STATIC_IMAGE_PATH = /\.(?:avif|webp|jpe?g|png|gif|svg|ico)$/i;
@@ -524,25 +524,18 @@ export function parseTelegramLibrary(html, channel = TELEGRAM_LIBRARY_CHANNEL) {
   return items.reverse();
 }
 const TELEGRAM_MAX_PAGES = 10;
-async function telegramLibraryRoute(request, fetchImpl) {
-  const url = new URL(request.url);
-  if (url.pathname !== '/api/telegram-library') return null;
-  const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' };
-  if (request.method !== 'GET') return new Response(JSON.stringify({ error: 'method' }), { status: 405, headers });
-  // Cache key is built from the two accepted params only, so extra query params cannot skip the cache.
-  const pages = Math.min(TELEGRAM_MAX_PAGES, Math.max(1, parseInt(url.searchParams.get('pages') || '1', 10) || 1));
-  const onlyAudio = url.searchParams.get('type') === 'audio';
-  const cacheStore = typeof caches !== 'undefined' && caches && caches.default ? caches.default : null;
-  const cacheKey = new Request(`${url.origin}/api/telegram-library?type=${onlyAudio ? 'audio' : 'all'}&pages=${pages}`, { method: 'GET' });
-  if (cacheStore) {
-    try { const hit = await cacheStore.match(cacheKey); if (hit) return hit; } catch { /* no cache */ }
-  }
+
+/**
+ * Read the public channel preview (newest first) and return its audio/book posts.
+ * pages=N reads up to N preview pages, about 20 posts each, capped at TELEGRAM_MAX_PAGES.
+ */
+export async function fetchTelegramArchive(fetchImpl, pages) {
+  const limit = Math.min(TELEGRAM_MAX_PAGES, Math.max(1, Number(pages) || 1));
   let items = [];
   let ok = false;
-  // ?pages=N reads up to N preview pages (about 20 posts each, newest first), capped at TELEGRAM_MAX_PAGES.
   try {
     let before = 0;
-    for (let n = 0; n < pages; n++) {
+    for (let n = 0; n < limit; n++) {
       const src = `https://t.me/s/${TELEGRAM_LIBRARY_CHANNEL}` + (before ? `?before=${before}` : '');
       const res = await fetchImpl(src, { headers: { 'Accept-Language': 'ar,en' }, signal: AbortSignal.timeout(5000) });
       if (!res.ok) break;
@@ -556,7 +549,56 @@ async function telegramLibraryRoute(request, fetchImpl) {
     }
   } catch { /* keep what was read */ }
   const seen = new Set();
-  items = items.filter((i) => !seen.has(i.id) && seen.add(i.id) && (!onlyAudio || i.type === 'audio'));
+  return { ok, items: items.filter((i) => !seen.has(i.id) && seen.add(i.id)) };
+}
+
+/**
+ * The audio archive as the members section serves it. Cached in the Worker's edge cache for
+ * ten minutes so a member's page load does not call t.me, and so the list is the same one the
+ * public archive shows.
+ */
+async function memberArchiveItems(env, fetchImpl) {
+  const cacheStore = typeof caches !== 'undefined' && caches && caches.default ? caches.default : null;
+  const cacheKey = new Request('https://cache.haress.invalid/member-archive');
+  if (cacheStore) {
+    try {
+      const hit = await cacheStore.match(cacheKey);
+      if (hit) {
+        const body = await hit.json();
+        if (Array.isArray(body.items)) return body.items;
+      }
+    } catch { /* cache is optional */ }
+  }
+  const { items } = await fetchTelegramArchive(fetchImpl, 6);
+  const archive = items
+    .filter((item) => item.type === 'audio')
+    .map(({ id, title, duration, by, url }) => ({ id, title, duration, by, url }));
+  if (cacheStore && archive.length) {
+    try {
+      await cacheStore.put(cacheKey, new Response(JSON.stringify({ items: archive }), {
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=600' }
+      }));
+    } catch { /* cache is optional */ }
+  }
+  return archive;
+}
+
+async function telegramLibraryRoute(request, fetchImpl) {
+  const url = new URL(request.url);
+  if (url.pathname !== '/api/telegram-library') return null;
+  const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' };
+  if (request.method !== 'GET') return new Response(JSON.stringify({ error: 'method' }), { status: 405, headers });
+  // Cache key is built from the two accepted params only, so extra query params cannot skip the cache.
+  const pages = Math.min(TELEGRAM_MAX_PAGES, Math.max(1, parseInt(url.searchParams.get('pages') || '1', 10) || 1));
+  const onlyAudio = url.searchParams.get('type') === 'audio';
+  const cacheStore = typeof caches !== 'undefined' && caches && caches.default ? caches.default : null;
+  const cacheKey = new Request(`${url.origin}/api/telegram-library?type=${onlyAudio ? 'audio' : 'all'}&pages=${pages}`, { method: 'GET' });
+  if (cacheStore) {
+    try { const hit = await cacheStore.match(cacheKey); if (hit) return hit; } catch { /* no cache */ }
+  }
+  const loaded = await fetchTelegramArchive(fetchImpl, pages);
+  const ok = loaded.ok;
+  const items = loaded.items.filter((i) => !onlyAudio || i.type === 'audio');
   const response = new Response(JSON.stringify({ channel: TELEGRAM_LIBRARY_CHANNEL, ok, items }), { status: 200, headers });
   if (cacheStore && ok && items.length) {
     try { await cacheStore.put(cacheKey, response.clone()); } catch { /* cache is optional */ }
@@ -568,6 +610,7 @@ import { paytabsRoute } from './paytabs.js';
 import { publicApiRoute } from './public-api.js';
 import { authGateRoute } from './auth-gate.js';
 import { adminApiRoute } from './admin-api.js';
+import { memberApiRoute } from './members.js';
 import { adminLoginRoute } from './admin-login.js';
 import { cairoDay, dayOffset, trackNameProblem } from './site-stats.js';
 import { approvalApiRoute } from './approval-api.js';
@@ -766,6 +809,13 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
 
   const nativePublic = await publicApiRoute(request, env, fetchImpl);
   if (nativePublic) return nativePublic;
+
+  // قسم المشتركين: كل ما فيه يُقرأ هنا بعد التحقق من رمز الجلسة وحالة الاشتراك،
+  // ولا يُكشف محتواه لغير المشترك النشط.
+  const member = await memberApiRoute(request, env, fetchImpl, {
+    archive: () => memberArchiveItems(env, fetchImpl)
+  });
+  if (member) return member;
 
   // Private visitor counter: the page posts here once per load, and the answer is always 204 so
   // the visitor never waits on it. Nothing is written for a bot-looking request and nothing is

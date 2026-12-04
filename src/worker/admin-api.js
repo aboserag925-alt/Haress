@@ -1,6 +1,7 @@
 'use strict';
 
 import { cairoDay, dayOffset } from './site-stats.js';
+import { membersAdminRoute } from './members.js';
 
 /**
  * Lectures, admin and health routes served natively by the Cloudflare Worker.
@@ -346,7 +347,7 @@ const SUPERVISOR_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
  * service role to read or write the table. The list is never exposed to a non-admin, and the
  * service key never leaves the Worker.
  */
-async function listAuthUsers(access) {
+export async function listAuthUsers(access) {
   const map = new Map();
   for (let page = 1; page <= 5; page += 1) {
     const body = await access.service('/auth/v1/admin/users?page=' + page + '&per_page=200');
@@ -575,7 +576,7 @@ async function cachedAccounts(stub, access, today) {
  * usernames; a failure to log never blocks the action itself, and the log is readable by any
  * supervisor.
  */
-async function recordAudit(env, admin, action, target, detail) {
+export async function recordAudit(env, admin, action, target, detail) {
   try {
     const directory = env && env.ADMIN_DIRECTORY;
     if (!directory || !admin) return;
@@ -723,8 +724,12 @@ export async function adminApiRoute(request, env, fetchImpl) {
   const isStatsAdmin = pathname === '/api/admin/stats';
   const isUsernamesAdmin = pathname === '/api/admin/usernames' || pathname.startsWith('/api/admin/usernames/');
   const isAuditAdmin = pathname === '/api/admin/audit';
+  const isMembersAdmin = pathname === '/api/admin/members' ||
+    pathname === '/api/admin/members/subscription' ||
+    pathname === '/api/admin/early-access' ||
+    /^\/api\/admin\/early-access\/[0-9a-f-]{36}$/i.test(pathname);
   const isHealth = pathname === '/api/health';
-  if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isSupervisorAdmin && !isStatsAdmin && !isUsernamesAdmin && !isAuditAdmin && !isHealth) return null;
+  if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isSupervisorAdmin && !isStatsAdmin && !isUsernamesAdmin && !isAuditAdmin && !isMembersAdmin && !isHealth) return null;
 
   const access = supabaseAccess(env, fetchImpl);
   if (!access) return null;
@@ -740,6 +745,7 @@ export async function adminApiRoute(request, env, fetchImpl) {
   }
   try {
     if (isAuditAdmin) return await auditRoute(request, access, pathname, env);
+    if (isMembersAdmin) return await membersAdminRoute(request, access, pathname, env);
     if (isUsernamesAdmin) return await usernamesRoute(request, access, pathname, env);
     if (isStatsAdmin) return await statsRoute(request, access, pathname, env);
     if (isSupervisorAdmin) return await supervisorsRoute(request, access, pathname, env);

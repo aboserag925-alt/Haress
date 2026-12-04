@@ -10,7 +10,7 @@ const paths = [...routesJs.matchAll(/'(\/v3\/[a-z\/]*)'/g)].map((m) => m[1]).fil
 
 describe('v3 view addresses', () => {
   it('routes.js lists the addresses the Worker serves', () => {
-    assert.ok(paths.length === 14, 'found ' + paths.length);
+    assert.ok(paths.length === 15, 'found ' + paths.length);
   });
   for (const p of paths) {
     it('GET ' + p + ' serves the v3 page', async () => {
