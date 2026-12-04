@@ -35,9 +35,6 @@ const HOP_BY_HOP_HEADERS = new Set([
 ]);
 
 const STATIC_FONT_PATH = /\.(?:woff2?|ttf|otf)$/i;
-// Shared root scripts without a ?v= suffix: Cloudflare's default is must-revalidate, which costs a
-// round trip on every page view. Five minutes fresh plus a day of background refresh is enough
-// for config files that change only on deploy.
 const SHARED_ROOT_SCRIPTS = new Set(['/auth-client.js', '/runtime-config.js', '/supabase-config.js', '/turnstile-config.js', '/onesignal-config.js']);
 const STATIC_IMAGE_PATH = /\.(?:avif|webp|jpe?g|png|gif|svg|ico)$/i;
 
@@ -452,6 +449,42 @@ async function youtubeVideosRoute(request, fetchImpl, env) {
   return new Response(JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok, items }), { status: 200, headers: ok ? headers : { ...headers, 'Cache-Control': 'no-store' } });
 }
 
+
+// Full archive of the channel's uploads (every page of the uploads playlist, 1 quota unit per 50 videos),
+// grouped into series by title. Needs the YOUTUBE_API_KEY secret; without it the route says so plainly
+// and returns no videos. The merged list is cached at the edge for 6 hours.
+const ARCHIVE_TTL = 6 * 60 * 60;
+async function youtubeArchiveRoute(request, fetchImpl, env) {
+  const url = new URL(request.url);
+  if (url.pathname !== '/api/youtube-archive') return null;
+  const base = { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff' };
+  if (request.method !== 'GET') return new Response(JSON.stringify({ error: 'method' }), { status: 405, headers: base });
+  const cacheStore = typeof caches !== 'undefined' && caches && caches.default ? caches.default : null;
+  const cacheKey = new Request('https://cache.haress.invalid/api/youtube-archive');
+  if (cacheStore) {
+    try { const hit = await cacheStore.match(cacheKey); if (hit) return hit; } catch { /* ignore */ }
+  }
+  const all = [];
+  let page = '';
+  for (let i = 0; i < 40; i++) {
+    const res = await youtubeApiList(env, fetchImpl, page);
+    if (!res) {
+      if (!all.length) return new Response(JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: false, error: 'youtube_api_unavailable', items: [], series: [] }), { status: 200, headers: { ...base, 'Cache-Control': 'no-store' } });
+      break;
+    }
+    all.push(...res.items);
+    page = res.nextPageToken;
+    if (!page) break;
+  }
+  const seen = new Set();
+  const unique = all.filter((v) => (seen.has(v.id) ? false : (seen.add(v.id), true)));
+  const grouped = groupArchive(unique);
+  const body = JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: true, source: 'api', total: grouped.items.length, series: grouped.series, items: grouped.items.map(({ id, title, published, series, episode }) => ({ id, title, published, series, episode, url: `https://www.youtube.com/watch?v=${id}` })) });
+  const response = new Response(body, { status: 200, headers: { ...base, 'Cache-Control': `public, max-age=${ARCHIVE_TTL}` } });
+  if (cacheStore) { try { await cacheStore.put(cacheKey, response.clone()); } catch { /* ignore */ } }
+  return response;
+}
+
 // Link-only list of books (documents) and audio posts from a public Telegram channel.
 // Reads the public web preview (t.me/s/<channel>); no files are copied or hosted.
 const TELEGRAM_LIBRARY_CHANNEL = 'horaseosona'; // recordings channel given by the owner on Dec 1 (public, verified)
@@ -539,6 +572,7 @@ import { adminApiRoute } from './admin-api.js';
 import { cairoDay, dayOffset } from './site-stats.js';
 import { approvalApiRoute } from './approval-api.js';
 import { mediaWebhookRoute } from './media-bot.js';
+import { groupArchive } from './youtube-series.js';
 export { MediaBotQueue } from './media-bot.js';
 export { SiteStats } from './site-stats.js';
 export { AdminDirectory } from './admin-directory.js';
@@ -715,6 +749,8 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   if (liveStatus) return liveStatus;
   const youtubeVideos = await youtubeVideosRoute(request, fetchImpl, env);
   if (youtubeVideos) return youtubeVideos;
+  const youtubeArchive = await youtubeArchiveRoute(request, fetchImpl, env);
+  if (youtubeArchive) return youtubeArchive;
   const paytabs = await paytabsRoute(request, env, fetchImpl);
   if (paytabs) return paytabs;
   const telegramLibrary = await telegramLibraryRoute(request, fetchImpl);
