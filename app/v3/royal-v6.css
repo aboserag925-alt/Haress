@@ -251,15 +251,16 @@ h1,h2,h3,h4,.scene-heading h2,.section-title,.discovery-heading h2,.opening h1{
 
 
 @media(max-width:680px){.primary-links{grid-template-columns:repeat(4,1fr)}.primary-links button{font-size:12.5px;padding-inline:2px}}
-.sponsors{max-width:880px;margin:64px auto 28px;padding:0 16px;text-align:center;color:var(--muted)}
+.sponsors{max-width:960px;margin:64px auto 28px;padding:0 16px;text-align:center;color:var(--muted)}
 .sponsors:focus{outline:none}.sponsors:focus-visible{outline:2px solid var(--gold-soft);outline-offset:8px}
-.sponsors h2{margin:0 0 26px;font-family:var(--font-display);font-size:clamp(24px,4vw,30px);font-weight:700;color:var(--gold-pale)}
-.sponsor-list{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:34px 56px;list-style:none;margin:0;padding:0}
-.sponsor-item{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:280px}
-.sponsor-item img{display:block;width:auto;height:190px;max-width:100%}
-.sponsor-item span{font-family:var(--font-display);font-size:18px;font-weight:700;line-height:1.6;color:var(--cream);text-wrap:balance}
+.sponsors h2{margin:0 0 22px;font-family:var(--font-display);font-size:clamp(24px,4vw,30px);font-weight:700;color:var(--gold-pale)}
 .sponsors-invite{margin:34px 0 4px;font-size:13px}
 .sponsors-links{display:flex;gap:22px;justify-content:center;margin:0;font-size:14px}
 .sponsors-links a{color:var(--gold-pale);text-decoration:underline;text-underline-offset:4px}
 .sponsors-links a:hover{color:var(--gold-soft)}
-@media(max-width:680px){.sponsors{margin:44px auto 20px}.sponsor-item img{height:160px}}
+.sponsor-tile{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;padding:16px;background:#fff;border:1px solid rgba(255,255,255,.65);border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.28)}
+.sponsor-tile img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+.sponsor-grid{--gap:18px;--cols:4;display:flex;flex-wrap:wrap;justify-content:center;gap:var(--gap);list-style:none;margin:0;padding:0}
+.sponsor-tile{flex:0 0 calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols))}
+@media(max-width:900px){.sponsor-grid{--cols:3}}
+@media(max-width:680px){.sponsors{margin:44px auto 20px}.sponsor-grid{--cols:2;--gap:12px}.sponsor-tile{padding:12px}}

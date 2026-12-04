@@ -56,8 +56,9 @@ test('sponsors section sits above the footer, uses existing contact channels, sh
   assert.match(sec, /<h2 id="sponsorsTitle">الرعاة<\/h2>/);
   assert.match(sec, /mailto:d2157524@gmail\.com\?subject=/);
   assert.match(sec, /https:\/\/t\.me\/kha171976/);
-  assert.match(sec, /<ul class="sponsor-list">\s*<li class="sponsor-item"><img [^>]*><span>أكاديمية مشيرب الرياضية القطرية<\/span><\/li>\s*<\/ul>/);
-  assert.doesNotMatch(sec, /الراعي الرسمي|شكرًا|sponsor-card|sponsor-label/);
+  assert.match(sec, /<ul class="sponsor-grid">\s*<li class="sponsor-tile"><img [^>]*alt="أكاديمية مشيرب الرياضية القطرية"[^>]*><\/li>\s*<\/ul>/);
+  assert.doesNotMatch(sec, /<span/);
+  assert.doesNotMatch(sec, /الراعي الرسمي|شكرًا|sponsor-card|sponsor-label|sponsor-item/);
   assert.match(sec, /أكاديمية مشيرب الرياضية القطرية/);
   assert.match(sec, /src="\/v3\/sponsor-msheireb\.webp"[^>]*alt="[^"]+"/);
   assert.ok(fs.existsSync(path.join(dir, 'sponsor-msheireb.webp')));
