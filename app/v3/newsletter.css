@@ -1,0 +1,14 @@
+/* نموذج نشرة حارس (Hostinger Reach): شريط قبل الفوتر، ونسخة مضغوطة داخل الفوتر. */
+.reach-newsletter{padding:6px 0 34px}
+.reach-newsletter-card{padding:22px;border:1px solid var(--line-soft);border-radius:18px;background:color-mix(in srgb,var(--panel) 78%,transparent)}
+.reach-newsletter-card iframe{width:100%;max-width:100%;border:0;display:block}
+/* الفوتر صفّ أفقي: نخلي النسخة المضغوطة تنزل سطر كامل تحت اللينكات، مش تزاحمها. */
+footer.colophon{flex-wrap:wrap}
+.reach-newsletter-compact{order:10;flex:1 0 100%;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line-soft)}
+.reach-newsletter-compact>strong{font-size:12px;font-weight:700;color:var(--gold,#C9A24B)}
+.reach-newsletter-compact>div{flex:1 1 260px;min-width:220px}
+.reach-newsletter-compact iframe{width:100%;max-width:100%;border:0;display:block}
+@media (max-width:680px){
+  .reach-newsletter-card{padding:16px}
+  .reach-newsletter-compact{flex-direction:column;align-items:stretch}
+}
