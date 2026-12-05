@@ -39,8 +39,10 @@
       f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
       stage.replaceWith(f);
     });
+    // العنوان يقود إلى صفحة الدرس على الموقع (رابط قابل للمشاركة)؛ التشغيل داخل الصفحة كما هو،
+    // ورابط المصدر على يوتيوب يبقى تحته.
     var title = document.createElement('a');
-    title.className = 'yt-title'; title.href = item.url; title.target = '_blank'; title.rel = 'noopener noreferrer';
+    title.className = 'yt-title'; title.href = '/v3/lesson/youtube-' + item.id;
     title.textContent = item.title;
     var src = document.createElement('a');
     src.className = 'yt-source'; src.href = item.url; src.target = '_blank'; src.rel = 'noopener noreferrer';

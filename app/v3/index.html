@@ -10,7 +10,9 @@
 <meta property="og:locale" content="ar_AR">
 <meta property="og:title" content="استراحة أهل الأثر | مجلس العلم والذكر">
 <meta property="og:description" content="استراحة أهل الأثر — مجلس للعلم والذكر">
-<meta property="og:image" content="https://hares.aboserag925.workers.dev/v3/hero-featured.jpg">
+<meta property="og:image" content="https://horrass96.com/v3/hero-featured.jpg">
+<meta property="og:url" content="https://horrass96.com/v3/">
+<link rel="canonical" href="https://horrass96.com/v3/">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="/v3/manifest.json?v=20261203">
 <link rel="icon" href="/favicon.ico?v=20261203" sizes="48x48 32x32 16x16">
@@ -37,6 +39,8 @@
 <script defer src="/v3/v3.js?v=20261128"></script>
 <script defer src="/v3/library-media.js?v=20261204-library6"></script>
 <script defer src="/v3/v3-runtime.js?v=20261204-drawer2"></script>
+<script defer src="/v3/lesson-model.js?v=20261205-lesson1"></script>
+<script defer src="/v3/lesson.js?v=20261205-lesson1"></script>
 <script defer src="/v3/members.js?v=20261205-members1"></script>
 <script defer src="/v3/live-now.js?v=20261202-live2"></script>
 <script defer src="/v3/library-youtube.js?v=20261204-yt5"></script>
@@ -47,6 +51,7 @@
 <style>.footer-legal{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px}.footer-legal a{text-decoration:underline}.text-books-group{margin:26px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line-soft,#2b4a3a);font-size:15px;font-weight:700;color:var(--gold-pale,#f2d9a4)}.text-books-note{font-size:12px;color:var(--muted,#a9b7ae)}.yt-debates{margin:14px 0 4px;padding:12px 14px;border:1px solid var(--line-soft,#2b4a3a);border-radius:14px}.yt-debates-heading{margin:0 0 4px;font-size:15px;font-weight:700;color:var(--gold-pale,#f2d9a4)}.yt-debates-note{margin:0 0 8px;font-size:12px}</style>
 <link rel="stylesheet" href="/v3/nudge-v4.css?v=20261204-nav1">
 <link rel="stylesheet" href="/v3/members.css?v=20261205-members1">
+<link rel="stylesheet" href="/v3/lesson.css?v=20261205-lesson1">
 </head>
 <body>
 <a class="skip-link" href="#main">تجاوز إلى المحتوى</a>
@@ -375,6 +380,26 @@
     <p class="sponsors-invite">لطلب أن يظهر اسمك بين الرعاة، راسلنا:</p>
     <p class="sponsors-links"><a href="mailto:d2157524@gmail.com?subject=%D8%B7%D9%84%D8%A8%20%D8%B1%D8%B9%D8%A7%D9%8A%D8%A9%20-%20%D8%A7%D8%B3%D8%AA%D8%B1%D8%A7%D8%AD%D8%A9%20%D8%A3%D9%87%D9%84%20%D8%A7%D9%84%D8%A3%D8%AB%D8%B1">البريد الإلكتروني</a><a href="https://t.me/kha171976" target="_blank" rel="noopener noreferrer">تليجرام ↗</a></p>
   </section>
+        <section id="lesson" hidden tabindex="-1" class="scene lesson-scene" aria-labelledby="lessonTitle">
+          <div id="lessonStatus" class="lesson-status" role="status" aria-live="polite"><p class="status">جارٍ تحميل الدرس…</p></div>
+          <div id="lessonBody" hidden>
+            <nav class="lesson-crumbs" id="lessonCrumbs" aria-label="مسار الدرس"></nav>
+            <div class="lesson-layout">
+              <article class="lesson-main">
+                <h1 class="lesson-title" id="lessonTitle">درس</h1>
+                <p class="lesson-meta" id="lessonMeta" hidden></p>
+                <div class="lesson-player" id="lessonPlayer"></div>
+                <p class="lesson-desc" id="lessonDesc" hidden></p>
+                <div class="lesson-share" id="lessonShare" aria-label="مشاركة الدرس"></div>
+                <div class="lesson-nav" id="lessonNav" aria-label="المجلس السابق والتالي"></div>
+              </article>
+              <aside class="lesson-rail" id="lessonRail" aria-labelledby="lessonRailTitle">
+                <h2 id="lessonRailTitle">أحدث الدروس</h2>
+                <ol id="lessonRailList"></ol>
+              </aside>
+            </div>
+          </div>
+        </section>
 
       </div>
     </div>
