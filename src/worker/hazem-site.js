@@ -288,12 +288,8 @@ function bioBlock(site, base) {
       paragraphs.map((p) => '<p>' + esc(p) + '</p>').join('') +
       '<p><a href="' + base + '/about">المزيد عنه</a></p></section>';
   }
-  return '<section class="bio" aria-labelledby="bio-title">' +
-    '<h2 id="bio-title">نبذة عنه</h2>' +
-    '<p>مكان مخصص لنبذة الشيخ بقلمه، تُضاف كما تصل من فضيلته.</p>' +
-    '<div class="slot" aria-hidden="true"><span></span><span></span><span></span></div>' +
-    '<span class="hint">بانتظار النص</span>' +
-    '</section>';
+  // لا نُظهر صندوقًا فارغًا على الصفحة المنشورة؛ المكان الجاهز للنص يظهر في «عن الشيخ».
+  return '';
 }
 
 /* ============================ الصفحات ============================ */
@@ -414,8 +410,18 @@ function lessonPage({ site, model, item, base, origin }) {
       '" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe>'
     : '<video class="player" controls preload="metadata" poster="' + esc(item.img) + '" src="' + esc(item.src) + '"></video>';
   const siblings = item.series
-    ? model.items.filter((other) => other.series && other.series.slug === item.series.slug && other.id !== item.id).slice(0, 6)
+    ? model.items.filter((other) => other.series && other.series.slug === item.series.slug && other.id !== item.id).slice(0, 4)
     : [];
+  const taken = new Set([item.id, ...siblings.map((other) => other.id)]);
+  const recent = model.items.filter((other) => !taken.has(other.id)).slice(0, 4);
+  // سلسلة قصيرة لا تملأ صفًا، فنجمعها مع أحدث الحلقات تحت عنوان واحد
+  const relatedHtml = siblings.length >= 3
+    ? '<section class="related"><h2>من نفس السلسلة</h2>' + grid(siblings, base) + '</section>' +
+      (recent.length ? '<section class="related"><h2>أحدث الحلقات</h2>' + grid(recent, base) + '</section>' : '')
+    : (() => {
+        const list = siblings.concat(recent).slice(0, 8);
+        return list.length ? '<section class="related"><h2>حلقات أخرى</h2>' + grid(list, base) + '</section>' : '';
+      })();
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -460,9 +466,7 @@ function lessonPage({ site, model, item, base, origin }) {
     '<a class="btn ghost" href="' + base + '/">كل الحلقات</a>' +
     '</div>' +
     '<p class="note">الفيديو يُعرض من مصدره الأصلي، والحقوق محفوظة لصاحبه. هذه الصفحة جزء من أرشيف ' + esc(name) + '.</p>' +
-    (siblings.length
-      ? '<section class="related"><h2>من نفس السلسلة</h2>' + grid(siblings, base) + '</section>'
-      : '') +
+    (relatedHtml) +
     '</article></div></main>' +
     pageFoot(site, base, origin);
   return pageHead({
@@ -523,7 +527,7 @@ function seriesPage({ site, model, entry, base, origin }) {
   }) + body;
 }
 
-function aboutPage({ site, base, origin }) {
+function aboutPage({ site, model, base, origin }) {
   const name = site.name || 'د/ حازم طه إسماعيل';
   const bio = site.bio || {};
   const sections = [
@@ -552,15 +556,20 @@ function aboutPage({ site, base, origin }) {
     '<main id="main"><div class="wrap about">' +
     '<div class="about-head">' +
     '<span class="avatar" aria-hidden="true"><img src="' + base + '/portrait.jpg" alt="" width="96" height="96" onerror="this.remove()"></span>' +
-    '<div><h1>' + esc(name) + '</h1><p>' + esc(site.tagline || '') + '</p></div>' +
+    '<div><h1>' + esc(name) + '</h1><p>' + esc(site.tagline || '') + '</p>' +
+    '<p class="about-cta"><a class="btn ghost" href="' + base + '/">تصفح الأرشيف (' + model.items.length + ' حلقة)</a></p></div>' +
     '</div>' +
-    sections.map(([title, key]) => {
-      const list = Array.isArray(bio[key]) ? bio[key].filter(Boolean) : [];
-      const inner = list.length
-        ? list.map((p) => '<p>' + esc(p) + '</p>').join('')
-        : '<p>مكان مخصص لهذا القسم، يُضاف كما يصل من فضيلته.</p><div class="slot" aria-hidden="true"><span></span><span></span><span></span></div>';
-      return '<section><h2>' + esc(title) + '</h2>' + inner + '</section>';
-    }).join('') +
+    (() => {
+      const filled = sections
+        .map(([title, key]) => [title, (Array.isArray(bio[key]) ? bio[key] : []).filter(Boolean)])
+        .filter(([, list]) => list.length);
+      if (!filled.length) {
+        return '<section><h2>سيرة الشيخ</h2>' +
+          '<p>مكان مخصص لسيرة الشيخ بقلمه: نبذة عنه، ومشايخه، ومؤلفاته، وأنشطته الدعوية، تُضاف كما تصل من فضيلته.</p></section>';
+      }
+      return filled.map(([title, list]) =>
+        '<section><h2>' + esc(title) + '</h2>' + list.map((p) => '<p>' + esc(p) + '</p>').join('') + '</section>').join('');
+    })() +
     (site.youtube ? '<section><h2>حسابه على يوتيوب</h2><p><a href="' + esc(site.youtube) + '" rel="noopener" target="_blank">' + esc(site.youtube) + '</a></p></section>' : '') +
     '</div></main>' +
     pageFoot(site, base, origin);

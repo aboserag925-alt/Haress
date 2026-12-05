@@ -51,12 +51,7 @@ img{max-width:100%}
 .bio{position:relative; margin:22px 0 0; padding:16px 18px; border:1px solid var(--line); border-inline-start:3px solid var(--gold); border-radius:14px; background:var(--cream)}
 .bio h2{font-family:'Noto Naskh Arabic',serif; font-size:16px; color:var(--navy); margin:0 0 6px}
 .bio p{margin:0; color:var(--muted); font-size:13.5px}
-.bio .slot{display:grid; gap:8px; margin:10px 0 0}
-.bio .slot span{display:block; height:9px; border-radius:6px; background:linear-gradient(90deg,rgba(0,41,107,.06),rgba(0,41,107,.11),rgba(0,41,107,.06))}
-.bio .slot span:nth-child(1){width:100%}
-.bio .slot span:nth-child(2){width:92%}
-.bio .slot span:nth-child(3){width:64%}
-.bio .hint{display:inline-block; margin:10px 0 0; font-size:12px; color:var(--muted); border:1px dashed var(--line-2); border-radius:999px; padding:3px 10px}
+.related + .related{margin-top:34px}
 
 /* ===== أدوات التصفية ===== */
 .toolbar{display:grid; gap:12px; margin:26px 0 0; padding:14px; border:1px solid var(--line); border-radius:var(--radius); background:var(--card)}
@@ -125,10 +120,8 @@ img{max-width:100%}
 .about section{margin:26px 0 0; padding:18px; border:1px solid var(--line); border-radius:var(--radius); background:var(--card)}
 .about section h2{font-family:'Noto Naskh Arabic',serif; font-size:18px; color:var(--navy); margin:0 0 10px; padding-inline-start:12px; border-inline-start:3px solid var(--gold); line-height:1.3}
 .about section p{margin:0; color:var(--muted); font-size:14.5px}
-.about .slot{display:grid; gap:9px; margin:0}
-.about .slot span{display:block; height:10px; border-radius:6px; background:linear-gradient(90deg,rgba(0,41,107,.06),rgba(0,41,107,.11),rgba(0,41,107,.06))}
-.about .slot span:nth-child(2n){width:88%}
-.about .slot span:nth-child(3n){width:70%}
+.about-head .about-cta{margin:12px 0 0}
+.about-head .about-cta .btn{padding:8px 18px; font-size:13.5px}
 
 /* ===== التذييل ===== */
 footer{border-top:1px solid var(--line); margin-top:48px; padding:24px 0 36px; color:var(--muted); font-size:13px}
