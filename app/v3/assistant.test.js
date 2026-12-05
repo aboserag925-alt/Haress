@@ -154,3 +154,46 @@ test('the assistant asks for the full archive and the audio list, and probes the
   assert.match(src, /\/v3\/lesson\/youtube-/);
   assert.match(src, /method: 'HEAD'/);
 });
+
+/* Live check Dec 5: the same lesson is uploaded to the channel twice under one title, so the
+   results list showed «إحتفالية تسليم إجازات صحيح البخاري» and «مجلس قراءة صحيح البخاري 147»
+   each twice. One row per item, and the row kept links to the site when a site link exists. */
+const twiceUploaded = {
+  series: [{ id: 'bukhari', name: 'قراءة وشرح صحيح البخاري' }],
+  items: [
+    { id: 'ap3g9dVv1_0', title: 'إحتفالية تسليم إجازات صحيح البخاري', series: 'bukhari', url: 'https://www.youtube.com/watch?v=ap3g9dVv1_0' },
+    { id: 'FDGNvaAh7R0', title: 'إحتفالية تسليم إجازات صحيح البخاري', series: 'bukhari', url: 'https://www.youtube.com/watch?v=FDGNvaAh7R0' },
+    { id: 'LzZ4qIDRWJY', title: 'مجلس قراءة صحيح البخاري 147', series: 'bukhari', url: 'https://www.youtube.com/watch?v=LzZ4qIDRWJY' },
+    { id: 'rsfw3LjJbS4', title: 'مجلس قراءة صحيح البخاري 147', series: 'bukhari', url: 'https://www.youtube.com/watch?v=rsfw3LjJbS4' }
+  ]
+};
+
+test('a lesson uploaded twice under one title is listed once', () => {
+  const idxDup = A.buildIndex({ youtubeArchive: twiceUploaded });
+  assert.equal(idxDup.length, 2);
+  ['إحتفالية تسليم إجازات صحيح البخاري', 'مجلس قراءة صحيح البخاري 147'].forEach((q) => {
+    const titles = A.answer(q, idxDup).sources.map((s) => s.title);
+    assert.equal(new Set(titles).size, titles.length, q);
+    assert.equal(titles.filter((t) => t === q).length, 1, q);
+  });
+});
+
+test('answer never returns two rows with the same title, even from a hand-built index', () => {
+  const index = [
+    { title: 'مجلس قراءة صحيح البخاري 147', url: 'https://www.youtube.com/watch?v=LzZ4qIDRWJY', kind: 'فيديو', label: 'x', text: 'مجلس قراءة صحيح البخاري 147' },
+    { title: 'مجلس قراءة صحيح البخاري 147', url: 'https://www.youtube.com/watch?v=rsfw3LjJbS4', kind: 'فيديو', label: 'x', text: 'مجلس قراءة صحيح البخاري 147' },
+    { title: 'مجلس قراءة صحيح البخاري 142', url: 'https://www.youtube.com/watch?v=4g8ONu5OsZk', kind: 'فيديو', label: 'x', text: 'مجلس قراءة صحيح البخاري 142' }
+  ];
+  const r = A.answer('صحيح البخاري', index);
+  const titles = r.sources.map((s) => s.title);
+  assert.equal(new Set(titles).size, titles.length);
+  assert.equal(r.sources.length, 2);
+});
+
+test('the row kept for a duplicated title is the one that stays on the site', () => {
+  const curated = { subjects: [{ id: 's1', title: 'الحديث', lessons: [{ id: 'l1', title: 'مجلس قراءة صحيح البخاري 147', resources: [{ type: 'video', title: 'مجلس قراءة صحيح البخاري 147', url: 'https://www.youtube.com/watch?v=curated1111' }] }] }] };
+  const idxMix = A.buildIndex({ archive: curated, youtubeArchive: twiceUploaded }, { lessonPages: true });
+  const row = idxMix.filter((i) => i.title === 'مجلس قراءة صحيح البخاري 147');
+  assert.equal(row.length, 1);
+  assert.match(row[0].url, /^\/v3\/lesson\/youtube-/);
+});
