@@ -98,6 +98,24 @@ describe('صفحة العرض التجريبي /demo/hazem', () => {
     assert.ok(!/data-v3-target/.test(page), 'لا تظهر في قوائم الموقع');
   });
 
+  it('الثيم الفاتح بهوية دليل: ألوان دليل، نص داكن، وبلا صورة أي شيخ آخر', async () => {
+    const page = fs.readFileSync(new URL('../../app/demo/hazem.html', import.meta.url), 'utf8');
+    assert.ok(page.includes('--paper:#F7F8FA'), 'خلفية دليل الفاتحة');
+    assert.ok(page.includes('--navy:#00296B'), 'كحلي دليل');
+    assert.ok(page.includes('--gold:#FDC500'), 'ذهبي دليل');
+    assert.ok(!page.includes('hero-featured.jpg'), 'لا صورة ترويسة من هوية حارس');
+    assert.ok(!page.includes('/icons/icon-192.png'), 'لا شعار حارس في الترويسة');
+    assert.ok(page.includes('src="/demo/hazem-portrait.jpg"'), 'خانة صورة د/ حازم');
+    assert.ok(page.includes('class="mono"'), 'بديل الأحرف الأولى لو الصورة غائبة');
+    const portrait = new URL('../../app/demo/hazem-portrait.jpg', import.meta.url);
+    assert.ok(fs.existsSync(portrait), 'صورة د/ حازم محفوظة داخل الصفحة');
+    assert.ok(fs.statSync(portrait).size < 300 * 1024, 'حجم الصورة مناسب');
+    const r = await handleRequest(new Request('https://site.example/demo/hazem/lesson/' + sample.id), envWith(), noFetch);
+    const html = await r.text();
+    assert.ok(html.includes('--navy:#00296B'), 'صفحة الحلقة بنفس الهوية');
+    assert.ok(!html.includes('#08251A'), 'لا بقايا من الثيم الداكن');
+  });
+
   it('robots.txt يمنع /demo/', () => {
     const robots = fs.readFileSync(new URL('../../app/robots.txt', import.meta.url), 'utf8');
     assert.match(robots, /Disallow: \/demo\//);

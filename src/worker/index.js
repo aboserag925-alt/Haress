@@ -801,7 +801,7 @@ function demoLessonHtml(video, url) {
   return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta name="robots" content="noindex,nofollow,noarchive">' +
-    '<meta name="theme-color" content="#08251A">' +
+    '<meta name="theme-color" content="#F7F8FA">' +
     '<title>' + title + ' | د/ حازم طه إسماعيل — عرض تجريبي</title>' +
     '<meta property="og:type" content="video.other">' +
     '<meta property="og:site_name" content="أهل الأثر">' +
@@ -813,24 +813,26 @@ function demoLessonHtml(video, url) {
     '<meta name="twitter:card" content="summary_large_image">' +
     '<link rel="icon" href="/favicon.ico" sizes="48x48 32x32 16x16">' +
     '<link rel="stylesheet" href="/v3/fonts.css">' +
-    '<style>:root{--green:#08251A;--gold:#C9A227;--gold-pale:#F2D9A4;--line:rgba(201,162,39,.28);--muted:#A9B7AE}' +
-    '*{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#071F16,#08251A 40%,#061C14);color:#F4EFE3;' +
+    '<style>:root{--paper:#F7F8FA;--card:#FFFFFF;--ink:#1A1A1A;--muted:#5D5D5D;--navy:#00296B;--gold:#FDC500;' +
+    '--line:rgba(0,41,107,.14);--line-strong:rgba(0,41,107,.28);--tint:rgba(0,41,107,.05)}' +
+    '*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);' +
     "font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;line-height:1.8;min-height:100vh}" +
-    'a{color:var(--gold-pale)}.wrap{max-width:900px;margin:0 auto;padding:0 18px}' +
+    'a{color:var(--navy);text-underline-offset:3px}.wrap{max-width:900px;margin:0 auto;padding:0 18px}' +
     '.top{display:flex;align-items:center;gap:10px;min-height:58px;border-bottom:1px solid var(--line)}' +
-    '.top img{width:32px;height:32px;border-radius:8px;border:1px solid var(--line)}' +
-    ".top b{font-family:'Noto Naskh Arabic',serif;font-size:18px}" +
-    '.badge{margin-inline-start:auto;font-size:12px;border:1px solid var(--gold);color:var(--gold-pale);border-radius:999px;padding:4px 11px}' +
-    '.frame{width:100%;aspect-ratio:16/9;border:1px solid var(--line);border-radius:16px;background:#04140E;display:block;margin:22px 0 0}' +
-    "h1{font-family:'Noto Naskh Arabic',serif;font-size:clamp(21px,3.4vw,32px);line-height:1.5;margin:20px 0 8px;color:#FFF6DF}" +
+    ".top b{font-family:'Noto Naskh Arabic',serif;font-size:19px;color:var(--navy)}" +
+    '.badge{margin-inline-start:auto;font-size:12px;border:1px solid var(--navy);color:var(--navy);background:var(--card);' +
+    'border-radius:999px;padding:4px 11px}' +
+    '.frame{width:100%;aspect-ratio:16/9;border:1px solid var(--line-strong);border-radius:16px;background:#E7EAF1;display:block;margin:22px 0 0}' +
+    "h1{font-family:'Noto Naskh Arabic',serif;font-size:clamp(21px,3.4vw,32px);line-height:1.5;margin:20px 0 8px;color:var(--navy)}" +
     '.meta{color:var(--muted);font-size:13px;margin:0 0 16px}' +
     '.actions{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 26px}' +
-    '.actions a{border:1px solid var(--gold);border-radius:999px;padding:9px 18px;text-decoration:none;font-size:14px}' +
-    '.actions a.ghost{border-color:rgba(201,162,39,.35);color:#D9DFD8}' +
+    '.actions a{border:1px solid var(--navy);background:var(--navy);border-radius:999px;padding:9px 18px;text-decoration:none;' +
+    'font-size:14px;color:#FFFFFF}' +
+    '.actions a.ghost{background:var(--card);color:var(--navy)}' +
     '.note{border:1px solid var(--line);border-inline-start:3px solid var(--gold);border-radius:12px;padding:11px 14px;' +
-    'background:rgba(242,217,164,.05);font-size:13px;color:#E7E2D5;margin:0 0 30px}' +
+    'background:#FFFCF0;font-size:13px;color:var(--muted);margin:0 0 30px}' +
     'footer{border-top:1px solid var(--line);margin-top:10px;padding:18px 0 30px;color:var(--muted);font-size:13px}</style>' +
-    '</head><body><div class="wrap"><div class="top"><img src="/icons/icon-192.png" alt="">' +
+    '</head><body><div class="wrap"><div class="top">' +
     '<b>أهل الأثر</b><span class="badge">عرض تجريبي · غير منشور</span></div>' +
     player +
     '<h1>' + title + '</h1>' +

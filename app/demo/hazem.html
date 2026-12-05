@@ -4,98 +4,108 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive">
-<meta name="theme-color" content="#08251A">
+<meta name="theme-color" content="#F7F8FA">
 <meta name="description" content="صفحة عرض تجريبية غير منشورة: أرشيف حلقات د/ حازم طه إسماعيل على منصة أهل الأثر.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ar_AR">
 <meta property="og:title" content="د/ حازم طه إسماعيل — عرض تجريبي على أهل الأثر">
 <meta property="og:description" content="أرشيف حلقات د/ حازم طه إسماعيل كما يمكن أن يظهر على منصة أهل الأثر. صفحة تجريبية غير منشورة.">
-<meta property="og:image" content="https://horrass96.com/v3/hero-featured.jpg">
-<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:card" content="summary">
 <title>د/ حازم طه إسماعيل — عرض تجريبي | أهل الأثر</title>
 <link rel="icon" href="/favicon.ico" sizes="48x48 32x32 16x16">
 <link rel="stylesheet" href="/v3/fonts.css">
 <style>
 :root{
-  --green:#08251A; --green-2:#0E3527; --green-3:#123F2F;
-  --gold:#C9A227; --gold-pale:#F2D9A4; --line:rgba(201,162,39,.28);
-  --ink:#F4EFE3; --muted:#A9B7AE; --paper:#0A2A1E;
+  --paper:#F7F8FA; --card:#FFFFFF; --paper-2:#EEF1F6;
+  --ink:#1A1A1A; --muted:#5D5D5D;
+  --navy:#00296B; --navy-soft:#0A3C86; --gold:#FDC500;
+  --line:rgba(0,41,107,.14); --line-strong:rgba(0,41,107,.28);
+  --tint:rgba(0,41,107,.05);
 }
 *{box-sizing:border-box}
 html,body{margin:0}
 body{
-  background:
-    radial-gradient(1200px 600px at 80% -10%, rgba(201,162,39,.10), transparent 60%),
-    linear-gradient(180deg,#071F16 0%, #08251A 40%, #061C14 100%);
+  background:var(--paper);
   color:var(--ink);
   font-family:'IBM Plex Sans Arabic',system-ui,-apple-system,'Segoe UI',sans-serif;
   line-height:1.75;
   min-height:100vh;
 }
-a{color:inherit}
+a{color:var(--navy);text-underline-offset:3px;text-decoration-color:rgba(0,41,107,.35)}
+a:hover{text-decoration-color:var(--gold);text-decoration-thickness:2px}
 .wrap{max-width:1180px;margin:0 auto;padding:0 18px}
 
 /* شريط علوي */
-.topbar{border-bottom:1px solid var(--line);background:rgba(6,26,19,.7);backdrop-filter:blur(6px);position:sticky;top:0;z-index:20}
+.topbar{border-bottom:1px solid var(--line);background:rgba(255,255,255,.92);position:sticky;top:0;z-index:20}
 .topbar .wrap{display:flex;align-items:center;gap:12px;min-height:60px}
-.brand{display:flex;align-items:center;gap:10px;text-decoration:none}
-.brand img{width:34px;height:34px;border-radius:9px;border:1px solid var(--line)}
-.brand b{font-family:'Noto Naskh Arabic',serif;font-size:19px;letter-spacing:.2px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--navy)}
+.brand b{font-family:'Noto Naskh Arabic',serif;font-size:20px;letter-spacing:.2px}
 .brand small{display:block;color:var(--muted);font-size:11px;line-height:1}
-.badge{margin-inline-start:auto;font-size:12px;border:1px solid var(--gold);color:var(--gold-pale);border-radius:999px;padding:4px 12px;white-space:nowrap}
+.badge{margin-inline-start:auto;font-size:12px;border:1px solid var(--navy);color:var(--navy);background:var(--card);border-radius:999px;padding:4px 12px;white-space:nowrap}
 
 /* ترويسة */
 header.hero{padding:38px 0 10px}
-.eyebrow{color:var(--gold);font-size:13px;letter-spacing:.5px;margin:0 0 6px}
-h1{font-family:'Noto Naskh Arabic',serif;font-size:clamp(26px,4.4vw,42px);line-height:1.35;margin:0 0 10px;color:#FFF6DF}
-.lede{color:#D8DED7;font-size:16px;max-width:62ch;margin:0}
+.hero-head{display:flex;align-items:center;gap:16px;margin:0 0 10px}
+.portrait-slot{position:relative;flex:0 0 auto;width:78px;height:78px;border-radius:50%;overflow:hidden;border:1px solid var(--line-strong);background:var(--paper-2);display:grid;place-items:center}
+.portrait-slot .mono{font-family:'Noto Naskh Arabic',serif;font-size:34px;line-height:1;color:var(--navy);opacity:.55;user-select:none}
+.portrait-slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.eyebrow{display:flex;align-items:center;gap:8px;color:var(--navy);font-size:13px;letter-spacing:.4px;margin:0 0 2px}
+.eyebrow::before{content:"";width:22px;height:3px;border-radius:2px;background:var(--gold)}
+h1{font-family:'Noto Naskh Arabic',serif;font-size:clamp(26px,4.4vw,42px);line-height:1.35;margin:0 0 10px;color:var(--navy)}
+.lede{color:var(--muted);font-size:16px;max-width:62ch;margin:0}
 .stats{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 0;padding:0;list-style:none}
-.stats li{display:flex;align-items:baseline;gap:6px;border:1px solid var(--line);border-radius:12px;padding:8px 14px;background:rgba(14,53,39,.5);font-size:13px;color:var(--muted)}
-.stats b{color:var(--gold-pale);font-size:16px;font-family:'Noto Naskh Arabic',serif}
-.notice{margin:18px 0 0;padding:12px 14px;border:1px solid var(--line);border-inline-start:3px solid var(--gold);border-radius:12px;background:rgba(242,217,164,.05);font-size:13.5px;color:#E7E2D5}
-.notice a{color:var(--gold-pale)}
+.stats li{display:flex;align-items:baseline;gap:6px;border:1px solid var(--line);border-radius:12px;padding:8px 14px;background:var(--card);font-size:13px;color:var(--muted)}
+.stats b{color:var(--navy);font-size:16px;font-family:'Noto Naskh Arabic',serif}
+.notice{margin:18px 0 0;padding:12px 14px;border:1px solid var(--line);border-inline-start:3px solid var(--gold);border-radius:12px;background:#FFFCF0;font-size:13.5px;color:var(--muted)}
+.notice a{color:var(--navy)}
 
 /* أدوات */
-.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:26px 0 6px;padding:12px;border:1px solid var(--line);border-radius:16px;background:rgba(9,35,25,.75)}
-.search{position:relative;flex:1 1 260px;min-width:220px}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:26px 0 6px;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.search{position:relative;flex:1 1 260px;min-width:220px;color:var(--muted)}
 .search input{
-  width:100%;padding:12px 42px 12px 14px;border-radius:12px;border:1px solid rgba(201,162,39,.35);
-  background:#061C14;color:var(--ink);font-family:inherit;font-size:15px;outline:none
+  width:100%;padding:12px 42px 12px 14px;border-radius:12px;border:1px solid var(--line-strong);
+  background:var(--paper);color:var(--ink);font-family:inherit;font-size:15px;outline:none
 }
-.search input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,162,39,.18)}
-.search svg{position:absolute;inset-inline-start:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;opacity:.65}
+.search input::placeholder{color:var(--muted)}
+.search input:focus{border-color:var(--navy);box-shadow:0 0 0 3px rgba(0,41,107,.14)}
+.search svg{position:absolute;inset-inline-start:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;opacity:.85}
 .years{display:flex;gap:6px;flex-wrap:wrap}
 .years button{
-  border:1px solid rgba(201,162,39,.35);background:transparent;color:#D9DFD8;border-radius:999px;
+  border:1px solid var(--line-strong);background:var(--card);color:var(--navy);border-radius:999px;
   padding:7px 14px;font-family:inherit;font-size:13px;cursor:pointer
 }
-.years button[aria-pressed="true"]{background:var(--gold);color:#1B1607;border-color:var(--gold);font-weight:600}
+.years button:hover{border-color:var(--gold);box-shadow:inset 0 -2px 0 var(--gold)}
+.years button[aria-pressed="true"]{background:var(--gold);color:var(--navy);border-color:var(--gold);font-weight:600}
 .count{color:var(--muted);font-size:13px;margin:12px 2px 0}
 
 /* شبكة */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(228px,1fr));gap:16px;margin:14px 0 0;padding:0;list-style:none}
-.card{display:flex;flex-direction:column;text-decoration:none;border:1px solid rgba(201,162,39,.18);border-radius:16px;overflow:hidden;background:linear-gradient(180deg,rgba(18,63,47,.55),rgba(9,35,25,.75));transition:transform .16s ease,border-color .16s ease}
-.card:hover,.card:focus-visible{transform:translateY(-2px);border-color:var(--gold);outline:none}
-.thumb{position:relative;display:block;aspect-ratio:16/9;background:#04140E;overflow:hidden}
+.card{display:flex;flex-direction:column;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card);box-shadow:0 1px 2px rgba(0,41,107,.05);transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.card:hover,.card:focus-visible{transform:translateY(-2px);border-color:var(--navy);box-shadow:0 8px 20px rgba(0,41,107,.12);outline:none}
+.card:hover .title,.card:focus-visible .title{color:var(--navy)}
+.thumb{position:relative;display:block;aspect-ratio:16/9;background:var(--paper-2);overflow:hidden}
 .thumb img{width:100%;height:100%;object-fit:cover;display:block}
-.thumb::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(4,20,14,.65))}
-.play{position:absolute;inset-inline-start:10px;bottom:10px;width:34px;height:34px;border-radius:50%;background:rgba(201,162,39,.92);display:grid;place-items:center;z-index:2}
-.play::before{content:"";width:0;height:0;border-inline-start:11px solid #14210F;border-top:7px solid transparent;border-bottom:7px solid transparent;margin-inline-start:3px}
+.thumb::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 62%,rgba(0,15,40,.30))}
+.play{position:absolute;inset-inline-start:10px;bottom:10px;width:34px;height:34px;border-radius:50%;background:var(--gold);display:grid;place-items:center;z-index:2;box-shadow:0 1px 4px rgba(0,15,40,.28)}
+.play::before{content:"";width:0;height:0;border-inline-start:11px solid var(--navy);border-top:7px solid transparent;border-bottom:7px solid transparent;margin-inline-start:3px}
 .card .body{padding:10px 12px 13px;display:flex;flex-direction:column;gap:6px}
 .card .title{font-size:14.5px;line-height:1.6;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;min-height:3.1em}
 .card .meta{color:var(--muted);font-size:12px}
 .more{display:flex;justify-content:center;margin:22px 0 0}
-.more button{border:1px solid var(--gold);background:transparent;color:var(--gold-pale);font-family:inherit;font-size:15px;padding:11px 26px;border-radius:999px;cursor:pointer}
-.more button:hover{background:rgba(201,162,39,.12)}
+.more button{border:1px solid var(--navy);background:var(--card);color:var(--navy);font-family:inherit;font-size:15px;padding:11px 26px;border-radius:999px;cursor:pointer}
+.more button:hover{background:var(--navy);color:#fff}
 .empty{color:var(--muted);text-align:center;padding:36px 0;font-size:15px}
 footer{border-top:1px solid var(--line);margin-top:44px;padding:22px 0 34px;color:var(--muted);font-size:13px}
-footer a{color:var(--gold-pale)}
-.skeleton{height:210px;border-radius:16px;background:linear-gradient(90deg,rgba(255,255,255,.03),rgba(255,255,255,.07),rgba(255,255,255,.03));background-size:200% 100%;animation:sh 1.3s infinite}
+footer a{color:var(--navy)}
+.skeleton{height:210px;border-radius:16px;background:linear-gradient(90deg,rgba(0,41,107,.04),rgba(0,41,107,.09),rgba(0,41,107,.04));background-size:200% 100%;animation:sh 1.3s infinite}
 @keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
 @media(max-width:560px){
   .grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
   .card .title{font-size:13px}
   header.hero{padding:24px 0 4px}
+  .hero-head{gap:12px}
+  .portrait-slot{width:60px;height:60px}
+  .portrait-slot .mono{font-size:26px}
   .badge{font-size:11px;padding:3px 9px}
 }
 </style>
@@ -103,7 +113,6 @@ footer a{color:var(--gold-pale)}
 <body>
 <div class="topbar"><div class="wrap">
   <a class="brand" href="/v3/" aria-label="أهل الأثر">
-    <img src="/icons/icon-192.png" alt="" width="34" height="34">
     <span><b>أهل الأثر</b><small>مجلس العلم والذكر</small></span>
   </a>
   <span class="badge">عرض تجريبي · غير منشور</span>
@@ -111,8 +120,18 @@ footer a{color:var(--gold-pale)}
 
 <div class="wrap">
   <header class="hero">
-    <p class="eyebrow">أرشيف علمي · عرض تجريبي</p>
-    <h1>د/ حازم طه إسماعيل</h1>
+    <!-- صورة د/ حازم: app/demo/hazem-portrait.jpg (تُخدم على /demo/hazem-portrait.jpg) — مربعة 512×512.
+         لتغييرها استبدل الملف نفسه بنفس الاسم؛ ولو غاب الملف تظهر الأحرف الأولى بدلًا منه بلا صورة مكسورة. -->
+    <div class="hero-head">
+      <div class="portrait-slot" role="img" aria-label="صورة د/ حازم طه إسماعيل">
+        <span class="mono" aria-hidden="true">ح</span>
+        <img class="portrait" src="/demo/hazem-portrait.jpg" alt="" width="156" height="156" decoding="async" onerror="this.remove()">
+      </div>
+      <div>
+        <p class="eyebrow">أرشيف علمي · عرض تجريبي</p>
+        <h1>د/ حازم طه إسماعيل</h1>
+      </div>
+    </div>
     <p class="lede">هذه صفحة عرض تجريبية أُنشئت لترى كيف يمكن أن يظهر أرشيفك العلمي على منصة أهل الأثر: كل حلقة بصورة غلافها وعنوانها، وبحث فوري في العناوين، وصفحة مستقلة لكل حلقة.</p>
     <ul class="stats">
       <li><b id="statTotal">—</b><span>حلقة في الأرشيف</span></li>
