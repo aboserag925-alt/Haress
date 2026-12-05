@@ -43,7 +43,7 @@ const STATIC_IMAGE_PATH = /\.(?:avif|webp|jpe?g|png|gif|svg|ico)$/i;
 
 // صفحة عرض تجريبي غير منشورة: أرشيف متحدث آخر كما يمكن أن يظهر على المنصة. لا تُربط من أي
 // قائمة في الموقع، وتحمل noindex، والبيانات تقرأ من ملف ثابت داخل app/demo/.
-const DEMO_HOME_PATH = /^\/demo\/hazem\/?$/;
+// مسار الصفحة نفسها (/demo/hazem) يخدمه ربط Assets من app/demo/hazem.html مباشرة.
 const DEMO_LESSON_PATH = /^\/demo\/hazem\/lesson\/(\d{1,9})\/?$/;
 const DEMO_DATA_PATH = '/demo/hazem-videos.json';
 
@@ -973,12 +973,6 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
 
   const demo = await demoRoute(request, env);
   if (demo) return demo;
-
-  if (['GET', 'HEAD'].includes(request.method) && DEMO_HOME_PATH.test(new URL(request.url).pathname)) {
-    const demoUrl = new URL(request.url);
-    demoUrl.pathname = '/demo/hazem.html';
-    request = new Request(demoUrl.href, request);
-  }
 
   if (['GET', 'HEAD'].includes(request.method) && V3_VIEW_PATH.test(new URL(request.url).pathname)) {
     const viewUrl = new URL(request.url);

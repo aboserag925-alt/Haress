@@ -39,24 +39,21 @@ describe('صفحة العرض التجريبي /demo/hazem', () => {
     assert.equal(ids.size, data.videos.length, 'لا معرفات مكررة');
   });
 
-  it('GET /demo/hazem يقدم صفحة الأرشيف', async () => {
+  it('GET /demo/hazem يمر إلى الأصول كما هو (Assets يخدم hazem.html)', async () => {
     seen.length = 0;
     const r = await handleRequest(new Request('https://site.example/demo/hazem'), envWith(), noFetch);
     assert.equal(r.status, 200);
-    assert.deepEqual(seen, ['/demo/hazem.html']);
+    assert.deepEqual(seen, ['/demo/hazem']);
   });
 
-  it('الشرطة الأخيرة تعمل أيضًا', async () => {
+  it('ملف الصفحة ومسارات أخرى لا تُعاد كتابتها، وطرق غير GET لا تصل إلى الأصول', async () => {
     seen.length = 0;
-    await handleRequest(new Request('https://site.example/demo/hazem/'), envWith(), noFetch);
-    assert.deepEqual(seen, ['/demo/hazem.html']);
-  });
-
-  it('بقية المسارات وطرق غير GET لا تُعاد كتابتها', async () => {
-    seen.length = 0;
+    await handleRequest(new Request('https://site.example/demo/hazem.html'), envWith(), noFetch);
     await handleRequest(new Request('https://site.example/demo/other'), envWith(), noFetch);
-    await handleRequest(new Request('https://site.example/demo/hazem', { method: 'POST', body: 'x' }), envWith(), noFetch);
-    assert.ok(!seen.includes('/demo/hazem.html'), 'seen: ' + seen.join(','));
+    assert.deepEqual(seen, ['/demo/hazem.html', '/demo/other']);
+    seen.length = 0;
+    const post = await handleRequest(new Request('https://site.example/demo/hazem/lesson/' + sample.id, { method: 'POST', body: 'x' }), envWith(), noFetch);
+    assert.equal(await post.text(), 'page', 'POST لا يُخدم كصفحة حلقة');
   });
 
   it('صفحة الحلقة تحمل بطاقة مشاركة حقيقية', async () => {
