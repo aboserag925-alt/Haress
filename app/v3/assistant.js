@@ -1,7 +1,8 @@
 /* Library assistant, phase 1. It never writes its own answer text about religion:
-   it only finds items already in the library (lessons, books, videos, posts) and shows
-   their titles with links. No AI service, no key, no network call except same-origin
-   library lists. Free allowance: 3 questions per browser (stored locally). */
+   it only finds items the site already publishes (the channel's full archive, released
+   audio majalis, the curated archive page, books, library media) and shows their titles
+   with links. No AI service, no key, no network call except same-origin site lists.
+   Free allowance: 3 questions per browser (stored locally). */
 (function (root) {
   'use strict';
   var FREE_LIMIT = 3, COUNT_KEY = 'ahl_assist_count';
@@ -34,21 +35,33 @@
     if (q === t) return true;
     return q.length >= 3 && t.length >= 3 && (t.indexOf(q) === 0 || q.indexOf(t) === 0);
   }
+  var VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
   function safeUrl(u) {
     u = String(u || '');
     if (/^https:\/\//i.test(u) || /^\/[^/\\]/.test(u)) return u;
     return '';
   }
 
-  /* Turn each library source into one flat list: {title, url, kind, label, text}. */
-  function buildIndex(src) {
-    var out = [];
+  /* Turn each site source into one flat list: {title, url, kind, label, text}.
+     Everything the site actually publishes goes in: the channel's full YouTube archive,
+     the released audio majalis, the curated archive page, books, the library manifest
+     and the latest videos. One item per real thing, so a video listed twice appears once. */
+  function buildIndex(src, opts) {
+    var out = [], seen = {};
     src = src || {};
-    function add(title, url, kind, label, extra) {
+    var lessonPages = !!(opts && opts.lessonPages);
+    function add(title, url, kind, label, extra, key) {
       url = safeUrl(url);
       title = String(title || '').trim();
       if (!title || !url) return;
+      key = key || url;
+      if (seen[key]) return;
+      seen[key] = true;
       out.push({ title: title, url: url, kind: kind, label: label, text: title + ' ' + (extra || '') });
+    }
+    function videoKey(url) {
+      var m = String(url || '').match(/[?&]v=([A-Za-z0-9_-]{11})/);
+      return m ? 'youtube:' + m[1] : '';
     }
     var arch = src.archive;
     if (arch && Array.isArray(arch.subjects)) {
@@ -58,6 +71,40 @@
             add(r.title || l.title, r.url, r.type === 'video' ? 'فيديو' : 'درس', r.sourceLabel || s.title, (l.title || '') + ' ' + (s.title || ''));
           });
         });
+      });
+    }
+    /* The channel archive (/api/youtube-archive): every upload the library page already lists.
+       A video links to its own lesson page once the site serves one, and to YouTube until then. */
+    var yt = src.youtubeArchive;
+    if (yt && Array.isArray(yt.items)) {
+      var series = {};
+      (Array.isArray(yt.series) ? yt.series : []).forEach(function (s) {
+        if (s && s.id) series[String(s.id)] = String(s.name || '');
+      });
+      yt.items.forEach(function (v) {
+        if (!v || typeof v !== 'object') return;
+        var id = String(v.id || '');
+        if (!VIDEO_ID.test(id)) return;
+        var seriesName = series[String(v.series || '')] || '';
+        var url = (lessonPages && '/v3/lesson/youtube-' + id) || 'https://www.youtube.com/watch?v=' + id;
+        add(v.title, url, 'فيديو', seriesName || 'أرشيف الشيخ على يوتيوب', seriesName + ' ' + (v.episode ? 'المجلس ' + v.episode : ''), 'youtube:' + id);
+      });
+    }
+    /* Released audio majalis: the same list the library page plays from /audio/. */
+    var audio = src.audio;
+    if (audio && audio.published === true && Array.isArray(audio.items)) {
+      var collections = {};
+      (Array.isArray(audio.collections) ? audio.collections : []).forEach(function (c) {
+        if (c && c.id) collections[String(c.id)] = c;
+      });
+      audio.items.forEach(function (m) {
+        if (!m || typeof m !== 'object' || m.release !== true) return;
+        var collection = collections[String(m.collection || '')];
+        if (collection && collection.hidden) return;
+        var file = String(m.file || '');
+        if (!/^[A-Za-z0-9._-]+\.(mp3|m4a)$/i.test(file)) return;
+        var group = String(m.group || '');
+        add(m.title, '/audio/' + file, 'صوت', (collection && collection.title) || group || 'أرشيف المجالس', group + ' ' + (m.book || '') + ' ' + (m.part || ''), 'audio:' + file);
       });
     }
     if (Array.isArray(src.books)) {
@@ -71,7 +118,7 @@
       src.library.items.forEach(function (i) { add(i.title, i.url || i.audioUrl || i.link, 'مادة', i.sheikh || 'مكتبة المجلس', (i.description || '') + ' ' + (i.category || '')); });
     }
     if (src.youtube && Array.isArray(src.youtube.items)) {
-      src.youtube.items.forEach(function (v) { add(v.title, v.url, 'فيديو', 'قناة الشيخ على يوتيوب'); });
+      src.youtube.items.forEach(function (v) { add(v.title, v.url, 'فيديو', 'قناة الشيخ على يوتيوب', '', videoKey(v.url) || undefined); });
     }
     /* Telegram channel items are not used: the channel is not confirmed as the sheikh's. */
     return out;
@@ -114,12 +161,25 @@
       .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
   }
   var indexPromise = null;
+  /* The per-lesson pages (/v3/lesson/<slug>) are a separate route: probe it once with a real
+     archive id so the assistant links there when the site serves them and to YouTube otherwise. */
+  function lessonRouteLive(sampleId) {
+    if (!VIDEO_ID.test(String(sampleId || ''))) return Promise.resolve(false);
+    return root.fetch('/v3/lesson/youtube-' + sampleId, { method: 'HEAD', credentials: 'omit', signal: AbortSignal.timeout(8000) })
+      .then(function (r) { return !!r && r.ok; }).catch(function () { return false; });
+  }
   function loadIndex() {
     if (!indexPromise) {
       indexPromise = Promise.all([
         fetchJson('/v3/archive/archive-data.json'), fetchJson('/books.json'), fetchJson('/api/library'),
-        fetchJson('/api/youtube-videos')
-      ]).then(function (r) { return buildIndex({ archive: r[0], books: r[1], library: r[2], youtube: r[3] }); });
+        fetchJson('/api/youtube-archive'), fetchJson('/v3/archive-audio.json'), fetchJson('/api/youtube-videos')
+      ]).then(function (r) {
+        var archive = r[3];
+        var sample = archive && Array.isArray(archive.items) && archive.items[0] ? archive.items[0].id : '';
+        return lessonRouteLive(sample).then(function (live) {
+          return buildIndex({ archive: r[0], books: r[1], library: r[2], youtubeArchive: archive, audio: r[4], youtube: r[5] }, { lessonPages: live });
+        });
+      });
     }
     return indexPromise;
   }

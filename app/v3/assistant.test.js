@@ -95,3 +95,62 @@ test('book results open the in-site reader, not the raw PDF', () => {
   assert.match(s, /\/books-reader\.html\?id=k1/);
   assert.doesNotMatch(s, /k1-part-1\.pdf/);
 });
+
+/* The live bug of Dec 5: the assistant read only the latest ~15 channel videos, so lessons
+   that exist in the archive were reported as "not found". These cover the full archive,
+   the released audio majalis, the per-lesson links and the de-duplication. */
+const channelArchive = {
+  series: [{ id: 'bukhari', name: 'قراءة وشرح صحيح البخاري' }, { id: 'muslim', name: 'قراءة وشرح صحيح مسلم' }],
+  items: [
+    { id: 'aaaaaaaaaaa', title: 'مجلس قراءة وشرح صحيح البخاري 147', series: 'bukhari', episode: 147, published: '2026-11-20T00:00:00Z', url: 'https://www.youtube.com/watch?v=aaaaaaaaaaa' },
+    { id: 'bbbbbbbbbbb', title: 'محاضرة في موسوعة علم أم المؤمنين عائشة رضي الله عنها', series: '', episode: null, published: '2026-12-04T00:00:00Z', url: 'https://www.youtube.com/watch?v=bbbbbbbbbbb' }
+  ]
+};
+const audioArchive = {
+  published: true,
+  collections: [{ id: 'muslim', title: 'صحيح مسلم', order: 2 }, { id: 'draft', title: 'مسودة', order: 99, hidden: true }],
+  items: [
+    { release: true, file: 'majlis-005.mp3', title: 'مجلس صحيح مسلم رقم 71 · استراحة أهل الأثر', collection: 'muslim', group: 'مجلس قراءة صحيح مسلم', number: 71 },
+    { release: true, file: 'draft-001.mp3', title: 'عنوان غير واضح', collection: 'draft' }
+  ]
+};
+
+test('the full channel archive is searchable, not only the latest videos', () => {
+  const latestOnly = A.buildIndex({ youtube: { items: [{ title: 'محاضرة في موسوعة علم أم المؤمنين عائشة رضي الله عنها', url: 'https://www.youtube.com/watch?v=bbbbbbbbbbb' }] } });
+  assert.equal(A.answer('صحيح البخاري', latestOnly).found, false);
+  const full = A.buildIndex({ youtubeArchive: channelArchive });
+  const r = A.answer('صحيح البخاري', full);
+  assert.equal(r.found, true);
+  assert.ok(r.sources.some((s) => s.url === 'https://www.youtube.com/watch?v=aaaaaaaaaaa'));
+  assert.ok(r.sources.some((s) => s.label === 'قراءة وشرح صحيح البخاري'));
+});
+
+test('released audio majalis are searchable and hidden collections stay out', () => {
+  const idxAudio = A.buildIndex({ audio: audioArchive });
+  const r = A.answer('صحيح مسلم', idxAudio);
+  assert.equal(r.found, true);
+  assert.ok(r.sources.some((s) => s.url === '/audio/majlis-005.mp3'));
+  assert.ok(r.sources.some((s) => s.kind === 'صوت'));
+  assert.equal(idxAudio.some((i) => i.url === '/audio/draft-001.mp3'), false);
+});
+
+test('lesson pages are used when the site serves them, YouTube until then', () => {
+  const plain = A.buildIndex({ youtubeArchive: channelArchive });
+  assert.ok(plain.some((i) => i.url === 'https://www.youtube.com/watch?v=aaaaaaaaaaa'));
+  const withLessons = A.buildIndex({ youtubeArchive: channelArchive }, { lessonPages: true });
+  assert.ok(withLessons.some((i) => i.url === '/v3/lesson/youtube-aaaaaaaaaaa'));
+  assert.equal(withLessons.some((i) => i.url === 'https://www.youtube.com/watch?v=aaaaaaaaaaa'), false);
+});
+
+test('one video listed by two sources appears once', () => {
+  const idxOnce = A.buildIndex({ youtubeArchive: channelArchive, youtube: { items: [{ title: 'مجلس قراءة وشرح صحيح البخاري 147', url: 'https://www.youtube.com/watch?v=aaaaaaaaaaa' }] } });
+  assert.equal(idxOnce.filter((i) => i.url === 'https://www.youtube.com/watch?v=aaaaaaaaaaa').length, 1);
+});
+
+test('the assistant asks for the full archive and the audio list, and probes the lesson route', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'assistant.js'), 'utf8');
+  assert.match(src, /fetchJson\('\/api\/youtube-archive'\)/);
+  assert.match(src, /fetchJson\('\/v3\/archive-audio.json'\)/);
+  assert.match(src, /\/v3\/lesson\/youtube-/);
+  assert.match(src, /method: 'HEAD'/);
+});
