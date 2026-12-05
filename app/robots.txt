@@ -5,6 +5,7 @@ Content-Signal: search=yes, ai-input=yes, ai-train=no
 Allow: /
 Disallow: /api/
 Disallow: /admin.html
+Disallow: /demo/
 
 User-agent: OAI-SearchBot
 User-agent: Claude-SearchBot
@@ -12,6 +13,7 @@ User-agent: Claude-User
 Allow: /
 Disallow: /api/
 Disallow: /admin.html
+Disallow: /demo/
 
 User-agent: GPTBot
 User-agent: ClaudeBot
