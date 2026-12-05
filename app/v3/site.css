@@ -872,3 +872,148 @@ body.drawer-is-open{overflow:hidden}
 .fb-follow{margin-top:22px;padding:22px;border:1px solid var(--gold-2,#d4a43c);border-radius:14px;background:color-mix(in srgb,var(--panel) 78%,transparent);display:grid;gap:10px;justify-items:start}
 .fb-follow h3{margin:0;font-size:18px;font-weight:500;color:var(--forest)}
 .fb-follow p{margin:0;font-size:13px;color:var(--muted)}
+
+/* royal-v7.css */
+/* Depth pass: the identity stays green and gold, but the page gets a tonal ladder so the
+   ground, the cards and the player are three different greens instead of one. Every step is the
+   same green family, lighter as it comes forward; gold stays on hairlines, labels and one focal
+   surface. No new colour, no new font, no black.
+   Remove this file and its entry in scripts/build-v3-css.mjs to roll back. */
+
+:root{
+  /* the ladder: ground -> recessed band -> card -> raised -> the one focal surface */
+  --depth-ground:#061C14;
+  --depth-1:#0A2A1D;
+  --depth-2:#103A28;
+  --depth-3:#16472F;
+  --depth-focus:#1D5539;
+  --depth-focus-top:#215E40;
+  --depth-hair:rgba(201,162,75,.30);
+  --depth-hair-soft:rgba(201,162,75,.16);
+  --depth-lift:inset 0 1px 0 rgba(242,226,184,.12);
+  --depth-shadow:0 26px 50px -30px rgba(0,0,0,.9);
+}
+
+/* ── Ground ─────────────────────────────────────────────────────────────────────
+   One light source at the top of the page, falling to the deepest green at the bottom, so the
+   page itself has depth before a single card is drawn. */
+html,body{background:radial-gradient(130% 70% at 50% 0%,#0A2C1E 0%,#08251A 42%,#061C14 100%)}
+body:has(#media:not([hidden])){background:radial-gradient(140% 75% at 50% 0%,#0A2E1F 0%,#08251A 44%,#061C14 100%)}
+
+/* ── Masthead: a band above the page, not another flat strip in it ───────────── */
+.masthead:before{background:linear-gradient(120deg,#0A2C1E 0%,#08251A 55%,#061C14 100%);border-bottom:1px solid var(--depth-hair-soft);box-shadow:0 18px 36px -24px rgba(0,0,0,.85)}
+.primary-links button:hover{background:rgba(201,162,75,.10);border-color:var(--depth-hair)}
+
+/* ── Section labels and headings: the weight and size step ───────────────────────
+   A section label, a heading and body copy were reading at almost the same weight. The label is
+   now small, spaced, gold and carries a short rule; the heading stays the one big cream line;
+   body copy drops back to muted. */
+.section-heading .eyebrow,.scene-heading .eyebrow,.discovery-heading .eyebrow{
+  display:flex;align-items:center;gap:10px;
+  font:700 11.5px/1.6 var(--sans);letter-spacing:.16em;color:#E4C983;
+}
+.section-heading .eyebrow:before,.scene-heading .eyebrow:before,.discovery-heading .eyebrow:before{
+  content:"";flex:none;width:22px;height:1px;background:linear-gradient(90deg,transparent,#C9A24B);
+}
+.section-heading h2,.scene-heading h2,.discovery-heading h2{color:#F7F2E4;font-weight:700}
+.section-heading h2:after,.scene-heading h2:after,.discovery-heading h2:after{opacity:.85}
+.section-heading>p:last-child,.scene-heading>p:last-child,.discovery-heading>span{color:#B9C7BC;font-size:14px;line-height:1.95}
+.next-label,.side-nav-caption,.index-caption{color:#E4C983}
+.next{border-bottom-color:var(--depth-hair-soft)}
+.next b{color:#EFE8D6}
+
+/* ── Home hero: the copy card sits on the ground instead of dissolving into it ── */
+.opening:before{
+  background:
+    radial-gradient(80% 60% at 26% 38%,rgba(201,162,75,.16),transparent 58%),
+    radial-gradient(70% 50% at 84% 6%,rgba(242,226,184,.07),transparent 62%),
+    linear-gradient(180deg,#0D3826 0%,#08251A 52%,#061C14 100%)!important;
+}
+.opening-copy{
+  background:linear-gradient(165deg,#12402B 0%,#0E3625 58%,#0C3323 100%);
+  border:1px solid var(--depth-hair);
+  box-shadow:0 36px 64px -36px rgba(0,0,0,.95),inset 0 1px 0 rgba(242,226,184,.10);
+}
+.opening h1{color:#F7F2E4}
+.opening-lede,.opening-kicker{color:#C4D1C6}
+
+/* ── The one focal surface on the home page: the next session ─────────────────
+   It was dark text on a dark panel, so the ribbon read as an empty band. It becomes the lightest
+   surface on the page, with the countdown as the thing the eye lands on. */
+.signal-row{
+  position:relative;clip-path:none;border-radius:16px;padding:16px 22px;
+  color:#F7F2E4;border:1px solid rgba(201,162,75,.5);
+  background:linear-gradient(180deg,var(--depth-focus-top) 0%,var(--depth-focus) 58%,#194C35 100%);
+  box-shadow:0 30px 60px -36px rgba(0,0,0,.95),inset 0 1px 0 rgba(242,226,184,.26);
+}
+.signal-label{color:#F2E2B8;font-weight:700;font-size:12px;letter-spacing:.08em}
+.signal-label .live-dot{background:#F2E2B8}
+.signal-copy b{color:#F7F2E4;font-weight:600;font-size:14.5px}
+.signal-count{color:#FFF6DA;font-size:24px;font-weight:700;letter-spacing:.05em;line-height:1.2}
+.signal-aside{color:rgba(247,242,228,.72)}
+
+/* ── Cards: a real step up from the ground ──────────────────────────────────── */
+.discovery-card{
+  background:linear-gradient(165deg,#12402B 0%,#0E3625 100%);
+  border:1px solid var(--depth-hair-soft);
+  box-shadow:0 22px 42px -30px rgba(0,0,0,.9),var(--depth-lift);
+}
+.discovery-card:before{height:2px;background:linear-gradient(90deg,transparent,rgba(201,162,75,.7),transparent)}
+.discovery-card:hover{background:linear-gradient(165deg,#16472F 0%,#12402B 100%);border-color:var(--depth-hair)}
+.discovery-card b{color:#F7F2E4;font-size:17px;font-weight:700}
+.discovery-card small{color:#E4C983;font-size:11.5px;letter-spacing:.03em;font-weight:600}
+.discovery-card[data-v3-target=media]{background:linear-gradient(165deg,#16472F 0%,#12402B 100%)}
+.discovery-card[data-v3-target=greats]{background:linear-gradient(165deg,#0E3625 0%,#0A2A1D 100%);border-color:var(--depth-hair)}
+.discovery-icon{background:rgba(201,162,75,.14);border:1px solid rgba(201,162,75,.30);color:#F2E2B8;box-shadow:none}
+.discovery-card i{color:#C9A24B}
+
+.scene-card{
+  background:linear-gradient(165deg,var(--depth-2) 0%,#0C3323 100%);
+  border:1px solid var(--depth-hair-soft);box-shadow:var(--depth-lift);
+}
+.v3-resource,.library-fold{background:var(--depth-1);border-color:var(--depth-hair-soft)}
+
+/* Schedule rows: a quieter step than the section cards, so the cards stay the shapes and the
+   rows stay the list. */
+.v3-timeline-entry{
+  background:linear-gradient(165deg,#0E3625 0%,#0A2A1D 100%);
+  border:1px solid var(--depth-hair-soft);box-shadow:inset 0 1px 0 rgba(242,226,184,.06);
+}
+.v3-timeline-entry h3{color:#F7F2E4}
+.v3-timeline-slots time{color:#E4C983}
+.v3-timeline-entry.is-today{border-color:rgba(201,162,75,.5);background:linear-gradient(165deg,#12402B 0%,#0E3625 100%)}
+
+/* Side index: a recessed column with its current row lifted out of it. */
+.workspace .side-nav{background:linear-gradient(180deg,#0C3323 0%,#08251A 100%);border:1px solid var(--depth-hair-soft);box-shadow:none}
+.side-nav .nav-item{color:#B9C7BC}
+.side-nav .nav-item.is-active,.side-nav button.is-active{
+  background:linear-gradient(135deg,#1B5038 0%,#16472F 100%);
+  border-color:rgba(201,162,75,.45);color:#F7F2E4;
+  box-shadow:inset 0 1px 0 rgba(242,226,184,.16);
+}
+.side-nav .nav-item.is-active i{color:#F2E2B8}
+
+/* Filters read as controls on the panel; the chosen one lifts. */
+.media-filter{background:var(--depth-1);border-color:var(--depth-hair-soft);color:#EFE8D6}
+.media-filter.on{background:linear-gradient(135deg,#1D5539,#16472F);border-color:rgba(201,162,75,.5);color:#F7F2E4}
+.library-fold>summary{color:#F7F2E4}
+.library-fold>summary::after{color:#E4C983}
+
+/* Library cards and rows step onto the same ladder. */
+.v3-library-entry{background:linear-gradient(165deg,#103A28 0%,#0C3323 100%);border-color:var(--depth-hair-soft);border-top:2px solid rgba(201,162,75,.28)}
+.yt-library .v3-library-entry,.yt-library .scene-card,.library-results .scene-card{background:linear-gradient(165deg,#103A28 0%,#0C3323 100%)}
+.yt-card{background:linear-gradient(180deg,#0C3323 0%,#08251A 100%);border-color:var(--depth-hair-soft)}
+
+/* Scenes that already carry their own padding take the card plane. */
+#media.scene{
+  background:linear-gradient(180deg,var(--depth-2) 0%,#0C3323 60%,#0A2A1D 100%);
+  border-color:var(--depth-hair);
+  box-shadow:0 40px 80px -54px rgba(0,0,0,.95),inset 0 1px 0 rgba(242,226,184,.08);
+}
+body:has(#media:not([hidden])) #media.scene{background:transparent;border-color:transparent;box-shadow:none}
+
+@media(max-width:680px){
+  .signal-row{padding:14px 16px;gap:10px}
+  .signal-count{font-size:20px}
+  .signal-label{font-size:11.5px}
+}
