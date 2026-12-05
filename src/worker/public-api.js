@@ -148,6 +148,27 @@ export function publicLibraryItems(manifest) {
     });
 }
 
+// عنصر واحد من المكتبة العامة بمعرّفه: تستخدمه صفحة الدرس لكتابة بطاقة المشاركة.
+// يعيد null عندما لا يوجد، ويرفع الخطأ عندما يتعذر قراءة المانيفست (ليفرّق المتصل بين
+// «غير موجود» و«تعذر التحقق»).
+export async function publicLibraryItem(request, env, fetchImpl, id) {
+  if (!UUID_ONLY.test(String(id || ''))) return null;
+  const config = storageConfig(env);
+  if (!config) throw new Error('library storage is not configured');
+  const manifest = await readManifest(request, config, fetchImpl);
+  const items = publicLibraryItems(manifest);
+  return items.find(function (item) { return item.id === String(id).toLowerCase(); }) || null;
+}
+
+// القائمة العامة كاملة (نفس ما يعيده /api/library) لمن يحتاجها داخل العامل.
+// null يعني أن الإعداد غير مكتمل، والخطأ يعني أن المانيفست تعذرت قراءته.
+export async function publicLibraryCatalog(request, env, fetchImpl) {
+  const config = storageConfig(env);
+  if (!config) return null;
+  const manifest = await readManifest(request, config, fetchImpl);
+  return publicLibraryItems(manifest);
+}
+
 function objectUrl(config, key) {
   const encoded = String(key).split('/').map(encodeURIComponent).join('/');
   return config.origin + '/storage/v1/object/' + config.bucket + '/' + encoded;

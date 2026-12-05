@@ -81,7 +81,7 @@ test('catalog describes existing read routes, with honest failure responses and 
  const catalog=await response.json();assert.equal(catalog.linkset.length,1);
  assert.equal(catalog.linkset[0].anchor,'https://hares.aboserag925.workers.dev/api/library');
  const spec=await (await get('/openapi.json')).json();
- assert.deepEqual(Object.keys(spec.paths).sort(),['/api/health','/api/library']);
+ assert.deepEqual(Object.keys(spec.paths).sort(),['/api/health','/api/lesson/{slug}','/api/lessons/search','/api/library']);
  for(const value of Object.values(spec.paths)){
   assert.deepEqual(Object.keys(value),['get']);assert.ok(value.get.responses['503']);
  }
@@ -89,7 +89,12 @@ test('catalog describes existing read routes, with honest failure responses and 
 test('sitemap lists public page URLs only and never account, admin, fragment or API URLs',async()=>{
  const response=await get('/sitemap.xml');assert.match(response.headers.get('Content-Type'),/^application\/xml/);
  const xml=await response.text();const urls=[...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);
- assert.deepEqual(urls,['https://horrass96.com/v3/']);
+ // خريطة الموقع تُبنى من البيانات: صفحات الموقع العلنية، ثم كل صفحة درس لها رابطها.
+ assert.ok(urls.includes('https://horrass96.com/v3/'));
+ assert.ok(urls.includes('https://horrass96.com/v3/library'));
+ assert.ok(urls.length>=15, 'found '+urls.length);
+ assert.equal(new Set(urls).size,urls.length,'لا رابط مكرر');
+ urls.forEach((u)=>assert.match(u,/^https:\/\/horrass96\.com\//));
  assert.doesNotMatch(xml,/admin|account|\/api\/|#/);
 });
 test('non-GET requests are not converted to successful discovery responses',async()=>{

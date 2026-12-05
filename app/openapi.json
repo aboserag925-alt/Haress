@@ -62,6 +62,85 @@
           }
         }
       }
+    },
+    "/api/lesson/{slug}": {
+      "get": {
+        "summary": "درس واحد برابطه: العنوان والوصف والمدة والتصنيف والشيخ والصورة ورابط الوسائط والدروس ذات الصلة، ومعها كائن share لبطاقة المشاركة.",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "معرّف الدرس كما في /v3/lesson/<slug>، مثل majlis-008 أو youtube-aAggUKw5cLI أو معرّف المكتبة."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "الدرس موجود",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "لا يوجد درس بهذا المعرّف"
+          },
+          "503": {
+            "description": "Backend or data source missing or unreachable; a 503 is a failure, never an empty result"
+          }
+        }
+      }
+    },
+    "/api/lessons/search": {
+      "get": {
+        "summary": "بحث في الدروس المنشورة؛ كل نتيجة تحمل رابط صفحتها الكامل.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "حرفان على الأقل"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 25
+            },
+            "description": "عدد النتائج، الافتراضي 10"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "نتائج البحث مع روابط الصفحات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "استعلام أقصر من حرفين"
+          },
+          "503": {
+            "description": "Backend or data source missing or unreachable; a 503 is a failure, never an empty result"
+          }
+        }
+      }
     }
   }
 }
