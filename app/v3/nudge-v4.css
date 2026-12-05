@@ -1,31 +1,29 @@
-/* Haress V4 Nudge — presentation only */
-:root{--paper:#f7f8f4;--panel:#fff;--surface:#edf5ef;--ink:#1f2a2e;--forest:#0f4c3a;--forest-2:#1e7a5a;--forest-soft:#e5f3eb;--bronze:#9b752b;--bronze-soft:#c9a24b;--muted:#52645b;--line:#dce7df;--line-soft:#e4ece6;--paper-white:#fff;--paper-deep:#f7f1e3}
-:root[data-theme=dark]{--paper:#101b16;--panel:#192820;--surface:#22382b;--ink:#eef5ef;--forest:#a9dfc0;--forest-2:#86cba8;--forest-soft:#294536;--bronze:#e3c77e;--bronze-soft:#c9a24b;--muted:#b9c9bf;--line:#365244;--line-soft:#30483b;--paper-white:#10251a;--paper-deep:#24362b}
-body{font-family:'IBM Plex Sans Arabic',sans-serif!important;background:var(--paper)!important;color:var(--ink)!important}
+/* Haress V4 layout layer — layout only.
+   This file used to carry its own light/dark V4 palette and painted every panel with
+   `background:var(--panel)!important`. Because it loads after site.css it won over the green/gold
+   identity and flattened the page into one charcoal-green with mint headings. The colours now come
+   from the identity (royal-v6 tokens + royal-v7 depth ladder in site.css); this file keeps only
+   the layout it uniquely owns: the grid, the radii, the mobile bar and the audio tools. */
+body{font-family:'IBM Plex Sans Arabic',sans-serif!important}
 body:before{display:none}
 .frame{width:min(1180px,calc(100% - 40px))}
-.masthead{background:var(--panel)!important;border:1px solid var(--line)!important;border-radius:24px!important;box-shadow:0 8px 28px #0f4c3a0a!important}
-.opening{gap:32px!important;padding:32px!important;border-radius:32px!important;background:var(--panel)!important;border:1px solid var(--line)!important;margin-block:24px!important}
-.opening h1,.scene-heading h2,.discovery-heading h2{font-family:'IBM Plex Sans Arabic',sans-serif!important;font-weight:700!important;color:var(--forest)!important}
-.opening-aside{border-radius:24px!important;overflow:hidden;box-shadow:none!important}
+.masthead{border-radius:24px!important}
+.opening{gap:32px!important;padding:32px!important;border-radius:32px!important;margin-block:24px!important}
+.opening-aside{border-radius:24px!important;overflow:hidden}
 .discovery-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:14px!important}
-.discovery-card{background:var(--panel)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:24px!important;min-height:145px;box-shadow:0 6px 20px #0f4c3a09!important;transition:transform .18s ease,box-shadow .18s ease!important}
-.discovery-card[data-v3-target=media]{grid-column:span 2;background:var(--forest-soft)!important}
-.discovery-card[data-v3-target=greats]{background:var(--paper-deep)!important;border-color:var(--bronze-soft)!important}
-.discovery-card b{color:var(--forest)!important;font-weight:700!important}
-.discovery-card p{color:var(--muted)!important}
-.discovery-icon{background:var(--forest-soft)!important;color:var(--forest)!important;border-radius:16px!important}
-.gold-action,.nav-item.is-active{background:#1e7a5a!important;color:white!important;border-color:#1e7a5a!important}
-.outline-action,.radio-launch{background:var(--panel)!important;color:var(--forest)!important;border:1px solid var(--line)!important}
+.discovery-card{border-radius:24px!important;min-height:145px;transition:transform .18s ease,box-shadow .18s ease!important}
+.discovery-card[data-v3-target=media]{grid-column:span 2}
+.discovery-icon{border-radius:16px!important}
 .gold-action,.outline-action,.radio-launch,.nav-item{min-height:44px;border-radius:16px!important}
-.scene-card,.v3-library-entry,.v3-timeline-entry,.library-player{background:var(--panel)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:22px!important}
-button:focus-visible,a:focus-visible{outline:3px solid var(--bronze-soft)!important;outline-offset:3px}
-@media(hover:hover){.discovery-card:hover{transform:translateY(-3px);box-shadow:0 12px 28px #0f4c3a15!important}}
+.scene-card,.v3-library-entry,.v3-timeline-entry,.library-player{border-radius:22px!important}
+button:focus-visible,a:focus-visible{outline:3px solid var(--bronze-soft,#E4C983)!important;outline-offset:3px}
+@media(hover:hover){.discovery-card:hover{transform:translateY(-3px)!important}}
 .discovery-card:active,.gold-action:active,.outline-action:active{transform:scale(.98)}
 @media(max-width:680px){.frame{width:calc(100% - 24px)}.opening{grid-template-columns:1fr!important;padding:20px!important;gap:18px!important}.opening h1{font-size:clamp(28px,8vw,42px)!important}.opening-aside{max-width:100%!important;width:100%}.council-art{aspect-ratio:16/9!important}.discovery-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}.discovery-card{min-height:130px;padding:14px!important}.discovery-card[data-v3-target=media]{grid-column:span 2}.side-nav{gap:8px!important}.nav-item{min-height:44px!important}.opening-actions>*{min-height:44px!important}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
-.v4-mobile-nav{display:none}@media(max-width:680px){body{padding-bottom:calc(80px + env(safe-area-inset-bottom))!important}.v4-mobile-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;inset:auto 8px 0;z-index:40;background:var(--panel);border:1px solid var(--line);border-radius:20px 20px 0 0;padding:8px 4px calc(8px + env(safe-area-inset-bottom));gap:4px;box-shadow:0 -6px 24px #0002}.v4-mobile-nav button{min-height:48px;padding-inline:2px;border:0;border-radius:12px;background:var(--forest-soft);color:var(--forest);font:inherit;font-size:13px;font-weight:700}.v4-mobile-nav button:active{background:#1e7a5a;color:white}}
+/* the phone bar: a raised surface at the foot of the page, gold for the current tab */
+.v4-mobile-nav{display:none}@media(max-width:680px){body{padding-bottom:calc(80px + env(safe-area-inset-bottom))!important}.v4-mobile-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;inset:auto 8px 0;z-index:40;background:var(--depth-3,#16472F);border:1px solid var(--depth-hair,rgba(201,162,75,.3));border-radius:20px 20px 0 0;padding:8px 4px calc(8px + env(safe-area-inset-bottom));gap:4px;box-shadow:0 -10px 30px rgba(0,0,0,.45)}.v4-mobile-nav button{min-height:48px;padding-inline:2px;border:1px solid transparent;border-radius:12px;background:transparent;color:#EFE8D6;font:inherit;font-size:13px;font-weight:700}.v4-mobile-nav button:active,.v4-mobile-nav button.is-active{background:var(--gold-grad);color:#0A2418;border-color:transparent}}
 
-.masthead [data-v3-theme-toggle]{display:inline-flex!important;align-items:center;justify-content:center;min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--forest);flex-shrink:0}
-.v4-audio-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--forest-soft)}.v4-audio-tools label{display:flex;flex-direction:column;gap:7px;font-weight:700;color:var(--forest)}.v4-audio-tools select,.v4-audio-tools input{width:100%;min-height:42px;accent-color:#1e7a5a}.v4-audio-tools p{grid-column:1/-1;margin:0;color:var(--muted);font-size:13px}@media(max-width:680px){.v4-audio-tools{grid-template-columns:1fr}}
+.masthead [data-v3-theme-toggle]{display:inline-flex!important;align-items:center;justify-content:center;min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:14px;background:transparent;color:var(--ink);flex-shrink:0}
+.v4-audio-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:16px;border:1px solid var(--depth-hair-soft,var(--line-soft));border-radius:18px;background:var(--depth-1,#0A2A1D)}.v4-audio-tools label{display:flex;flex-direction:column;gap:7px;font-weight:700;color:#E4C983}.v4-audio-tools select,.v4-audio-tools input{width:100%;min-height:42px;accent-color:#C9A24B}.v4-audio-tools p{grid-column:1/-1;margin:0;color:var(--muted);font-size:13px}@media(max-width:680px){.v4-audio-tools{grid-template-columns:1fr}}
