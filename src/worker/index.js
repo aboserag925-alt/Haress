@@ -449,6 +449,21 @@ async function youtubeVideosRoute(request, fetchImpl, env) {
 }
 
 
+// نفس قائمة فيديوهات القناة التي تعرضها المكتبة، لمن يحتاجها داخل العامل (واجهة الدروس وخريطة الموقع).
+async function youtubeItemsForApi(env, fetchImpl) {
+  try {
+    const response = await youtubeArchiveRoute(new Request('https://internal.invalid/api/youtube-archive'), fetchImpl, env);
+    if (!response || !response.ok) return { items: [], series: [] };
+    const body = await response.json();
+    return {
+      items: Array.isArray(body.items) ? body.items : [],
+      series: Array.isArray(body.series) ? body.series : []
+    };
+  } catch {
+    return { items: [], series: [] };
+  }
+}
+
 // Full archive of the channel's uploads (every page of the uploads playlist, 1 quota unit per 50 videos),
 // grouped into series by title. Needs the YOUTUBE_API_KEY secret; without it the route says so plainly
 // and returns no videos. The merged list is cached at the edge for 6 hours.
@@ -616,6 +631,8 @@ import { cairoDay, dayOffset, trackNameProblem } from './site-stats.js';
 import { approvalApiRoute } from './approval-api.js';
 import { mediaWebhookRoute } from './media-bot.js';
 import { groupArchive } from './youtube-series.js';
+import { lessonPageRoute, lessonOgImageRoute } from './lesson-page.js';
+import { lessonsApiRoute, sitemapRoute } from './lessons-api.js';
 export { MediaBotQueue } from './media-bot.js';
 export { SiteStats } from './site-stats.js';
 export { AdminDirectory } from './admin-directory.js';
@@ -766,6 +783,10 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
       request = new Request(dashboardUrl.href, request);
     }
   }
+  // خريطة الموقع تُبنى من البيانات نفسها: الصفحات الثابتة وكل صفحة درس.
+  const sitemap = await sitemapRoute(request, env, fetchImpl, { channelId: LIVE_CHANNEL_ID, loadYoutube: () => youtubeItemsForApi(env, fetchImpl) });
+  if (sitemap) return sitemap;
+
   const discovery = await publicDiscovery(request, env);
   if (discovery) return discovery;
   // Keep V3 assets and service-worker scope isolated, with a reversible entry redirect.
@@ -817,6 +838,14 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   });
   if (member) return member;
 
+  // واجهة الدروس: درس واحد بكل حقوله، وبحث كل نتيجته تحمل رابط صفحتها.
+  const lessonsApi = await lessonsApiRoute(request, env, fetchImpl, { channelId: LIVE_CHANNEL_ID, loadYoutube: () => youtubeItemsForApi(env, fetchImpl) });
+  if (lessonsApi) return lessonsApi;
+
+  // صورة بطاقة المشاركة لكل درس: تُقدَّم من نطاق الموقع، لا من نطاق العامل ولا من يوتيوب.
+  const lessonOgImage = await lessonOgImageRoute(request, env, fetchImpl, { channelId: LIVE_CHANNEL_ID });
+  if (lessonOgImage) return lessonOgImage;
+
   // Private visitor counter: the page posts here once per load, and the answer is always 204 so
   // the visitor never waits on it. Nothing is written for a bot-looking request and nothing is
   // returned that a client could use.
@@ -864,6 +893,10 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   // and /api/broadcast land here on purpose: the first two belong to the admin work that defines
   // them, and /api/broadcast is a realtime client default path, not one of our routes.
   if (apiPathFrom(new URL(request.url).pathname)) return apiNotFound();
+
+  // كل درس له عنوانه: الصفحة نفسها، ورأسها يحمل عنوان الدرس وبطاقة مشاركته.
+  const lessonPage = await lessonPageRoute(request, env, fetchImpl, { channelId: LIVE_CHANNEL_ID, securityHeaders: SECURITY_HEADERS });
+  if (lessonPage) return lessonPage;
 
   if (['GET', 'HEAD'].includes(request.method) && V3_VIEW_PATH.test(new URL(request.url).pathname)) {
     const viewUrl = new URL(request.url);

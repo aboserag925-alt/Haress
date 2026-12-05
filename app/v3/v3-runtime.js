@@ -146,8 +146,10 @@
   }
   function navigate(id) {
     var ids = ['sched','prayers','qibla','adhkar','media','archive','q','about','account','members','suggestions','sponsors','mybooks','subscribe','greats','tgaudio'];
-    if (ids.indexOf(id) < 0) return;
-    ids.forEach(function (key) { var el = $(key); if (el) el.hidden = key !== id; });
+    // صفحة الدرس عرض مثل بقية العروض: تُفتح من مسارها وتُغلق حين يُفتح غيره.
+    var views = ids.concat(['lesson']);
+    if (views.indexOf(id) < 0) return;
+    views.forEach(function (key) { var el = $(key); if (el) el.hidden = key !== id; });
     var scheduleView = id === 'sched';
     document.querySelectorAll('.side-nav .nav-item[data-v3-target]').forEach(function (button) {
       var active = button.getAttribute('data-v3-target') === id;
@@ -399,6 +401,24 @@
     if ($('librarySearchClear')) $('librarySearchClear').disabled = !currentLibraryFilters().query;
     if (typeof window.HaressBooksRender === 'function') window.HaressBooksRender(currentLibraryFilters());
   }
+  /* لكل درس عنوانه: الرابط يُبنى من هوية المادة نفسها (app/v3/lesson-model.js)، ويبقى التشغيل
+     داخل الصفحة كما هو. البطاقة والعنوان يقودان إلى صفحة الدرس. */
+  function lessonHref(item) {
+    return window.HaressLessonModel ? window.HaressLessonModel.lessonPath(item) : '';
+  }
+  function titledHeading(tag, className, item, fallback) {
+    var heading = document.createElement(tag);
+    if (className) heading.className = className;
+    var href = lessonHref(item);
+    if (!href) { heading.textContent = item.title || fallback; return heading; }
+    var anchor = document.createElement('a');
+    anchor.className = 'v3-lesson-link';
+    anchor.href = href;
+    anchor.textContent = item.title || fallback;
+    heading.appendChild(anchor);
+    return heading;
+  }
+
   // Only what the record actually carries. A lecture with no sheikh, no duration and no file
   // used to print «غير محدد» three times; an unknown field is now simply absent.
   function lectureWhen(item) {
@@ -440,7 +460,7 @@
     status('lecturesStatus', 'عدد المحاضرات: ' + items.length);
     items.forEach(function (item) {
       var article = document.createElement('article'); article.className = 'v3-library-entry';
-      var title = document.createElement('h3'); title.textContent = item.title || 'محاضرة علمية';
+      var title = titledHeading('h3', '', item, 'محاضرة علمية');
       var typeKnown = item.content_type || item.kind || item.mime_type || item.mimeType || item.recording_url || item.stream_url;
       var type = typeKnown ? H.mediaType({ kind: item.content_type || item.kind, mimeType: item.mime_type || item.mimeType, url: item.recording_url || item.stream_url }) : 'unknown';
       var details = cardDetails(item, type);
@@ -499,7 +519,7 @@
     status('mediaStatus', 'عدد مواد المكتبة: ' + items.length);
     function buildCard(item) {
       var article = document.createElement('article'); article.className = 'v3-library-entry';
-      var title = document.createElement('h3'); title.textContent = item.title || 'مادة علمية';
+      var title = titledHeading('h3', '', item, 'مادة علمية');
       var type = H.mediaType(item);
       var details = cardDetails(item, type);
       article.appendChild(title);
@@ -597,7 +617,7 @@
     var num = document.createElement('span'); num.className = 'v3-row-number';
     num.textContent = item.number > 0 ? String(item.number) : '•';
     var main = document.createElement('div'); main.className = 'v3-row-main';
-    var title = document.createElement('span'); title.className = 'v3-row-title'; title.textContent = item.title || 'مادة علمية';
+    var title = titledHeading('span', 'v3-row-title', item, 'مادة علمية');
     var meta = document.createElement('span'); meta.className = 'v3-row-meta';
     var bits = [];
     if (item.part > 0) bits.push('جزء ' + item.part);
