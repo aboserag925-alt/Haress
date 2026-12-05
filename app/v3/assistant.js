@@ -47,7 +47,7 @@
      the released audio majalis, the curated archive page, books, the library manifest
      and the latest videos. One item per real thing, so a video listed twice appears once. */
   function buildIndex(src, opts) {
-    var out = [], seen = {};
+    var out = [], seen = {}, titles = {};
     src = src || {};
     var lessonPages = !!(opts && opts.lessonPages);
     function add(title, url, kind, label, extra, key) {
@@ -57,6 +57,20 @@
       key = key || url;
       if (seen[key]) return;
       seen[key] = true;
+      /* The same lesson can reach the index twice: a re-upload on the channel, or the same
+         item listed by two sources. The visitor should see it once, and the row kept should
+         be the one that stays on the site (a lesson page or the audio file), not an outside link. */
+      var titleKey = kind + '|' + norm(title);
+      if (Object.prototype.hasOwnProperty.call(titles, titleKey)) {
+        var kept = out[titles[titleKey]];
+        if (url.charAt(0) === '/' && kept.url.charAt(0) !== '/') {
+          kept.url = url;
+          kept.label = label || kept.label;
+          kept.text = title + ' ' + (extra || '');
+        }
+        return;
+      }
+      titles[titleKey] = out.length;
       out.push({ title: title, url: url, kind: kind, label: label, text: title + ' ' + (extra || '') });
     }
     function videoKey(url) {
@@ -141,7 +155,15 @@
       if (hit >= need) scored.push({ item: item, score: coverage * 10 + titleHit });
     });
     scored.sort(function (a, b) { return b.score - a.score; });
-    var top = scored.slice(0, 5).map(function (s) { return s.item; });
+    /* One row per item: two uploads that carry the same title are the same lesson to a visitor. */
+    var top = [], usedTitle = {};
+    scored.forEach(function (s) {
+      if (top.length >= 5) return;
+      var key = s.item.kind + '|' + norm(s.item.title);
+      if (usedTitle[key]) return;
+      usedTitle[key] = true;
+      top.push(s.item);
+    });
     return top.length ? { found: true, sources: top } : { found: false, reason: 'nomatch', sources: [] };
   }
 
