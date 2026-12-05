@@ -41,11 +41,9 @@ const STATIC_FONT_PATH = /\.(?:woff2?|ttf|otf)$/i;
 const SHARED_ROOT_SCRIPTS = new Set(['/auth-client.js', '/runtime-config.js', '/supabase-config.js', '/turnstile-config.js', '/onesignal-config.js']);
 const STATIC_IMAGE_PATH = /\.(?:avif|webp|jpe?g|png|gif|svg|ico)$/i;
 
-// صفحة عرض تجريبي غير منشورة: أرشيف متحدث آخر كما يمكن أن يظهر على المنصة. لا تُربط من أي
-// قائمة في الموقع، وتحمل noindex، والبيانات تقرأ من ملف ثابت داخل app/demo/.
-// مسار الصفحة نفسها (/demo/hazem) يخدمه ربط Assets من app/demo/hazem.html مباشرة.
-const DEMO_LESSON_PATH = /^\/demo\/hazem\/lesson\/(\d{1,9})\/?$/;
-const DEMO_DATA_PATH = '/demo/hazem-videos.json';
+// الموقع الإنتاجي لأرشيف د/ حازم طه إسماعيل انتقل من /demo/hazem إلى /hazem،
+// والمسار القديم يبقى إعادة توجيه دائمة حتى لا ينكسر أي رابط قديم.
+const DEMO_LEGACY_PATH = /^\/demo\/hazem(\/lesson\/(\d{1,9}))?\/?$/;
 
 // Keep this policy identical to server/security-headers.js (a parity test enforces it).
 // 'unsafe-inline' for scripts is a temporary concession: app/index.html, index.html and
@@ -622,6 +620,7 @@ import { cairoDay, dayOffset, trackNameProblem } from './site-stats.js';
 import { approvalApiRoute } from './approval-api.js';
 import { mediaWebhookRoute } from './media-bot.js';
 import { groupArchive } from './youtube-series.js';
+import { hazemRoute } from './hazem-site.js';
 export { MediaBotQueue } from './media-bot.js';
 export { SiteStats } from './site-stats.js';
 export { AdminDirectory } from './admin-directory.js';
@@ -763,106 +762,17 @@ export async function audioStreamRoute(request, env, fetchImpl = globalThis.fetc
   return new Response(upstream.body, { status: upstream.status, headers });
 }
 
-function demoEscape(value) {
-  return String(value == null ? '' : value)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-}
-
-const DEMO_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-
-function demoDate(iso) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
-  if (!match) return String(iso || '');
-  return Number(match[3]) + ' ' + (DEMO_MONTHS[Number(match[2]) - 1] || '') + ' ' + match[1];
-}
-
-async function demoVideos(env, origin) {
-  const assets = env && env.ASSETS;
-  if (!assets || typeof assets.fetch !== 'function') return null;
-  try {
-    const response = await assets.fetch(new Request(new URL(DEMO_DATA_PATH, origin).href));
-    if (!response || !response.ok) return null;
-    const data = await response.json();
-    return data && Array.isArray(data.videos) ? data : null;
-  } catch { return null; }
-}
-
-function demoLessonHtml(video, url) {
-  const title = demoEscape(video.t);
-  const image = demoEscape(video.img || video.th || '');
-  const date = demoEscape(demoDate(video.d));
-  const pageUrl = demoEscape(url.origin + '/demo/hazem/lesson/' + video.id);
-  const source = demoEscape(video.src || '');
-  const player = video.yt
-    ? '<iframe class="frame" src="https://www.youtube-nocookie.com/embed/' + demoEscape(video.yt) +
-      '" title="' + title + '" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>'
-    : '<video class="frame" controls preload="metadata" poster="' + image + '" src="' + source + '"></video>';
-  return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">' +
-    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
-    '<meta name="robots" content="noindex,nofollow,noarchive">' +
-    '<meta name="theme-color" content="#F7F8FA">' +
-    '<title>' + title + ' | د/ حازم طه إسماعيل — عرض تجريبي</title>' +
-    '<meta property="og:type" content="video.other">' +
-    '<meta property="og:site_name" content="أهل الأثر">' +
-    '<meta property="og:locale" content="ar_AR">' +
-    '<meta property="og:title" content="' + title + '">' +
-    '<meta property="og:description" content="حلقة من أرشيف د/ حازم طه إسماعيل — عرض تجريبي على منصة أهل الأثر.">' +
-    '<meta property="og:image" content="' + image + '">' +
-    '<meta property="og:url" content="' + pageUrl + '">' +
-    '<meta name="twitter:card" content="summary_large_image">' +
-    '<link rel="icon" href="/favicon.ico" sizes="48x48 32x32 16x16">' +
-    '<link rel="stylesheet" href="/v3/fonts.css">' +
-    '<style>:root{--paper:#F7F8FA;--card:#FFFFFF;--ink:#1A1A1A;--muted:#5D5D5D;--navy:#00296B;--gold:#FDC500;' +
-    '--line:rgba(0,41,107,.14);--line-strong:rgba(0,41,107,.28);--tint:rgba(0,41,107,.05)}' +
-    '*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);' +
-    "font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;line-height:1.8;min-height:100vh}" +
-    'a{color:var(--navy);text-underline-offset:3px}.wrap{max-width:900px;margin:0 auto;padding:0 18px}' +
-    '.top{display:flex;align-items:center;gap:10px;min-height:58px;border-bottom:1px solid var(--line)}' +
-    ".top b{font-family:'Noto Naskh Arabic',serif;font-size:19px;color:var(--navy)}" +
-    '.badge{margin-inline-start:auto;font-size:12px;border:1px solid var(--navy);color:var(--navy);background:var(--card);' +
-    'border-radius:999px;padding:4px 11px}' +
-    '.frame{width:100%;aspect-ratio:16/9;border:1px solid var(--line-strong);border-radius:16px;background:#E7EAF1;display:block;margin:22px 0 0}' +
-    "h1{font-family:'Noto Naskh Arabic',serif;font-size:clamp(21px,3.4vw,32px);line-height:1.5;margin:20px 0 8px;color:var(--navy)}" +
-    '.meta{color:var(--muted);font-size:13px;margin:0 0 16px}' +
-    '.actions{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 26px}' +
-    '.actions a{border:1px solid var(--navy);background:var(--navy);border-radius:999px;padding:9px 18px;text-decoration:none;' +
-    'font-size:14px;color:#FFFFFF}' +
-    '.actions a.ghost{background:var(--card);color:var(--navy)}' +
-    '.note{border:1px solid var(--line);border-inline-start:3px solid var(--gold);border-radius:12px;padding:11px 14px;' +
-    'background:#FFFCF0;font-size:13px;color:var(--muted);margin:0 0 30px}' +
-    'footer{border-top:1px solid var(--line);margin-top:10px;padding:18px 0 30px;color:var(--muted);font-size:13px}</style>' +
-    '</head><body><div class="wrap"><div class="top">' +
-    '<b>أهل الأثر</b><span class="badge">عرض تجريبي · غير منشور</span></div>' +
-    player +
-    '<h1>' + title + '</h1>' +
-    '<p class="meta">د/ حازم طه إسماعيل · ' + date + '</p>' +
-    '<div class="actions"><a href="' + source + '" target="_blank" rel="noopener nofollow">المصدر الأصلي</a>' +
-    '<a class="ghost" href="/demo/hazem">كل الحلقات</a></div>' +
-    '<p class="note">هذه صفحة عرض تجريبية غير منشورة وغير مفهرسة. المحتوى والصور مأخوذة من أرشيف «دليل» كما هي، والحقوق محفوظة لأصحابها، والفيديو يُعرض من مصدره الأصلي.</p>' +
-    '<footer>رابط هذه الحلقة: <span dir="ltr">' + pageUrl + '</span></footer></div></body></html>';
-}
-
-async function demoRoute(request, env) {
+function legacyDemoRedirect(request) {
   if (!['GET', 'HEAD'].includes(request.method)) return null;
   const url = new URL(request.url);
-  const match = DEMO_LESSON_PATH.exec(url.pathname);
+  const match = DEMO_LEGACY_PATH.exec(url.pathname);
   if (!match) return null;
-  const id = Number(match[1]);
-  const data = await demoVideos(env, url.origin);
-  const video = data ? data.videos.find((item) => Number(item.id) === id) : null;
-  const headers = {
-    ...SECURITY_HEADERS,
-    'Content-Type': 'text/html; charset=utf-8',
-    'X-Robots-Tag': 'noindex, nofollow, noarchive',
-    'Cache-Control': 'public, max-age=300'
-  };
-  if (!video) {
-    return new Response(request.method === 'HEAD' ? null :
-      '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>الحلقة غير موجودة</title></head><body style="font-family:system-ui;padding:40px;text-align:center"><p>الحلقة غير موجودة في العرض التجريبي.</p><p><a href="/demo/hazem">كل الحلقات</a></p></body></html>',
-    { status: 404, headers: { ...headers, 'Cache-Control': 'no-store' } });
-  }
-  return new Response(request.method === 'HEAD' ? null : demoLessonHtml(video, url), { status: 200, headers });
+  const target = new URL(url.href);
+  target.pathname = '/hazem' + (match[2] ? '/lesson/' + match[2] : '/');
+  return new Response(null, {
+    status: 301,
+    headers: { ...SECURITY_HEADERS, Location: target.href, 'Cache-Control': 'public, max-age=86400' }
+  });
 }
 
 export async function handleRequest(request, env, fetchImpl = globalThis.fetch, ctx) {
@@ -874,6 +784,9 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
       request = new Request(dashboardUrl.href, request);
     }
   }
+  // أرشيف د/ حازم طه إسماعيل: يُخدم من /hazem على مضيف المنصة، ومن الجذر على مضيفه المخصص.
+  const hazem = await hazemRoute(request, env, SECURITY_HEADERS);
+  if (hazem) return hazem;
   const discovery = await publicDiscovery(request, env);
   if (discovery) return discovery;
   // Keep V3 assets and service-worker scope isolated, with a reversible entry redirect.
@@ -973,8 +886,8 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   // them, and /api/broadcast is a realtime client default path, not one of our routes.
   if (apiPathFrom(new URL(request.url).pathname)) return apiNotFound();
 
-  const demo = await demoRoute(request, env);
-  if (demo) return demo;
+  const legacyDemo = legacyDemoRedirect(request);
+  if (legacyDemo) return legacyDemo;
 
   if (['GET', 'HEAD'].includes(request.method) && V3_VIEW_PATH.test(new URL(request.url).pathname)) {
     const viewUrl = new URL(request.url);
