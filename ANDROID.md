@@ -33,7 +33,7 @@
 export JAVA_HOME=/path/to/jdk-17
 export ANDROID_HOME=/path/to/android-sdk      # platform android-36 + build-tools 36.0.0
 cd android
-./gradlew bundleRelease assembleRelease
+./gradlew -PrequireReleaseSigning=true bundleRelease assembleRelease
 # app/build/outputs/bundle/release/app-release.aab
 # app/build/outputs/apk/release/app-release.apk
 ```
@@ -41,6 +41,8 @@ cd android
 ### التوقيع
 
 لا يوجد أي مفتاح توقيع داخل المستودع، ولا يجوز إضافته.
+حزمة فحص CI غير موقعة ولا تُرفع إلى المتجر. عند تجهيز الحزمة للرفع يلزم
+`-PrequireReleaseSigning=true` مع مفتاح الرفع الفعلي.
 
 - `android/keystore.properties` (مستثنى من git) أو متغيرات `KEYSTORE_PATH` / `KEYSTORE_PASSWORD` /
   `KEYSTORE_ALIAS` / `KEYSTORE_KEY_PASSWORD` عند البناء من CI.

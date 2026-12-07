@@ -16,6 +16,11 @@ def ksKeyAlias = keystoreProps.getProperty('keyAlias') ?: System.getenv('KEYSTOR
 def ksKeyPassword = keystoreProps.getProperty('keyPassword') ?: System.getenv('KEYSTORE_KEY_PASSWORD')
 def hasSigning = ksStorePath && ksStorePassword && ksKeyAlias && ksKeyPassword
 
+// Packaging for Play must not silently produce an unsigned bundle.
+if (providers.gradleProperty('requireReleaseSigning').orNull == 'true' && !hasSigning) {
+    throw new GradleException('Play upload requires an existing, configured release keystore.')
+}
+
 android {
     namespace 'com.horass96.haress'
     compileSdk 36

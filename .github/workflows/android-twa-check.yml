@@ -1,0 +1,44 @@
+name: Android TWA checks
+
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-twa-check.yml'
+  push:
+    branches:
+      - review/haress-play-android36
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-twa-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Android API 36
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install the SDK platform and build tools
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Lint, build a debug APK and build an unsigned verification bundle
+        run: bash ./gradlew --no-daemon :app:lintRelease :app:assembleDebug :app:bundleRelease
+      - name: Verify package and target from APK metadata
+        run: |
+          set -euo pipefail
+          metadata="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/debug/app-debug.apk)"
+          grep -Fq "package: name='com.horass96.haress'" <<< "$metadata"
+          grep -Fxq "targetSdkVersion:'36'" <<< "$metadata"
+          test -s app/build/outputs/bundle/release/app-release.aab
