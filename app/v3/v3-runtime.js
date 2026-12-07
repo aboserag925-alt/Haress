@@ -9,7 +9,7 @@
   var state = { location: null, prayerTimes: null, compass: null, period: 'morning',
     media: [], lectures: [], lectureLoadError: false, libraryLoadError: false, libraryFilters: { query: '', category: 'all', sheikh: 'all', sort: 'newest' }, mediaCategory: 'all', libraryPromise: null, lecturePromise: null, activePlayer: null, archivePromise: null, prayerAudioLoaded: false, turnstileId: null, suggestionTurnstileId: null, signupTurnstileId: null, recoveryTurnstileId: null, turnstilePromise: null,
     installPrompt: null, account: null, recovery: false, syncTimer: null, nextPrayer: null,
-    nextPrayerName: '', radioTimer: null, radioMuted: false };
+    nextPrayerName: '', radioTimer: null, radioMuted: false, recordingIndex: null, recordingPromise: null };
 
   // عدّاد الزيارات الخاص: يُرسل مرة واحدة عند فتح الصفحة وعند فتح عنصر من المكتبة،
   // ولا ينتظر ردًّا ولا يضع أي كوكيز ولا يعطّل الصفحة إن فشل.
@@ -89,6 +89,7 @@
       state.lectures = await window.HaressLibraryMedia.fetchList(window.fetch.bind(window), api('/api/lectures'));
       renderLibraryFilters();
       renderLectures();
+      loadRecordings();
     } catch (error) {
       state.lectures = []; state.lectureLoadError = true;
       if (host) host.replaceChildren();
@@ -449,6 +450,60 @@
       return /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|mp4|m4v|webm|m3u8|mpd)(?:$|[?#])/i.test(url.pathname + url.search);
     } catch (error) { return false; }
   }
+  /* تسجيلات السلسلة: كل رابط منها مأخوذ من ملفات الموقع نفسها (app/v3/lecture-recordings.js).
+     المحاضرة التي لا يُعرف لها تسجيل تبقى معروضة مع تنبيهها الأصلي، فلا تُحجب محاضرة عن الزائر. */
+  /* النص يقول «تسجيل السلسلة» لا «تسجيل هذه المحاضرة»: لا يوحي أبدًا أن الرابط هو تسجيل المحاضرة. */
+  function recordingLabel(recording) {
+    return (Number(recording.total) === 1 ? 'تسجيل السلسلة' : 'تسجيلات السلسلة') + ': ' + recording.series + ' (' + recording.total + ')';
+  }
+  function recordingBlock(recording) {
+    var box = document.createElement('div'); box.className = 'lecture-recordings';
+    var label = recordingLabel(recording);
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', label + '، وليست تسجيل هذه المحاضرة');
+    var head = document.createElement('p'); head.className = 'lecture-recordings-title';
+    head.textContent = label;
+    box.appendChild(head);
+    var note = document.createElement('p'); note.className = 'lecture-recordings-note';
+    note.textContent = 'تسجيلات من السلسلة نفسها، وليست تسجيل هذه المحاضرة.';
+    box.appendChild(note);
+    var list = document.createElement('ul'); list.className = 'lecture-recordings-list';
+    recording.episodes.forEach(function (episode) {
+      var row = document.createElement('li'); row.className = 'lecture-recording';
+      var name = document.createElement('span'); name.className = 'lecture-recording-title'; name.textContent = episode.title;
+      row.appendChild(name);
+      if (episode.kind === 'audio') {
+        var play = document.createElement('button'); play.type = 'button'; play.className = 'outline-action lecture-recording-action';
+        play.textContent = 'تشغيل'; play.setAttribute('aria-label', 'تشغيل تسجيل من السلسلة: ' + episode.title);
+        play.addEventListener('click', function () { openMediaPlayer({ id: episode.url, title: episode.title, mimeType: 'audio/mpeg' }, episode.url, 'audio'); });
+        row.appendChild(play);
+      } else {
+        var watch = document.createElement('a'); watch.className = 'outline-action lecture-recording-action';
+        watch.href = episode.url; watch.target = '_blank'; watch.rel = 'noopener noreferrer';
+        watch.textContent = 'يوتيوب ↗'; watch.setAttribute('aria-label', 'مشاهدة تسجيل من السلسلة على يوتيوب: ' + episode.title);
+        row.appendChild(watch);
+      }
+      list.appendChild(row);
+    });
+    box.appendChild(list);
+    if (recording.more > 0) {
+      var more = document.createElement('a'); more.className = 'lecture-recordings-more'; more.href = '/v3/library';
+      more.textContent = 'و ' + recording.more + ' تسجيلًا آخر من السلسلة في المكتبة';
+      box.appendChild(more);
+    }
+    return box;
+  }
+  function loadRecordings() {
+    if (state.recordingPromise) return state.recordingPromise;
+    var module = window.HaressLectureRecordings;
+    if (!module || typeof module.load !== 'function') return Promise.resolve(null);
+    state.recordingPromise = module.load(window.fetch.bind(window)).then(function (index) {
+      state.recordingIndex = index || null;
+      renderLectures();
+      return index;
+    }).catch(function () { state.recordingIndex = null; return null; });
+    return state.recordingPromise;
+  }
   function renderLectures() {
     var host = $('lectureItems'); if (!host) return;
     host.replaceChildren();
@@ -457,8 +512,11 @@
     if (state.lectureLoadError) { status('lecturesStatus', 'تعذر تحميل المحاضرات الآن. تحقق من الاتصال ثم أعد المحاولة.', true); return; }
     if (!state.lectures.length) { status('lecturesStatus', 'لا توجد محاضرات منشورة حاليًا.'); return; }
     if (!items.length) { status('lecturesStatus', 'لا توجد نتائج مطابقة لبحثك أو عوامل التصفية.'); return; }
+    var recordings = window.HaressLectureRecordings;
+    /* كل محاضرة تبقى معروضة: الربط بالسلسلة يضيف تسجيلات، ولا يحجب محاضرة بلا تسجيل. */
     status('lecturesStatus', 'عدد المحاضرات: ' + items.length);
     items.forEach(function (item) {
+      var entry = { item: item, recording: state.recordingIndex && recordings ? recordings.resolve(item, state.recordingIndex) : null };
       var article = document.createElement('article'); article.className = 'v3-library-entry';
       var title = titledHeading('h3', '', item, 'محاضرة علمية');
       var typeKnown = item.content_type || item.kind || item.mime_type || item.mimeType || item.recording_url || item.stream_url;
@@ -478,6 +536,8 @@
         link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = item.recording_url ? 'فتح التسجيل' : 'فتح البث';
         if (!link.href || link.href === 'about:blank') { link.removeAttribute('href'); link.textContent = 'رابط المحتوى غير صالح'; }
         article.appendChild(link);
+      } else if (entry.recording) {
+        article.appendChild(recordingBlock(entry.recording));
       } else {
         var unavailable = document.createElement('p'); unavailable.className = 'status'; unavailable.textContent = 'لم يُرفق تسجيل أو رابط بث لهذه المحاضرة.'; article.appendChild(unavailable);
       }

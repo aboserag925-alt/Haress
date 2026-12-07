@@ -634,6 +634,7 @@ import { approvalApiRoute } from './approval-api.js';
 import { mediaWebhookRoute } from './media-bot.js';
 import { groupArchive } from './youtube-series.js';
 import { lessonPageRoute, lessonOgImageRoute } from './lesson-page.js';
+import { v3ViewHeadRoute } from './v3-view-head.js';
 import { lessonsApiRoute, sitemapRoute } from './lessons-api.js';
 export { MediaBotQueue } from './media-bot.js';
 export { SiteStats } from './site-stats.js';
@@ -899,6 +900,10 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   // كل درس له عنوانه: الصفحة نفسها، ورأسها يحمل عنوان الدرس وبطاقة مشاركته.
   const lessonPage = await lessonPageRoute(request, env, fetchImpl, { channelId: LIVE_CHANNEL_ID, securityHeaders: SECURITY_HEADERS });
   if (lessonPage) return lessonPage;
+
+  // كل عرض من عروض /v3 له عنوانه ووصفه ورابطه القانوني في الرأس، لا رأس الصفحة الرئيسية.
+  const v3ViewHead = await v3ViewHeadRoute(request, env, { securityHeaders: SECURITY_HEADERS });
+  if (v3ViewHead) return v3ViewHead;
 
   if (['GET', 'HEAD'].includes(request.method) && V3_VIEW_PATH.test(new URL(request.url).pathname)) {
     const viewUrl = new URL(request.url);
