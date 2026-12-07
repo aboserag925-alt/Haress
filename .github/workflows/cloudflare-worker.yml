@@ -224,7 +224,9 @@ jobs:
       # the service-role key, and agent chat deliveries go out unsigned without the delivery
       # secret. Values come from the Preview environment: an empty one is skipped, a short one
       # stops the deploy, and nothing is echoed. Heartbeat keys are deliberately not set here,
-      # because the heartbeat route only runs where DEPLOYMENT_ENV is production.
+      # because the heartbeat route only runs where DEPLOYMENT_ENV is production, and
+      # CENTER_DIAGNOSTICS_ENABLED is "false" in wrangler.preview.jsonc, so owner diagnostics
+      # stay off on a preview Worker even if the diagnostic key is present.
       - name: Configure agent center secrets on the preview Worker (optional)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -337,6 +339,8 @@ jobs:
 
       # Agent telemetry and owner diagnostics stay off unless the matching repository secret is
       # set: an empty value is skipped, a short value stops the deploy, and nothing is echoed.
+      # CENTER_DIAGNOSTICS_ENABLED is already "true" in wrangler.jsonc, so setting
+      # CENTER_DIAGNOSTIC_KEY here is the only step that turns owner diagnostics on in production.
       - name: Configure agent telemetry secrets (optional)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -360,7 +364,11 @@ jobs:
               exit 1
             fi
             printf '%s' "$value" | npx --yes wrangler@4 secret put "$name"
-            echo "$name set on the production Worker"
+            if [ "$name" = "CENTER_DIAGNOSTIC_KEY" ]; then
+              echo "$name set: owner diagnostics are now available to the owner account"
+            else
+              echo "$name set on the production Worker"
+            fi
           done
 
       - name: Verify production public suggestions route and CORS

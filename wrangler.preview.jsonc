@@ -12,7 +12,8 @@
   "vars": {
     "DEPLOYMENT_ENV": "preview",
     "SUPABASE_URL": "https://bevyztwoijjzfngutnys.supabase.co",
-    "PREVIEW_ADMIN_ENABLED": "true"
+    "PREVIEW_ADMIN_ENABLED": "true",
+    "CENTER_DIAGNOSTICS_ENABLED": "false"
   },
   "durable_objects": {
     "bindings": [

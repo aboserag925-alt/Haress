@@ -4,10 +4,28 @@ import {AgentChat,agentChatRoute} from './agent-chat.js';
 import {adminApiRoute,adminRoutesEnabled} from './admin-api.js';
 const a='123e4567-e89b-42d3-a456-426614174000',b='123e4567-e89b-42d3-a456-426614174001',id='123e4567-e89b-42d3-a456-426614174002';
 const url='https://test.example/api/admin/agent-chat?agent=hermes';
+// Mirrors the storage API the inbox uses: get, put (single or multi-key), delete (one key or a
+// list), and list({prefix}) in key order.
+function storageFake(seed){
+ const rows=new Map(seed||[]);
+ const keysWithPrefix=prefix=>[...rows.keys()].filter(k=>typeof k==='string'&&k.startsWith(prefix)).sort();
+ const storage={
+  rows,
+  get:async k=>rows.get(k),
+  put:async(k,v)=>{
+   if(k&&typeof k==='object'&&!Array.isArray(k)){for(const [key,value] of Object.entries(k))rows.set(key,value);return;}
+   rows.set(k,v);
+  },
+  delete:async k=>{for(const key of Array.isArray(k)?k:[k])rows.delete(key);},
+  list:async({prefix=''}={})=>{const out=new Map();for(const key of keysWithPrefix(prefix))out.set(key,rows.get(key));return out;},
+  transaction:async f=>f(storage)
+ };
+ return storage;
+}
 function fixture(extra){
  const objects=new Map();
  const env=Object.assign({},extra||{},{AGENT_CHAT:{idFromName:n=>n,get:n=>{
-  if(!objects.has(n)){const rows=new Map();const storage={get:async k=>rows.get(k),put:async(k,v)=>rows.set(k,v),delete:async k=>rows.delete(k),transaction:async f=>f(storage)};objects.set(n,new AgentChat({storage},env));}
+  if(!objects.has(n))objects.set(n,new AgentChat({storage:storageFake()},env));
   return {fetch:(u,i)=>objects.get(n).fetch(new Request(u,i))};
  }}});
  return {env,objects};
@@ -103,11 +121,58 @@ test('a message already claimed as dispatching is not sent a second time',async(
  globalThis.fetch=async()=>{sent++;return new Response('ok',{status:200});};
  try{
   const now=new Date().toISOString();
-  const rows=new Map([['chat:hermes',[{id,text:'private message',role:'supervisor',createdAt:now,updatedAt:now,attempts:1,state:'dispatching',delivery:'dispatching'}]]]);
-  const storage={get:async k=>rows.get(k),put:async(k,v)=>rows.set(k,v),delete:async k=>rows.delete(k)};
+  const key='chat:hermes:'+now+':'+id;
+  const storage=storageFake([
+   [key,{id,text:'private message',role:'supervisor',createdAt:now,updatedAt:now,attempts:1,state:'dispatching',delivery:'dispatching'}],
+   ['chatid:hermes:'+id,key]
+  ]);
   const chat=new AgentChat({storage},{AGENT_HERMES_CHAT_WEBHOOK:'https://agent.example/hook'});
   const res=await chat.fetch(new Request('https://agent-chat/thread?agent=hermes',{method:'POST',body:JSON.stringify({id,text:'private message'})}));
   assert.equal(res.status,200);
   const body=await res.json();assert.equal(body.delivery,'dispatching');assert.equal(sent,0);
+ }finally{globalThis.fetch=original;}
+});
+
+// The webhook call is the only await between reading the thread and writing it back, and a Durable
+// Object lets other requests in while it is in flight. These two tests hold a send open long enough
+// for a second one to land, which is the case that used to drop a stored message.
+const slow=ms=>new Promise(r=>setTimeout(r,ms));
+test('two sends that overlap a webhook call are both kept',async()=>{
+ const original=globalThis.fetch;
+ globalThis.fetch=async()=>{await slow(20);return new Response('ok',{status:200});};
+ const other='123e4567-e89b-42d3-a456-426614174010';
+ try{
+  const {env}=fixture({AGENT_HERMES_CHAT_WEBHOOK:'https://agent.example/hook'});
+  const [first,second]=await Promise.all([
+   agentChatRoute(post(url,{id,text:'first'}),access(a),env),
+   agentChatRoute(post(url,{id:other,text:'second'}),access(a),env)
+  ]);
+  assert.equal(first.status,201);assert.equal(second.status,201);
+  assert.equal((await first.json()).delivery,'delivered');
+  assert.equal((await second.json()).delivery,'delivered');
+  const read=await (await agentChatRoute(new Request(url),access(a),env)).json();
+  assert.deepEqual(read.messages.map(m=>m.id).sort(),[id,other].sort());
+  assert.ok(read.messages.every(m=>m.state==='delivered'));
+ }finally{globalThis.fetch=original;}
+});
+test('a retried delivery does not overwrite a message that arrived meanwhile',async()=>{
+ const original=globalThis.fetch;
+ let mode='fail';
+ globalThis.fetch=async()=>{if(mode==='fail')throw Error('network');await slow(20);return new Response('ok',{status:200});};
+ const other='123e4567-e89b-42d3-a456-426614174011';
+ try{
+  const {env}=fixture({AGENT_HERMES_CHAT_WEBHOOK:'https://agent.example/hook'});
+  assert.equal((await (await agentChatRoute(post(url,{id,text:'first'}),access(a),env)).json()).delivery,'delivery_failed');
+  mode='ok';
+  const [retry,second]=await Promise.all([
+   agentChatRoute(post(url,{id,text:'first'}),access(a),env),
+   agentChatRoute(post(url,{id:other,text:'while retrying'}),access(a),env)
+  ]);
+  assert.equal((await retry.json()).delivery,'delivered');
+  assert.equal((await second.json()).delivery,'delivered');
+  const read=await (await agentChatRoute(new Request(url),access(a),env)).json();
+  assert.deepEqual(read.messages.map(m=>m.id).sort(),[id,other].sort());
+  const retried=read.messages.find(m=>m.id===id);
+  assert.equal(retried.state,'delivered');assert.equal(retried.attempts,2);
  }finally{globalThis.fetch=original;}
 });

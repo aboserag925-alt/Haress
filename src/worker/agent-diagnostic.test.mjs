@@ -41,3 +41,13 @@ with tempfile.TemporaryDirectory() as folder:
  const p=spawnSync('python3',['-c',script],{input:JSON.stringify({ticket,key}),encoding:'utf8',timeout:10000});
  assert.equal(p.status,0,p.stderr);assert.match(p.stdout,/PYTHON_SQLITE_PASS/);
 });
+// The switch only works if it is actually deployed with the Worker. It was missing from both
+// configs, so the key was set and the path stayed unreachable.
+test('the diagnostic switch is configured on the Worker that serves it',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const read=async name=>JSON.parse(await readFile(new URL('../../'+name,import.meta.url),'utf8'));
+ const production=await read('wrangler.jsonc');
+ const preview=await read('wrangler.preview.jsonc');
+ assert.equal(production.vars.CENTER_DIAGNOSTICS_ENABLED,'true');
+ assert.equal(preview.vars.CENTER_DIAGNOSTICS_ENABLED,'false');
+});

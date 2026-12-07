@@ -3,11 +3,23 @@
 // (AGENT_<NAME>_CHAT_WEBHOOK, https only). The delivery state is kept with the message, so a failed
 // push stays visible in the thread and is retried by sending the same message id again.
 // Without a webhook the message is stored and reported as not_connected; nothing pretends to be sent.
+//
+// Each message lives under its own key and a message id maps to that key, so no write ever rewrites
+// the whole thread. Two sends, or a retry that overlaps a new message, therefore cannot drop each
+// other: the webhook call is awaited between writes, and a Durable Object delivers other requests
+// while that call is in flight. A thread-wide snapshot written after the call would be stale.
 import {jsonResponse} from './admin-api.js';
 const agents=new Set(['supervisor','content','developer','security','ux','verifier','hermes','crewai','opencode']);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LIMIT=40;
 const encoder=new TextEncoder();
+const rowsOf=value=>Array.isArray(value)?value:[];
+// A thread stored before per-message keys is one array under `chat:<agent>`. It is still read and
+// cleared so an existing conversation does not disappear, and new messages never write to it.
+const legacyKey=agent=>'chat:'+agent;
+const threadPrefix=agent=>'chat:'+agent+':';
+const idPrefix=agent=>'chatid:'+agent+':';
+const messageKey=(agent,createdAt,id)=>threadPrefix(agent)+createdAt+':'+id;
 async function boundedJson(request){
  const reader=request.body?.getReader();if(!reader)throw Error('body');
  const chunks=[];let size=0;
@@ -45,19 +57,30 @@ async function dispatch(env,agent,message){
 }
 export class AgentChat {
  constructor(state,env){this.state=state;this.env=env||{};}
+ async thread(agent){
+  const stored=await this.state.storage.list({prefix:threadPrefix(agent)});
+  const rows=[...stored.values()];
+  const legacy=rowsOf(await this.state.storage.get(legacyKey(agent)));
+  if(!legacy.length)return rows;
+  return [...legacy,...rows].sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
+ }
  async fetch(request){
   const agent=new URL(request.url).searchParams.get('agent');
   if(!agents.has(agent))return jsonResponse(400,{error:'وكيل غير صالح.'});
-  const key='chat:'+agent;
   const connected=webhookFor(this.env,agent)?'connected':'not_connected';
-  if(request.method==='GET')return jsonResponse(200,{agent,messages:await this.state.storage.get(key)||[],delivery:connected});
-  if(request.method==='DELETE'){await this.state.storage.delete(key);return jsonResponse(200,{cleared:true});}
+  if(request.method==='GET')return jsonResponse(200,{agent,messages:await this.thread(agent),delivery:connected});
+  if(request.method==='DELETE'){
+   const keys=[...(await this.state.storage.list({prefix:threadPrefix(agent)})).keys(),...(await this.state.storage.list({prefix:idPrefix(agent)})).keys(),legacyKey(agent)];
+   await this.state.storage.delete(keys);
+   return jsonResponse(200,{cleared:true});
+  }
   if(request.method!=='POST')return jsonResponse(405,{error:'طريقة غير مدعومة.'});
   let input;try{input=await boundedJson(request);}catch{return jsonResponse(400,{error:'رسالة غير صالحة.'});}
   if(!validMessage(input))return jsonResponse(400,{error:'رسالة غير صالحة.'});
   const text=input.text.trim();
-  const rows=await this.state.storage.get(key)||[];
-  const existing=rows.find(x=>x.id===input.id);
+  const storedKey=await this.state.storage.get(idPrefix(agent)+input.id);
+  const existing=typeof storedKey==='string'?await this.state.storage.get(storedKey):null;
+  if(storedKey&&(!existing||typeof existing!=='object'))return jsonResponse(409,{error:'الرسالة لم تعد موجودة في المحادثة.'});
   if(existing){
    if(existing.text!==text)return jsonResponse(409,{error:'معرّف رسالة مستخدم.'});
    if(existing.state==='delivered')return jsonResponse(200,{message:existing,delivery:'delivered'});
@@ -66,19 +89,25 @@ export class AgentChat {
    const claimed=Date.parse(existing.updatedAt||existing.createdAt||'')||0;
    if(existing.state==='dispatching'&&Date.now()-claimed<60000)return jsonResponse(200,{message:existing,delivery:'dispatching'});
    const retry={...existing,state:'dispatching',delivery:'dispatching',attempts:(existing.attempts||1)+1,updatedAt:new Date().toISOString()};
-   await this.state.storage.put(key,rows.map(x=>x.id===existing.id?retry:x));
-   const settled={...retry,...await dispatch(this.env,agent,existing),updatedAt:new Date().toISOString()};
-   await this.state.storage.put(key,rows.map(x=>x.id===existing.id?settled:x));
+   await this.state.storage.put(storedKey,retry);
+   const outcome=await dispatch(this.env,agent,existing);
+   // Only this message's key is written, so a message that arrived during the push is untouched.
+   const settled={...retry,...outcome,updatedAt:new Date().toISOString()};
+   await this.state.storage.put(storedKey,settled);
    return jsonResponse(200,{message:settled,delivery:settled.delivery});
   }
-  if(rows.length>=LIMIT)return jsonResponse(409,{error:'بلغت المحادثة حد الحفظ في هذه النسخة.'});
+  const count=(await this.state.storage.list({prefix:threadPrefix(agent)})).size+rowsOf(await this.state.storage.get(legacyKey(agent))).length;
+  if(count>=LIMIT)return jsonResponse(409,{error:'بلغت المحادثة حد الحفظ في هذه النسخة.'});
   const createdAt=new Date().toISOString();
+  const key=messageKey(agent,createdAt,input.id);
   // Claim the message before sending: if the write or the send dies half way, the stored claim stops
   // the next attempt from dispatching the same message a second time.
   const message={id:input.id,text,role:'supervisor',createdAt,updatedAt:createdAt,attempts:1,state:'dispatching',delivery:'dispatching'};
-  await this.state.storage.put(key,[...rows,message]);
-  const settled={...message,...await dispatch(this.env,agent,{id:input.id,text,createdAt}),updatedAt:new Date().toISOString()};
-  await this.state.storage.put(key,[...rows,settled]);
+  // One atomic multi-key write stores the message and points its id at it.
+  await this.state.storage.put({[key]:message,[idPrefix(agent)+input.id]:key});
+  const outcome=await dispatch(this.env,agent,{id:input.id,text,createdAt});
+  const settled={...message,...outcome,updatedAt:new Date().toISOString()};
+  await this.state.storage.put(key,settled);
   return jsonResponse(201,{message:settled,delivery:settled.delivery});
  }
 }

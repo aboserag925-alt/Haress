@@ -27,12 +27,41 @@ def collect_hermes():
     except (OSError, ValueError, TypeError):
         pass
     return dict(agent='hermes', observedAt=now, state=state)
+def session_env():
+    """systemctl --user needs a login session bus, which cron and services often lack."""
+    env = os.environ.copy()
+    runtime_dir = env.get('XDG_RUNTIME_DIR') or '/run/user/%d' % os.getuid()
+    if os.path.isdir(runtime_dir):
+        env['XDG_RUNTIME_DIR'] = runtime_dir
+        bus = os.path.join(runtime_dir, 'bus')
+        if os.path.exists(bus):
+            env.setdefault('DBUS_SESSION_BUS_ADDRESS', 'unix:path=' + bus)
+    return env
+
+def timer_active():
+    """True or False when systemd answers, None when this environment cannot tell."""
+    env = session_env()
+    for scope in (['systemctl', '--user'], ['systemctl']):
+        try:
+            result = subprocess.run(scope + ['is-active', 'haress-center-worker.timer'],
+                                    capture_output=True, timeout=5, env=env)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        answer = (result.stdout or b'').strip()
+        if answer in (b'active', b'activating'):
+            return True
+        if answer in (b'inactive', b'failed', b'deactivating'):
+            return False
+    return None
+
 def collect_center():
     state, counts, workers = 'unknown', None, None
     try:
-        timer = subprocess.run(['systemctl','--user','is-active','haress-center-worker.timer'], capture_output=True, timeout=5)
         db = pathlib.Path.home() / 'haress-command-center' / 'jobs.sqlite3'
-        if timer.returncode != 0 or not db.is_file():
+        # Only a queue that is really gone is reported as unavailable: a missing database, or a
+        # timer systemd says is inactive. Without a session bus the timer state is unknown, so the
+        # queue file itself decides instead of the missing answer.
+        if not db.is_file() or timer_active() is False:
             state = 'queue_unavailable'
         else:
             with sqlite3.connect(db.as_uri()+'?mode=ro', uri=True, timeout=3) as conn:
@@ -95,7 +124,12 @@ def main():
     req = urllib.request.Request('https://horrass96.com/api/agent-heartbeat', data=body,
         headers={'Content-Type':'application/json','X-Haress-Signature':sig})
     with urllib.request.build_opener(NoRedirect()).open(req, timeout=10) as response:
-        if response.status != 200 or json.loads(response.read(1024)).get('accepted') is not True:
+        raw = response.read(1024)
+        try:
+            accepted = json.loads(raw).get('accepted') is True
+        except (ValueError, AttributeError):
+            accepted = False
+        if response.status != 200 or not accepted:
             raise SystemExit('Heartbeat not confirmed')
         print('Heartbeat accepted')
 if __name__ == '__main__':
