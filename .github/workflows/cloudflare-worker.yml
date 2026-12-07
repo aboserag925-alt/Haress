@@ -220,22 +220,20 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy --config wrangler.preview.jsonc --var SUPABASE_PUBLISHABLE_KEY:${{ steps.supabase.outputs.key }}
 
-      # The agent center stays inert on a preview unless these exist on the Worker itself. Values
-      # come from the Preview environment: an empty one is skipped, a short one stops the deploy,
-      # and nothing is echoed.
+      # The agent center needs these on the Worker itself: the admin surface answers 503 without
+      # the service-role key, and agent chat deliveries go out unsigned without the delivery
+      # secret. Values come from the Preview environment: an empty one is skipped, a short one
+      # stops the deploy, and nothing is echoed. Heartbeat keys are deliberately not set here,
+      # because the heartbeat route only runs where DEPLOYMENT_ENV is production.
       - name: Configure agent center secrets on the preview Worker (optional)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          HERMES_HEARTBEAT_KEY: ${{ secrets.HERMES_HEARTBEAT_KEY }}
-          CREWAI_HEARTBEAT_KEY: ${{ secrets.CREWAI_HEARTBEAT_KEY }}
-          OPENCODE_HEARTBEAT_KEY: ${{ secrets.OPENCODE_HEARTBEAT_KEY }}
-          CENTER_HEARTBEAT_KEY: ${{ secrets.CENTER_HEARTBEAT_KEY }}
           AGENT_CHAT_DELIVERY_SECRET: ${{ secrets.AGENT_CHAT_DELIVERY_SECRET }}
         run: |
           set -e
-          for name in SUPABASE_SERVICE_ROLE_KEY HERMES_HEARTBEAT_KEY CREWAI_HEARTBEAT_KEY OPENCODE_HEARTBEAT_KEY CENTER_HEARTBEAT_KEY AGENT_CHAT_DELIVERY_SECRET; do
+          for name in SUPABASE_SERVICE_ROLE_KEY AGENT_CHAT_DELIVERY_SECRET; do
             value="$(printenv "$name" || true)"
             if [ -z "$value" ]; then
               echo "$name is not configured; that agent surface stays disabled on the preview"
