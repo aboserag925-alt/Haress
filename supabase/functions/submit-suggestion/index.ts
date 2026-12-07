@@ -1,6 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 
 const ALLOWED_ORIGINS = new Set([
+  "https://horrass96.com",
+  "https://www.horrass96.com",
   "https://hares.aboserag925.workers.dev",
 ]);
 const CATEGORIES = new Set(["feature", "bug", "design", "content", "performance", "usability", "other"]);
