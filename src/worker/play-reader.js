@@ -15,7 +15,7 @@ export function readerPathBlocked(pathname) {
   let path;
   try { path = decodeURIComponent(pathname).toLowerCase().replace(/\/{2,}/g, '/'); }
   catch { return true; }
-  return /^(?:\/v3)?\/(?:subscription|terms|refund|pricing|checkout|payments?|orders?|shop|store|purchase|sponsors|admin|dashboard)(?:[./]|$)/.test(path) ||
+  return /^(?:\/v3)?\/(?:subscri(?:be|ption)|terms|refund|pricing|price|plans?|checkout|pay|payments?|billing|wallet|instapay|donat(?:e|ion)|orders?|shop|store|purchase|sponsors|admin|dashboard)(?:[./]|$)/.test(path) ||
     /^\/api\/(?:payments?|pay|checkout|admin|orders?|purchase)(?:[./]|$)/.test(path) ||
     /^\/api\/members\/preview(?:[./]|$)/.test(path) ||
     path === '/v3/sw.js' || path === '/sw.js' ||
