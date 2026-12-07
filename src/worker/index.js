@@ -568,6 +568,7 @@ import { publicApiRoute } from './public-api.js';
 import { authGateRoute } from './auth-gate.js';
 import { adminApiRoute } from './admin-api.js';
 import { memberApiRoute } from './members.js';
+import { readerRequestMode, readerPathBlocked, readerUnavailable, readerPage } from './play-reader.js';
 import { adminLoginRoute } from './admin-login.js';
 import { cairoDay, dayOffset, trackNameProblem } from './site-stats.js';
 import { approvalApiRoute } from './approval-api.js';
@@ -722,6 +723,21 @@ export async function audioStreamRoute(request, env, fetchImpl = globalThis.fetc
 }
 
 export async function handleRequest(request, env, fetchImpl = globalThis.fetch, ctx) {
+  const url = new URL(request.url);
+  const mode = readerRequestMode(url, env);
+  if (mode === 'disabled') return readerUnavailable(503);
+  if (mode === 'reader' && readerPathBlocked(url.pathname)) return readerUnavailable(404);
+  if (mode === 'reader' && (request.headers.has('If-None-Match') || request.headers.has('If-Modified-Since'))) {
+    const headers = new Headers(request.headers);
+    headers.delete('If-None-Match');
+    headers.delete('If-Modified-Since');
+    request = new Request(request, {headers});
+  }
+  const response = await routeRequest(request, env, fetchImpl, ctx);
+  return mode === 'reader' ? readerPage(response, url) : response;
+}
+
+async function routeRequest(request, env, fetchImpl, ctx) {
   // لوحة المشرف صفحة مستقلة لها عنوان قصير نظيف (/dashboard) بدل امتداد الملف.
   if (['GET', 'HEAD'].includes(request.method)) {
     const dashboardUrl = new URL(request.url);

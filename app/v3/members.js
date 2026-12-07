@@ -6,7 +6,7 @@
   var apiBase = String(window.AHL_API_BASE_URL || '').replace(/\/+$/, '');
   var state = { me: null, library: null, preview: null, busy: false, shown: false };
 
-  function api(path) { return apiBase + path; }
+  function api(path) { return readerMode() ? path : apiBase + path; }
   function el(id) { return document.getElementById(id); }
   function text(node, value) { if (node) node.textContent = value == null ? '' : String(value); }
   function show(node, visible) { if (node) node.hidden = !visible; }
@@ -171,6 +171,20 @@
     status('');
   }
 
+  function readerMode() {
+    return document.documentElement &&
+      document.documentElement.getAttribute('data-haress-reader') === 'true';
+  }
+
+  function renderReaderInactive() {
+    state.library = null;
+    show(el('membersSignedOut'), false);
+    show(el('membersWelcome'), false);
+    show(el('membersLibrary'), false);
+    show(el('membersPreview'), false);
+    status('غير مشترك.');
+  }
+
   function renderPreview(preview) {
     show(el('membersSignedOut'), false);
     show(el('membersWelcome'), false);
@@ -201,10 +215,18 @@
     fill(el('memberEarly'), early.map(earlyRow));
     show(el('memberEarlyWrap'), early.length > 0);
     var until = payload.subscription && payload.subscription.current_period_end;
+    if (readerMode()) {
+      status(until ? 'مشترك حتى ' + String(until).slice(0, 10) + '.' : 'مشترك.');
+      return;
+    }
     status(until ? 'اشتراكك سارٍ حتى ' + String(until).slice(0, 10) + '.' : 'اشتراكك سارٍ.');
   }
 
   function loadPreview() {
+    if (readerMode()) {
+      renderReaderInactive();
+      return Promise.resolve();
+    }
     return request('/api/members/preview').then(function (result) {
       if (result.status === 200 && result.body) { state.preview = result.body; renderPreview(result.body); return; }
       renderPreview(null);
@@ -244,10 +266,10 @@
         return loadPreview();
       }
       if (result.status === 401) { renderSignedOut(); return; }
-      renderPreview(null);
+      if (readerMode()) renderReaderInactive(); else renderPreview(null);
       status('تعذر قراءة حالة الاشتراك الآن.', true);
     }).catch(function () {
-      renderPreview(null);
+      if (readerMode()) renderReaderInactive(); else renderPreview(null);
       status('تعذر قراءة حالة الاشتراك الآن.', true);
     }).then(function () { state.busy = false; });
   }
