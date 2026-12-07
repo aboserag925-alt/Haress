@@ -33,6 +33,8 @@ const BACKUP_PREFIX = 'library/media-index.backup-';
 const LIBRARY_PREFIX = 'library/';
 const MAX_OBJECTS = 2000;
 const MAX_DEPTH = 4;
+const LIST_PAGE_SIZE = 100;
+const MAX_PAGES_PER_PREFIX = 20;
 
 const ALLOWED_EXTENSIONS = new Set([
   '.aac', '.epub', '.flac', '.jpeg', '.jpg', '.m4a', '.m4v', '.mp3', '.mp4', '.oga',
@@ -75,6 +77,15 @@ const OWNER_NOT_CONFIGURED = 'لم يُضبط مالك الموقع على ال�
 
 function cleanValue(value) {
   return String(value == null ? '' : value).replace(/[\uFEFF\u200B\s]/g, '');
+}
+
+function sameBytes(left, right) {
+  const a = left == null ? null : left;
+  const b = right == null ? null : right;
+  if (a === null || b === null) return a === b;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return false;
+  return true;
 }
 
 function jsonResponse(status, payload, extraHeaders) {
@@ -152,7 +163,7 @@ function safeName(value) {
  * `truncated` is set when the walk stopped at the object cap or the depth cap: the caller must not
  * write a plan built from an incomplete listing.
  */
-async function listLibraryObjects(storage) {
+export async function listLibraryObjects(storage) {
   const objects = [];
   const seen = new Set();
   let truncated = false;
@@ -161,13 +172,17 @@ async function listLibraryObjects(storage) {
       truncated = true;
       return;
     }
-    if (objects.length >= MAX_OBJECTS) {
-      truncated = true;
-      return;
-    }
-    for (let offset = 0; offset < MAX_OBJECTS; offset += 100) {
-      const rows = await storage.list(prefix, 100, offset);
-      if (!rows.length) break;
+    // Pages are counted, not offsets: a prefix can return full pages of entries that do not become
+    // objects (folders, the manifest, backups), so stopping on `offset < MAX_OBJECTS` could end the
+    // walk on a full page without ever noticing there were more entries. Running out of pages while
+    // the last page was full is truncation.
+    for (let page = 0; page < MAX_PAGES_PER_PREFIX; page += 1) {
+      if (objects.length >= MAX_OBJECTS) {
+        truncated = true;
+        return;
+      }
+      const rows = await storage.list(prefix, LIST_PAGE_SIZE, page * LIST_PAGE_SIZE);
+      if (!rows.length) return;
       for (const entry of rows) {
         if (!entry || !safeName(entry.name)) continue;
         const path = prefix + entry.name;
@@ -190,8 +205,10 @@ async function listLibraryObjects(storage) {
           return;
         }
       }
-      if (rows.length < 100) break;
+      if (rows.length < LIST_PAGE_SIZE) return;
     }
+    // Every allowed page came back full: there may be more entries under this prefix.
+    truncated = true;
   }
   await walk(LIBRARY_PREFIX, 0);
   return { objects, truncated };
@@ -257,6 +274,15 @@ function titleFromFileName(fileName) {
   return (base || 'ملف').slice(0, 160);
 }
 
+const ITEM_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The item id a stored object's folder carries, or '' when the folder is not an item id. */
+function itemIdFromPath(path) {
+  const segments = String(path || '').split('/');
+  const candidate = segments[2] || '';
+  return ITEM_ID_PATTERN.test(candidate) ? candidate.toLowerCase() : '';
+}
+
 /**
  * A new entry for a stored object the index has never described, or `{ skip: reason }` for a file
  * the index format cannot describe.
@@ -287,7 +313,7 @@ function recoveredItem(object, status) {
   }
   // The index only accepts an objectKey built from the item id, so a file stored under a folder
   // that is not an item id cannot be described: it is reported as skipped, never guessed at.
-  const id = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(itemId) ? itemId : '';
+  const id = ITEM_ID_PATTERN.test(itemId) ? itemId : '';
   if (!id) return { skip: 'folder-is-not-an-item-id' };
   if (object.path !== 'library/' + directory + '/' + id + '/' + fileName) return { skip: 'unexpected-path' };
   const uploadedAt = Number.isFinite(Date.parse(object.updatedAt || ''))
@@ -321,9 +347,14 @@ export function planRebuild(current, objects, backup, status) {
   const offset = current && current.offset !== undefined ? current.offset : null;
   const knownKeys = new Set();
   const knownUniqueIds = new Set();
+  // An entry can be stored without an objectKey (the manifest format allows it), and then nothing
+  // in it points at the object's path. Matching on the id the object's folder carries is what keeps
+  // one file from becoming a second entry with the same id.
+  const knownIds = new Set();
   for (const item of items) {
     if (item && typeof item.objectKey === 'string') knownKeys.add(item.objectKey);
     if (item && typeof item.fileUniqueId === 'string') knownUniqueIds.add(item.fileUniqueId);
+    if (item && typeof item.id === 'string' && item.id) knownIds.add(item.id.toLowerCase());
   }
   const storedPaths = new Set(objects.map((object) => object.path));
   const added = [];
@@ -331,14 +362,22 @@ export function planRebuild(current, objects, backup, status) {
   const skipped = [];
   for (const object of objects) {
     if (knownKeys.has(object.path)) continue;
+    const objectId = itemIdFromPath(object.path);
+    if (objectId && knownIds.has(objectId)) {
+      // Already described, just without an objectKey: one id, one entry.
+      skipped.push({ objectKey: object.path, reason: 'id-already-in-index' });
+      continue;
+    }
     const fromBackup = backup && backup.byObjectKey.get(object.path);
     if (fromBackup) {
       if (fromBackup.fileUniqueId && knownUniqueIds.has(fromBackup.fileUniqueId)) continue;
+      if (fromBackup.id && knownIds.has(String(fromBackup.id).toLowerCase())) continue;
       const restored = { ...fromBackup, objectKey: object.path };
       items.push(restored);
       added.push(restored);
       restoredFromBackup.push(object.path);
       knownKeys.add(object.path);
+      knownIds.add(String(restored.id).toLowerCase());
       if (restored.fileUniqueId) knownUniqueIds.add(restored.fileUniqueId);
       continue;
     }
@@ -350,6 +389,7 @@ export function planRebuild(current, objects, backup, status) {
     items.push(recovered.item);
     added.push(recovered.item);
     knownKeys.add(object.path);
+    knownIds.add(recovered.item.id.toLowerCase());
   }
   const missingObjects = [];
   for (const item of items) {
@@ -386,6 +426,22 @@ export function invalidPlanItems(manifest) {
     });
   });
   return problems;
+}
+
+/**
+ * Ids that appear more than once in an item list. The manifest format does not reject duplicates,
+ * so the route compares the count before and after and refuses to introduce a new one.
+ */
+export function duplicateIds(items) {
+  const seen = new Set();
+  const repeated = new Set();
+  for (const item of Array.isArray(items) ? items : []) {
+    const id = item && typeof item.id === 'string' ? item.id.toLowerCase() : '';
+    if (!id) continue;
+    if (seen.has(id)) repeated.add(id);
+    else seen.add(id);
+  }
+  return Array.from(repeated);
 }
 
 /**
@@ -443,7 +499,10 @@ export async function libraryRebuildRoute(request, access, env, fetchImpl) {
   const plan = planRebuild(current, objects, backup, status);
   const candidate = { offset: plan.offset, items: plan.items };
   const invalidItems = invalidPlanItems(candidate);
-  const planValid = invalidItems.length === 0 && isValidManifest(candidate);
+  const currentDuplicateIds = duplicateIds(current && current.items);
+  const candidateDuplicateIds = duplicateIds(plan.items);
+  const introducedDuplicates = candidateDuplicateIds.filter((id) => !currentDuplicateIds.includes(id));
+  const planValid = invalidItems.length === 0 && isValidManifest(candidate) && introducedDuplicates.length === 0;
 
   if (plan.items.length === 0 && plan.before > 0) {
     return jsonResponse(409, { error: 'النتيجة فهرس فارغ فوق فهرس فيه عناصر؛ لم يُكتب شيء.' });
@@ -468,6 +527,8 @@ export async function libraryRebuildRoute(request, access, env, fetchImpl) {
     planValid,
     invalidItems: invalidItems.length,
     invalidSample: invalidItems.slice(0, 10),
+    duplicateIds: candidateDuplicateIds.length,
+    introducedDuplicates: introducedDuplicates.slice(0, 10),
     missingObjects: plan.missingObjects.length,
     missingSample: plan.missingObjects.slice(0, 10),
     backupSource: backup && backup.key ? backup.key : null,
@@ -489,7 +550,9 @@ export async function libraryRebuildRoute(request, access, env, fetchImpl) {
       ...report,
       ok: false,
       wrote: false,
-      error: 'الخطة الناتجة لا تطابق صيغة الفهرس؛ لم يُكتب شيء.',
+      error: introducedDuplicates.length
+        ? 'الخطة الناتجة تحتوي معرّفًا مكررًا؛ لم يُكتب شيء.'
+        : 'الخطة الناتجة لا تطابق صيغة الفهرس؛ لم يُكتب شيء.',
       invalidSample: invalidItems.slice(0, 20)
     });
   }
@@ -506,6 +569,24 @@ export async function libraryRebuildRoute(request, access, env, fetchImpl) {
   if (plan.added.length === 0 && current) {
     // Nothing to add: leave the stored bytes exactly as they are.
     return jsonResponse(200, { ...report, wrote: false, unchanged: true });
+  }
+
+  // Storage offers no conditional write, so nothing stops a save that landed while this scan ran
+  // from being overwritten by the copy built from the older read. Re-read the manifest and compare
+  // bytes immediately before writing: on any change, write nothing and let the caller run it again.
+  let latestBytes;
+  try {
+    latestBytes = await storage.get(MANIFEST_KEY);
+  } catch {
+    return jsonResponse(502, { ...report, ok: false, wrote: false, error: 'تعذر إعادة قراءة فهرس المكتبة قبل الكتابة؛ لم يُكتب شيء.' });
+  }
+  if (!sameBytes(latestBytes, currentBytes)) {
+    return jsonResponse(409, {
+      ...report,
+      ok: false,
+      wrote: false,
+      error: 'تغيّر فهرس المكتبة أثناء إعادة البناء؛ لم يُكتب شيء. أعد المحاولة.'
+    });
   }
 
   const backupKey = BACKUP_PREFIX + new Date().toISOString().slice(0, 10) + '.json';
