@@ -74,7 +74,7 @@ test('Identity offline shell caches the active stylesheet and project image', ()
   assert.match(sw, /'\/v3\/library-media\.js\?v=20261203-library5'/);
   assert.match(sw, /'\/v3\/council\.jpg\?v=\d+'/);
   assert.doesNotMatch(sw, /'\/v3\/v3\.css'/);
-  assert.match(sw, /depth-20261205/);
+  assert.match(sw, /depth-20261207/);
 });
 
 test('V3.1 page has no root base URL and keeps fragment navigation local', () => {
@@ -186,7 +186,7 @@ test('v3 service worker caches the adhan bundle and other page files from outsid
   assert.match(sw, /'\/vendor\/adhan\.umd\.min\.js\?v=\d+'/);
   assert.match(html, /<script defer src="\/vendor\/adhan\.umd\.min\.js\?v=\d+"><\/script>/);
   assert.match(sw, /isExternal\(url\.pathname\)/);
-  assert.match(sw, /depth-20261205/);
+  assert.match(sw, /depth-20261207/);
   assert.ok(fs.existsSync(path.join(root, '..', 'vendor', 'adhan.umd.min.js')));
 });
 
@@ -246,4 +246,30 @@ test('public suggestion form validates, posts to the Edge Function and always re
   assert.match(runtime, /finally\s*\{[\s\S]*button\.disabled=false/);
   assert.match(runtime, /تم إرسال اقتراحك بنجاح/);
   assert.match(runtime, /تعذر الاتصال بالخدمة/);
+});
+
+test('light identity defines its own scheme, paper, ink, and contrast-safe green title', () => {
+  const css = fs.readFileSync(path.join(root, 'royal-v7.css'), 'utf8');
+  const tokens = css.match(/:root\[data-theme=light\]\{([^}]+)\}/);
+  assert.ok(tokens, 'light tokens are scoped to the selected theme');
+  assert.match(tokens[1], /color-scheme:light/);
+  assert.match(tokens[1], /--paper:#F7F1E3/);
+  assert.match(tokens[1], /--ink:#1F2A2E/);
+  assert.match(css, /:root\[data-theme=light\].*body.*\{/);
+  const v3 = fs.readFileSync(path.join(root, 'v3.js'), 'utf8');
+  assert.match(v3, /theme === 'dark' \? '#061C14' : '#F7F1E3'/);
+});
+
+test('mobile navigation tracks the current scene and the offline shell includes updated assets', () => {
+  const runtime = fs.readFileSync(path.join(root, 'v3-runtime.js'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  assert.match(runtime, /\.v4-mobile-nav button\[data-v3-target\]/);
+  assert.match(runtime, /button\.setAttribute\('aria-current', 'page'\)/);
+  assert.equal((html.match(/name="theme-color"/g) || []).length, 1);
+  for (const file of ['site.css', 'lesson.css', 'nudge-v4.css', 'v3.js', 'v3-runtime.js']) {
+    const ref = '/v3/' + file + '?v=20261207-depth2';
+    assert.ok(html.includes(ref), 'HTML: ' + ref);
+    assert.ok(sw.includes(ref), 'offline shell: ' + ref);
+  }
 });
