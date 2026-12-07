@@ -1,0 +1,36 @@
+{
+  "name": "hares-play-reader",
+  "compatibility_date": "2026-11-05",
+  "main": "src/worker/index.js",
+  "vars": {
+    "OWNER_ADMIN_IDS": "",
+    "DEPLOYMENT_ENV": "production",
+    "SUPABASE_URL": "https://uzepglfimareggswjzlf.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_1E0q-LPHfZMfWSub-4JqQg_LtRsimbe",
+    "TELEGRAM_MEDIA_GROUP_ID": "-1002660217755",
+    "PLAY_READER_HOST": "play.horrass96.com",
+    "ACCOUNT_DELETION_ENABLED": "true"
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "MEDIA_BOT_QUEUE", "class_name": "MediaBotQueue" },
+      { "name": "SITE_STATS", "class_name": "SiteStats" },
+      { "name": "ADMIN_DIRECTORY", "class_name": "AdminDirectory" }
+    ]
+  },
+  "migrations": [
+    { "tag": "media-bot-queue-v1", "new_sqlite_classes": ["MediaBotQueue"] },
+    { "tag": "site-stats-v1", "new_sqlite_classes": ["SiteStats"] },
+    { "tag": "admin-directory-v1", "new_sqlite_classes": ["AdminDirectory"] }
+  ],
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "./app",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "workers_dev": true,
+  "preview_urls": false
+}

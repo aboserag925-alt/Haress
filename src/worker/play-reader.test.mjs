@@ -19,7 +19,7 @@ test('mode belongs to the host, never user input or Referer', () => {
 
 test('direct requests to web-only routes and checkout stay closed on reader host', async () => {
   for (const path of ['/v3/subscription.html','/v3/%73ubscription.html','/v3/terms.html',
-    '/v3/refund','/api/pay/paytabs/checkout','/api/members/preview',
+    '/v3/refund','/v3/pay.html','/v3/pay','/v3/plans','/api/pay/paymob/checkout','/api/pay/paytabs/checkout','/api/members/preview',
     '/dashboard/', '/admin', '/api/admin/members/subscription', '/v3/sw.js']) {
     for (const headers of [{}, {Referer: 'android-app://com.horass96.haress'}]) {
       const res = await handleRequest(new Request('https://'+host+path+'?mode=web', {headers}), config, noNetwork);
