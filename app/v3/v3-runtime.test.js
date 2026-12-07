@@ -74,7 +74,7 @@ test('Identity offline shell caches the active stylesheet and project image', ()
   assert.match(sw, /'\/v3\/library-media\.js\?v=20261203-library5'/);
   assert.match(sw, /'\/v3\/council\.jpg\?v=\d+'/);
   assert.doesNotMatch(sw, /'\/v3\/v3\.css'/);
-  assert.match(sw, /depth-20261207/);
+  assert.match(sw, /depth-20261207b/);
 });
 
 test('V3.1 page has no root base URL and keeps fragment navigation local', () => {
@@ -186,7 +186,7 @@ test('v3 service worker caches the adhan bundle and other page files from outsid
   assert.match(sw, /'\/vendor\/adhan\.umd\.min\.js\?v=\d+'/);
   assert.match(html, /<script defer src="\/vendor\/adhan\.umd\.min\.js\?v=\d+"><\/script>/);
   assert.match(sw, /isExternal\(url\.pathname\)/);
-  assert.match(sw, /depth-20261207/);
+  assert.match(sw, /depth-20261207b/);
   assert.ok(fs.existsSync(path.join(root, '..', 'vendor', 'adhan.umd.min.js')));
 });
 
@@ -268,8 +268,22 @@ test('mobile navigation tracks the current scene and the offline shell includes 
   assert.match(runtime, /button\.setAttribute\('aria-current', 'page'\)/);
   assert.equal((html.match(/name="theme-color"/g) || []).length, 1);
   for (const file of ['site.css', 'lesson.css', 'nudge-v4.css', 'v3.js', 'v3-runtime.js']) {
-    const ref = '/v3/' + file + '?v=20261207-depth2';
+    const ref = '/v3/' + file + '?v=20261207-depth3';
     assert.ok(html.includes(ref), 'HTML: ' + ref);
     assert.ok(sw.includes(ref), 'offline shell: ' + ref);
   }
+});
+
+test('Royal V7 foreground and background color pairs meet WCAG AA normal-text contrast', () => {
+  const css = fs.readFileSync(path.join(root, 'royal-v7.css'), 'utf8');
+  const luminance = hex => {
+    const rgb = hex.match(/[0-9a-f]{2}/gi).map(x=>parseInt(x,16)/255).map(x=>x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4);
+    return rgb[0]*0.2126+rgb[1]*0.7152+rgb[2]*0.0722;
+  };
+  for (const [fg,bg] of [['0F4C3A','FFFDF7'],['52645B','F7F1E3'],['765216','E5F0E7'],['F7F2E4','215E40'],['B9C7BC','103A28'],['F2E2B8','16472F'],['FFFFFF','0F4C3A'],['1F2A2E','FFFDF7']]) {
+    const a=luminance(fg),b=luminance(bg);
+    assert.ok((Math.max(a,b)+0.05)/(Math.min(a,b)+0.05)>=4.5,fg+' on '+bg);
+  }
+  assert.match(css, /\.yt-search::placeholder/);
+  assert.match(css, /blockquote p,blockquote cite/);
 });

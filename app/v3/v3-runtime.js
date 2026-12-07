@@ -495,7 +495,8 @@
         try {
           var archiveResponse = await window.fetch('/v3/archive-audio.json', { credentials: 'omit', headers: { Accept: 'application/json' } });
           if (archiveResponse && archiveResponse.ok) {
-            state.media = state.media.concat(window.HaressLibraryMedia.archiveAudioItems(await archiveResponse.json()));
+            var knownIds = new Set(state.media.map(function (item) { return item.id; }));
+            state.media = state.media.concat(window.HaressLibraryMedia.archiveAudioItems(await archiveResponse.json()).filter(function (item) { return !knownIds.has(item.id); }));
           }
         } catch (archiveError) { /* the archive index is optional */ }
         renderLibraryFilters(); renderLibrary();

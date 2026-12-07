@@ -280,7 +280,8 @@
     ]).then(function (results) {
       var library = results[0] && Array.isArray(results[0].items) ? results[0].items : [];
       var archive = results[1] && window.HaressLibraryMedia ? window.HaressLibraryMedia.archiveAudioItems(results[1]) : [];
-      state.media = library.concat(archive);
+      var libraryIds = new Set(library.map(function (item) { return item.id; }));
+      state.media = library.concat(archive.filter(function (item) { return !libraryIds.has(item.id); }));
       state.lectures = results[2] && Array.isArray(results[2].items) ? results[2].items : [];
       state.videos = results[3] && Array.isArray(results[3].items) ? MODEL.videoItems(results[3].items, results[3].series) : [];
       state.media = state.media.concat(state.videos);

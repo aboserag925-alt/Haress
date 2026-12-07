@@ -72,3 +72,30 @@ test('without the production library setting, /api/library answers 404 and calls
   assert.equal(res.status, 404);
   assert.equal(r.calls.length, 0);
 });
+
+// Preview uses an approved public fixture, never a production backend.
+test('preview library uses the published bundled archive, rejects writes and hides drafts', async () => {
+  const r = recorder();
+  const fixture = {published:true,collections:[{id:'visible',title:'مجالس'},{id:'hidden',title:'Draft',hidden:true}],items:[
+    {release:true,file:'majlis-008.mp3',title:'Public lesson',collection:'visible'},
+    {release:true,file:'majlis-009.mp3',title:'Hidden lesson',collection:'hidden'},
+    {release:true,file:'../../private.mp3',title:'Invalid',collection:'visible'}
+  ]};
+  const preview = {DEPLOYMENT_ENV:'preview',LIBRARY_BACKEND_URL:ORIGIN,ASSETS:{fetch:async request=>{
+    assert.equal(new URL(request.url).pathname,'/v3/archive-audio.json');
+    return Response.json(fixture);
+  }}};
+  const response = await handleRequest(new Request('https://preview.example/api/library'),preview,r.fetchImpl);
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('cache-control'),'no-store');
+  const result = await response.json();
+  assert.equal(result.source,'preview-bundled-public-archive');
+  assert.deepEqual(result.items.map(item=>item.id),['release:majlis-008.mp3']);
+  assert.equal(result.items[0].url,'/audio/majlis-008.mp3');
+  assert.equal((await handleRequest(new Request('https://preview.example/api/library',{method:'HEAD'}),preview,r.fetchImpl)).status,200);
+  assert.equal((await handleRequest(new Request('https://preview.example/api/library',{method:'POST'}),preview,r.fetchImpl)).status,405);
+  assert.equal(r.calls.length,0);
+  const failed=await handleRequest(new Request('https://preview.example/api/library'),{...preview,ASSETS:{fetch:async()=>new Response(null,{status:404})}},r.fetchImpl);
+  assert.equal(failed.status,503);
+  assert.equal(r.calls.length,0);
+});

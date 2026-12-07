@@ -204,12 +204,20 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing Preview secret CLOUDFLARE_API_TOKEN"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing Preview secret CLOUDFLARE_ACCOUNT_ID"; exit 1; }
 
+      - name: Resolve preview public key from tested artifact
+        id: preview-public-key
+        run: |
+          publishable_key=$(node -e "const fs=require('fs'),vm=require('vm'),sandbox={window:{}};vm.runInNewContext(fs.readFileSync('app/supabase-config.js','utf8'),sandbox);process.stdout.write(sandbox.window.AHL_SUPABASE_CONFIG.anonKey)")
+          test -n "$publishable_key"
+          echo "::add-mask::$publishable_key"
+          printf 'SUPABASE_PREVIEW_PUBLIC_KEY=%s\n' "$publishable_key" >> "$GITHUB_ENV"
+
       - name: Deploy preview Worker (never production)
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: deploy --config wrangler.preview.jsonc
+          command: deploy --config wrangler.preview.jsonc --var SUPABASE_PUBLISHABLE_KEY:${{ env.SUPABASE_PREVIEW_PUBLIC_KEY }}
 
       - name: Verify preview HTTP response and fail-closed API
         env:
@@ -222,9 +230,12 @@ jobs:
           grep -Eiq '^content-type: text/html' /tmp/preview.headers || { echo "Preview did not return HTML"; exit 1; }
           grep -Eiq "^x-content-type-options: nosniff" /tmp/preview.headers || { echo "Missing nosniff header"; exit 1; }
           grep -Eiq "content-security-policy:.*object-src 'none'" /tmp/preview.headers || { echo "Missing expected CSP directive"; exit 1; }
-          lectures_status=$(curl --silent --show-error --output /tmp/preview-lectures.json --write-out '%{http_code}' -H "apikey: $publishable_key" "$PREVIEW_URL/api/lectures")
+          lectures_status=$(curl --silent --show-error --output /tmp/preview-lectures.json --write-out '%{http_code}' "$PREVIEW_URL/api/lectures")
           test "$lectures_status" = "200" || { echo "Supabase-backed public lectures route returned HTTP $lectures_status"; cat /tmp/preview-lectures.json; exit 1; }
-          jq -e '.items | type == "array"' /tmp/preview-lectures.json >/dev/null || { echo "Public lectures response shape is invalid"; exit 1; }
+          jq -e '.items | type == "array"' /tmp/preview-lectures.json >/dev/null
+          library_status=$(curl --silent --show-error --output /tmp/preview-library.json --write-out '%{http_code}' "$PREVIEW_URL/api/library")
+          test "$library_status" = "200"
+          jq -e '.source == "preview-bundled-public-archive" and (.items | length > 0)' /tmp/preview-library.json >/dev/null || { echo "Preview library response shape is invalid"; exit 1; }
           suggestion_status=$(curl --silent --show-error --output /tmp/preview-suggestion-submit.json --write-out '%{http_code}' -H "apikey: $publishable_key" -H 'content-type: application/json' --data '{"category":"bug","title":"اختبار توجيه","description":"طلب اختبار يجب رفضه لغياب رمز Turnstile"}' "$PREVIEW_URL/api/suggestions")
           test "$suggestion_status" = "400" || { echo "Public suggestion route must reach Edge Function and reject missing Turnstile token with HTTP 400; got $suggestion_status"; cat /tmp/preview-suggestion-submit.json; exit 1; }
           admin_status=$(curl --silent --show-error --output /tmp/preview-admin.json --write-out '%{http_code}' -H "apikey: $publishable_key" "$PREVIEW_URL/api/admin/session")

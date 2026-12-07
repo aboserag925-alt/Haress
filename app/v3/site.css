@@ -1078,3 +1078,13 @@ body:has(#media:not([hidden])) #media.scene{background:transparent;border-color:
 :root[data-theme=light] :is(.lesson-step:hover,.lesson-step:focus-visible){background:#D7E8D8}
 :root[data-theme=light] :is(.member-chip,.member-badge,.member-item-link,.member-star,.member-welcome-sign){color:#765216}
 :root[data-theme=light] :is(button,a):focus-visible{outline-color:#0F4C3A!important}
+/* WCAG AA: explicit colors for text on gradients and interactive controls. */
+:root[data-theme=light] :is(blockquote p,blockquote cite,.opening-quote p,.opening-quote cite){color:#0F4C3A;-webkit-text-fill-color:#0F4C3A}
+:root[data-theme=light] .yt-search{background:#FFFDF7;color:#1F2A2E;border-color:#657768}
+:root[data-theme=light] .yt-search::placeholder{color:#52645B;opacity:1}
+:root[data-theme=light] :is(.field input,.field select,.field textarea,.media-filter,.icon-button,.radio-launch,.outline-action){border-color:#657768}
+:root[data-theme=dark] .yt-search{background:#103A28;color:#F7F2E4;border-color:#9FB2A4}
+:root[data-theme=dark] .yt-search::placeholder{color:#B9C7BC;opacity:1}
+:root[data-theme=dark] :is(.field input,.field select,.field textarea,.media-filter,.icon-button,.radio-launch,.outline-action){border-color:#9FB2A4}
+:root[data-theme=dark] :is(button,a,input,select,textarea):focus-visible{outline-color:#F2E2B8}
+:root[data-theme=light] :is(button,a,input,select,textarea):focus-visible{outline-color:#0F4C3A}
