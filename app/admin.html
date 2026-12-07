@@ -317,6 +317,13 @@ body:not([data-active-tab="home"]) [data-tabpanel="home"]{display:none!important
 </div>
 </section>
 <section class="panel" id="membersPanel" data-tabpanel="members" hidden>
+<details>
+  <summary>طلبات حذف الحساب (للمالك)</summary>
+  <p>هذه القائمة للمتابعة اليدوية فقط، ولا تحذف حسابًا أو بيانات تلقائيًا.</p>
+  <button type="button" id="loadDeletionRequests">عرض الطلبات</button>
+  <p id="deletionInboxStatus" role="status"></p>
+  <ul id="deletionRequestsList"></ul>
+</details>
 <dialog id="bookGrantDialog" aria-labelledby="bookGrantTitle">
   <form method="dialog">
     <h3 id="bookGrantTitle">افتح كتابًا لهذا الحساب</h3>
@@ -568,6 +575,16 @@ setInterval(function(){if(document.hidden||pn.hidden)return;try{load();loadAudit
 
 /* المشتركون والوصول المبكر */
 const membersApi=apiBase+'/api/admin/members';
+$('loadDeletionRequests').addEventListener('click',async function(){
+  const button=$('loadDeletionRequests'),list=$('deletionRequestsList');
+  list.replaceChildren();
+  button.disabled=true;
+  try{
+    const result=await request('/api/admin/account-deletions');
+    status('deletionInboxStatus',result.items.length?'طلبات بانتظار المراجعة.':'لا توجد طلبات مسجلة.');
+    for(const item of result.items){const row=document.createElement('li');row.textContent='الحساب: '+item.userId+' | المرجع: '+item.reference+' | '+item.requestedAt;list.append(row)}
+  }catch(e){status('deletionInboxStatus',e.message,true)}finally{button.disabled=false}
+});
 const memberSubApi=apiBase+'/api/admin/members/subscription';
 const earlyApi=apiBase+'/api/admin/early-access';
 const paidBooksApi='/api/admin/books';

@@ -569,6 +569,7 @@ import { authGateRoute } from './auth-gate.js';
 import { adminApiRoute } from './admin-api.js';
 import { memberApiRoute } from './members.js';
 import { bookOwnershipRoute } from './book-ownership.js';
+import { accountDeletionRoute } from './account-deletion.js';
 import { readerRequestMode, readerPathBlocked, readerUnavailable, readerPage } from './play-reader.js';
 import { adminLoginRoute } from './admin-login.js';
 import { cairoDay, dayOffset, trackNameProblem } from './site-stats.js';
@@ -799,6 +800,9 @@ async function routeRequest(request, env, fetchImpl, ctx) {
 
   // قسم المشتركين: كل ما فيه يُقرأ هنا بعد التحقق من رمز الجلسة وحالة الاشتراك،
   // ولا يُكشف محتواه لغير المشترك النشط.
+  const deletion = await accountDeletionRoute(request, env, fetchImpl);
+  if (deletion) return deletion;
+
   const ownedBooks = await bookOwnershipRoute(request, env, fetchImpl);
   if (ownedBooks) return ownedBooks;
 
