@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { adminApiRoute } from './admin-api.js';
-import { planRebuild, createRebuildStorage, libraryRebuildRoute } from './library-rebuild.js';
+import { planRebuild, createRebuildStorage, libraryRebuildRoute, invalidPlanItems } from './library-rebuild.js';
+import { isValidManifest } from './public-api.js';
 
 const BUCKET = 'haress-media';
 const MANIFEST = 'library/media-index.json';
@@ -79,7 +80,10 @@ function fakeSupabase({ objects = {}, listing = {}, users = {} } = {}) {
     }
     if (parsed.pathname === '/storage/v1/object/list/' + BUCKET) {
       const body = JSON.parse(init.body || '{}');
-      return Response.json(listing[body.prefix] || []);
+      const rows = listing[body.prefix] || [];
+      const offset = Number(body.offset) || 0;
+      const limit = Number(body.limit) || rows.length;
+      return Response.json(rows.slice(offset, offset + limit));
     }
     if (parsed.pathname.startsWith('/storage/v1/object/' + BUCKET + '/')) {
       const key = decodeURIComponent(parsed.pathname.slice(('/storage/v1/object/' + BUCKET + '/').length));
@@ -320,4 +324,115 @@ test('a GET is not the rebuild verb', async () => {
     authenticateAdmin: async () => ({ id: OWNER_ID })
   }, ENV, fake.fetchImpl);
   assert.equal(response.status, 405);
+});
+
+test('plan skips a file whose extension disagrees with its folder, and the plan still validates', () => {
+  const audioId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const pdfPath = 'library/audio/' + audioId + '/notes.pdf';
+  const mp3Path = 'library/audio/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/a.mp3';
+  const plan = planRebuild({ offset: null, items: [] }, [
+    { path: pdfPath, size: 4, mimeType: 'application/pdf' },
+    { path: mp3Path, size: 4, mimeType: 'audio/mpeg' }
+  ], null, 'pending');
+  assert.equal(plan.added.length, 1);
+  assert.equal(plan.added[0].objectKey, mp3Path);
+  assert.deepEqual(plan.skipped, [{ objectKey: pdfPath, reason: 'extension-does-not-match-folder' }]);
+  // The whole point: what the plan produces must pass the same check the public API applies.
+  assert.equal(isValidManifest({ offset: plan.offset, items: plan.items }), true);
+});
+
+test('a PDF under library/audio is skipped instead of writing an index the public API would reject', async () => {
+  const pdfPath = 'library/audio/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/notes.pdf';
+  const mp3Path = 'library/audio/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/a.mp3';
+  const fake = fakeSupabase({
+    objects: { [MANIFEST]: JSON.stringify({ offset: null, items: [] }) },
+    listing: listingFor([pdfPath, mp3Path]),
+    users: ownerUsers()
+  });
+  const response = await adminApiRoute(post('https://site.test/api/admin/library/rebuild'), ENV, fake.fetchImpl);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.wrote, true);
+  assert.equal(body.planValid, true);
+  assert.equal(body.added, 1);
+  assert.equal(body.skipped, 1);
+  assert.equal(body.skippedSample[0].objectKey, pdfPath);
+  const written = JSON.parse(new TextDecoder().decode(fake.store.get(MANIFEST)));
+  assert.equal(isValidManifest(written), true, 'the written index must satisfy the public API validator');
+  assert.equal(written.items.length, 1);
+});
+
+test('library/other takes its kind from the extension, and files it cannot hold are skipped', () => {
+  const pngPath = 'library/other/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/pic.png';
+  const mp3Path = 'library/other/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/a.mp3';
+  const plan = planRebuild({ offset: null, items: [] }, [
+    { path: pngPath, size: 1, mimeType: 'image/png' },
+    { path: mp3Path, size: 1, mimeType: 'audio/mpeg' }
+  ], null, 'pending');
+  assert.equal(plan.added.length, 1);
+  assert.equal(plan.added[0].kind, 'image');
+  assert.equal(plan.added[0].objectKey, pngPath);
+  assert.deepEqual(plan.skipped, [{ objectKey: mp3Path, reason: 'kind-not-allowed-in-other' }]);
+  assert.equal(isValidManifest({ offset: plan.offset, items: plan.items }), true);
+});
+
+test('an index the format would reject is refused before any write, naming the item', async () => {
+  const bogus = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', kind: 'audio', objectKey: 'library/books/x.pdf' };
+  assert.deepEqual(invalidPlanItems({ offset: null, items: [bogus] }), [
+    { index: 0, id: bogus.id, objectKey: bogus.objectKey, kind: 'audio' }
+  ]);
+  assert.deepEqual(invalidPlanItems({ offset: null, items: [] }), []);
+});
+
+test('a truncated bucket listing is reported and nothing is written', async () => {
+  const audioId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const paths = [];
+  for (let i = 0; i < 2100; i += 1) paths.push('library/audio/' + audioId + '/track-' + i + '.mp3');
+  const fake = fakeSupabase({
+    objects: { [MANIFEST]: JSON.stringify({ offset: null, items: [] }) },
+    listing: listingFor(paths),
+    users: ownerUsers()
+  });
+  const response = await adminApiRoute(post('https://site.test/api/admin/library/rebuild'), ENV, fake.fetchImpl);
+  const body = await response.json();
+  assert.equal(response.status, 409);
+  assert.equal(body.truncated, true);
+  assert.equal(body.wrote, false);
+  assert.deepEqual(fake.writes, []);
+});
+
+test('the newest backup is found beyond the first page of the library listing', async () => {
+  const objectKey = 'library/images/cccccccc-cccc-4ccc-8ccc-cccccccccccc/shot.png';
+  const backupItem = makeItem({ id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', fileName: 'shot.png', title: 'من النسخة', status: 'approved', objectKey });
+  const listing = listingFor([objectKey]);
+  // 120 older backups: the newest one lands past the first 100 entries of `library/`.
+  for (let i = 0; i < 120; i += 1) {
+    listing['library/'].push(file('media-index.backup-2020-01-' + String(i + 1).padStart(2, '0') + '.json'));
+  }
+  listing['library/'].push(file('media-index.backup-2026-12-07.json'));
+  const fake = fakeSupabase({
+    objects: {
+      [MANIFEST]: JSON.stringify({ offset: null, items: [] }),
+      'library/media-index.backup-2026-12-07.json': JSON.stringify({ offset: null, items: [backupItem] })
+    },
+    listing,
+    users: ownerUsers()
+  });
+  const response = await adminApiRoute(post('https://site.test/api/admin/library/rebuild?dryRun=1'), ENV, fake.fetchImpl);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.backupSource, 'library/media-index.backup-2026-12-07.json');
+  assert.equal(body.backupScanComplete, true);
+  assert.equal(body.restoredFromBackup, 1);
+  assert.equal(body.addedSample[0].title, 'من النسخة');
+});
+
+test('a deployment with no owner configured answers 503, not 403', async () => {
+  const fake = fakeSupabase({ objects: {}, listing: {}, users: ownerUsers() });
+  const env = { ...ENV, OWNER_ADMIN_IDS: '', OWNER_ADMIN_EMAILS: '' };
+  const response = await adminApiRoute(post('https://site.test/api/admin/library/rebuild'), env, fake.fetchImpl);
+  const body = await response.json();
+  assert.equal(response.status, 503);
+  assert.equal(body.ownerConfigured, false);
+  assert.deepEqual(fake.writes, []);
 });

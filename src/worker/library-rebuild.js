@@ -17,10 +17,16 @@
  *     for `approved` explicitly. Publishing a file is the owner's decision, not a side effect.
  *   - A failed read of the manifest aborts before any write, and an empty result never overwrites
  *     a non-empty index.
+ *   - The plan is validated with the same `isValidManifest` the public API uses before anything is
+ *     written: one item the format rejects would take `/api/library` down (503) and leave the index
+ *     unable to repair itself, so an invalid plan is refused and the offending items are named.
+ *     A file whose extension disagrees with the folder it sits in is skipped with a reason instead.
+ *   - A truncated bucket listing never writes: a partial index that claims to be complete is worse
+ *     than no index.
  */
 
 import { isValidManifest } from './public-api.js';
-import { isOwner } from './admin-api.js';
+import { isOwner, ownerConfigured } from './admin-api.js';
 
 const MANIFEST_KEY = 'library/media-index.json';
 const BACKUP_PREFIX = 'library/media-index.backup-';
@@ -38,7 +44,9 @@ const DIRECTORY_KINDS = {
   video: { kind: 'video', category: 'video' },
   books: { kind: 'document', category: 'books' },
   images: { kind: 'image', category: 'images' },
-  other: { kind: 'other', category: 'other' }
+  // `library/other` holds documents and images (the only kinds the index accepts there), so the
+  // kind comes from the extension rather than from the folder.
+  other: { kind: null, category: null }
 };
 
 const EXTENSION_TYPES = {
@@ -63,6 +71,7 @@ const EXTENSION_TYPES = {
 };
 
 const NOT_OWNER = 'إعادة بناء فهرس المكتبة متاحة لصاحب الحساب فقط.';
+const OWNER_NOT_CONFIGURED = 'لم يُضبط مالك الموقع على العامل (OWNER_ADMIN_IDS أو OWNER_ADMIN_EMAILS)، فلا يمكن التحقق من صاحب الحساب الآن.';
 
 function cleanValue(value) {
   return String(value == null ? '' : value).replace(/[\uFEFF\u200B\s]/g, '');
@@ -134,15 +143,28 @@ function isFolder(entry) {
 
 function safeName(value) {
   return typeof value === 'string' && value.length > 0 && value.length <= 200 &&
-    !value.includes('/') && !value.includes('\\') && value !== '.' && value !== '..';
+    !value.includes('/') && !value.includes('\\') && value !== '.' && value !== '..' &&
+    !/[\u0000-\u001f\u007f]/.test(value);
 }
 
-/** Every object under `library/`, excluding the manifest and its backups. */
+/**
+ * Every object under `library/`, excluding the manifest and its backups.
+ * `truncated` is set when the walk stopped at the object cap or the depth cap: the caller must not
+ * write a plan built from an incomplete listing.
+ */
 async function listLibraryObjects(storage) {
   const objects = [];
   const seen = new Set();
+  let truncated = false;
   async function walk(prefix, depth) {
-    if (depth > MAX_DEPTH || objects.length >= MAX_OBJECTS) return;
+    if (depth > MAX_DEPTH) {
+      truncated = true;
+      return;
+    }
+    if (objects.length >= MAX_OBJECTS) {
+      truncated = true;
+      return;
+    }
     for (let offset = 0; offset < MAX_OBJECTS; offset += 100) {
       const rows = await storage.list(prefix, 100, offset);
       if (!rows.length) break;
@@ -163,28 +185,47 @@ async function listLibraryObjects(storage) {
           mimeType: String((entry.metadata && entry.metadata.mimetype) || ''),
           updatedAt: String((entry.metadata && (entry.metadata.lastModified || entry.metadata.updated_at)) || '')
         });
-        if (objects.length >= MAX_OBJECTS) return;
+        if (objects.length >= MAX_OBJECTS) {
+          truncated = true;
+          return;
+        }
       }
       if (rows.length < 100) break;
     }
   }
   await walk(LIBRARY_PREFIX, 0);
-  return objects;
+  return { objects, truncated };
 }
 
-/** The newest backup that still has items, used to restore entries exactly as they were. */
+const MAX_LISTING_PAGES = 50;
+
+/**
+ * The newest backup that still has items, used to restore entries exactly as they were.
+ * The top level of `library/` also holds the folders and the manifest, so the backups are read
+ * across every page: stopping after the first 100 entries would silently restore from an older
+ * snapshot once enough backups accumulate.
+ */
 async function newestBackup(storage) {
   let names = [];
-  try {
-    const rows = await storage.list(LIBRARY_PREFIX, 100, 0);
-    names = rows
-      .filter((entry) => entry && typeof entry.name === 'string' && entry.name.startsWith('media-index.backup-'))
-      .map((entry) => entry.name)
-      .sort()
-      .reverse();
-  } catch {
-    return null;
+  let scanComplete = true;
+  for (let page = 0; page < MAX_LISTING_PAGES; page += 1) {
+    let rows;
+    try {
+      rows = await storage.list(LIBRARY_PREFIX, 100, page * 100);
+    } catch {
+      scanComplete = false;
+      break;
+    }
+    if (!Array.isArray(rows) || rows.length === 0) break;
+    for (const entry of rows) {
+      if (entry && typeof entry.name === 'string' && entry.name.startsWith('media-index.backup-')) {
+        names.push(entry.name);
+      }
+    }
+    if (rows.length < 100) break;
+    if (page === MAX_LISTING_PAGES - 1) scanComplete = false;
   }
+  names.sort().reverse();
   for (const name of names) {
     let bytes;
     try {
@@ -206,9 +247,9 @@ async function newestBackup(storage) {
         byObjectKey.set(item.objectKey, item);
       }
     }
-    return { key: LIBRARY_PREFIX + name, items: parsed.items, byObjectKey };
+    return { key: LIBRARY_PREFIX + name, items: parsed.items, byObjectKey, scanComplete };
   }
-  return null;
+  return { key: null, items: [], byObjectKey: new Map(), scanComplete };
 }
 
 function titleFromFileName(fileName) {
@@ -217,41 +258,57 @@ function titleFromFileName(fileName) {
 }
 
 /**
- * A new entry for a stored object the index has never described.
- * Returns null for a file the library format cannot describe (an extension the index rejects),
- * so one stray file can never make the whole manifest invalid.
+ * A new entry for a stored object the index has never described, or `{ skip: reason }` for a file
+ * the index format cannot describe.
+ *
+ * The public API derives an item's folder from its kind (`buildObjectKey`), so the kind must agree
+ * with the folder the file actually sits in: a PDF under `library/audio` described as a document
+ * would make the whole manifest invalid, and an invalid manifest takes `/api/library` down. Such a
+ * file is skipped with a reason and reported, never guessed at.
  */
 function recoveredItem(object, status) {
   const segments = object.path.split('/');
-  const directory = segments[1] || 'other';
+  const directory = segments[1] || '';
   const itemId = segments[2] || '';
   const fileName = segments[segments.length - 1] || 'file';
-  const byDirectory = DIRECTORY_KINDS[directory] || DIRECTORY_KINDS.other;
+  const byDirectory = DIRECTORY_KINDS[directory];
+  if (!byDirectory) return { skip: 'unexpected-folder' };
   const dot = fileName.lastIndexOf('.');
   const extension = dot > 0 ? fileName.slice(dot).toLowerCase() : '';
-  if (!ALLOWED_EXTENSIONS.has(extension)) return null;
-  const type = EXTENSION_TYPES[extension] || byDirectory;
+  const byExtension = EXTENSION_TYPES[extension];
+  if (!byExtension || !ALLOWED_EXTENSIONS.has(extension)) return { skip: 'unsupported-extension' };
+  const fromOther = directory === 'other';
+  const kind = fromOther ? byExtension.kind : byDirectory.kind;
+  const category = fromOther ? byExtension.category : byDirectory.category;
+  if (fromOther) {
+    if (kind !== 'document' && kind !== 'image') return { skip: 'kind-not-allowed-in-other' };
+  } else if (byExtension.kind !== byDirectory.kind) {
+    return { skip: 'extension-does-not-match-folder' };
+  }
   // The index only accepts an objectKey built from the item id, so a file stored under a folder
   // that is not an item id cannot be described: it is reported as skipped, never guessed at.
   const id = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(itemId) ? itemId : '';
-  if (!id) return null;
-  if (object.path !== 'library/' + directory + '/' + id + '/' + fileName) return null;
+  if (!id) return { skip: 'folder-is-not-an-item-id' };
+  if (object.path !== 'library/' + directory + '/' + id + '/' + fileName) return { skip: 'unexpected-path' };
   const uploadedAt = Number.isFinite(Date.parse(object.updatedAt || ''))
     ? new Date(object.updatedAt).toISOString()
     : new Date().toISOString();
+  const storedMime = String(object.mimeType || '');
   return {
-    id,
-    storedName: id + extension,
-    fileName,
-    fileUniqueId: 'recovered:' + object.path,
-    mimeType: object.mimeType || type.mimeType,
-    kind: type.kind,
-    category: type.category,
-    title: titleFromFileName(fileName),
-    status,
-    uploadedAt,
-    recoveredAt: new Date().toISOString(),
-    objectKey: object.path
+    item: {
+      id,
+      storedName: id + extension,
+      fileName,
+      fileUniqueId: 'recovered:' + object.path,
+      mimeType: storedMime && storedMime !== 'application/octet-stream' ? storedMime : byExtension.mimeType,
+      kind,
+      category,
+      title: titleFromFileName(fileName),
+      status,
+      uploadedAt,
+      recoveredAt: new Date().toISOString(),
+      objectKey: object.path
+    }
   };
 }
 
@@ -286,12 +343,12 @@ export function planRebuild(current, objects, backup, status) {
       continue;
     }
     const recovered = recoveredItem(object, status);
-    if (!recovered) {
-      skipped.push(object.path);
+    if (!recovered.item) {
+      skipped.push({ objectKey: object.path, reason: recovered.skip });
       continue;
     }
-    items.push(recovered);
-    added.push(recovered);
+    items.push(recovered.item);
+    added.push(recovered.item);
     knownKeys.add(object.path);
   }
   const missingObjects = [];
@@ -312,6 +369,26 @@ export function planRebuild(current, objects, backup, status) {
 }
 
 /**
+ * The items of a candidate manifest that `isValidManifest` would reject, named so the report can
+ * say which file is the problem. One bad item makes the whole manifest invalid, so this is the
+ * check that has to run before any write.
+ */
+export function invalidPlanItems(manifest) {
+  const items = Array.isArray(manifest && manifest.items) ? manifest.items : [];
+  const problems = [];
+  items.forEach(function (item, index) {
+    if (isValidManifest({ offset: null, items: [item] })) return;
+    problems.push({
+      index,
+      id: item && typeof item.id === 'string' ? item.id : null,
+      objectKey: item && typeof item.objectKey === 'string' ? item.objectKey : null,
+      kind: item && typeof item.kind === 'string' ? item.kind : null
+    });
+  });
+  return problems;
+}
+
+/**
  * POST /api/admin/library/rebuild — owner only.
  * `?status=approved` publishes files the index has never described; the default is `pending`.
  * `?dryRun=1` returns the plan and writes nothing.
@@ -322,7 +399,10 @@ export async function libraryRebuildRoute(request, access, env, fetchImpl) {
   }
   const admin = await access.authenticateAdmin(request);
   if (!admin) return jsonResponse(401, { error: 'يلزم تسجيل الدخول بحساب مشرف.' });
-  if (!isOwner(admin, env)) return jsonResponse(403, { error: NOT_OWNER });
+  if (!ownerConfigured(env)) {
+    return jsonResponse(503, { error: OWNER_NOT_CONFIGURED, ownerConfigured: false });
+  }
+  if (!isOwner(admin, env)) return jsonResponse(403, { error: NOT_OWNER, ownerConfigured: true });
 
   const storage = createRebuildStorage(env, fetchImpl);
   if (!storage) return jsonResponse(503, { error: 'تخزين المكتبة غير مهيأ على هذا النشر.' });
@@ -350,15 +430,20 @@ export async function libraryRebuildRoute(request, access, env, fetchImpl) {
     }
   }
 
-  let objects;
+  let listing;
   try {
-    objects = await listLibraryObjects(storage);
+    listing = await listLibraryObjects(storage);
   } catch {
     return jsonResponse(502, { error: 'تعذر قراءة محتويات التخزين؛ لم يُكتب شيء.' });
   }
+  const objects = listing.objects;
+  const truncated = listing.truncated === true;
 
   const backup = await newestBackup(storage);
   const plan = planRebuild(current, objects, backup, status);
+  const candidate = { offset: plan.offset, items: plan.items };
+  const invalidItems = invalidPlanItems(candidate);
+  const planValid = invalidItems.length === 0 && isValidManifest(candidate);
 
   if (plan.items.length === 0 && plan.before > 0) {
     return jsonResponse(409, { error: 'النتيجة فهرس فارغ فوق فهرس فيه عناصر؛ لم يُكتب شيء.' });
@@ -379,9 +464,14 @@ export async function libraryRebuildRoute(request, access, env, fetchImpl) {
     recovered: plan.added.length - plan.restoredFromBackup.length,
     skipped: plan.skipped.length,
     skippedSample: plan.skipped.slice(0, 10),
+    truncated,
+    planValid,
+    invalidItems: invalidItems.length,
+    invalidSample: invalidItems.slice(0, 10),
     missingObjects: plan.missingObjects.length,
     missingSample: plan.missingObjects.slice(0, 10),
-    backupSource: backup ? backup.key : null,
+    backupSource: backup && backup.key ? backup.key : null,
+    backupScanComplete: backup ? backup.scanComplete !== false : true,
     addedSample: plan.added.slice(0, 10).map((item) => ({
       objectKey: item.objectKey,
       title: item.title,
@@ -391,6 +481,28 @@ export async function libraryRebuildRoute(request, access, env, fetchImpl) {
   };
 
   if (dryRun) return jsonResponse(200, report);
+
+  // One item the format rejects would make `/api/library` answer 503 and leave the index unable to
+  // repair itself (every later run reads an invalid manifest and refuses). Never write one.
+  if (!planValid) {
+    return jsonResponse(500, {
+      ...report,
+      ok: false,
+      wrote: false,
+      error: 'الخطة الناتجة لا تطابق صيغة الفهرس؛ لم يُكتب شيء.',
+      invalidSample: invalidItems.slice(0, 20)
+    });
+  }
+  // A partial index that looks complete is worse than no index: refuse rather than guess.
+  if (truncated) {
+    return jsonResponse(409, {
+      ...report,
+      ok: false,
+      wrote: false,
+      error: 'قائمة التخزين غير مكتملة (تجاوزت حد الفحص)؛ لم يُكتب شيء.'
+    });
+  }
+
   if (plan.added.length === 0 && current) {
     // Nothing to add: leave the stored bytes exactly as they are.
     return jsonResponse(200, { ...report, wrote: false, unchanged: true });
