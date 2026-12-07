@@ -38,7 +38,7 @@ describe('isSecureBackendUrl', () => {
 });
 
 describe('Haress Worker: /api/* routing without a catch-all proxy', () => {
-  const env = { API_BACKEND_URL: 'https://backend.example.com', PROXY_SHARED_SECRET: 'worker-secret' };
+  const env = { PROXY_SHARED_SECRET: 'worker-secret' };
   const forbiddenFetch = async () => {
     throw new Error('no backend call is allowed on this path');
   };
@@ -52,7 +52,7 @@ describe('Haress Worker: /api/* routing without a catch-all proxy', () => {
   });
 
   for (const route of ['/api/admin/audit', '/api/admin/lookup', '/api/broadcast']) {
-    it('answers ' + route + ' natively with 404 instead of hopping to Railway', async () => {
+    it('answers ' + route + ' natively with 404 instead of hopping to an external backend', async () => {
       const res = await handleRequest(makeRequest('https://worker.example' + route), env, forbiddenFetch);
       assert.equal(res.status, 404);
     });
@@ -74,37 +74,13 @@ describe('Haress Worker: /api/* routing without a catch-all proxy', () => {
     assert.equal(res.status, 404);
   });
 
-  it('keeps the recovered library proxy, with query params and the real client IP only', async () => {
-    let captured = null;
-    const fetchImpl = async (url, init) => {
-      captured = { url: String(url), headers: Object.fromEntries(new Headers(init.headers).entries()) };
-      return new Response(JSON.stringify({ items: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
-    };
-    const libraryEnv = {
-      DEPLOYMENT_ENV: 'production',
-      LIBRARY_BACKEND_URL: 'https://haress-production.up.railway.app',
-      PROXY_SHARED_SECRET: 'worker-secret'
-    };
+  it('never forwards /api/library to an external backend', async () => {
     const res = await handleRequest(
-      makeRequest('https://worker.example/api/library?category=lectures&page=2', {
-        headers: { 'cf-connecting-ip': '203.0.113.9', 'x-client-ip': '198.51.100.77' }
-      }),
-      libraryEnv,
-      fetchImpl
-    );
-    assert.equal(res.status, 200);
-    assert.equal(captured.url, 'https://haress-production.up.railway.app/api/library?category=lectures&page=2');
-    assert.equal(captured.headers['x-client-ip'], '203.0.113.9');
-    assert.equal(captured.headers['x-proxy-secret'], undefined);
-  });
-
-  it('refuses the library proxy when the configured origin is not the recovered one', async () => {
-    const res = await handleRequest(
-      makeRequest('https://worker.example/api/library'),
-      { DEPLOYMENT_ENV: 'production', LIBRARY_BACKEND_URL: 'https://evil.example.com' },
+      makeRequest('https://worker.example/api/library?category=lectures&page=2'),
+      { DEPLOYMENT_ENV: 'production', PROXY_SHARED_SECRET: 'worker-secret' },
       forbiddenFetch
     );
-    assert.equal(res.status, 503);
+    assert.equal(res.status, 404);
   });
 });
 
@@ -262,15 +238,6 @@ describe('Haress Worker: Supabase Edge Function preview routing', () => {
 });
 
 describe('Haress Worker: backend failure', () => {
-  it('answers 502 when the library proxy cannot reach its origin', async () => {
-    const res = await handleRequest(
-      makeRequest('https://worker.example/api/library'),
-      { DEPLOYMENT_ENV: 'production', LIBRARY_BACKEND_URL: 'https://haress-production.up.railway.app' },
-      async () => { throw new Error('network down'); }
-    );
-    assert.equal(res.status, 502);
-  });
-
   it('never turns an unknown /api path into a backend failure', async () => {
     const res = await handleRequest(
       makeRequest('https://worker.example/api/nope'),
@@ -282,11 +249,10 @@ describe('Haress Worker: backend failure', () => {
 });
 
 
-describe('production routing with API_BACKEND_URL', () => {
+describe('production routing without a fallback backend', () => {
   const productionEnv = {
     DEPLOYMENT_ENV: 'production',
     SUPABASE_URL: 'https://uzepglfimareggswjzlf.supabase.co',
-    API_BACKEND_URL: 'https://haress-production.up.railway.app',
     PROXY_SHARED_SECRET: 'test-shared-secret'
   };
   it('serves /api/lectures from the Worker itself, never from Railway', async () => {
@@ -304,7 +270,7 @@ describe('production routing with API_BACKEND_URL', () => {
     assert.doesNotMatch(capturedUrl, /railway/);
   });
 
-  it('answers /api/lectures with a native 404 rather than a Railway hop when the Supabase key is missing', async () => {
+  it('answers /api/lectures with a native 404 rather than an external backend hop when the Supabase key is missing', async () => {
     const res = await handleRequest(
       makeRequest('https://hares.aboserag925.workers.dev/api/lectures'),
       { ...productionEnv, SUPABASE_SERVICE_ROLE_KEY: 'service-role-key', SUPABASE_PUBLISHABLE_KEY: '' },
@@ -391,7 +357,7 @@ describe('production routing with API_BACKEND_URL', () => {
     assert.equal(res.headers.get('access-control-allow-origin'), 'https://hares.aboserag925.workers.dev');
   });
 
-  it('answers production admin suggestion reads natively, without Railway or the submission Function', async () => {
+  it('answers production admin suggestion reads natively, without an external backend or the submission Function', async () => {
     let called = 0;
     const configuredEnv = { ...productionEnv, SUPABASE_SERVICE_ROLE_KEY: 'service-role-key', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_from_worker_binding' };
     const req = makeRequest('https://hares.aboserag925.workers.dev/api/admin/suggestions', {
