@@ -1,9 +1,13 @@
 // Private inbox: server selects the object from the authenticated supervisor ID.
-// This stage stores requests only; it does not dispatch them to an agent.
+// Every message is stored first, then pushed to that agent's own webhook when one is configured
+// (AGENT_<NAME>_CHAT_WEBHOOK, https only). The delivery state is kept with the message, so a failed
+// push stays visible in the thread and is retried by sending the same message id again.
+// Without a webhook the message is stored and reported as not_connected; nothing pretends to be sent.
 import {jsonResponse} from './admin-api.js';
 const agents=new Set(['supervisor','content','developer','security','ux','verifier','hermes','crewai','opencode']);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LIMIT=40;
+const encoder=new TextEncoder();
 async function boundedJson(request){
  const reader=request.body?.getReader();if(!reader)throw Error('body');
  const chunks=[];let size=0;
@@ -14,26 +18,59 @@ async function boundedJson(request){
 function validMessage(input){
  return input&&typeof input==='object'&&!Array.isArray(input)&&Object.keys(input).sort().join(',')==='id,text'&&typeof input.id==='string'&&uuid.test(input.id)&&typeof input.text==='string'&&input.text.trim().length>0&&input.text.length<=2000;
 }
+function webhookFor(env,agent){
+ const name='AGENT_'+agent.toUpperCase()+'_CHAT_WEBHOOK';
+ const raw=env&&typeof env[name]==='string'?env[name].trim():'';
+ if(!raw)return null;
+ try{const url=new URL(raw);return url.protocol==='https:'?url:null;}catch{return null;}
+}
+async function sign(secret,body){
+ const key=await crypto.subtle.importKey('raw',encoder.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ const sig=await crypto.subtle.sign('HMAC',key,encoder.encode(body));
+ return Array.from(new Uint8Array(sig),b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function dispatch(env,agent,message){
+ const target=webhookFor(env,agent);
+ if(!target)return {state:'saved_not_dispatched',delivery:'not_connected'};
+ const body=JSON.stringify({agent,from:'supervisor',message});
+ const headers={'Content-Type':'application/json'};
+ const secret=env&&typeof env.AGENT_CHAT_DELIVERY_SECRET==='string'?env.AGENT_CHAT_DELIVERY_SECRET:'';
+ if(secret.length>=32)headers['x-haress-signature']=await sign(secret,body);
+ try{
+  const response=await fetch(target.href,{method:'POST',headers,body,signal:AbortSignal.timeout(8000)});
+  return response.ok?{state:'delivered',delivery:'delivered'}:{state:'delivery_failed',delivery:'delivery_failed'};
+ }catch{
+  return {state:'delivery_failed',delivery:'delivery_failed'};
+ }
+}
 export class AgentChat {
- constructor(state){this.state=state;}
+ constructor(state,env){this.state=state;this.env=env||{};}
  async fetch(request){
   const agent=new URL(request.url).searchParams.get('agent');
   if(!agents.has(agent))return jsonResponse(400,{error:'وكيل غير صالح.'});
   const key='chat:'+agent;
-  if(request.method==='GET')return jsonResponse(200,{agent,messages:await this.state.storage.get(key)||[],delivery:'not_connected'});
+  const connected=webhookFor(this.env,agent)?'connected':'not_connected';
+  if(request.method==='GET')return jsonResponse(200,{agent,messages:await this.state.storage.get(key)||[],delivery:connected});
   if(request.method==='DELETE'){await this.state.storage.delete(key);return jsonResponse(200,{cleared:true});}
   if(request.method!=='POST')return jsonResponse(405,{error:'طريقة غير مدعومة.'});
   let input;try{input=await boundedJson(request);}catch{return jsonResponse(400,{error:'رسالة غير صالحة.'});}
   if(!validMessage(input))return jsonResponse(400,{error:'رسالة غير صالحة.'});
-  return this.state.storage.transaction(async tx=>{
-   const rows=await tx.get(key)||[];
-   const old=rows.find(x=>x.id===input.id);
-   if(old)return old.text===input.text.trim()?jsonResponse(200,{message:old,delivery:'not_connected'}):jsonResponse(409,{error:'معرّف رسالة مستخدم.'});
-   if(rows.length>=LIMIT)return jsonResponse(409,{error:'بلغت المحادثة حد الحفظ في هذه النسخة.'});
-   const message={id:input.id,text:input.text.trim(),role:'supervisor',state:'saved_not_dispatched',at:new Date().toISOString()};
-   await tx.put(key,[...rows,message]);
-   return jsonResponse(201,{message,delivery:'not_connected'});
-  });
+  const text=input.text.trim();
+  const rows=await this.state.storage.get(key)||[];
+  const existing=rows.find(x=>x.id===input.id);
+  if(existing){
+   if(existing.text!==text)return jsonResponse(409,{error:'معرّف رسالة مستخدم.'});
+   if(existing.state==='delivered')return jsonResponse(200,{message:existing,delivery:'delivered'});
+   const retried={...existing,...await dispatch(this.env,agent,existing),attempts:(existing.attempts||1)+1,updatedAt:new Date().toISOString()};
+   await this.state.storage.put(key,rows.map(x=>x.id===existing.id?retried:x));
+   return jsonResponse(200,{message:retried,delivery:retried.delivery});
+  }
+  if(rows.length>=LIMIT)return jsonResponse(409,{error:'بلغت المحادثة حد الحفظ في هذه النسخة.'});
+  const createdAt=new Date().toISOString();
+  const message={id:input.id,text,role:'supervisor',createdAt,attempts:1,...await dispatch(this.env,agent,{id:input.id,text,createdAt})};
+  message.updatedAt=createdAt;
+  await this.state.storage.put(key,[...rows,message]);
+  return jsonResponse(201,{message,delivery:message.delivery});
  }
 }
 export async function agentChatRoute(request,access,env){

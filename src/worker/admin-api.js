@@ -711,8 +711,20 @@ async function statsRoute(request, access, pathname, env) {
  * Returns a Response for the routes above, or null to let the request continue
  * (to the next handler, and finally to Railway).
  */
+/**
+ * Admin and agent routes run in production. On a preview Worker they run only when
+ * PREVIEW_ADMIN_ENABLED is explicitly "true", which is how the agent center is exercised
+ * against the test Supabase project. Any other value keeps them off, so a stray preview
+ * deployment cannot expose admin APIs by default.
+ */
+export function adminRoutesEnabled(env) {
+  if (!env) return false;
+  if (env.DEPLOYMENT_ENV === 'production') return true;
+  return env.DEPLOYMENT_ENV === 'preview' && env.PREVIEW_ADMIN_ENABLED === 'true';
+}
+
 export async function adminApiRoute(request, env, fetchImpl) {
-  if (!env || env.DEPLOYMENT_ENV !== 'production') return null;
+  if (!adminRoutesEnabled(env)) return null;
   let pathname;
   try {
     pathname = new URL(request.url).pathname;
