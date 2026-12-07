@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
   'use strict';
   const form = document.getElementById('deletionForm');
   if (!form) return;
@@ -8,6 +8,62 @@
   const confirmed = document.getElementById('deletionConfirmed');
   const endpoint='/api/member/account-deletion';
   let revision = 0;
+  let captchaToken = '';
+  let verificationEmail = '';
+  let widget = null;
+  const verifyForm = document.getElementById('deletionVerifyForm');
+  const verify = document.getElementById('deletionVerify');
+  const codeForm = document.getElementById('deletionCodeForm');
+  const codeSubmit = document.getElementById('deletionCodeSubmit');
+  function initCaptcha() {
+    if (widget !== null) return;
+    const sitekey = window.AHL_TURNSTILE_SITE_KEY;
+    if (!sitekey || typeof window.turnstile?.render !== 'function') return;
+    try {
+      widget=window.turnstile.render('#deletionCaptcha',{
+        sitekey,
+        callback(token){ captchaToken=token;verify.disabled=false; },
+        'expired-callback'(){ captchaToken='';verify.disabled=true; },
+        'error-callback'(){ captchaToken='';verify.disabled=true; }
+      });
+    } catch { verify.disabled=true; }
+  }
+  verifyForm.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if (!captchaToken || verify.disabled) return;
+    const token=captchaToken;
+    captchaToken='';
+    verify.disabled=true;
+    const email=document.getElementById('deletionEmail').value.trim();
+    const current=revision;
+    try {
+      if(typeof window.ahlAuth?.requestDeletionVerification !== 'function') throw Error('not configured');
+      await window.ahlAuth.requestDeletionVerification(email,token);
+      if(current!==revision)return;
+      verificationEmail=email;
+      codeForm.hidden=false;
+      status.textContent='إذا كان البريد مرتبطًا بحساب، افحص الوارد والبريد غير المرغوب فيه. افتح رابط التحقق أو أدخل الرمز ثم أكّد طلب الحذف هنا.';
+    } catch {
+      if(current===revision)status.textContent='تعذّر بدء التحقق الآن. جرّب تسجيل الدخول المعتاد أو استخدم رابط الدعم.';
+    } finally {
+      if(widget!==null) window.turnstile.reset(widget);
+    }
+  });
+  codeForm.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if(!verificationEmail || codeSubmit.disabled) return;
+    const current=revision;
+    codeSubmit.disabled=true;
+    try {
+      const code=document.getElementById('deletionCode').value.trim();
+      const result=await window.ahlAuth.verifyDeletionEmailCode(verificationEmail,code);
+      if (current===revision && (result.error || !result.data?.session)) {
+        status.textContent='تعذّر قبول الرمز. راجعه أو اطلب رسالة جديدة.';
+      }
+    } catch {
+      if(current===revision)status.textContent='تعذّر التحقق من الرمز.';
+    } finally {codeSubmit.disabled=false;}
+  });
   async function api(method) {
     const token = await window.ahlAuth?.getAccessToken();
     if (!token) return null;
@@ -37,7 +93,9 @@
   async function refresh(info) {
     const current=++revision;
     form.hidden=true;
-    if (!info?.user) {paint(null);return;}
+    const identity=document.getElementById('deletionConfirmedIdentity');
+    if (!info?.user) {identity.textContent='';paint(null);initCaptcha();return;}
+    identity.textContent=info.user.email ? 'الحساب المطلوب حذفه: ' + info.user.email : 'سيُحذف الحساب المسجّل حاليًا.';
     signIn.hidden=true;
     status.textContent='جارٍ التحقق من حالة الطلب…';
     try { const state=await api('GET');if(current===revision)paint(state); }
@@ -62,5 +120,5 @@
   if (typeof window.ahlAuth?.init === 'function') {
     // Do not make a Supabase request inside its synchronous auth callback.
     window.ahlAuth.init(info=>setTimeout(()=>refresh(info),0));
-  } else paint(null);
+  } else {paint(null);initCaptcha();}
 })();
