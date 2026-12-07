@@ -12,7 +12,7 @@ async function authenticate(request, access, fetchImpl) {
   if (!match) return null;
   const response = await fetchImpl(access.origin + '/auth/v1/user', {
     headers: { apikey: access.anonKey, Authorization: 'Bearer ' + match[1] },
-    redirect: 'error',
+    redirect: 'manual',
     signal: AbortSignal.timeout(10000)
   });
   if (!response.ok) return null;

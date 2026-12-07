@@ -16,7 +16,7 @@ async function userFor(request, access, fetchImpl) {
   if (!match) return null;
   const response = await fetchImpl(access.origin + '/auth/v1/user', {
     headers: { apikey: access.anonKey, Authorization: 'Bearer ' + match[1] },
-    redirect: 'error',
+    redirect: 'manual',
     signal: AbortSignal.timeout(10000)
   });
   if (!response.ok) return null;
@@ -41,7 +41,7 @@ async function deliverPdf(row, env, access, fetchImpl) {
   const key = headerSecret(env.SUPABASE_SERVICE_ROLE_KEY);
   const source = await fetchImpl(access.origin + '/storage/v1/object/authenticated/' + bucket + '/' + path, {
     headers: { apikey: key, Authorization: 'Bearer ' + key, Accept: 'application/pdf' },
-    redirect: 'error',
+    redirect: 'manual',
     signal: AbortSignal.timeout(20000)
   });
   const bytes = Number(source.headers.get('content-length'));
