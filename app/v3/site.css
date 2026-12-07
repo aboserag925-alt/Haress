@@ -872,3 +872,13 @@ body.drawer-is-open{overflow:hidden}
 .fb-follow{margin-top:22px;padding:22px;border:1px solid var(--gold-2,#d4a43c);border-radius:14px;background:color-mix(in srgb,var(--panel) 78%,transparent);display:grid;gap:10px;justify-items:start}
 .fb-follow h3{margin:0;font-size:18px;font-weight:500;color:var(--forest)}
 .fb-follow p{margin:0;font-size:13px;color:var(--muted)}
+
+/* تسجيلات المحاضرات: قائمة روابط حقيقية من ملفات الموقع بدل مشغل فارغ */
+.lecture-recordings{margin-top:10px;padding:10px 12px;border:1px solid var(--line-soft,#2b4a3a);border-radius:12px;text-align:start}
+.lecture-recordings-title{margin:0 0 4px;font-size:13px;font-weight:700;color:var(--gold-pale,#f2d9a4);text-align:start}
+.lecture-recordings-note{margin:0 0 8px;font-size:12px;line-height:1.7;color:var(--muted);text-align:start}
+.lecture-recordings-list{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.lecture-recording{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-start}
+.lecture-recording-title{flex:1 1 200px;min-width:0;font-size:13.5px;line-height:1.8;text-align:start}
+.lecture-recording-action{flex:none;min-height:38px;padding:0 14px;font-size:13px;text-decoration:none}
+.lecture-recordings-more{display:block;margin-top:8px;font-size:12.5px;color:var(--gold-pale,#f2d9a4);text-decoration:underline;text-align:start}
