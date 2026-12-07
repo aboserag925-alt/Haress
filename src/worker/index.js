@@ -579,6 +579,9 @@ import { lessonsApiRoute, sitemapRoute } from './lessons-api.js';
 export { MediaBotQueue } from './media-bot.js';
 export { SiteStats } from './site-stats.js';
 export { AdminDirectory } from './admin-directory.js';
+export { AgentChat } from './agent-chat.js';
+export { AgentHeartbeat } from './agent-heartbeat.js';
+import { heartbeatRoute } from './agent-heartbeat.js';
 
 // Book PDFs are ~10-13 MB parts. Workers static assets answer a Range request for them with the
 // whole file (200), so pdf.js had to download every part in full before showing page 1, which
@@ -821,6 +824,8 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
 
   // Lectures, admin and health routes: served by the Worker once the public Supabase key is
   // configured; otherwise the request ends at the native /api 404 below.
+  const telemetry = await heartbeatRoute(request, env);
+  if (telemetry) return telemetry;
   const nativeAdmin = await adminApiRoute(request, env, fetchImpl);
   if (nativeAdmin) return nativeAdmin;
   const nativeApproval = await approvalApiRoute(request, env, fetchImpl);
