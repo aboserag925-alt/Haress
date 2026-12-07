@@ -2,6 +2,8 @@
 
 import { cairoDay, dayOffset } from './site-stats.js';
 import { membersAdminRoute } from './members.js';
+import { agentChatRoute } from './agent-chat.js';
+import { agentCenterRoute } from './agent-center.js';
 
 /**
  * Lectures, admin and health routes served natively by the Cloudflare Worker.
@@ -724,15 +726,17 @@ export async function adminApiRoute(request, env, fetchImpl) {
   const isStatsAdmin = pathname === '/api/admin/stats';
   const isUsernamesAdmin = pathname === '/api/admin/usernames' || pathname.startsWith('/api/admin/usernames/');
   const isAuditAdmin = pathname === '/api/admin/audit';
+  const isAgentChat = pathname === '/api/admin/agent-chat';
+  const isAgentCenter = pathname === '/api/admin/agent-center';
   const isMembersAdmin = pathname === '/api/admin/members' ||
     pathname === '/api/admin/members/subscription' ||
     pathname === '/api/admin/early-access' ||
     /^\/api\/admin\/early-access\/[0-9a-f-]{36}$/i.test(pathname);
   const isHealth = pathname === '/api/health';
-  if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isSupervisorAdmin && !isStatsAdmin && !isUsernamesAdmin && !isAuditAdmin && !isMembersAdmin && !isHealth) return null;
+  if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isSupervisorAdmin && !isStatsAdmin && !isUsernamesAdmin && !isAuditAdmin && !isAgentCenter && !isAgentChat && !isMembersAdmin && !isHealth) return null;
 
   const access = supabaseAccess(env, fetchImpl);
-  if (!access) return null;
+  if (!access) return (isAgentCenter || isAgentChat) ? jsonResponse(503,{error:'خدمة الوكلاء غير مهيأة.'},{'Cache-Control':'no-store'}) : null;
   // workerd rejects a call whose `this` is not the global ("Illegal invocation"), so the injected
   // fetch is wrapped instead of being stored and called as a method of the access object.
   access.fetch = (url, init) => fetchImpl(url, init);
@@ -744,6 +748,8 @@ export async function adminApiRoute(request, env, fetchImpl) {
     return request.method === 'GET' ? jsonResponse(200, { ok: true }) : null;
   }
   try {
+    if (isAgentChat) return await agentChatRoute(request, access, env);
+    if (isAgentCenter) return await agentCenterRoute(request, access, env);
     if (isAuditAdmin) return await auditRoute(request, access, pathname, env);
     if (isMembersAdmin) return await membersAdminRoute(request, access, pathname, env);
     if (isUsernamesAdmin) return await usernamesRoute(request, access, pathname, env);
