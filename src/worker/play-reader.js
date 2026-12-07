@@ -15,7 +15,7 @@ export function readerPathBlocked(pathname) {
   let path;
   try { path = decodeURIComponent(pathname).toLowerCase().replace(/\/{2,}/g, '/'); }
   catch { return true; }
-  return /^(?:\/v3)?\/(?:subscri(?:be|ption)|terms|refund|pricing|price|plans?|checkout|pay|payments?|billing|wallet|instapay|donat(?:e|ion)|orders?|shop|store|purchase|sponsors|admin|dashboard)(?:[./]|$)/.test(path) ||
+  return /^(?:\/v3)?\/(?:subscri(?:be|ption)|terms|refund|pricing|price|plans?|checkout|pay|payments?|billing|wallet|instapay|donat(?:e|ion)|orders?|shop|store|purchase|sponsors|members|admin|dashboard)(?:[./]|$)/.test(path) ||
     /^\/api\/(?:payments?|pay|checkout|admin|orders?|purchase)(?:[./]|$)/.test(path) ||
     /^\/api\/members\/preview(?:[./]|$)/.test(path) ||
     path === '/v3/sw.js' || path === '/sw.js' ||
@@ -40,7 +40,7 @@ export function readerPage(response, requestUrl, Rewriter = globalThis.HTMLRewri
   const input = new Response(response.body, {status: response.status, headers});
   return new Rewriter()
     .on('html', {element(node) { node.setAttribute('data-haress-reader', 'true'); }})
-    .on('[data-haress-web-only], .member-cta, [data-v3-target="sponsors"], [onclick*="supportDialog"]', {
+    .on('[data-haress-web-only], .member-cta, [data-v3-target="sponsors"], #members, [data-v3-target="members"], [onclick*="supportDialog"]', {
       element(node) { node.remove(); }
     })
     .on('[data-haress-reader-only]', {element(node) { node.removeAttribute('hidden'); }})
