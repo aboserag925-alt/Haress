@@ -47,10 +47,10 @@ cd android
 - `android/keystore.properties` (مستثنى من git) أو متغيرات `KEYSTORE_PATH` / `KEYSTORE_PASSWORD` /
   `KEYSTORE_ALIAS` / `KEYSTORE_KEY_PASSWORD` عند البناء من CI.
 - مفتاح الرفع الحالي: alias `haress-upload`، SHA-256 للشهادة:
-  `EC:75:E4:FE:6E:3F:92:A7:CC:E9:01:92:05:07:85:9A:52:9F:70:16:90:08:22:46:74:37:A5:3B:73:18:86:15`
-- كلمة المرور محفوظة في خزنة Instinct باسم «Haress Play upload keystore (android)».
-  الملف نفسه يُحفظ خارج المستودع. إن فُقد مفتاح الرفع فيمكن إعادة تعيينه من Play Console
-  (App integrity → Request upload key reset) دون فقدان التطبيق.
+  `10:B3:56:81:B8:5C:B4:A9:CE:24:90:C4:21:07:9D:14:67:18:C6:D2:22:7C:63:BC:2A:39:C2:B0:26:21:F8:77`
+- مفتاح الرفع الجديد محفوظ خارج المستودع. بيانات فكّه محمية محليًا على جهاز البناء.
+  يجب حفظ نسخة احتياطية مشفّرة في مكان مستقل قبل الرفع الأول، وعدم إرسال كلمة المرور أو إضافتها إلى Git.
+  احتفظ بمفتاح الرفع منفصلًا عن مفتاح توقيع التطبيق الموزّع من Google Play.
 
 ### Digital Asset Links
 
