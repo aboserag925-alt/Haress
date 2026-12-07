@@ -546,7 +546,9 @@ export async function libraryRebuildRoute(request, access, env, fetchImpl) {
   // One item the format rejects would make `/api/library` answer 503 and leave the index unable to
   // repair itself (every later run reads an invalid manifest and refuses). Never write one.
   if (!planValid) {
-    return jsonResponse(500, {
+    // 422: the request was understood, but the plan it produced cannot be stored. It is not a
+    // server fault (500) and not a conflict with another writer (409, used below).
+    return jsonResponse(422, {
       ...report,
       ok: false,
       wrote: false,

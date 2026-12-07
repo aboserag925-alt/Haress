@@ -184,6 +184,55 @@ function createStorage(env, fetchImpl) {
   };
 }
 
+/** Byte-for-byte comparison of two stored manifest bodies (null = the object is absent). */
+function bytesEqual(left, right) {
+  if (!left || !right) return !left && !right;
+  if (left.length !== right.length) return false;
+  for (let i = 0; i < left.length; i += 1) if (left[i] !== right[i]) return false;
+  return true;
+}
+
+/** The index stored at `bytes`, validated; the absent object reads as an empty index. */
+function parseStoredManifest(bytes) {
+  if (!bytes) return { offset: null, items: [] };
+  let manifest;
+  try {
+    manifest = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    throw new Error('Invalid remote media library index.');
+  }
+  if (!isValidManifest(manifest)) throw new Error('Invalid remote media library index.');
+  return manifest;
+}
+
+/**
+ * Three-way merge of the item list, keyed by id: `base` is the index this update started from,
+ * `ours` is that index with this update's changes applied, `theirs` is what another writer stored
+ * meanwhile (a rebuild). Their entries are kept, our additions are appended, our status changes
+ * win over theirs for the same entry, and our removals stay removed.
+ */
+function mergeManifestItems(base, ours, theirs) {
+  const baseById = new Map(base.map((entry) => [entry.id, entry]));
+  const oursById = new Map(ours.map((entry) => [entry.id, entry]));
+  const theirsById = new Map(theirs.map((entry) => [entry.id, entry]));
+  const merged = [];
+  for (const entry of theirs) {
+    const mine = oursById.get(entry.id);
+    const wasInBase = baseById.has(entry.id);
+    if (!mine) {
+      // Removed by this update, or added by the other writer.
+      if (!wasInBase) merged.push(entry);
+      continue;
+    }
+    const changedHere = wasInBase && JSON.stringify(mine) !== JSON.stringify(baseById.get(entry.id));
+    merged.push(changedHere ? mine : entry);
+  }
+  for (const entry of ours) {
+    if (!theirsById.has(entry.id) && !baseById.has(entry.id)) merged.push(entry);
+  }
+  return merged;
+}
+
 /**
  * Handles one Telegram update against the manifest in Supabase Storage.
  * Not safe to run twice at once: MediaBotQueue serialises calls.
@@ -212,13 +261,7 @@ export async function processMediaUpdate(update, env, fetchImpl) {
     const stored = await storage.get(MANIFEST_KEY);
     manifestRead = true;
     if (!stored) return;
-    let manifest;
-    try {
-      manifest = JSON.parse(new TextDecoder().decode(stored));
-    } catch {
-      throw new Error('Invalid remote media library index.');
-    }
-    if (!isValidManifest(manifest)) throw new Error('Invalid remote media library index.');
+    const manifest = parseStoredManifest(stored);
     manifestBytes = stored;
     items = manifest.items;
     // عدد العناصر اللي كانت محفوظة وقت القراءة: هو المرجع الوحيد لحماية «فهرس فاضي فوق فهرس فيه عناصر».
@@ -237,6 +280,25 @@ export async function processMediaUpdate(update, env, fetchImpl) {
     if (!manifestRead) throw new Error('Refusing to write the media index after a failed read.');
     if (items.length === 0 && loadedItemCount > 0) {
       throw new Error('Refusing to overwrite a non-empty media index with an empty one.');
+    }
+    // A rebuild (or any other writer) can change the index while this update is being applied, and
+    // this write is a full replace: re-read the stored copy first and merge instead of writing the
+    // copy this update started from, which would silently drop whatever landed meanwhile.
+    let latest = null;
+    try {
+      latest = await storage.get(MANIFEST_KEY);
+    } catch {
+      throw new Error('Refusing to write the media index: re-reading it failed.');
+    }
+    if (latest && !bytesEqual(latest, manifestBytes)) {
+      const fresh = parseStoredManifest(latest);
+      items = mergeManifestItems(parseStoredManifest(manifestBytes).items, items, fresh.items);
+      offset = fresh.offset === undefined ? null : fresh.offset;
+      manifestBytes = latest;
+      loadedItemCount = fresh.items.length;
+      if (items.length === 0 && loadedItemCount > 0) {
+        throw new Error('Refusing to overwrite a non-empty media index with an empty one.');
+      }
     }
     if (manifestBytes) {
       const key = backupKey();
