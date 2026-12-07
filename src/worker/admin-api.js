@@ -2,6 +2,7 @@
 
 import { cairoDay, dayOffset } from './site-stats.js';
 import { membersAdminRoute } from './members.js';
+import { libraryRebuildRoute } from './library-rebuild.js';
 import { agentChatRoute } from './agent-chat.js';
 import { agentCenterRoute } from './agent-center.js';
 
@@ -744,8 +745,9 @@ export async function adminApiRoute(request, env, fetchImpl) {
     pathname === '/api/admin/members/subscription' ||
     pathname === '/api/admin/early-access' ||
     /^\/api\/admin\/early-access\/[0-9a-f-]{36}$/i.test(pathname);
+  const isLibraryRebuild = pathname === '/api/admin/library/rebuild';
   const isHealth = pathname === '/api/health';
-  if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isSupervisorAdmin && !isStatsAdmin && !isUsernamesAdmin && !isAuditAdmin && !isAgentCenter && !isAgentChat && !isMembersAdmin && !isHealth) return null;
+  if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isSupervisorAdmin && !isStatsAdmin && !isUsernamesAdmin && !isAuditAdmin && !isAgentCenter && !isAgentChat && !isMembersAdmin && !isLibraryRebuild && !isHealth) return null;
 
   const access = supabaseAccess(env, fetchImpl);
   if (!access) return (isAgentCenter || isAgentChat) ? jsonResponse(503,{error:'خدمة الوكلاء غير مهيأة.'},{'Cache-Control':'no-store'}) : null;
@@ -760,6 +762,7 @@ export async function adminApiRoute(request, env, fetchImpl) {
     return request.method === 'GET' ? jsonResponse(200, { ok: true }) : null;
   }
   try {
+    if (isLibraryRebuild) return await libraryRebuildRoute(request, access, env, fetchImpl);
     if (isAgentChat) return await agentChatRoute(request, access, env);
     if (isAgentCenter) return await agentCenterRoute(request, access, env);
     if (isAuditAdmin) return await auditRoute(request, access, pathname, env);
