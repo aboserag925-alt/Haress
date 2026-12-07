@@ -79,7 +79,8 @@ jobs:
           echo "root=$root v3=$v3 agent-center=$admin agent-chat=$chat heartbeat=$heartbeat health=$health"
           test "$root" = "200" || { echo "preview root must be 200"; exit 1; }
           test "$v3" = "200" || { echo "preview /v3/ must be 200"; exit 1; }
-          test "$health" = "404" || { echo "unknown /api routes must stay a native 404"; exit 1; }
+          # /api/health is served by the admin surface, so 200 here also proves the gate is open.
+          test "$health" = "200" || { echo "/api/health must answer 200 once the admin surface is on"; exit 1; }
           test "$admin" != "404" || { echo "admin gate did not open on the preview worker"; exit 1; }
           test "$admin" = "403" || echo "::warning::agent-center answered $admin (service role key not configured)"
           test "$chat" = "403" || echo "::warning::agent-chat answered $chat"
