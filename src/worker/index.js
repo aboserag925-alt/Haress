@@ -1,3 +1,4 @@
+import previewArchiveMedia from '../../app/v3/library-media.js';
 'use strict';
 
 /**
@@ -237,6 +238,22 @@ async function proxyToBackend(request, backendUrl, fetchImpl, env, cacheRequest 
         }
       }
     );
+  }
+}
+
+// Preview only: use the public bundled archive as a genuine isolated library data source.
+async function previewLibraryRoute(request, env, url) {
+  if (env?.DEPLOYMENT_ENV !== 'preview' || url.pathname !== '/api/library' || !env.ASSETS?.fetch) return null;
+  if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+  const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+  try {
+    const response = await env.ASSETS.fetch(new Request(new URL('/v3/archive-audio.json', url.origin)));
+    if (!response.ok) throw new Error('archive unavailable');
+    const data = await response.json();
+    const items = previewArchiveMedia.archiveAudioItems(data);
+    return new Response(request.method === 'HEAD' ? null : JSON.stringify({ items, source: 'preview-bundled-public-archive' }), { status: 200, headers });
+  } catch {
+    return new Response(JSON.stringify({ error: 'تعذر تحميل أرشيف المعاينة.' }), { status: 503, headers });
   }
 }
 
@@ -885,6 +902,8 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   const nativeApproval = await approvalApiRoute(request, env, fetchImpl);
   if (nativeApproval) return nativeApproval;
 
+  const previewLibrary = await previewLibraryRoute(request, env, entryUrl);
+  if (previewLibrary) return previewLibrary;
   const libraryPublic = await proxyPublicLibraryRoutes(request, env, fetchImpl, entryUrl);
   if (libraryPublic) return libraryPublic;
 
