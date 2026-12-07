@@ -45,3 +45,12 @@ Index items may carry `group` and `number`; the library page shows them under a 
 ## Audio hosted as GitHub release assets (haress-audio)
 
 archive.org blocked the bulk upload as spam, so the 102 majalis are public release assets of https://github.com/aboserag925-alt/haress-audio (tag `majalis`), converted to MP3 mono 56 kbps (16 originals that were already MP3 and 3 M4A were kept as they were). In `app/v3/archive-audio.json` such an entry has `"release": true` and `"file": "majlis-NNN.mp3"`. The site builds `https://github.com/aboserag925-alt/haress-audio/releases/download/majalis/<file>` itself; the data file cannot point anywhere else. `telegramId` is the message id in the Telegram channel. The file ships with `"published": false`, so nothing shows until it is set to `true` in a separate explicit step after the sheikh approves publishing. Titles are the Telegram caption when there is one, otherwise "مجلس صوتي رقم <id>"; grouping by book (Muslim, Bukhari) is still to be done in this file (`group`, `number`).
+
+## Daily sync from the Telegram channel (scripts/telegram-audio-sync.py)
+
+New majalis posted in https://t.me/horaseosona are picked up by `python3 scripts/telegram-audio-sync.py --upload --apply`. It needs a Telegram user session (`TG_SESSION`, `TG_API_ID`, `TG_API_HASH`; bots cannot download files over 20 MB), `ffmpeg`, and `GH_TOKEN` with write access to `aboserag925-alt/haress-audio`. Never commit these.
+
+- It only looks at posts newer than `content/audio-sync-state.json` (`lastMessageId`), skips clips under 15 minutes and posts whose duration (+-3 s) matches an indexed item, reads the book and number from the title, file name or caption (Arabic digits included), converts to MP3 mono 56 kbps, uploads `majlis-<id>.mp3` to release `majalis` (never overwrites an existing asset) and appends an entry to `app/v3/archive-audio.json`.
+- Anything unclear (no book, no number, or the number already used by a recording of another length) is added to the hidden `draft` collection and listed in the report, never guessed.
+- Without `--apply` it is a dry run that downloads nothing. The result goes into a PR for review; it does not merge or deploy.
+- Baseline `lastMessageId` is 254, the newest post when the sync was written; everything up to it was already handled by the earlier imports.
