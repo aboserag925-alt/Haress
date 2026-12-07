@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { adminApiRoute } from './admin-api.js';
-import { planRebuild, createRebuildStorage, libraryRebuildRoute, invalidPlanItems } from './library-rebuild.js';
+import { planRebuild, createRebuildStorage, libraryRebuildRoute, invalidPlanItems, listLibraryObjects, duplicateIds } from './library-rebuild.js';
 import { isValidManifest } from './public-api.js';
 
 const BUCKET = 'haress-media';
@@ -435,4 +435,86 @@ test('a deployment with no owner configured answers 503, not 403', async () => {
   assert.equal(response.status, 503);
   assert.equal(body.ownerConfigured, false);
   assert.deepEqual(fake.writes, []);
+});
+
+test('an entry without an objectKey is matched by its id, so one id never yields two entries', () => {
+  const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const objectKey = 'library/images/' + id + '/old.png';
+  const existing = makeItem({ id, fileName: 'old.png', title: 'قديم', objectKey });
+  delete existing.objectKey;
+  assert.equal(isValidManifest({ offset: null, items: [existing] }), true, 'the format allows an entry without objectKey');
+  const plan = planRebuild({ offset: null, items: [existing] }, [{ path: objectKey, size: 1, mimeType: 'image/png' }], null, 'pending');
+  assert.equal(plan.items.length, 1);
+  assert.equal(plan.added.length, 0);
+  assert.deepEqual(plan.skipped, [{ objectKey, reason: 'id-already-in-index' }]);
+  assert.deepEqual(duplicateIds(plan.items), []);
+});
+
+test('the route never writes two entries with the same id', async () => {
+  const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const objectKey = 'library/images/' + id + '/old.png';
+  const existing = makeItem({ id, fileName: 'old.png', objectKey });
+  delete existing.objectKey;
+  const fake = fakeSupabase({
+    objects: { [MANIFEST]: JSON.stringify({ offset: null, items: [existing] }) },
+    listing: listingFor([objectKey]),
+    users: ownerUsers()
+  });
+  const body = await (await adminApiRoute(post('https://site.test/api/admin/library/rebuild'), ENV, fake.fetchImpl)).json();
+  assert.equal(body.after, 1);
+  assert.equal(body.added, 0);
+  assert.equal(body.duplicateIds, 0);
+  assert.deepEqual(body.introducedDuplicates, []);
+  assert.deepEqual(fake.writes, []);
+});
+
+test('a manifest saved during the scan is not overwritten: the write is abandoned', async () => {
+  const newPath = 'library/images/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/new.png';
+  const original = { offset: null, items: [] };
+  const savedMeanwhile = { offset: null, items: [makeItem({ id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', fileName: 'from-bot.png', title: 'أضافها البوت', objectKey: 'library/images/dddddddd-dddd-4ddd-8ddd-dddddddddddd/from-bot.png' })] };
+  const fake = fakeSupabase({
+    objects: { [MANIFEST]: JSON.stringify(original) },
+    listing: listingFor([newPath]),
+    users: ownerUsers()
+  });
+  let manifestReads = 0;
+  const racingFetch = async (url, init = {}) => {
+    const method = (init.method || 'GET').toUpperCase();
+    if (method === 'GET' && String(url).includes(MANIFEST)) {
+      manifestReads += 1;
+      if (manifestReads >= 2) return new Response(JSON.stringify(savedMeanwhile), { status: 200 });
+    }
+    return fake.fetchImpl(url, init);
+  };
+  const response = await adminApiRoute(post('https://site.test/api/admin/library/rebuild'), ENV, racingFetch);
+  const body = await response.json();
+  assert.equal(manifestReads, 2, 'the manifest is re-read right before writing');
+  assert.equal(response.status, 409);
+  assert.equal(body.wrote, false);
+  assert.deepEqual(fake.writes, []);
+  assert.equal(fake.store.get(MANIFEST), JSON.stringify(original));
+});
+
+test('a full final listing page is reported as truncation, not as a complete scan', async () => {
+  let calls = 0;
+  const storage = {
+    list: async (prefix, limit, offset) => {
+      calls += 1;
+      return Array.from({ length: limit }, (_, i) => file('media-index.backup-' + (offset + i) + '.json'));
+    }
+  };
+  const result = await listLibraryObjects(storage);
+  assert.equal(result.objects.length, 0);
+  assert.equal(result.truncated, true);
+  assert.equal(calls, 20);
+});
+
+test('a short final listing page ends the scan as complete', async () => {
+  const storage = {
+    list: async (prefix, limit, offset) => (offset === 0
+      ? Array.from({ length: limit }, (_, i) => file('media-index.backup-' + i + '.json'))
+      : [])
+  };
+  const result = await listLibraryObjects(storage);
+  assert.equal(result.truncated, false);
 });
