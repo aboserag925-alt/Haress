@@ -37,18 +37,50 @@ jobs:
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing Preview secret CLOUDFLARE_API_TOKEN"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing Preview secret CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+      - name: Read the public Supabase key from the build
+        id: supabase
+        run: |
+          key=$(node -e "const fs=require('fs'),vm=require('vm'),sandbox={window:{}};vm.runInNewContext(fs.readFileSync('app/supabase-config.js','utf8'),sandbox);process.stdout.write(sandbox.window.AHL_SUPABASE_CONFIG.anonKey)")
+          test -n "$key" || { echo "Missing public Supabase key in the build"; exit 1; }
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
       - name: Deploy preview worker hares-preview-259 (never production)
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: deploy --config wrangler.preview259.jsonc
-      - name: Report preview responses
+          command: deploy --config wrangler.preview259.jsonc --var SUPABASE_PUBLISHABLE_KEY:${{ steps.supabase.outputs.key }}
+      # The admin surface needs the test project's service role key before /api/admin answers
+      # anything but 503. The key never appears in this file: it comes from a repository secret.
+      - name: Configure preview admin service key (optional)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -e
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "no SUPABASE_SERVICE_ROLE_KEY secret; /api/admin answers 503 on this preview"
+            exit 0
+          fi
+          printf '%s' "$SUPABASE_SERVICE_ROLE_KEY" | npx wrangler@4 secret put SUPABASE_SERVICE_ROLE_KEY --config wrangler.preview259.jsonc
+          echo "test-project service role key set on the preview worker"
+
+      - name: Verify preview responses and the admin gate
         run: |
           BASE="https://hares-preview-259.aboserag925.workers.dev"
-          echo "root:      $(curl -s -o /dev/null -w '%{http_code}' -L "$BASE/")"
-          echo "v3:        $(curl -s -o /dev/null -w '%{http_code}' -L "$BASE/v3/")"
-          echo "admin:     $(curl -s -o /dev/null -w '%{http_code}' -L "$BASE/admin")"
-          echo "agentcenter: $(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/admin/agent-center")"
-          echo "heartbeat: $(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/agent-heartbeat")"
-          echo "health:    $(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/health")"
+          code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          root=$(code -L "$BASE/")
+          v3=$(code -L "$BASE/v3/")
+          admin=$(code "$BASE/api/admin/agent-center")
+          chat=$(code "$BASE/api/admin/agent-chat?agent=hermes")
+          heartbeat=$(code -X POST "$BASE/api/agent-heartbeat" -H 'content-type: application/json' --data '{}')
+          health=$(code "$BASE/api/health")
+          echo "root=$root v3=$v3 agent-center=$admin agent-chat=$chat heartbeat=$heartbeat health=$health"
+          test "$root" = "200" || { echo "preview root must be 200"; exit 1; }
+          test "$v3" = "200" || { echo "preview /v3/ must be 200"; exit 1; }
+          test "$health" = "404" || { echo "unknown /api routes must stay a native 404"; exit 1; }
+          test "$admin" != "404" || { echo "admin gate did not open on the preview worker"; exit 1; }
+          test "$admin" = "403" || echo "::warning::agent-center answered $admin (service role key not configured)"
+          test "$chat" = "403" || echo "::warning::agent-chat answered $chat"
+          test "$heartbeat" = "503" || { echo "telemetry must stay disabled on a preview worker"; exit 1; }
