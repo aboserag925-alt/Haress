@@ -77,8 +77,8 @@ describe('telegram audio documents (real preview shape)', () => {
       doc(14, 'archive.zip', '2 MB', '', '')
     ].join(''), 'chan');
     const by = Object.fromEntries(items.map((i) => [i.id, i]));
-    assert.equal(by[10].type, 'audio'); assert.equal(by[10].title, 'مجلس قراءة صحيح مسلم 53'); assert.equal(by[10].duration, '');
-    assert.equal(by[11].title, 'مجلس 59'); assert.equal(by[11].duration, '53:10');
+    assert.equal(by[10].type, 'audio'); assert.equal(by[10].title, 'مجلس قراءة صحيح مسلم — ٥٣'); assert.equal(by[10].duration, '');
+    assert.equal(by[11].title, 'مجلس — ٥٩'); assert.equal(by[11].duration, '53:10');
     assert.equal(by[12].duration, '1:52:12');
     assert.equal(by[13].type, 'book');
     assert.equal(by[14], undefined);
@@ -89,12 +89,41 @@ describe('telegram audio: performer line and untitled posts', () => {
   const d = (id, title, extra) => page(id, `<a class="tgme_widget_message_document_wrap"><div class="tgme_widget_message_document_icon accent_bg audio"></div><div class="tgme_widget_message_document"><div class="tgme_widget_message_document_title" dir="auto">${title}</div><div class="tgme_widget_message_document_extra" dir="auto">${extra}</div></div></a>`);
   it('keeps the performer, drops file sizes, and names untitled posts by number', () => {
     const by = Object.fromEntries(parseTelegramLibrary(d(5, 'مجلس 53', 'إستراحة اهل الأثر') + d(6, 'Audio', '') + d(7, 'مجلس 54.mp3', '45.2 MB'), 'chan').map((i) => [i.id, i]));
-    assert.equal(by[5].by, 'إستراحة اهل الأثر');
+    assert.equal(by[5].by, 'د. خالد الحارس');
     assert.equal(by[6].title, 'تسجيل صوتي رقم 6');
     assert.equal(by[7].by, '');
   });
 });
 
+
+describe('telegram audio: one title form, one author name, no repeats', () => {
+  const d = (id, title, extra) => page(id, `<a class="tgme_widget_message_document_wrap"><div class="tgme_widget_message_document_icon accent_bg audio"></div><div class="tgme_widget_message_document"><div class="tgme_widget_message_document_title" dir="auto">${title}</div><div class="tgme_widget_message_document_extra" dir="auto">${extra}</div></div></a>`);
+  it('writes every session number in one form with Arabic-Indic digits', () => {
+    const items = parseTelegramLibrary(
+      d(20, 'مجلس قراءة صحيح مسلم 40', 'إستراحة اهل الأثر') +
+      d(21, 'مجلس قراءة صحيح مسلم (9)', 'د خالد الحارس') +
+      d(22, 'مجلس صحيح مسلم برقم 55', 'خالد نجم حارس السَُنَّى') +
+      d(23, 'مجلس قراءة صحيح مسلم رقم ٦١', 'استراحة أهل الأثر') +
+      d(24, 'مجلس قراءة صحيح مسلم', 'إستراحة اهل الأثر'), 'chan');
+    const by = Object.fromEntries(items.map((i) => [i.id, i]));
+    assert.equal(by[20].title, 'مجلس قراءة صحيح مسلم — ٤٠');
+    assert.equal(by[21].title, 'مجلس قراءة صحيح مسلم — ٩');
+    assert.equal(by[22].title, 'مجلس صحيح مسلم — ٥٥');
+    assert.equal(by[23].title, 'مجلس قراءة صحيح مسلم — ٦١');
+    assert.equal(by[24].title, 'مجلس قراءة صحيح مسلم');
+    [20, 21, 22, 23, 24].forEach((id) => assert.equal(by[id].by, 'د. خالد الحارس'));
+  });
+  it('keeps one row per session when the channel posted it twice', async () => {
+    const page1 = page(40, '<a class="tgme_widget_message_document_wrap"><div class="tgme_widget_message_document_icon accent_bg audio"></div><div class="tgme_widget_message_document"><div class="tgme_widget_message_document_title" dir="auto">مجلس قراءة صحيح مسلم 40</div></div></a>');
+    const page2 = page(41, '<a class="tgme_widget_message_document_wrap"><div class="tgme_widget_message_document_icon accent_bg audio"></div><div class="tgme_widget_message_document"><div class="tgme_widget_message_document_title" dir="auto">مجلس قراءة صحيح مسلم (40)</div></div></a>');
+    const html = page1 + page2;
+    const res = await handleRequest(new Request('https://x.test/api/telegram-library?pages=1'), {}, async () => new Response(html, { status: 200 }));
+    const body = await res.json();
+    const rows = body.items.filter((i) => i.title === 'مجلس قراءة صحيح مسلم — ٤٠');
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].id, 41);
+  });
+});
 
 describe('telegram library cache', () => {
   it('uses one cache entry per type and pages, ignoring extra query params', async () => {

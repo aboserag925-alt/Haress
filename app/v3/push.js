@@ -54,7 +54,7 @@
     bar.id = 'pushSoft'; bar.setAttribute('role', 'dialog'); bar.setAttribute('aria-label', 'تنبيهات الدروس والبث'); bar.dir = 'rtl';
     bar.style.cssText = 'position:fixed;z-index:50;inset-inline:12px;bottom:12px;max-width:420px;margin-inline:auto;padding:12px 14px;padding-inline-start:40px;border-radius:14px;background:#fff;color:#1f2a24;box-shadow:0 6px 24px rgba(0,0,0,.22);font:15px/1.6 inherit;display:flex;gap:10px;align-items:center;flex-wrap:wrap';
     var msg = document.createElement('span');
-    msg.textContent = 'تحب يوصلك تنبيه بالدروس الجديدة والبث؟'; msg.style.cssText = 'flex:1 1 180px';
+    msg.textContent = 'هل تريد أن يصلك تنبيه بالدروس الجديدة والبث؟'; msg.style.cssText = 'flex:1 1 180px';
     var ok = document.createElement('button'); ok.type = 'button'; ok.textContent = 'تفعيل';
     ok.style.cssText = 'padding:8px 16px;border:0;border-radius:10px;background:#1f5d3a;color:#fff;font:inherit;cursor:pointer';
     var no = document.createElement('button'); no.type = 'button'; no.textContent = 'لاحقًا';

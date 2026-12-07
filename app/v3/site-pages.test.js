@@ -87,11 +87,13 @@ test('mobile drawer: hamburger, ask button, real sections incl. sponsors, close 
   assert.match(js, /Escape/);
   assert.match(html, /v4-mobile-nav/);
 });
-test('payment compliance: price in digits and words, no extra fees, 90 days, 5 working days, same card, Paymob consent', () => {
+test('payment compliance: two plans, one price line each, no fees, 90 days, 5 working days, same card, and no gateway claim before it is live', () => {
   const terms = read('terms.html'), sub = read('subscription.html'), refund = read('refund.html'), priv = read('privacy.html');
-  [terms, sub].forEach((h) => { assert.match(h, /5 (دولارات|USD)/); assert.match(h, /خمسة دولارات أمريكية/); assert.match(h, /50 (دولارًا|USD)/); assert.match(h, /خمسون دولارًا أمريكيًا/); assert.doesNotMatch(h, /جنيه|EGP|٢٤٩|249/); assert.match(h, /ولا (نضيف|تُضاف)[^.]*رسوم/); assert.match(h, /Paymob/); assert.match(h, /href="\/v3\/privacy\.html"/); });
+  [terms, sub].forEach((h) => { assert.match(h, /٥ دولارات أمريكية \(5 USD\)/); assert.match(h, /٥٠ دولارًا أمريكيًا \(50 USD\)/); assert.doesNotMatch(h, /جنيه|EGP|٢٤٩|249/); assert.match(h, /ولا (نضيف|تُضاف)[^.]*رسوم/); assert.doesNotMatch(h, /Paymob/); assert.match(h, /الدفع الإلكتروني[^.]*(قادم|لم يُشغَّل|غير مفعّل)/); assert.match(h, /href="\/v3\/privacy\.html"/); });
   assert.match(refund, /٩٠ يومًا/); assert.match(refund, /٥ أيام عمل/); assert.match(refund, /نفس البطاقة أو المحفظة/);
-  assert.match(priv, /Paymob/);
+  assert.match(refund, /بخطتين/);
+  assert.match(priv, /الدفع الإلكتروني/);
+  assert.doesNotMatch(priv, /Paymob/);
   assert.doesNotMatch(refund, /ضمان رضا (كامل|مطلق)|استرجاع (مضمون|تلقائي) /);
 });
 test('terms page covers service nature, subscription, conduct, IP, liability, changes and Egyptian law', () => {

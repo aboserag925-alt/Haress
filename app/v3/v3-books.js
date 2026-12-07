@@ -5,6 +5,7 @@
   if (!host) return;
   var books = [];
   var loaded = false;
+  function arDigits(value) { return String(value).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; }); }
   function currentFilters() {
     return {
       query: document.getElementById('librarySearch') ? document.getElementById('librarySearch').value : '',
@@ -32,14 +33,14 @@
       if (status) status.textContent = loaded ? (books.length ? 'لا توجد كتب تطابق البحث أو التصفية.' : 'لا توجد كتب منشورة حاليًا.') : 'جارٍ تحميل الكتب…';
       return;
     }
-    if (status) status.textContent = 'عدد الكتب: ' + visible.length;
+    if (status) status.textContent = 'عدد الكتب: ' + arDigits(visible.length);
     visible.forEach(function (book) {
       var card = document.createElement('article'); card.className = 'v3-library-entry';
       var title = document.createElement('h3'); title.textContent = book.title || 'كتاب علمي';
       var meta = document.createElement('p'); meta.className = 'library-card-meta';
-      meta.textContent = 'الشيخ: ' + (book.sheikh || book.author || 'غير محدد') + ' · التصنيف: كتب PDF · المدة: لا تنطبق · النوع: كتاب PDF';
+      meta.textContent = 'المؤلف: ' + (book.author || book.sheikh || 'غير محدد') + ' · التصنيف: كتب PDF · النوع: كتاب PDF';
       var scope = document.createElement('p'); scope.textContent = book.scope || book.description || '';
-      var details = document.createElement('p'); details.textContent = (book.pages || '—') + ' صفحة مصورة · ' + (Array.isArray(book.parts) ? book.parts.length : 0) + ' أجزاء للعرض والتحميل';
+      var details = document.createElement('p'); details.textContent = (book.pages ? arDigits(book.pages) : '—') + ' صفحة مصورة · ' + arDigits(Array.isArray(book.parts) ? book.parts.length : 0) + ' أجزاء للعرض والتحميل';
       var link = document.createElement('a'); link.className = 'outline-action'; link.href = '/books-reader.html?id=' + encodeURIComponent(book.id);
       link.textContent = 'قراءة PDF داخل المكتبة';
       card.append(title, meta, scope, details, link); host.appendChild(card);

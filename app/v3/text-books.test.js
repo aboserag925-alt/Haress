@@ -21,7 +21,7 @@ test('the Shia collection is its own labelled, hidden-by-default section', () =>
 });
 
 test('both library sections say they are free and separate from the paid sections', () => {
-  assert.match(html, /المكتبة مجانية بالكامل، ومنفصلة عن الأقسام المدفوعة/);
+  assert.match(html, /المكتبة الرقمية مجانية بالكامل، ومنفصلة عن الأقسام المدفوعة/);
   assert.match(html, /مجانية مثل بقية المكتبة، ومنفصلة عن الأقسام المدفوعة/);
   assert.match(reader, /هذه المكتبة مجانية ومنفصلة عن الأقسام المدفوعة/);
 });
