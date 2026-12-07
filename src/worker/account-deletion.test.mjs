@@ -97,3 +97,19 @@ test('web and in-app paths reference public deletion page, and reader strips tra
   assert.match(html,/<dialog data-haress-web-only[^>]+id="supportDialog"/);
   assert.doesNotMatch(html,/<button(?![^>]*data-haress-web-only)[^>]*onclick="document\.getElementById\('supportDialog'\)\.showModal/);
 });
+
+test('the public deletion page starts verified email flow without a new account',()=>{
+  const page=readFileSync('app/v3/delete-account.html','utf8');
+  const ui=readFileSync('app/v3/account-deletion.js','utf8');
+  const auth=readFileSync('src/auth-client.js','utf8');
+  const home=readFileSync('app/v3/index.html','utf8');
+  assert.equal([...home.matchAll(/id="accountDeletionLink"/g)].length,1);
+  assert.match(page,/id="deletionVerifyForm"/);
+  assert.match(page,/id="deletionVerify"[^>]+disabled/);
+  assert.match(page,/id="deletionCodeForm" hidden/);
+  assert.match(ui,/if \(!captchaToken \|\| verify.disabled\) return/);
+  assert.match(auth,/new URL\('\/v3\/delete-account', window.location.origin\)/);
+  assert.match(auth,/shouldCreateUser: false, emailRedirectTo, captchaToken/);
+  assert.match(ui,/verificationEmail,code/);
+  assert.doesNotMatch(ui,/await api\('POST'\)[\s\S]*window\.ahlAuth\.requestDeletionVerification/);
+});

@@ -83,6 +83,16 @@ window.ahlAuth = {
     if (result.error) throw result.error;
     return result.data.session ? result.data.session.access_token : null;
   },
+  requestDeletionVerification: function (email, captchaToken) {
+    if (!captchaToken) throw new Error('Verification token required');
+    const emailRedirectTo = new URL('/v3/delete-account', window.location.origin).toString();
+    return requireClient().auth.signInWithOtp({
+      email, options: { shouldCreateUser: false, emailRedirectTo, captchaToken }
+    });
+  },
+  verifyDeletionEmailCode: function (email, token) {
+    return requireClient().auth.verifyOtp({ email, token, type: 'email' });
+  },
   requestPasswordReset: function (email, captchaToken) {
     const redirectTo = new URL(window.location.pathname, window.location.origin).toString();
     return requireClient().auth.resetPasswordForEmail(email, { redirectTo: redirectTo, ...(captchaToken ? { captchaToken: captchaToken } : {}) });
