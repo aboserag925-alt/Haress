@@ -371,3 +371,16 @@ describe('production routing without a fallback backend', () => {
     assert.equal(called, 0);
   });
 });
+
+describe('page 404', () => {
+  it('answers an unknown page with an Arabic page that links home and the library', async () => {
+    const env = { ASSETS: { fetch: async () => new Response('', { status: 404 }) } };
+    const res = await handleRequest(new Request('https://x.test/v3/old-link'), env, async () => new Response('', { status: 404 }));
+    assert.equal(res.status, 404);
+    assert.match(res.headers.get('content-type') || '', /text\/html/);
+    const body = await res.text();
+    assert.match(body, /الصفحة غير موجودة/);
+    assert.match(body, /href="\/v3\/"/);
+    assert.match(body, /href="\/v3\/library"/);
+  });
+});

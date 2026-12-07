@@ -418,6 +418,28 @@ function decodeTelegramText(value) {
     .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'")
     .replace(/\s+/g, ' ').trim().slice(0, 200);
 }
+// اسم واحد للشيخ في قائمة التسجيلات: صيغ القناة والاسم الثلاث كانت تظهر للزائر كأنها
+// ثلاث جهات، والصيغة الناقصة «إستراحة اهل الأثر» فيها خطأ في همزتي «استراحة» و«أهل».
+const AUDIO_AUTHOR_NAME = 'د. خالد الحارس';
+function normalizeAudioAuthor(value) {
+  const text = String(value || '').replace(/\s+/g, ' ').trim();
+  if (!text) return '';
+  if (/خالد|الحارس|حارس\s*السن|استراحة|إستراحة|اهل\s*الأثر|أهل\s*الأثر/.test(text)) return AUDIO_AUTHOR_NAME;
+  return text;
+}
+// «مجلس قراءة صحيح مسلم 40» و«(9)» و«برقم 55» و«رقم ٦١» كلها الشيء نفسه: صيغة واحدة برقم عربي هندي.
+function normalizeAudioTitle(value) {
+  const text = String(value || '').replace(/\s+/g, ' ').trim();
+  if (!text) return text;
+  if (/^تسجيل صوتي/.test(text)) return text; // عنوان مولّد للمنشور بلا اسم، لا يُعاد تشكيله
+  const match = text.match(/^(.+?)[\s(]*(?:برقم|رقم|جلسة\s*رقم)?[\s(]*([0-9\u0660-\u0669]{1,3})[)\]]?$/);
+  if (!match) return text;
+  const base = match[1].replace(/[\s(]+$/, '').trim();
+  if (!base || /^[0-9\u0660-\u0669]+$/.test(base)) return text;
+  const digits = String(match[2]).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+  return base + ' — ' + digits;
+}
+
 export function parseTelegramLibrary(html, channel = TELEGRAM_LIBRARY_CHANNEL) {
   const items = [];
   const posts = String(html || '').split('tgme_widget_message_wrap').slice(1);
@@ -445,7 +467,8 @@ export function parseTelegramLibrary(html, channel = TELEGRAM_LIBRARY_CHANNEL) {
     if (!type || type === 'file') continue;
     const by = type === 'audio' && !duration && extra && !/^[\d.,]+\s?(B|KB|MB|GB)$/i.test(extra.trim()) ? decodeTelegramText(extra) : '';
     if (type === 'audio' && !title && !text) title = 'تسجيل صوتي رقم ' + id;
-    items.push({ id: Number(id), type, title: title || text || 'بدون عنوان', note: text && text !== title ? text : '', duration, by, url: `https://t.me/${channel}/${id}` });
+    const cleanTitle = type === 'audio' ? normalizeAudioTitle(title || text || 'بدون عنوان') : (title || text || 'بدون عنوان');
+    items.push({ id: Number(id), type, title: cleanTitle, note: text && text !== cleanTitle ? text : '', duration, by: type === 'audio' ? normalizeAudioAuthor(by) : by, url: `https://t.me/${channel}/${id}` });
   }
   return items.reverse();
 }
@@ -475,7 +498,15 @@ export async function fetchTelegramArchive(fetchImpl, pages) {
     }
   } catch { /* keep what was read */ }
   const seen = new Set();
-  return { ok, items: items.filter((i) => !seen.has(i.id) && seen.add(i.id)) };
+  const unique = items.filter((i) => !seen.has(i.id) && seen.add(i.id));
+  /* المجلس نفسه قد يُرفع مرتين على القناة: يبقى أحدث منشور لكل عنوان، فلا تتكرر الصفوف. */
+  const byTitle = new Map();
+  for (const item of unique) {
+    const key = `${item.type}|${item.title}`;
+    const kept = byTitle.get(key);
+    if (!kept || item.id > kept.id) byTitle.set(key, item);
+  }
+  return { ok, items: [...byTitle.values()] };
 }
 
 /**
@@ -846,6 +877,9 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
     } else if (response.ok && (url.pathname.endsWith('.html') || url.pathname === '/v3/')) {
       newHeaders.set('Cache-Control', 'public, max-age=60');
     }
+    if (response.status === 404 && !url.pathname.startsWith('/api/')) {
+      return pageNotFound();
+    }
     return new Response(response.body, {
       status: response.status,
       statusText: response.statusText,
@@ -854,6 +888,23 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   }
 
   return apiNotFound();
+}
+
+// صفحة خطأ عربية: الرابط القديم أو الخطأ في العنوان كان يُرجع صفحة بيضاء تمامًا.
+function pageNotFound() {
+  const html = `<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>الصفحة غير موجودة | استراحة أهل الأثر</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6eedd;color:#1c2a3a;font-family:system-ui,"Noto Naskh Arabic",sans-serif;line-height:2;text-align:center}main{max-width:560px;padding:32px 20px}h1{color:#0b1f5e;font-size:24px}p{color:#3b4a5e}a{display:inline-block;margin:8px 6px 0;padding:11px 22px;border-radius:12px;background:#0b1f5e;color:#fff;text-decoration:none;font-weight:700}a.alt{background:transparent;color:#0b1f5e;border:1px solid #0b1f5e}</style></head>
+<body><main><h1>الصفحة غير موجودة</h1><p>الرابط الذي فتحته غير متاح. يمكنك العودة إلى الرئيسية أو إلى المكتبة.</p><p><a href="/v3/">العودة إلى الرئيسية</a><a class="alt" href="/v3/library">المكتبة</a></p></main></body></html>`;
+  return new Response(html, {
+    status: 404,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store',
+      ...SECURITY_HEADERS
+    }
+  });
 }
 
 function apiNotFound() {

@@ -246,7 +246,7 @@
   function updateLocationStatus(message) {
     status('locationStatus', state.location ? (message || 'الموقع محفوظ محليًا') + ' · ' +
       state.location.latitude.toFixed(4) + ', ' + state.location.longitude.toFixed(4) :
-      'لم يُحدَّد الموقع بعد. احفظ موقعًا يدويًا أو اسمح بتحديده تلقائيًا.');
+      'أدخل موقعك يدويًا (خط العرض وخط الطول) ثم احفظه، أو اسمح بتحديده تلقائيًا.');
   }
   function computePrayerTimes(date) {
     return new window.adhan.PrayerTimes(new window.adhan.Coordinates(state.location.latitude, state.location.longitude), date, prayerParams());
@@ -422,6 +422,7 @@
 
   // Only what the record actually carries. A lecture with no sheikh, no duration and no file
   // used to print «غير محدد» three times; an unknown field is now simply absent.
+  function arDigits(value) { return String(value).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; }); }
   function lectureWhen(item) {
     var raw = item.starts_at || item.startsAt || item.date;
     if (!raw) return '';
@@ -513,15 +514,24 @@
     if (!state.lectures.length) { status('lecturesStatus', 'لا توجد محاضرات منشورة حاليًا.'); return; }
     if (!items.length) { status('lecturesStatus', 'لا توجد نتائج مطابقة لبحثك أو عوامل التصفية.'); return; }
     var recordings = window.HaressLectureRecordings;
+    /* عنوان يتكرر يعني محاضرة من دورة في يوم آخر: يُضاف تاريخ الجلسة إلى العنوان
+       حتى يفرّق الزائر بين البطاقات، ويُزال التاريخ من سطر البيانات كيلا يتكرر. */
+    var titleCounts = {};
+    items.forEach(function (i) { var t = String(i.title || '').trim(); if (t) titleCounts[t] = (titleCounts[t] || 0) + 1; });
     /* كل محاضرة تبقى معروضة: الربط بالسلسلة يضيف تسجيلات، ولا يحجب محاضرة بلا تسجيل. */
-    status('lecturesStatus', 'عدد المحاضرات: ' + items.length);
+    status('lecturesStatus', 'عدد المحاضرات: ' + arDigits(items.length));
     items.forEach(function (item) {
       var entry = { item: item, recording: state.recordingIndex && recordings ? recordings.resolve(item, state.recordingIndex) : null };
       var article = document.createElement('article'); article.className = 'v3-library-entry';
-      var title = titledHeading('h3', '', item, 'محاضرة علمية');
+      var cardItem = item;
+      var sessionDay = titleCounts[String(item.title || '').trim()] > 1 ? lectureWhen(item) : '';
+      if (sessionDay) {
+        cardItem = Object.assign({}, item, { title: String(item.title).trim() + ' — ' + sessionDay, starts_at: null, startsAt: null, date: null });
+      }
+      var title = titledHeading('h3', '', cardItem, 'محاضرة علمية');
       var typeKnown = item.content_type || item.kind || item.mime_type || item.mimeType || item.recording_url || item.stream_url;
       var type = typeKnown ? H.mediaType({ kind: item.content_type || item.kind, mimeType: item.mime_type || item.mimeType, url: item.recording_url || item.stream_url }) : 'unknown';
-      var details = cardDetails(item, type);
+      var details = cardDetails(cardItem, type);
       article.appendChild(title);
       if (details) { var meta = document.createElement('p'); meta.className = 'library-card-meta'; meta.textContent = details; article.appendChild(meta); }
       if (item.description) { var description = document.createElement('p'); description.textContent = item.description; article.appendChild(description); }
@@ -1180,7 +1190,7 @@
     var providerHost = $('authOptions');
     var PROVIDER_COPY = {
       google: { label: 'الدخول بحساب Google', off: 'غير مفعّل بعد' },
-      phone: { label: 'الدخول برقم الهاتف', off: 'يحتاج مزوّد رسائل SMS' },
+      phone: { label: 'الدخول برقم الهاتف', off: 'قريبًا' },
       facebook: { label: 'الدخول بحساب Facebook', off: 'غير مفعّل بعد' },
       twitter: { label: 'الدخول بحساب X', off: 'بانتظار اعتماد بيانات X' }
     };
