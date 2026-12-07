@@ -61,16 +61,25 @@ export class AgentChat {
   if(existing){
    if(existing.text!==text)return jsonResponse(409,{error:'معرّف رسالة مستخدم.'});
    if(existing.state==='delivered')return jsonResponse(200,{message:existing,delivery:'delivered'});
-   const retried={...existing,...await dispatch(this.env,agent,existing),attempts:(existing.attempts||1)+1,updatedAt:new Date().toISOString()};
-   await this.state.storage.put(key,rows.map(x=>x.id===existing.id?retried:x));
-   return jsonResponse(200,{message:retried,delivery:retried.delivery});
+   // A claim older than a minute means the previous attempt died mid-flight; retrying it is safe
+   // because the claim was already recorded before any send happened.
+   const claimed=Date.parse(existing.updatedAt||existing.createdAt||'')||0;
+   if(existing.state==='dispatching'&&Date.now()-claimed<60000)return jsonResponse(200,{message:existing,delivery:'dispatching'});
+   const retry={...existing,state:'dispatching',delivery:'dispatching',attempts:(existing.attempts||1)+1,updatedAt:new Date().toISOString()};
+   await this.state.storage.put(key,rows.map(x=>x.id===existing.id?retry:x));
+   const settled={...retry,...await dispatch(this.env,agent,existing),updatedAt:new Date().toISOString()};
+   await this.state.storage.put(key,rows.map(x=>x.id===existing.id?settled:x));
+   return jsonResponse(200,{message:settled,delivery:settled.delivery});
   }
   if(rows.length>=LIMIT)return jsonResponse(409,{error:'بلغت المحادثة حد الحفظ في هذه النسخة.'});
   const createdAt=new Date().toISOString();
-  const message={id:input.id,text,role:'supervisor',createdAt,attempts:1,...await dispatch(this.env,agent,{id:input.id,text,createdAt})};
-  message.updatedAt=createdAt;
+  // Claim the message before sending: if the write or the send dies half way, the stored claim stops
+  // the next attempt from dispatching the same message a second time.
+  const message={id:input.id,text,role:'supervisor',createdAt,updatedAt:createdAt,attempts:1,state:'dispatching',delivery:'dispatching'};
   await this.state.storage.put(key,[...rows,message]);
-  return jsonResponse(201,{message,delivery:message.delivery});
+  const settled={...message,...await dispatch(this.env,agent,{id:input.id,text,createdAt}),updatedAt:new Date().toISOString()};
+  await this.state.storage.put(key,[...rows,settled]);
+  return jsonResponse(201,{message:settled,delivery:settled.delivery});
  }
 }
 export async function agentChatRoute(request,access,env){

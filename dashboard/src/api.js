@@ -59,7 +59,9 @@ export const endpoints = {
     const access=await token();
     const response=await fetch(base+'/api/admin/agent-chat?agent='+encodeURIComponent(agent),{method:'POST',credentials:'omit',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify(input)});
     const data=await response.json().catch(()=>({}));
-    if(!response.ok||data.message?.id!==input.id||data.delivery!=='not_connected')throw Error(data.error||'لم يتأكد الحفظ.');
+    // Any delivery state is a successful save: delivered, delivery_failed or not_connected all
+    // mean the message is stored. Only the echoed message id proves this save is the one we sent.
+    if(!response.ok||data.message?.id!==input.id)throw Error(data.error||'لم يتأكد الحفظ.');
     return data;
   },
   taskDetail: id => get('/api/admin/agent-center?task='+encodeURIComponent(id)),
