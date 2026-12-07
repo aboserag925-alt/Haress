@@ -571,6 +571,7 @@ import { memberApiRoute } from './members.js';
 import { bookOwnershipRoute } from './book-ownership.js';
 import { accountDeletionRoute } from './account-deletion.js';
 import { readerRequestMode, readerPathBlocked, readerUnavailable, readerPage } from './play-reader.js';
+import { ASSETLINKS } from './assetlinks.js';
 import { adminLoginRoute } from './admin-login.js';
 import { cairoDay, dayOffset, trackNameProblem } from './site-stats.js';
 import { approvalApiRoute } from './approval-api.js';
@@ -723,6 +724,13 @@ export async function audioStreamRoute(request, env, fetchImpl = globalThis.fetc
 export async function handleRequest(request, env, fetchImpl = globalThis.fetch, ctx) {
   const url = new URL(request.url);
   const mode = readerRequestMode(url, env);
+  if (url.pathname === '/.well-known/assetlinks.json' && ['GET', 'HEAD'].includes(request.method)) {
+    return new Response(request.method === 'HEAD' ? null : ASSETLINKS, {status: 200, headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'public, max-age=300',
+      'X-Content-Type-Options': 'nosniff'
+    }});
+  }
   if (mode === 'disabled') return readerUnavailable(503);
   if (mode === 'reader' && readerPathBlocked(url.pathname)) return readerUnavailable(404);
   if (mode === 'reader' && (request.headers.has('If-None-Match') || request.headers.has('If-Modified-Since'))) {
