@@ -6,6 +6,7 @@ import { kpiCard } from './components/kpi.js';
 import { barChart } from './components/chart.js';
 import { rankList, dataTable } from './components/lists.js';
 import { signInCard } from './components/signin.js';
+import { agentCenter } from './components/agents.js';
 
 const store = createStore({
   ready: false, admin: null, error: '',
@@ -88,7 +89,9 @@ const rangeButtons = RANGES.map((range) => {
 const rangeBar = el('div', { class: 'segmented', role: 'group', 'aria-label': 'مدى الرسم' }, rangeButtons);
 
 const boardStatus = el('p', { class: 'status', role: 'status' });
+const agentWorkspace = agentCenter({diagnosticTicket:endpoints.diagnosticTicket,proposeTask:endpoints.proposeTask,taskDetail:endpoints.taskDetail,chat:endpoints.chat,saveChat:endpoints.saveChat,clearChat:endpoints.clearChat});
 const board = el('main', { hidden: true }, [
+  agentWorkspace.el,
   el('div', { class: 'kpis' }, kpiVisits.map((k) => k.el)),
   el('div', { class: 'kpis kpis-accounts' }, kpiAccounts.map((k) => k.el)),
   el('div', { class: 'card controls' }, [el('span', { class: 'hint', text: 'مدى الرسم' }), rangeBar]),
@@ -133,6 +136,7 @@ async function refresh() {
   if (busy || stopped || !state.admin) return;
   busy = true;
   try {
+    await agentWorkspace.refresh(endpoints.agentCenter);
     const stats = await endpoints.stats(30);
     const supervisors = await endpoints.supervisors().catch(() => state.supervisors);
     const audit = await endpoints.audit().catch(() => state.audit);
@@ -187,16 +191,30 @@ store.subscribe((state) => {
 });
 
 /* ---------- الدخول ---------- */
+let authEpoch=0;
+function clearPrivateView(){
+  stop();
+  agentWorkspace.setActive(false);
+  store.set({admin:null,stats:null,supervisors:null,audit:null});
+  board.hidden=true;
+}
 async function enter(user) {
+  const epoch=++authEpoch;
+  if(store.get().admin?.id!==user.id)clearPrivateView();
   try {
     const session = await endpoints.session();
+    if(epoch!==authEpoch)return;
+    if(session.user?.id!==user.id)throw Error("Session mismatch");
     store.set({ admin: session.user || user });
     signIn.hide();
+    agentWorkspace.setActive(true);
     denied.hidden = true;
     board.hidden = false;
     signOut.hidden = false;
     start();
   } catch {
+    if(epoch!==authEpoch)return;
+    agentWorkspace.setActive(false);
     store.set({ admin: null });
     signIn.hide();
     board.hidden = true;
@@ -206,7 +224,8 @@ async function enter(user) {
 }
 
 async function doSignOut() {
-  stop();
+  authEpoch++;
+  clearPrivateView();
   try { await window.ahlAuth.signOut(); } catch { /* الخروج المحلي يكفي */ }
   store.set({ admin: null, stats: null, supervisors: null, audit: null });
   board.hidden = true;
@@ -223,6 +242,6 @@ if (!window.ahlAuth || !window.ahlAuth.configured) {
   window.ahlAuth.init((state) => {
     if (state.event === 'PASSWORD_RECOVERY') { location.href = '/admin'; return; }
     if (state.user) enter(state.user);
-    else if (!store.get().admin) signIn.show('');
+    else {authEpoch++;clearPrivateView();denied.hidden=true;signOut.hidden=true;signIn.show('');}
   });
 }

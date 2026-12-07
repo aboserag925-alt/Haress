@@ -1,0 +1,14 @@
+# One heartbeat send for one agent.
+#   systemctl --user start haress-heartbeat@hermes.service   # run it once, by hand
+#   systemctl --user enable --now haress-heartbeat@hermes.timer
+# Keys live in ~/.config/haress/heartbeat.env (mode 0600), never in this file.
+# The route keeps a snapshot for 120 seconds, so the timer fires every 60 seconds.
+# Change the script path if the repository is not checked out at ~/haress.
+[Unit]
+Description=Haress agent heartbeat (%i)
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/haress/heartbeat.env
+ExecStart=/usr/bin/env python3 %h/haress/scripts/hermes-heartbeat.py --send --agent %i
