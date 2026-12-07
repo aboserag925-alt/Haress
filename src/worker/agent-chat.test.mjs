@@ -96,3 +96,18 @@ test('admin routes open on a preview worker only behind PREVIEW_ADMIN_ENABLED',(
  assert.equal(adminRoutesEnabled({PREVIEW_ADMIN_ENABLED:'true'}),false);
  assert.equal(adminRoutesEnabled(null),false);
 });
+
+test('a message already claimed as dispatching is not sent a second time',async()=>{
+ let sent=0;
+ const original=globalThis.fetch;
+ globalThis.fetch=async()=>{sent++;return new Response('ok',{status:200});};
+ try{
+  const now=new Date().toISOString();
+  const rows=new Map([['chat:hermes',[{id,text:'private message',role:'supervisor',createdAt:now,updatedAt:now,attempts:1,state:'dispatching',delivery:'dispatching'}]]]);
+  const storage={get:async k=>rows.get(k),put:async(k,v)=>rows.set(k,v),delete:async k=>rows.delete(k)};
+  const chat=new AgentChat({storage},{AGENT_HERMES_CHAT_WEBHOOK:'https://agent.example/hook'});
+  const res=await chat.fetch(new Request('https://agent-chat/thread?agent=hermes',{method:'POST',body:JSON.stringify({id,text:'private message'})}));
+  assert.equal(res.status,200);
+  const body=await res.json();assert.equal(body.delivery,'dispatching');assert.equal(sent,0);
+ }finally{globalThis.fetch=original;}
+});

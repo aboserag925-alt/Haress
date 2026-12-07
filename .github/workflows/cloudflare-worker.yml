@@ -240,8 +240,13 @@ jobs:
           test "$admin_status" = "401" || { echo "Unauthenticated lecture-admin route must return HTTP 401; got $admin_status"; exit 1; }
           suggestions_status=$(curl --silent --show-error --output /tmp/preview-suggestions.json --write-out '%{http_code}' -H "apikey: $publishable_key" "$PREVIEW_URL/api/admin/suggestions")
           test "$suggestions_status" = "401" || { echo "Unauthenticated suggestions admin route must return HTTP 401; got $suggestions_status"; exit 1; }
+          # /api/health belongs to the admin surface, which this preview Worker may have enabled
+          # (PREVIEW_ADMIN_ENABLED), so either answer is correct here. An unrelated /api path must
+          # still end at the native 404: that is what proves there is no catch-all proxy.
           api_status=$(curl --silent --show-error --output /tmp/preview-api.json --write-out '%{http_code}' "$PREVIEW_URL/api/health")
-          test "$api_status" = "404" || { echo "Unknown API routes must return the native 404 (no catch-all proxy); got $api_status"; exit 1; }
+          test "$api_status" = "404" -o "$api_status" = "200" || { echo "/api/health answered $api_status"; exit 1; }
+          unknown_status=$(curl --silent --show-error --output /tmp/preview-unknown.json --write-out '%{http_code}' "$PREVIEW_URL/api/agent-center-not-a-route")
+          test "$unknown_status" = "404" || { echo "Unknown API routes must return the native 404 (no catch-all proxy); got $unknown_status"; exit 1; }
           echo "Preview HTML, security headers, Supabase public read, admin authentication, and legacy API isolation verified."
 
   deploy:
