@@ -19,7 +19,7 @@ test('mode belongs to the host, never user input or Referer', () => {
 
 test('direct requests to web-only routes and checkout stay closed on reader host', async () => {
   for (const path of ['/v3/subscription.html','/v3/%73ubscription.html','/v3/terms.html',
-    '/v3/refund','/v3/pay.html','/v3/pay','/v3/plans','/api/pay/paymob/checkout','/api/pay/paytabs/checkout','/api/members/preview',
+    '/v3/refund','/v3/members','/v3/members.html','/v3/%6dembers','/v3/pay.html','/v3/pay','/v3/plans','/api/pay/paymob/checkout','/api/pay/paytabs/checkout','/api/members/preview',
     '/dashboard/', '/admin', '/api/admin/members/subscription', '/v3/sw.js']) {
     for (const headers of [{}, {Referer: 'android-app://com.horass96.haress'}]) {
       const res = await handleRequest(new Request('https://'+host+path+'?mode=web', {headers}), config, noNetwork);
@@ -29,6 +29,7 @@ test('direct requests to web-only routes and checkout stay closed on reader host
   }
   const post = await handleRequest(new Request('https://'+host+'/api/pay/paytabs/checkout',{method:'POST'}),config,noNetwork);
   assert.equal(post.status,404);
+  assert.equal(readerPathBlocked('/v3/account'), false);
   assert.equal(readerPathBlocked('/api/member/me'), false);
   assert.equal(readerPathBlocked('/api/member/library'), false);
   assert.equal(readerPathBlocked('/v3/contact.html'), false);
@@ -62,7 +63,13 @@ test('reader HTML strips purchase navigation but retains support and has no cach
   let mode;
   hooks.get('html').element({setAttribute(name,value){assert.equal(name,'data-haress-reader'); mode=value;}});
   assert.equal(mode,'true');
-  for(const [href, drop] of [['/v3/subscription.html',true],['https://horrass96.com/v3/',true],
+  const removedSections = [...hooks.keys()].flatMap(key => key.split(',').map(selector => [selector.trim(), hooks.get(key)]));
+  for (const selector of ['#members', '[data-v3-target="members"]']) {
+    let removed = false;
+    removedSections.find(([key]) => key === selector)[1].element({ remove() { removed = true; } });
+    assert.equal(removed, true, selector);
+  }
+  for(const [href, drop] of [['/v3/subscription.html',true],['/v3/members',true],['https://horrass96.com/v3/',true],
     ['/v3/contact.html',false], ['mailto:help@example.org',false], ['https://t.me/support',false]]) {
     let removed = false;
     hooks.get('a[href]').element({getAttribute(){return href;},remove(){removed=true;}});
