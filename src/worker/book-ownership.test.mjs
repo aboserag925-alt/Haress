@@ -39,7 +39,7 @@ function upstream({ unavailable = false, repeat = false, redirect = false, wrong
       ] : []);
     }
     if (url.pathname === '/storage/v1/object/authenticated/haress-paid-books/'+object) {
-      assert.equal(init.redirect,'error');
+      assert.equal(init.redirect,'manual');
       if (redirect) return new Response(null,{status:302,headers:{location:'https://elsewhere.example/file.pdf'}});
       return new Response('%PDF-fixture',{headers:{'Content-Type':'application/pdf','Content-Length':'12'}});
     }
