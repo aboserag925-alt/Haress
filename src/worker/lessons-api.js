@@ -27,6 +27,52 @@ const SEARCH_PATH = '/api/lessons/search';
 const SEARCH_LIMIT_DEFAULT = 10;
 const SEARCH_LIMIT_MAX = 25;
 const HERO_IMAGE = SITE_ORIGIN + '/v3/hero-featured.jpg';
+const HEALTH_PATH = '/api/lessons/health';
+
+/*
+ * اسم الشيخ الذي تنتسب إليه القناة والمحاضرات. لا يُستعمل إلا حين لا يذكر المصدر اسمًا،
+ * ويُعلن في /api/lessons/health كمصدر الحالة لا كمعلومة مخفية.
+ */
+export const DEFAULT_SHEIKH = 'الدكتور خالد الحارس';
+
+/*
+ * كل قراءة من مصدر خارجي ترجع حالة صريحة مع البيانات، بدل [] صامتة: الخطأ في
+ * إعداد Supabase أو رفض RLS أو انقطاع الشبكة كان يظهر كـ«المكتبة فاضية».
+ */
+const SOURCE_STATES = ['ok', 'empty', 'unconfigured', 'denied', 'missing', 'upstream', 'invalid', 'network', 'error'];
+const loggedStates = new Set();
+
+function describeError(error) {
+  const message = String((error && error.message) || error || '').replace(/\s+/g, ' ').trim();
+  return message.slice(0, 160);
+}
+
+export function classifySourceError(error) {
+  const message = describeError(error);
+  if (/HTTP 40[13]\b/.test(message)) return 'denied';
+  if (/HTTP 404\b/.test(message)) return 'missing';
+  if (/HTTP 5\d\d\b/.test(message)) return 'upstream';
+  if (/not valid JSON|is invalid|is not configured/i.test(message)) return 'invalid';
+  if (/abort|timeout|timed out|network|fetch failed|ENOTFOUND|ECONN|socket/i.test(message)) return 'network';
+  return 'error';
+}
+
+/* سطر واحد في اللوج لكل حالة في كل isolate: لا يغرق اللوج ولا يخفي السبب. */
+function reportSourceState(source, state, detail) {
+  if (state === 'ok') return;
+  const key = source + ':' + state + ':' + (detail || '');
+  if (loggedStates.has(key)) return;
+  if (loggedStates.size > 50) loggedStates.clear();
+  loggedStates.add(key);
+  try {
+    console.warn('[haress] source ' + source + ' -> ' + state + (detail ? ': ' + detail : ''));
+  } catch { /* اللوج ليس شرطًا لنجاح الطلب */ }
+}
+
+function sourceResult(source, state, detail, extra) {
+  reportSourceState(source, state, detail);
+  return { state: SOURCE_STATES.includes(state) ? state : 'error', detail: detail || '', ...(extra || {}) };
+}
 
 const SITE_PAGES = [
   ['/v3/', 'daily', '1.0'],
@@ -84,6 +130,19 @@ export function normalizeText(value) {
     .toLocaleLowerCase('ar').trim();
 }
 
+/*
+ * مدة يوتيوب بصيغة ISO 8601 (PT1H26M8S) إلى ثوانٍ. أي صيغة أخرى ترجع صفرًا،
+ * ولا تُخمَّن مدة من العنوان.
+ */
+export function parseIsoDuration(value) {
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) return Math.floor(value);
+  const match = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(String(value || '').trim());
+  if (!match) return 0;
+  const days = Number(match[1] || 0), hours = Number(match[2] || 0), minutes = Number(match[3] || 0), seconds = Number(match[4] || 0);
+  const total = days * 86400 + hours * 3600 + minutes * 60 + seconds;
+  return Number.isFinite(total) && total > 0 ? total : 0;
+}
+
 /* الفيديو من القناة يُعامل معاملة الدرس، بمجموعته ورقم حلقته. */
 export function youtubeLessons(items, seriesList) {
   const names = {};
@@ -103,8 +162,10 @@ export function youtubeLessons(items, seriesList) {
       collection: id,
       section: name || 'فيديوهات القناة',
       series: name,
+      sheikh: String(video.sheikh || DEFAULT_SHEIKH),
       number: Number(video.episode) > 0 ? Number(video.episode) : 0,
       date: video.published ? String(video.published) : '',
+      durationSeconds: parseIsoDuration(video.duration),
       description: ''
     };
   });
@@ -113,60 +174,73 @@ export function youtubeLessons(items, seriesList) {
 async function readLectures(env, fetchImpl) {
   const raw = String((env && env.SUPABASE_URL) || '').replace(/[\uFEFF\u200B\s]/g, '').replace(/\/+$/, '');
   const key = String((env && (env.SUPABASE_ANON_KEY || env.SUPABASE_PUBLISHABLE_KEY)) || '').trim();
-  if (!raw || !key) return [];
+  if (!raw || !key) {
+    return sourceResult('lectures', 'unconfigured', 'SUPABASE_URL أو SUPABASE_ANON_KEY غير مضبوط', { rows: [] });
+  }
   let origin;
   try {
     const parsed = new URL(raw);
-    if (parsed.protocol !== 'https:' || parsed.pathname !== '/') return [];
+    if (parsed.protocol !== 'https:' || parsed.pathname !== '/') {
+      return sourceResult('lectures', 'invalid', 'SUPABASE_URL ليس أصل https صالحًا', { rows: [] });
+    }
     origin = parsed.origin;
   } catch {
-    return [];
+    return sourceResult('lectures', 'invalid', 'SUPABASE_URL غير قابل للقراءة', { rows: [] });
   }
   try {
     const response = await fetchImpl(origin + '/rest/v1/lectures?status=eq.published&select=id,title,description,starts_at,category,sheikh,recording_url,stream_url,content_type,duration_seconds&order=starts_at.desc.nullslast&limit=200', {
       headers: { apikey: key, Authorization: 'Bearer ' + key, Accept: 'application/json' },
       signal: AbortSignal.timeout(4000)
     });
-    if (!response || !response.ok) return [];
+    if (!response || !response.ok) {
+      const state = response ? classifySourceError('HTTP ' + response.status) : 'network';
+      return sourceResult('lectures', state, 'HTTP ' + (response ? response.status : 'بلا استجابة'), { rows: [] });
+    }
     const rows = await response.json();
-    return Array.isArray(rows) ? rows : [];
-  } catch {
-    return [];
+    if (!Array.isArray(rows)) return sourceResult('lectures', 'invalid', 'الرد ليس قائمة محاضرات', { rows: [] });
+    if (!rows.length) return sourceResult('lectures', 'empty', '', { rows: [] });
+    return sourceResult('lectures', 'ok', '', { rows });
+  } catch (error) {
+    return sourceResult('lectures', classifySourceError(error), describeError(error), { rows: [] });
   }
 }
 
-async function readLibrary(request, env, fetchImpl) {
+/*
+ * المكتبة: publicLibraryCatalog يعيد null حين ينقص إعداد التخزين، ويرفع الخطأ حين
+ * يتعذر قراءة المانيفست. كلاهما كان ينتهي إلى [] بلا أثر؛ الآن لكل حالة اسمها وسببها.
+ */
+export async function readLibrary(request, env, fetchImpl) {
+  let items = null;
   try {
-    const items = await publicLibraryCatalog(request, env, fetchImpl);
-    return Array.isArray(items) ? items : [];
-  } catch {
-    return [];
+    items = await publicLibraryCatalog(request, env, fetchImpl);
+  } catch (error) {
+    return sourceResult('library', classifySourceError(error), describeError(error), { items: [] });
   }
+  if (!Array.isArray(items)) {
+    return sourceResult('library', 'unconfigured', 'SUPABASE_URL أو SUPABASE_SERVICE_ROLE_KEY غير مضبوط', { items: [] });
+  }
+  if (!items.length) return sourceResult('library', 'empty', '', { items: [] });
+  return sourceResult('library', 'ok', '', { items });
 }
 
 async function readYoutube(options) {
-  if (!options || typeof options.loadYoutube !== 'function') return { items: [], series: [] };
+  if (!options || typeof options.loadYoutube !== 'function') {
+    return sourceResult('youtube', 'unconfigured', 'قناة يوتيوب غير موصولة', { items: [], series: [] });
+  }
   try {
     const result = await options.loadYoutube();
-    return {
-      items: result && Array.isArray(result.items) ? result.items : [],
-      series: result && Array.isArray(result.series) ? result.series : []
-    };
-  } catch {
-    return { items: [], series: [] };
+    const items = result && Array.isArray(result.items) ? result.items : [];
+    const series = result && Array.isArray(result.series) ? result.series : [];
+    if (!items.length) return sourceResult('youtube', 'empty', '', { items, series });
+    return sourceResult('youtube', 'ok', '', { items, series });
+  } catch (error) {
+    return sourceResult('youtube', classifySourceError(error), describeError(error), { items: [], series: [] });
   }
 }
 
-/* كل درس منشور، من كل مصدر، بشكله الموحّد. */
-export async function lessonCatalog(request, env, fetchImpl, options) {
-  const origin = new URL(request.url).origin;
-  const archive = await loadArchiveLessons(env, origin);
-  const [library, lectures, youtube] = await Promise.all([
-    readLibrary(request, env, fetchImpl),
-    readLectures(env, fetchImpl),
-    readYoutube(options)
-  ]);
-  const fromLibrary = library.map(function (item) {
+/* عنصر مكتبة بشكله الموحّد. لا اسم شيخ ولا مدة هنا: المكتبة لا تعرضهما. */
+export function fromLibraryItems(items) {
+  return (Array.isArray(items) ? items : []).map(function (item) {
     return {
       id: item.id,
       title: item.title,
@@ -180,7 +254,11 @@ export async function lessonCatalog(request, env, fetchImpl, options) {
       audioUrl: item.url
     };
   });
-  const fromLectures = lectures.map(function (row) {
+}
+
+/* صف محاضرة بشكله الموحّد. اسم الشيخ من الصف، وإلا فالشيخ صاحب المنصة والقناة. */
+export function fromLectureRows(rows) {
+  return (Array.isArray(rows) ? rows : []).map(function (row) {
     return {
       id: row.id,
       title: row.title,
@@ -188,15 +266,73 @@ export async function lessonCatalog(request, env, fetchImpl, options) {
       kind: row.content_type === 'video' || row.content_type === 'audio' ? row.content_type : (row.recording_url || row.stream_url ? 'video' : 'document'),
       section: String(row.category || ''),
       series: '',
-      sheikh: String(row.sheikh || ''),
+      sheikh: String(row.sheikh || DEFAULT_SHEIKH),
       number: 0,
       date: String(row.starts_at || ''),
       audioUrl: row.recording_url || row.stream_url || '',
       durationSeconds: Number(row.duration_seconds) || 0
     };
   });
+}
+
+/* كل درس منشور، من كل مصدر، بشكله الموحّد. ومعها حالة كل مصدر، لا [] صامتة. */
+export async function lessonCatalog(request, env, fetchImpl, options) {
+  const origin = new URL(request.url).origin;
+  const archive = await loadArchiveLessons(env, origin);
+  const [library, lectures, youtube] = await Promise.all([
+    readLibrary(request, env, fetchImpl),
+    readLectures(env, fetchImpl),
+    readYoutube(options)
+  ]);
+  const fromLibrary = fromLibraryItems(library.items);
+  const fromLectures = fromLectureRows(lectures.rows);
   const lessons = archive.lessons.concat(youtubeLessons(youtube.items, youtube.series), fromLibrary, fromLectures);
-  return { lessons, archiveState: archive.state };
+  const archiveState = archive && archive.state ? archive.state : 'unknown';
+  reportSourceState('archive', archiveState === 'ok' ? 'ok' : 'error', archiveState);
+  return {
+    lessons,
+    archiveState,
+    sources: {
+      archive: { state: archiveState, count: archive.lessons.length },
+      library: { state: library.state, detail: library.detail, count: fromLibrary.length },
+      lectures: { state: lectures.state, detail: lectures.detail, count: fromLectures.length },
+      youtube: { state: youtube.state, detail: youtube.detail, count: youtube.items.length }
+    }
+  };
+}
+
+/*
+ * صفحة تشخيص عامة: تجيب عن سؤال «ليه المكتبة فاضية؟» بدون أي سر وبدون أي محتوى خاص.
+ * كل مصدر بحالته وسببه وعدده.
+ */
+async function healthRoute(request, env, fetchImpl, options) {
+  const url = new URL(request.url);
+  if (url.pathname !== HEALTH_PATH) return null;
+  if (!['GET', 'HEAD'].includes(request.method)) return json(405, { error: 'طريقة الطلب غير مدعومة.' });
+  let catalog;
+  try {
+    catalog = await lessonCatalog(request, env, fetchImpl, options);
+  } catch (error) {
+    return json(503, { ok: false, error: 'تعذر فحص المصادر الآن.', detail: describeError(error) });
+  }
+  const sources = catalog.sources;
+  const healthy = ['archive', 'library', 'lectures', 'youtube'].every(function (name) {
+    return ['ok', 'empty'].includes(sources[name].state);
+  });
+  const body = request.method === 'HEAD' ? null : JSON.stringify({
+    ok: healthy,
+    checkedAt: new Date().toISOString(),
+    lessons: catalog.lessons.length,
+    sources
+  });
+  return new Response(body, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff'
+    }
+  });
 }
 
 function summarize(item) {
@@ -367,7 +503,15 @@ function isoDate(value) {
   return new Date(raw).toISOString().slice(0, 10);
 }
 
-/* خريطة الموقع: الصفحات الثابتة ثم كل درس له صفحة. تُبنى من نفس البيانات التي تُبنى منها الصفحات. */
+/*
+ * الدرس يدخل الخريطة فقط إذا كانت له وسائط تُشغَّل فعلًا: يوتيوب أو ملف صوتي/فيديو.
+ * رابط صفحة بلا وسائط يجيب للزائر صفحة فارغة، فلا يُدرج في sitemap.
+ */
+export function hasPlayableMedia(item) {
+  return Boolean(item && (item.youtubeId || item.audioUrl));
+}
+
+/* خريطة الموقع: الصفحات الثابتة ثم كل درس له صفحة ووسائط. تُبنى من نفس البيانات التي تُبنى منها الصفحات. */
 export async function sitemapRoute(request, env, fetchImpl, options) {
   const url = new URL(request.url);
   if (url.pathname !== '/sitemap.xml') return null;
@@ -382,9 +526,11 @@ export async function sitemapRoute(request, env, fetchImpl, options) {
     lines.push('  <url><loc>' + escapeXml(SITE_ORIGIN + page[0]) + '</loc><changefreq>' + page[1] + '</changefreq><priority>' + page[2] + '</priority></url>');
   });
   const seen = {};
+  let skippedNoMedia = 0;
   lessons.forEach(function (item) {
     const slug = slugForItem(item);
     if (!slug || seen[slug]) return;
+    if (!hasPlayableMedia(item)) { skippedNoMedia += 1; return; }
     seen[slug] = true;
     const lastmod = isoDate(item.date);
     lines.push('  <url><loc>' + escapeXml(lessonUrl(slug)) + '</loc>' +
@@ -398,7 +544,8 @@ export async function sitemapRoute(request, env, fetchImpl, options) {
     headers: {
       'Content-Type': 'application/xml; charset=utf-8',
       'Cache-Control': 'public, max-age=3600',
-      'X-Content-Type-Options': 'nosniff'
+      'X-Content-Type-Options': 'nosniff',
+      'X-Sitemap-Skipped-No-Media': String(skippedNoMedia)
     }
   });
 }
@@ -406,5 +553,7 @@ export async function sitemapRoute(request, env, fetchImpl, options) {
 export async function lessonsApiRoute(request, env, fetchImpl, options) {
   const lesson = await lessonRoute(request, env, fetchImpl, options);
   if (lesson) return lesson;
+  const health = await healthRoute(request, env, fetchImpl, options);
+  if (health) return health;
   return searchRoute(request, env, fetchImpl, options);
 }

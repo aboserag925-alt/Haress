@@ -404,7 +404,9 @@ export function parseYouTubeApiItems(json) {
     const id = sn && sn.resourceId && sn.resourceId.videoId;
     const title = sn && typeof sn.title === 'string' ? sn.title.trim() : '';
     if (!/^[A-Za-z0-9_-]{11}$/.test(id || '') || !title || /^(Private|Deleted) video$/i.test(title)) continue;
-    items.push({ id, title, published: sn.publishedAt || '', url: `https://www.youtube.com/watch?v=${id}` });
+    const details = row && row.contentDetails;
+    const duration = details && typeof details.duration === 'string' ? details.duration : '';
+    items.push({ id, title, published: sn.publishedAt || '', duration, url: `https://www.youtube.com/watch?v=${id}` });
   }
   return items;
 }
@@ -412,7 +414,7 @@ async function youtubeApiList(env, fetchImpl, pageToken) {
   const key = env && typeof env.YOUTUBE_API_KEY === 'string' ? env.YOUTUBE_API_KEY.trim() : '';
   if (!key) return null;
   const api = new URL('https://www.googleapis.com/youtube/v3/playlistItems');
-  api.searchParams.set('part', 'snippet');
+  api.searchParams.set('part', 'snippet,contentDetails');
   api.searchParams.set('maxResults', '50');
   api.searchParams.set('playlistId', 'UU' + LIVE_CHANNEL_ID.slice(2));
   if (/^[A-Za-z0-9_-]{1,100}$/.test(pageToken || '')) api.searchParams.set('pageToken', pageToken);
@@ -493,7 +495,7 @@ async function youtubeArchiveRoute(request, fetchImpl, env) {
   const seen = new Set();
   const unique = all.filter((v) => (seen.has(v.id) ? false : (seen.add(v.id), true)));
   const grouped = groupArchive(unique);
-  const body = JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: true, source: 'api', total: grouped.items.length, series: grouped.series, items: grouped.items.map(({ id, title, published, series, episode }) => ({ id, title, published, series, episode, url: `https://www.youtube.com/watch?v=${id}` })) });
+  const body = JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: true, source: 'api', total: grouped.items.length, series: grouped.series, items: grouped.items.map(({ id, title, published, duration, series, episode }) => ({ id, title, published, duration: duration || '', series, episode, url: `https://www.youtube.com/watch?v=${id}` })) });
   const response = new Response(body, { status: 200, headers: { ...base, 'Cache-Control': `public, max-age=${ARCHIVE_TTL}` } });
   if (cacheStore) { try { await cacheStore.put(cacheKey, response.clone()); } catch { /* ignore */ } }
   return response;
