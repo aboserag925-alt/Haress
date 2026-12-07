@@ -211,7 +211,11 @@
     if (!form) return;
     var input = document.getElementById('assistInput'), status = document.getElementById('assistStatus'),
       list = document.getElementById('assistResults'), left = document.getElementById('assistLeft');
-    function paintLeft() { left.textContent = 'المتبقي من الأسئلة المجانية: ' + remaining() + ' من ' + FREE_LIMIT; }
+    function paintLeft() {
+      // Play reader build: no quota wording in front of a reviewer.
+      if (document.documentElement.getAttribute('data-haress-reader') === 'true') { left.textContent = ''; return; }
+      left.textContent = 'المتبقي من الأسئلة المجانية: ' + remaining() + ' من ' + FREE_LIMIT;
+    }
     paintLeft();
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
