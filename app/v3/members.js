@@ -163,16 +163,7 @@
     show(el('membersWelcomeEarlyWrap'), early.length > 0);
   }
 
-  function renderSignedOut() {
-    show(el('membersSignedOut'), true);
-    show(el('membersPreview'), false);
-    show(el('membersLibrary'), false);
-    show(el('membersWelcome'), false);
-    status('');
-  }
-
   function renderPreview(preview) {
-    show(el('membersSignedOut'), false);
     show(el('membersWelcome'), false);
     show(el('membersLibrary'), false);
     show(el('membersPreview'), true);
@@ -192,7 +183,6 @@
   }
 
   function renderLibrary(payload) {
-    show(el('membersSignedOut'), false);
     show(el('membersPreview'), false);
     show(el('membersLibrary'), true);
     fill(el('memberLessons'), (payload.lessons || []).map(lessonRow));
@@ -218,8 +208,7 @@
   function loadLibrary() {
     return request('/api/member/library').then(function (result) {
       if (result.status === 200 && result.body) { state.library = result.body; renderLibrary(result.body); return; }
-      if (result.status === 403) { loadPreview(); return; }
-      if (result.status === 401) { renderSignedOut(); return; }
+      if (result.status === 403 || result.status === 401) { loadPreview(); return; }
       status('تعذر فتح القسم الآن. حاول بعد قليل.', true);
     }).catch(function () { status('تعذر فتح القسم الآن.', true); });
   }
@@ -230,6 +219,7 @@
     if (state.busy) return Promise.resolve();
     state.busy = true;
     status('جارٍ التحقق من حالة الاشتراك…');
+    loadPayments();
     var wait = storedSession() ? waitForAuth(12) : Promise.resolve(true);
     return wait.then(function () {
       return request('/api/member/me');
@@ -243,17 +233,23 @@
         }
         return loadPreview();
       }
-      if (result.status === 401) { renderSignedOut(); return; }
-      renderPreview(null);
-      status('تعذر قراءة حالة الاشتراك الآن.', true);
+      /* زائر بلا جلسة، أو جلسة انتهت، أو تعذر قراءة الحالة: يرى ما في القسم وطريقة الاشتراك،
+         ولا يُقابَل بحائط تسجيل دخول. المحتوى الكامل يبقى للمشترك النشط وحده. */
+      state.me = null;
+      paintBadge(false);
+      return loadPreview();
     }).catch(function () {
-      renderPreview(null);
-      status('تعذر قراءة حالة الاشتراك الآن.', true);
+      return loadPreview();
     }).then(function () { state.busy = false; });
   }
 
   function onAuth(user) {
-    if (!user) { state.me = null; paintBadge(false); if (state.shown && el('members') && !el('members').hidden) renderSignedOut(); return Promise.resolve(null); }
+    if (!user) {
+      state.me = null;
+      paintBadge(false);
+      if (state.shown && el('members') && !el('members').hidden) return loadPreview();
+      return Promise.resolve(null);
+    }
     return refresh().then(function (me) {
       if (me && state.shown && el('members') && !el('members').hidden) {
         if (subscriptionActive(me)) { renderWelcome(me); return loadLibrary(); }
@@ -271,13 +267,26 @@
     }).catch(function () { status('تعذر حفظ قراءة الترحيب.', true); });
   }
 
+  /* زر الدفع يظهر فقط حين تكون البوابة مفعّلة على الخادم؛ وحتى ذلك الحين يبقى الطريق اليدوي. */
+  function loadPayments() {
+    var cta = el('membersPayCta');
+    var note = el('membersPayNote');
+    return request('/api/pay/paymob/plans').then(function (result) {
+      var enabled = !!(result.status === 200 && result.body && result.body.enabled);
+      show(cta, enabled);
+      show(note, enabled);
+      if (!enabled) return;
+      var plan = (result.body.plans || []).filter(function (item) { return item.id === 'monthly' && item.amount; })[0];
+      if (cta && plan) cta.href = '/v3/pay.html?plan=' + encodeURIComponent(plan.id);
+    }).catch(function () {
+      show(cta, false);
+      show(note, false);
+    });
+  }
+
   function init() {
     var done = el('membersWelcomeDone');
     if (done) done.addEventListener('click', markWelcomeSeen);
-    var signIn = el('membersSignedIn');
-    if (signIn) signIn.addEventListener('click', function () {
-      window.dispatchEvent(new CustomEvent('haress-v3:navigate', { detail: 'account' }));
-    });
     if (storedSession()) refresh();
   }
 

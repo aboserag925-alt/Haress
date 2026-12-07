@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>إتمام الاشتراك | استراحة أهل الأثر</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b1f5e">
+<style>
+body{font-family:system-ui,"Noto Naskh Arabic",sans-serif;background:#f6eedd;color:#1c2a3a;margin:0;line-height:2}
+main{max-width:680px;margin:0 auto;padding:24px 18px}
+h1{font-size:24px;color:#0b1f5e}
+h2{font-size:17px;margin:22px 0 6px;color:#0b1f5e}
+a{color:#8a6414}
+.note{background:#fff8e6;border:1px solid #e3c98a;border-radius:10px;padding:8px 12px;font-size:14px}
+.status{margin:10px 0;font-size:14px;color:#0b1f5e}
+.status.error{color:#9b1c1c}
+.plans{display:grid;gap:14px;margin:16px 0}
+.plan{border:1px solid #e3c98a;border-radius:16px;background:#fffaf0;padding:16px}
+.plan h2{margin:0 0 4px}
+.plan-price{font-size:20px;font-weight:800;color:#0b1f5e;margin:0 0 2px}
+.plan-meta{margin:0 0 12px;font-size:13px;color:#4a5a72}
+.order-cta,.plan-cta{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 28px;border:0;border-radius:14px;background:linear-gradient(135deg,#f8e29a,#d4a43c);color:#0b1f5e;font-size:17px;font-weight:800;font-family:inherit;text-decoration:none;cursor:pointer;box-shadow:0 8px 20px rgba(160,110,20,.28)}
+.plan-cta:hover,.order-cta:hover{filter:brightness(1.04)}
+.plan-cta[disabled]{opacity:.55;cursor:not-allowed;box-shadow:none}
+.outline{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 24px;border:1px solid #c9a24a;border-radius:14px;color:#0b1f5e;text-decoration:none;font-weight:700}
+.order{margin:18px 0;padding:18px;border:1px solid #e3c98a;border-radius:16px;background:#fffaf0}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.hint{font-size:13px;color:#4a5a72;margin:8px 0 0}
+nav.legal{display:flex;flex-wrap:wrap;gap:6px 14px;margin:22px 0 0;padding:10px 0;border-top:1px solid rgba(0,0,0,.12);font-size:14px}
+</style></head>
+<body><main>
+<h1>إتمام الاشتراك</h1>
+<p class="note" id="payIntro">الدفع يتم على صفحة Paymob، ولا يمرّ رقم بطاقتك على هذا الموقع. الاشتراك لا يتجدد تلقائيًا، ويبقى فعّالًا حتى نهاية المدة المدفوعة.</p>
+<p id="payStatus" class="status" role="status" aria-live="polite" hidden></p>
+
+<section id="payChoose" hidden>
+  <h2>اختر الخطة</h2>
+  <div id="payPlans" class="plans"></div>
+  <p class="hint" id="payChooseHint">بالضغط على «ادفع الآن» تُنقل إلى صفحة الدفع الآمنة، ثم تعود إلى هنا لمعرفة نتيجة العملية.</p>
+</section>
+
+<section id="payResult" hidden>
+  <div class="order">
+    <h2 id="payResultTitle">جارٍ التحقق من الدفع…</h2>
+    <p id="payResultBody">لا تغلق الصفحة، قد يستغرق التأكيد لحظات.</p>
+    <p id="payResultMeta" class="hint" hidden></p>
+    <div class="actions">
+      <a class="order-cta" href="/v3/members">قسم المشتركين</a>
+      <a class="outline" id="payResultRetry" href="/v3/pay.html" hidden>محاولة أخرى</a>
+    </div>
+  </div>
+</section>
+
+<section id="payManual">
+  <h2>أو اطلب الاشتراك يدويًا</h2>
+  <p>الاشتراك يُفعّل يدويًا من إدارة المجلس على حسابك نفسه، ثم يُفتح لك قسم المشتركين. أرسل طلبك على تيليجرام أو بالبريد.</p>
+  <div class="actions">
+    <a class="outline" href="https://t.me/kha171976" target="_blank" rel="noopener noreferrer">اطلب الاشتراك على تيليجرام</a>
+    <a class="outline" href="mailto:hello@horrass96.com">أو بالبريد</a>
+  </div>
+</section>
+
+<nav class="legal" aria-label="صفحات الموقع">
+  <a href="/v3/subscription.html">الاشتراك والسعر</a>
+  <a href="/v3/refund.html">الاسترجاع والاستبدال</a>
+  <a href="/v3/terms.html">الشروط والأحكام</a>
+  <a href="/v3/privacy.html">سياسة الخصوصية</a>
+  <a href="/v3/">العودة إلى الموقع</a>
+</nav>
+</main>
+<script defer src="/supabase-config.js"></script>
+<script defer src="/runtime-config.js"></script>
+<script defer src="/auth-client.js?v=20261204-captcha1"></script>
+<script defer src="/v3/pay.js?v=20261207-pay1"></script>
+</body></html>
