@@ -1377,7 +1377,7 @@
     $('adhanAudio').addEventListener('play',function(){status('audioStatus','يُشغّل التسجيل الآن.');});
     renderAdhkar(); updatePrayerTimes(); updateQibla(); initRadio(); initAuth();
     setInterval(updateScheduleClock,1000);setInterval(updatePrayerCountdown,1000);setInterval(updatePrayerTimes,60000);
-    if('serviceWorker' in navigator) navigator.serviceWorker.register('/v3/sw.js',{scope:'/v3/'}).catch(function(){});
+    if(document.documentElement.getAttribute('data-haress-reader')!=='true' && 'serviceWorker' in navigator) navigator.serviceWorker.register('/v3/sw.js',{scope:'/v3/'}).catch(function(){});
     track('page', location.pathname || '/v3/');
     document.body.classList.add('v3-ready');
     var opening=document.querySelector('.opening');if(opening&&!reduced)opening.classList.add('is-revealed');

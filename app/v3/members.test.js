@@ -62,3 +62,30 @@ test('the runtime opens the section and refreshes the badge when the session cha
   assert.match(runtime, /HaressMembers\.onAuth\(info\.user\)/);
   assert.match(runtime, /HaressMembers\.onAuth\(null\)/);
 });
+
+test('reader uses same-origin member status and never requests sales preview', async () => {
+  const vm = require('node:vm');
+  const els = new Map();
+  const document = {
+    documentElement: { getAttribute: () => 'true' },
+    getElementById(id) {
+      if (!els.has(id)) els.set(id, { hidden: false, textContent: '', classList: { toggle() {} } });
+      return els.get(id);
+    },
+    readyState: 'loading',
+    addEventListener() {}
+  };
+  const window = { AHL_API_BASE_URL: 'https://elsewhere.example', localStorage: { length: 0 },
+    ahlAuth: { getAccessToken: async () => 'test-session' } };
+  const calls = [];
+  vm.runInNewContext(members, { document, window, fetch: async (url, init) => {
+    calls.push(url);
+    assert.equal(init.headers.Authorization, 'Bearer test-session');
+    return { status: 200, json: async () => ({ subscription: { active: false } }) };
+  } });
+  await window.HaressMembers.open();
+  assert.deepEqual(calls, ['/api/member/me']);
+  assert.equal(els.get('membersStatus').textContent, 'غير مشترك.');
+  assert.equal(els.get('membersPreview').hidden, true);
+  assert.equal(els.get('membersLibrary').hidden, true);
+});
