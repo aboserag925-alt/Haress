@@ -94,3 +94,33 @@ test('payment compliance: price in digits and words, no extra fees, 90 days, 5 w
   assert.match(priv, /Paymob/);
   assert.doesNotMatch(refund, /ضمان رضا (كامل|مطلق)|استرجاع (مضمون|تلقائي) /);
 });
+test('terms page covers service nature, subscription, conduct, IP, liability, changes and Egyptian law', () => {
+  const terms = read('terms.html');
+  ['طبيعة الخدمة', 'الحساب', 'الاشتراك وما يمنحه', 'السعر والدفع', 'مدة الاشتراك والتجديد', 'الإلغاء', 'الاسترجاع والإلغاء', 'سلوك المستخدم', 'الملكية الفكرية', 'حدود المسؤولية', 'التعديلات', 'القانون المصري'].forEach((s) => assert.ok(terms.includes(s), 'terms missing ' + s));
+  assert.match(terms, /لا يتجدد الاشتراك تلقائيًا/);
+  assert.match(terms, /٩٠ يومًا/);
+  assert.match(terms, /٥ أيام عمل/);
+  assert.match(terms, /لا نضيف عليه أي رسوم/);
+  assert.match(terms, /لا تصل إلى الموقع ولا نحفظها/);
+  assert.match(terms, /href="\/v3\/refund.html"/);
+  assert.match(terms, /href="\/v3\/subscription.html"/);
+  assert.match(terms, /href="\/v3\/privacy.html"/);
+  assert.doesNotMatch(terms, /جنيه|EGP|٢٤٩|249/);
+});
+test('refund page states the window, the accepted and refused cases, the request route and the response time', () => {
+  const refund = read('refund.html');
+  ['مدة السماح', 'الحالات التي نرد فيها المبلغ كاملًا', 'الحالات التي لا يُقبل فيها الطلب', 'الطلبات الأخرى', 'الاستبدال', 'الإلغاء', 'كيف تطلب الاسترجاع', 'مدة الرد وطريقة رد المبلغ'].forEach((s) => assert.ok(refund.includes(s), 'refund missing ' + s));
+  assert.match(refund, /٩٠ يومًا/);
+  assert.match(refund, /٥ أيام عمل/);
+  assert.match(refund, /نفس البطاقة أو المحفظة/);
+  assert.match(refund, /لا نقتطع رسومًا/);
+  assert.match(refund, /href="\/v3\/contact.html"/);
+  assert.match(refund, /href="\/v3\/terms.html"/);
+  assert.doesNotMatch(refund, /جنيه|EGP|٢٤٩|249/);
+});
+test('the subscription (payment) page links both legal pages the payment gateway reviews', () => {
+  const sub = read('subscription.html');
+  assert.match(sub, /href="\/v3\/terms.html"/);
+  assert.match(sub, /href="\/v3\/refund.html"/);
+  assert.match(sub, /<h2>بياناتك والدفع<\/h2>/);
+});
