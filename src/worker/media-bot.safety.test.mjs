@@ -111,3 +111,28 @@ test('نسخة اليوم الواحد بتتكتب مرة واحدة مهما �
   assert.deepEqual(storage.writes, [backupKey(), MANIFEST, MANIFEST]);
   assert.equal(objects.get(backupKey()).toString('utf8'), old.toString('utf8'), 'النسخة الاحتياطية ما اتغيرتش');
 });
+
+test('إعادة بناء الفهرس أثناء تحديث البوت بتندمج، مش بتتكتب فوقها نسخة قديمة', async () => {
+  const existing = item('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+  const rebuilt = { ...item('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'), objectKey: 'library/audio/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/a.mp3', fileUniqueId: 'recovered:x' };
+  const objects = new Map([[MANIFEST, Buffer.from(JSON.stringify({ offset: null, items: [existing] }))]]);
+  const storage = makeStorage(objects);
+  let manifestReads = 0;
+  const handle = async (url, init) => {
+    const method = (init && init.method) || 'GET';
+    if (method === 'GET' && String(url).includes(MANIFEST)) {
+      manifestReads += 1;
+      // The rebuild finishes after the bot read the index and before it writes.
+      if (manifestReads === 2) {
+        objects.set(MANIFEST, Buffer.from(JSON.stringify({ offset: null, items: [existing, rebuilt] })));
+      }
+    }
+    return storage.handle(url, init);
+  };
+  await processMediaUpdate(textUpdate(300), env, handle);
+  const written = JSON.parse(objects.get(MANIFEST).toString('utf8'));
+  const ids = written.items.map((entry) => entry.id).sort();
+  assert.deepEqual(ids, [existing.id, rebuilt.id].sort(), 'الصفّين موجودين: اللي أضافه البوت واللي أضافته إعادة البناء');
+  const backup = JSON.parse(objects.get(backupKey()).toString('utf8'));
+  assert.deepEqual(backup.items.map((entry) => entry.id).sort(), [existing.id, rebuilt.id].sort(), 'النسخة الاحتياطية من الحالة الأحدث');
+});
