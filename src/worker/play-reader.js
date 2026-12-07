@@ -40,7 +40,7 @@ export function readerPage(response, requestUrl, Rewriter = globalThis.HTMLRewri
   const input = new Response(response.body, {status: response.status, headers});
   return new Rewriter()
     .on('html', {element(node) { node.setAttribute('data-haress-reader', 'true'); }})
-    .on('[data-haress-web-only], .member-cta, [data-v3-target="sponsors"]', {
+    .on('[data-haress-web-only], .member-cta, [data-v3-target="sponsors"], [onclick*="supportDialog"]', {
       element(node) { node.remove(); }
     })
     .on('[data-haress-reader-only]', {element(node) { node.removeAttribute('hidden'); }})

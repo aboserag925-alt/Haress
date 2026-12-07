@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import http from 'node:http';
 
 const port = Number(process.env.PLAY_READER_TEST_PORT || 18768);
@@ -23,6 +23,7 @@ for (const headers of [{}, {Referer:appReferer}, {'If-None-Match':'"unfiltered"'
   assert.equal(res.status,200);
   assert.match(res.body,/data-haress-reader="true"/);
   assert.doesNotMatch(res.body,/membersContactTelegram|\/v3\/subscription\.html/);
+  assert.doesNotMatch(res.body, /id=[\"']supportDialog|data-(?:reveal|support)-number|supportDialog[\"']\)\.showModal/);
   assert.match(res.headers['cache-control'],/no-store/);
   assert.equal(res.headers.etag,undefined);
 }
@@ -34,6 +35,11 @@ const support = await get('/v3/contact',reader);
 assert.match(support.body,/mailto:/);
 assert.match(support.body,/https:\/\/t\.me\//);
 assert.doesNotMatch(support.body,/عند التواصل بخصوص دفع أو اشتراك/);
+const deletion = await get('/v3/delete-account',reader);
+assert.equal(deletion.status,200);
+assert.match(deletion.body,/id=[\"']deletionForm/);
+const regular = await get('/v3/',site);
+assert.match(regular.body,/id=[\"']supportDialog/);
 const web = await get('/v3/subscription?mode=app',site,{Referer:appReferer});
 assert.equal(web.status,200);
 assert.match(web.body,/order-cta/);
