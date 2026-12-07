@@ -114,7 +114,7 @@ test('every lecture stays on the page and a series block never passes for its ow
   assert.match(runtime, /lecture-recordings-title/);
   /* لا تُحجب محاضرة: التنبيه الأصلي يبقى للمحاضرة التي لا تسجيل لها. */
   assert.match(runtime, /لم يُرفق تسجيل أو رابط بث لهذه المحاضرة/);
-  assert.match(runtime, /'عدد المحاضرات: ' \+ items\.length/);
+  assert.match(runtime, /'عدد المحاضرات: ' \+ arDigits\(items\.length\)/);
   assert.doesNotMatch(runtime, /ولا تُعرض/);
   assert.doesNotMatch(runtime, /leftOut/);
   /* العنوان «تسجيل السلسلة» أو «تسجيلات السلسلة»، ومعه ما يمنع قراءته كتسجيل المحاضرة. */
