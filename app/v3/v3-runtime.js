@@ -1137,11 +1137,12 @@
     if(info.event==='PASSWORD_RECOVERY'){state.recovery=true;showRecoveryPanel('أدخل كلمة المرور الجديدة لإكمال الاستعادة.');return;}
     if(state.recovery){$('passwordResetPanel').hidden=false;form.hidden=true;signed.hidden=true;refreshAdminEntry(null);return;}
     $('passwordResetPanel').hidden=true;
-    if(!info.user){form.hidden=false;signed.hidden=true;refreshAdminEntry(null);if(window.HaressMembers)window.HaressMembers.onAuth(null);status('authMessage','سجّل الدخول أو أنشئ حسابًا بالبريد الإلكتروني.');return;}
+    if(!info.user){form.hidden=false;signed.hidden=true;refreshAdminEntry(null);if(window.HaressMembers)window.HaressMembers.onAuth(null);if(window.HaressOwnedBooks)window.HaressOwnedBooks.onAuth(null);status('authMessage','سجّل الدخول أو أنشئ حسابًا بالبريد الإلكتروني.');return;}
     form.hidden=true;signed.hidden=false;$('accountEmail').textContent=info.user.email||'';
     status('authMessage','تسجيل الدخول محفوظ تلقائيًا على هذا الجهاز.');
     refreshAdminEntry(info.user);
     if(window.HaressMembers)window.HaressMembers.onAuth(info.user);
+    if(window.HaressOwnedBooks)window.HaressOwnedBooks.onAuth(info.user);
     syncAccount(info.user,true);
   }
   /* The auth bundle (~224 KB) is loaded only when needed: a saved session, an auth link

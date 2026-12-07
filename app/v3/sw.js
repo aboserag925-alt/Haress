@@ -1,6 +1,6 @@
 'use strict';
 var CACHE_NAMESPACE = 'haress-v3-cache-';
-var CACHE_NAME = CACHE_NAMESPACE + 'library-v4-20261207-reader1';
+var CACHE_NAME = CACHE_NAMESPACE + 'library-v4-20261207-books1';
 var SHELL = [
   '/v3/',
   '/v3/index.html',
@@ -14,7 +14,7 @@ var SHELL = [
   '/v3/routes.js?v=20261204-routes1',
   '/v3/sheikh-portrait-320.webp',
   '/v3/lecture-recordings.js?v=20261207-rec1',
-  '/v3/v3-runtime.js?v=20261207-reader1',
+  '/v3/v3-runtime.js?v=20261207-books1',
   '/v3/v3-books.js?v=20261128-library2',
   '/v3/library-media.js?v=20261203-library5',
   '/v3/royal-v4.css?v=20261128-library2',
