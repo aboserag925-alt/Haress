@@ -60,7 +60,7 @@ export async function accountDeletionRoute(request, env, fetchImpl) {
       return error(400, 'أكّد طلب حذف حسابك وبياناته.');
     // Ignore retries atomically. Only the verified session supplies the ID.
     await access.service('/rest/v1/account_deletion_requests?on_conflict=user_id', {
-      method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+      method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=representation' },
       body: JSON.stringify({ user_id: user.id })
     });
     const row = await requestFor(access, user.id);
