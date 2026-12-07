@@ -25,7 +25,7 @@
 - `versionCode 1` / `versionName 1.0.0` في `android/app/build.gradle`.
 - `compileSdk 36` و`targetSdk 36` (شرط Google Play للتطبيقات الجديدة منذ 31 أغسطس 2026)، `minSdk 21`.
 - المكتبة: `com.google.androidbrowserhelper:androidbrowserhelper:2.5.0` مع `LauncherActivity`.
-- العنوان الافتراضي: `https://horrass96.com/v3/`.
+- عنوان فتح حزمة Google Play وروابط Android الموثوقة: `https://play.horrass96.com/v3/` (نطاق القارئ فقط).
 
 ### البناء
 
@@ -54,9 +54,9 @@ cd android
 
 ### Digital Asset Links
 
-`app/.well-known/assetlinks.json` يحمل بصمة مفتاح الرفع الآن. بعد أول رفع إلى Play
-(مع Play App Signing) يجب إضافة بصمة **مفتاح توقيع التطبيق** التي يعرضها Play Console في
-«App integrity» — وإلا ظهر شريط العنوان في النسخة المثبّتة من Play.
+يجب أن يقدّم القارئ ملف `app/.well-known/assetlinks.json` مباشرة من
+<https://play.horrass96.com/.well-known/assetlinks.json> برمز HTTP 200 ونوع `application/json`، دون تحويل إلى النطاق الرئيسي.
+يحمل الملف بصمة مفتاح عمر لاختبار النسخة المحلية. بعد إتاحة بصمة **مفتاح توقيع التطبيق** من Play Console في «App integrity»، أضفها إلى نفس مصفوفة البصمات بجانب بصمة عمر قبل التحقق من نسخة المتجر بملء الشاشة.
 
 ## 3) حقول Play Console
 
@@ -67,10 +67,10 @@ cd android
 > يستمع فيه الزائر إلى مجالس صحيح البخاري وصحيح مسلم والدروس العلمية، ويتابع البث المباشر،
 > ويتصفّح المكتبة الصوتية والمرئية والأقسام العلمية (العقيدة، الحديث، أصول الفقه، التفسير، الفقه)،
 > ويقرأ الأذكار ويعرف مواقيت الصلاة، ويسأل عن الدروس والكتب من مساعد المكتبة.
-> التطبيق يعمل دون اتصال للصفحات التي سبق تصفّحها.
 
 **الفئة:** التعليم (Education) — أو الكتب والمراجع.
-**السياسة والخصوصية:** https://horrass96.com/v3/privacy
+**السياسة والخصوصية:** https://play.horrass96.com/v3/privacy
+**رابط حذف الحساب لـPlay Console:** https://play.horrass96.com/v3/delete-account
 **الشروط:** https://horrass96.com/v3/terms — **الاسترجاع:** https://horrass96.com/v3/refund
 **الأصول:** `store/android/icon-512-play.png` (512×512)، ولقطات `store/android/screenshot-0*.png` (1082×1922).
 **تصنيف المحتوى:** استبيان Play ← تعليمي، لا عنف ولا محتوى للبالغين ولا مشتريات رقمية داخل التطبيق.
@@ -84,4 +84,4 @@ cd android
 2. رفع `app-release.aab` إلى مسار الاختبار المغلق (Closed testing) — الحساب الشخصي الجديد يتطلب
    ١٢ مختبِرًا لمدة ١٤ يومًا متصلة قبل الإنتاج.
 3. تعبئة صفحة المتجر من القسم ٣ أعلاه.
-4. بعد قبول الحزمة: نسخ بصمة مفتاح توقيع Play إلى `app/.well-known/assetlinks.json`.
+4. بعد إتاحة بصمة توقيع Play، أضفها إلى `assetlinks.json` على مضيف القارئ بجانب بصمة عمر، ثم تحقّق من نسخة المتجر بملء الشاشة.
