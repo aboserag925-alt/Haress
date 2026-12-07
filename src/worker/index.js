@@ -170,97 +170,6 @@ function withPublicGetCache(request, response, pathname) {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
-async function proxyToBackend(request, backendUrl, fetchImpl, env, cacheRequest = request) {
-  const requestUrl = new URL(request.url);
-  const apiPath = apiPathFrom(requestUrl.pathname);
-  if (!apiPath) return null;
-
-  if (!isSecureBackendUrl(backendUrl)) {
-    return new Response(
-      JSON.stringify({ error: 'خادم الواجهة الخلفية غير مضبط بشكل آمن.' }),
-      {
-        status: 503,
-        headers: {
-          'Content-Type': 'application/json; charset=utf-8',
-          'X-Content-Type-Options': 'nosniff'
-        }
-      }
-    );
-  }
-
-  const targetUrl = new URL(apiPath, backendUrl);
-  // Preserve query parameters used by filtered, paginated, and searched API requests.
-  targetUrl.search = requestUrl.search;
-  const target = targetUrl.href;
-
-  // Remove any client-supplied x-client-ip, then inject real IP + proxy secret
-  const headers = copyHeaders(request.headers);
-  const realIp = request.headers.get('cf-connecting-ip') || '';
-  if (realIp) {
-    headers.set('x-client-ip', realIp);
-  }
-  if (env && env.PROXY_SHARED_SECRET) {
-    headers.set('x-proxy-secret', env.PROXY_SHARED_SECRET);
-  }
-
-  const init = {
-    method: request.method,
-    headers: headers,
-    body: request.body,
-    signal: request.signal
-  };
-
-  try {
-    const response = await fetchImpl(target, init);
-    const outHeaders = {};
-    for (const [key, value] of response.headers.entries()) {
-      const lower = key.toLowerCase();
-      if (HOP_BY_HOP_HEADERS.has(lower)) continue;
-      outHeaders[key] = value;
-    }
-    // Add security headers to API responses too
-    outHeaders['X-Content-Type-Options'] = 'nosniff';
-    const proxiedResponse = new Response(response.body, {
-      status: response.status,
-      statusText: response.statusText,
-      headers: outHeaders
-    });
-    return withPublicGetCache(cacheRequest, proxiedResponse, requestUrl.pathname);
-  } catch {
-    return new Response(
-      JSON.stringify({ error: 'تعذر الاتصال بالخادم الخلفي.' }),
-      {
-        status: 502,
-        headers: {
-          'Content-Type': 'application/json; charset=utf-8',
-          'X-Content-Type-Options': 'nosniff'
-        }
-      }
-    );
-  }
-}
-
-const LIBRARY_BACKEND_ORIGIN = 'https://haress-production.up.railway.app';
-const LIBRARY_PATH = /^\/api\/library(?:\/files\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/i;
-
-async function proxyPublicLibraryRoutes(request, env, fetchImpl, url) {
-  if (!env || env.DEPLOYMENT_ENV !== 'production' || !env.LIBRARY_BACKEND_URL) return null;
-  const isLibrary = LIBRARY_PATH.test(url.pathname);
-  const isQuestions = url.pathname === '/api/questions';
-  if (!isLibrary && !isQuestions) return null;
-  const allowed = isLibrary ? ['GET', 'HEAD'] : ['POST'];
-  if (!allowed.includes(request.method)) {
-    return new Response(null, { status: 405, headers: { Allow: allowed.join(', ') } });
-  }
-  // Only the recovered existing source, not an arbitrary destination.
-  if (String(env.LIBRARY_BACKEND_URL) !== LIBRARY_BACKEND_ORIGIN) return new Response(null, { status: 503 });
-  const forwarded = new Request(request);
-  forwarded.headers.delete('authorization');
-  forwarded.headers.delete('cookie');
-  forwarded.headers.delete('apikey');
-  return proxyToBackend(forwarded, LIBRARY_BACKEND_ORIGIN, fetchImpl, {}, request);
-}
-
 // Only explicitly public, static representations participate in negotiation.
 function prefersMarkdown(accept) {
   const qualities = new Map();
@@ -634,6 +543,7 @@ import { approvalApiRoute } from './approval-api.js';
 import { mediaWebhookRoute } from './media-bot.js';
 import { groupArchive } from './youtube-series.js';
 import { lessonPageRoute, lessonOgImageRoute } from './lesson-page.js';
+import { v3ViewHeadRoute } from './v3-view-head.js';
 import { lessonsApiRoute, sitemapRoute } from './lessons-api.js';
 export { MediaBotQueue } from './media-bot.js';
 export { SiteStats } from './site-stats.js';
@@ -809,8 +719,6 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   const supabaseProxied = await proxyToSupabaseFunction(request, env, fetchImpl);
   if (supabaseProxied) return supabaseProxied;
 
-  // Production-only public routes (library list/files, question form) go to the recovered
-  // Railway service. They drop credentials and never receive the proxy secret.
   const liveStatus = await liveStatusRoute(request, fetchImpl, env);
   if (liveStatus) return liveStatus;
   const youtubeVideos = await youtubeVideosRoute(request, fetchImpl, env);
@@ -822,14 +730,14 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   const telegramLibrary = await telegramLibraryRoute(request, fetchImpl);
   if (telegramLibrary) return telegramLibrary;
 
-  // المسارات العامة الثلاثة (المكتبة وملفاتها وسؤال الزائر) تُخدم من العامل نفسه
-  // عندما تكتمل إعداداتها؛ وإلا يكمل الطلب إلى وكيل Railway الحالي كما هو.
   const mediaWebhook = await mediaWebhookRoute(request, env, ctx);
   if (mediaWebhook) return mediaWebhook;
 
   const authGate = await authGateRoute(request, env, fetchImpl);
   if (authGate) return authGate;
 
+  // المسارات العامة الثلاثة (المكتبة وملفاتها وسؤال الزائر) تُخدم من العامل نفسه؛
+  // وإن نقصت إعداداتها ينتهي الطلب بـ 404 عربي، فلا يوجد وكيل خارجي بعد الآن.
   const nativePublic = await publicApiRoute(request, env, fetchImpl);
   if (nativePublic) return nativePublic;
 
@@ -881,14 +789,11 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   // /api/admin/lookup is gone: it falls through to the native /api 404 below.
 
   // Lectures, admin and health routes: served by the Worker once the public Supabase key is
-  // configured; otherwise they continue to the Railway proxy below.
+  // configured; otherwise the request ends at the native /api 404 below.
   const nativeAdmin = await adminApiRoute(request, env, fetchImpl);
   if (nativeAdmin) return nativeAdmin;
   const nativeApproval = await approvalApiRoute(request, env, fetchImpl);
   if (nativeApproval) return nativeApproval;
-
-  const libraryPublic = await proxyPublicLibraryRoutes(request, env, fetchImpl, entryUrl);
-  if (libraryPublic) return libraryPublic;
 
   // Unknown /api/* paths end here with a native 404. There is no catch-all proxy any more, so
   // nothing under /api/ can silently reach another service. /api/admin/audit, /api/admin/lookup
@@ -899,6 +804,10 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   // كل درس له عنوانه: الصفحة نفسها، ورأسها يحمل عنوان الدرس وبطاقة مشاركته.
   const lessonPage = await lessonPageRoute(request, env, fetchImpl, { channelId: LIVE_CHANNEL_ID, securityHeaders: SECURITY_HEADERS });
   if (lessonPage) return lessonPage;
+
+  // كل عرض من عروض /v3 له عنوانه ووصفه ورابطه القانوني في الرأس، لا رأس الصفحة الرئيسية.
+  const v3ViewHead = await v3ViewHeadRoute(request, env, { securityHeaders: SECURITY_HEADERS });
+  if (v3ViewHead) return v3ViewHead;
 
   if (['GET', 'HEAD'].includes(request.method) && V3_VIEW_PATH.test(new URL(request.url).pathname)) {
     const viewUrl = new URL(request.url);

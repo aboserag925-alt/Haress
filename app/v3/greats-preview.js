@@ -73,5 +73,7 @@
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   }
+  /* نفس القائمة متاحة لبقية وحدات الصفحة (تسجيلات المحاضرات) بدل تكرار الروابط. */
+  if (typeof window !== 'undefined') window.HaressGreats = { EPISODES: EPISODES };
   if (typeof module !== 'undefined') module.exports = { EPISODES: EPISODES };
 })();

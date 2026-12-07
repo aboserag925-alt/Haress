@@ -97,6 +97,8 @@
       fail: function () { list.textContent = 'تعذّر تحميل القائمة الآن.'; }
     });
     nav.addEventListener('click', load);
+    /* الوصول المباشر إلى /v3/lectures يفتح العرض دون نقر على زر القائمة، فتُحمَّل القائمة مع فتح العرض أيضًا. */
+    window.addEventListener('haress-v3:navigate', function (event) { if (event.detail === 'tgaudio') load(); });
   }
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
