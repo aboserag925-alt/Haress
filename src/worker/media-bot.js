@@ -200,9 +200,17 @@ export async function processMediaUpdate(update, env, fetchImpl) {
 
   let items = [];
   let offset = null;
+  // آخر بايتات مقروءة من المانيفست: هي مصدر النسخة الاحتياطية قبل أي كتابة.
+  let manifestBytes = null;
+  // القراءة تمّت: إما الملف موجود واتقرأ، أو الملف غائب فعلًا (404).
+  // أي فشل تاني (شبكة، 5xx، جسم مش JSON) بيرفع الخطأ ومش بيتعامل كـ«مفيش فهرس».
+  let manifestRead = false;
+  let loadedItemCount = 0;
 
   async function load() {
+    // storage.get بترجع null للملف الغائب فعلًا، وبترفع الخطأ لفشل القراءة المؤقت.
     const stored = await storage.get(MANIFEST_KEY);
+    manifestRead = true;
     if (!stored) return;
     let manifest;
     try {
@@ -211,12 +219,34 @@ export async function processMediaUpdate(update, env, fetchImpl) {
       throw new Error('Invalid remote media library index.');
     }
     if (!isValidManifest(manifest)) throw new Error('Invalid remote media library index.');
+    manifestBytes = stored;
     items = manifest.items;
+    // عدد العناصر اللي كانت محفوظة وقت القراءة: هو المرجع الوحيد لحماية «فهرس فاضي فوق فهرس فيه عناصر».
+    // التراجع المقصود (رفض ملف لسه مااتحفظش) مش بيتأثر بيه.
+    loadedItemCount = items.length;
     offset = manifest.offset === undefined ? null : manifest.offset;
   }
+
+  // نسخة احتياطية واحدة لكل يوم، باسم فيه التاريخ، تُكتب قبل أول تعديل في اليوم.
+  function backupKey(now) {
+    const day = new Date(now === undefined ? Date.now() : now).toISOString().slice(0, 10);
+    return MANIFEST_KEY.replace(/\.json$/, '') + '.backup-' + day + '.json';
+  }
+
   async function save() {
+    if (!manifestRead) throw new Error('Refusing to write the media index after a failed read.');
+    if (items.length === 0 && loadedItemCount > 0) {
+      throw new Error('Refusing to overwrite a non-empty media index with an empty one.');
+    }
+    if (manifestBytes) {
+      const key = backupKey();
+      const existing = await storage.get(key);
+      if (!existing) await storage.put(key, manifestBytes, 'text/plain', true);
+    }
     const contents = JSON.stringify({ offset, items });
-    await storage.put(MANIFEST_KEY, new TextEncoder().encode(contents), 'text/plain', true);
+    const bytes = new TextEncoder().encode(contents);
+    await storage.put(MANIFEST_KEY, bytes, 'text/plain', true);
+    manifestBytes = bytes;
   }
 
   async function telegram(method, payload) {
