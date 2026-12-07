@@ -533,6 +533,7 @@ async function telegramLibraryRoute(request, fetchImpl) {
 }
 
 import { paytabsRoute } from './paytabs.js';
+import { paymobRoute } from './paymob.js';
 import { publicApiRoute } from './public-api.js';
 import { authGateRoute } from './auth-gate.js';
 import { adminApiRoute } from './admin-api.js';
@@ -727,6 +728,8 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   if (youtubeArchive) return youtubeArchive;
   const paytabs = await paytabsRoute(request, env, fetchImpl);
   if (paytabs) return paytabs;
+  const paymob = await paymobRoute(request, env, fetchImpl);
+  if (paymob) return paymob;
   const telegramLibrary = await telegramLibraryRoute(request, fetchImpl);
   if (telegramLibrary) return telegramLibrary;
 

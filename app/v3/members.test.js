@@ -13,7 +13,7 @@ const routes = fs.readFileSync(path.join(__dirname, 'routes.js'), 'utf8');
 const css = fs.readFileSync(path.join(__dirname, 'members.css'), 'utf8');
 
 test('the page carries a subscriber badge, the members section and its own address', () => {
-  for (const id of ['memberChip', 'accountMemberBadge', 'members', 'membersStatus', 'membersWelcome', 'membersPreview', 'membersLibrary', 'memberLessons', 'memberArchive', 'memberEarly', 'membersSignedOut']) {
+  for (const id of ['memberChip', 'accountMemberBadge', 'members', 'membersStatus', 'membersWelcome', 'membersPreview', 'membersLibrary', 'memberLessons', 'memberArchive', 'memberEarly', 'membersPayCta']) {
     assert.ok(html.includes('id="' + id + '"'), 'missing element: ' + id);
   }
   assert.match(html, /<script defer src="\/v3\/members\.js\?v=[\w-]+"><\/script>/);
@@ -34,8 +34,15 @@ test('the badge is painted only from the server answer', () => {
 test('the members section asks the server, and a refused member sees the preview', () => {
   assert.match(members, /\/api\/member\/library/);
   assert.match(members, /\/api\/members\/preview/);
-  assert.match(members, /result\.status === 403[\s\S]{0,120}loadPreview\(\)/);
-  assert.match(members, /result\.status === 401/);
+  assert.match(members, /result\.status === 403 \|\| result\.status === 401[\s\S]{0,80}loadPreview\(\)/);
+});
+
+test('a visitor gets the preview, not a sign-in wall', () => {
+  // 401 from /api/member/me means "nobody signed in": that visitor still sees what the section
+  // holds and how to join. The full content stays behind the subscription check.
+  assert.match(members, /function open\(\)[\s\S]*?return loadPreview\(\);/);
+  assert.doesNotMatch(members, /renderSignedOut/);
+  assert.match(members, /paintBadge\(false\)/);
 });
 
 test('a non-subscriber is told what exists and how to join, not left at a blank wall', () => {

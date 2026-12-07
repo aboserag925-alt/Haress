@@ -322,11 +322,6 @@
             <button id="membersWelcomeDone" class="gold-action" type="button">تم، جزاك الله خيرًا</button>
           </div>
 
-          <div id="membersSignedOut" class="scene-card member-gate" hidden>
-            <p>قسم المشتركين يفتح بحساب المجلس. سجّل الدخول ثم ارجع إلى هنا.</p>
-            <button id="membersSignedIn" class="gold-action" type="button" data-v3-target="account">تسجيل الدخول</button>
-          </div>
-
           <div id="membersPreview" class="scene-card member-gate" hidden>
             <h3>ما يوجد في قسم المشتركين</h3>
             <div class="member-counts">
@@ -341,7 +336,9 @@
               <div class="member-cta-actions">
                 <a id="membersContactTelegram" class="gold-action" href="https://t.me/kha171976" target="_blank" rel="noopener noreferrer">اطلب الاشتراك على تيليجرام</a>
                 <a id="membersContactEmail" class="outline-action" href="mailto:d2157524@gmail.com">أو بالبريد</a>
+                <a id="membersPayCta" class="gold-action" href="/v3/pay.html" hidden>ادفع بالبطاقة أو المحفظة</a>
               </div>
+              <p id="membersPayNote" class="order-hint" hidden>الدفع الإلكتروني يفتح القسم تلقائيًا بعد تأكيد الدفع، ولا يتجدد تلقائيًا.</p>
             </div>
           </div>
 

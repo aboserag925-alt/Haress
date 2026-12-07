@@ -29,6 +29,7 @@ export const TRACKED_PAGES = new Set([
   '/v3/about.html',
   '/v3/contact.html',
   '/v3/privacy.html',
+  '/v3/pay.html',
   '/v3/refund.html',
   '/v3/subscription.html',
   '/v3/terms.html',
