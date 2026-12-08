@@ -35,10 +35,31 @@ Secrets (`wrangler secret put <NAME>`):
 | `AGENT_CHAT_DELIVERY_SECRET` | optional; when set (32+ characters) each delivered message is signed |
 | `CENTER_DIAGNOSTIC_KEY` | owner diagnostic tickets, 32+ characters; the path is on while `CENTER_DIAGNOSTICS_ENABLED` is `true` (it is `true` in `wrangler.jsonc`, `false` on the preview Worker) and off without the key |
 
-The production deploy workflow pushes the six agent secrets from repository secrets when they are
-set and skips the ones that are empty, so telemetry can be turned on one agent at a time. Because
-`CENTER_DIAGNOSTICS_ENABLED` is already `true` in `wrangler.jsonc`, setting `CENTER_DIAGNOSTIC_KEY`
-is the only step needed to turn owner diagnostics on in production.
+Because `CENTER_DIAGNOSTICS_ENABLED` is already `true` in `wrangler.jsonc`, setting
+`CENTER_DIAGNOSTIC_KEY` is the only step needed to turn owner diagnostics on in production.
+
+### Where the secrets actually live
+
+Merging to `main` does not deploy. The production deploy job in
+`.github/workflows/cloudflare-worker.yml` runs only on `workflow_dispatch` with `confirm_production`,
+so a merge, however green, leaves the live Worker on its previous version until someone runs that
+job — or `wrangler deploy` — by hand. The Worker's deployment history shows the same thing: every
+entry is `source: wrangler`, and none is a build.
+
+So the Worker's own secrets are the source of truth in production: they are set on the Worker with
+`wrangler secret put <NAME> --config wrangler.jsonc`, or from the Cloudflare dashboard, and nothing
+on the GitHub side can change them.
+
+The repository secrets are a second copy, used only by that manual deploy job. It pushes the six
+agent secrets when they are set and skips the ones that are empty, so telemetry can be turned on one
+agent at a time — but it only reaches the Worker when someone runs it. Between runs the two copies
+drift silently, and nothing fails until a signature check rejects a real snapshot.
+
+Keeping them in step is a manual job:
+
+- change a value in both places, or change it on the Worker and copy it to the repository secret;
+- never rotate one side alone;
+- confirm the Worker's value without printing it, with the curl check below.
 
 ## Heartbeat
 
@@ -108,3 +129,84 @@ API says so instead of claiming a delivery.
 - No `AGENT_<NAME>_CHAT_WEBHOOK` is configured, so no message has actually reached an agent.
 - Owner diagnostics (`CENTER_DIAGNOSTICS_ENABLED`) is on in `wrangler.jsonc` and off on the preview
   Worker; without `CENTER_DIAGNOSTIC_KEY` the ticket path stays inert, and no key is set yet.
+
+## Who sends the heartbeat
+
+Two senders exist, and only one of them can work without the owner's device being awake.
+
+**The agent's own host.** `scripts/hermes-heartbeat.py` reads the real local state
+(`~/.hermes/gateway_state.json`, the pid, `~/haress-command-center/jobs.sqlite3`) and posts a signed
+snapshot. This is the only sender that can see a process. It needs a machine that is up.
+
+**A cron probe in this Worker.** Every minute the Worker GETs each agent's own health endpoint and
+records what answered. The state always comes from the answer, never from a fixed value: a probe
+that fails, times out, answers a non-200, or answers a 200 without an explicit `ok: true` records the
+agent's *down* state. An agent with no URL configured is not probed at all, so it stays silent and
+the center reads "no signal" — which is the truth, and better than a green light nobody earned.
+
+Three states, kept apart on purpose:
+
+| state | meaning |
+| --- | --- |
+| ready (`gateway_running`, `lab_ready`, `installed`, `queue_ready`) | the endpoint answered `{"ok":true}` on the last check |
+| unavailable (`gateway_stopped`, `lab_unavailable`, `unavailable`, `queue_unavailable`) | an address is configured and did not answer convincingly on the last check |
+| `not_configured` | there is no monitoring address for this agent |
+
+Every one of them carries the time of the last check (`observedAt`, also returned as `checkedAt`).
+`not_configured` never ages into `stale`: an absent address is a configuration fact, not a missed
+signal. A configured address that stops answering does age into `stale`, like any other snapshot.
+
+### Adding an address without a deploy
+
+Two places hold addresses, and both are read on every tick:
+
+- the `AGENT_HEALTH_URLS` var, a JSON object of agent to `https` URL, empty by default;
+- the stored set, written through the admin route below. A stored address wins over the variable
+  for the same agent.
+
+```json
+{"hermes":"https://hermes.example.workers.dev/health","center":"https://center.example/health"}
+```
+
+The cron itself only exists on the Worker once a production deploy has run with this code: see
+"Where the secrets actually live" below, where the deploy path is spelled out.
+
+`PUT /api/admin/agent-health-targets` with an admin bearer token and `{"targets":{...}}` replaces the
+stored set; `GET` on the same path returns the stored set, the variable, the effective set, the agents
+still unconfigured, and the current runtime snapshot. An agent added this way is probed on the next
+tick, with no deploy and no restart. Sending `{"targets":{}}` puts every agent back to
+`not_configured`.
+
+Only the four heartbeat agents are accepted, only `https`, and an unparsable value is ignored rather
+than guessed at. The cron is every minute because a snapshot counts as stale after two minutes
+(`MAX_AGE` in `src/worker/agent-heartbeat.js`); a slower cron would spend most of its time stale.
+
+### What each health endpoint has to return
+
+Any agent that is up: `200` with `{"ok":true}`, within 5 seconds, body under 4 KB. That is the whole
+contract for `hermes`, `crewai` and `opencode`.
+
+`center` also carries the queue counts, because `queue_ready` is meaningless without them:
+
+```json
+{"ok":true,"counts":{"done":3,"failed":0,"queued":1,"running":2},
+ "workers":{"omaar":{"done":2,"failed":0,"queued":1,"running":1},
+            "seragg":{"done":1,"failed":0,"queued":0,"running":1}}}
+```
+
+`counts` is required for `center`; `workers` is optional, and when present each worker's numbers must
+add up to `counts`. Missing or malformed counts record `queue_unavailable`, not `queue_ready`.
+
+### Getting one URL without opening a port
+
+Nothing listens inbound. A Cloudflare Tunnel dials out from the agent's machine:
+
+1. On that machine, serve the JSON above on loopback — for example `python3 -m http.server` behind a
+   three-line handler on `127.0.0.1:8787/health`.
+2. `cloudflared tunnel --url http://127.0.0.1:8787` prints an `https://…trycloudflare.com` address.
+   A quick tunnel gets a new address on every restart; a named tunnel on a domain the owner controls
+   keeps one.
+3. Put that address in `AGENT_HEALTH_URLS` and redeploy. The next cron tick records the agent.
+
+The endpoint is public, so it must stay boring: a boolean and counts, no agent name lists, no
+paths, no version strings, no secrets.

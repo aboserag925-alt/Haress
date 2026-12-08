@@ -1,0 +1,66 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Signing values come from android/keystore.properties (never committed) or from
+// the KEYSTORE_* environment variables used by CI. Without either, the release
+// build stays unsigned so the project still assembles.
+def keystoreFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+if (keystoreFile.exists()) {
+    keystoreFile.withInputStream { keystoreProps.load(it) }
+}
+def ksStorePath = keystoreProps.getProperty('storeFile') ?: System.getenv('KEYSTORE_PATH')
+def ksStorePassword = keystoreProps.getProperty('storePassword') ?: System.getenv('KEYSTORE_PASSWORD')
+def ksKeyAlias = keystoreProps.getProperty('keyAlias') ?: System.getenv('KEYSTORE_ALIAS')
+def ksKeyPassword = keystoreProps.getProperty('keyPassword') ?: System.getenv('KEYSTORE_KEY_PASSWORD')
+def hasSigning = ksStorePath && ksStorePassword && ksKeyAlias && ksKeyPassword
+
+android {
+    namespace 'com.horass96.haress'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.horass96.haress'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    if (hasSigning) {
+        signingConfigs {
+            release {
+                storeFile file(ksStorePath)
+                storePassword ksStorePassword
+                keyAlias ksKeyAlias
+                keyPassword ksKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            if (hasSigning) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    bundle {
+        language {
+            enableSplit false
+        }
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

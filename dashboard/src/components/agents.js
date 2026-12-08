@@ -95,7 +95,7 @@ export function agentCenter({diagnosticTicket,proposeTask,taskDetail,chat,saveCh
   }
   const resultLabels={PASS:'اجتاز آخر مراجعة',FAIL:'فشل آخر مراجعة',NEEDS_REVIEW:'يحتاج مراجعة',BLOCKED:'موقوف في آخر مراجعة'};
   const statusLabels={WAITING_APPROVAL:'بانتظار الاعتماد',READY_FOR_REVIEW:'جاهز للمراجعة',PROPOSED:'مقترحة',ANALYZED:'تم التحليل',PLANNED:'تم التخطيط',APPROVED:'معتمدة',IMPLEMENTING:'قيد التنفيذ',TESTING:'قيد الاختبار',VERIFYING:'قيد التحقق',HUMAN_APPROVED:'اعتماد بشري',MERGED:'مدمجة',FAILED:'فشلت',REJECTED:'مرفوضة'};
-  function runtimeLabel(r){if(!r)return 'الاتصال غير متحقق';const names={gateway_running:'بوابة الوكيل تعمل',gateway_stopped:'البوابة متوقفة',lab_ready:'بيئة المختبر جاهزة — ليس تنفيذًا',lab_unavailable:'بيئة المختبر غير جاهزة',installed:'مثبت — الاستجابة غير متحققة',unavailable:'غير متاح',stale:'آخر رصد قديم',unknown:'الحالة غير مؤكدة'};return (names[r.state]||'غير متحقق')+' · '+displayTime(r.observedAt);}
+  function runtimeLabel(r){if(!r)return 'الاتصال غير متحقق';const names={gateway_running:'بوابة الوكيل تعمل',gateway_stopped:'البوابة متوقفة',lab_ready:'بيئة المختبر جاهزة — ليس تنفيذًا',lab_unavailable:'بيئة المختبر غير جاهزة',installed:'مثبت — الاستجابة غير متحققة',unavailable:'غير متاح',stale:'آخر رصد قديم',unknown:'الحالة غير مؤكدة',not_configured:'غير مهيأ — لا يوجد عنوان مراقبة'};return (names[r.state]||'غير متحقق')+' · '+displayTime(r.observedAt);}
   function displayTime(v){const d=new Date(v);return Number.isFinite(d.getTime())?d.toLocaleString('ar-EG'):'—';}
   function drawTasks(){
     taskList.replaceChildren();

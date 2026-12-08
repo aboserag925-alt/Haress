@@ -65,15 +65,19 @@ test('v3 precache references the same asset versions as its page', function () {
     }
   }
 
+  // Entries the page never links itself: the worker serves them, or the manifest asks for them.
   const exceptions = new Map([
     ['/v3/', 'Canonical entry point for offline navigation'],
     ['/v3/index.html', 'Offline navigation fallback'],
     ['/v3/council.jpg?v=20261128', 'Retained legacy image URL for older clients'],
+    ['/v3/offline.html', 'Offline fallback page the worker serves, never linked from the page'],
+    ['/icons/icon-192.png', 'Manifest icon precached without a version query so it resolves offline'],
   ]);
   assert.ok(shell.length > 0, 'SHELL must not be empty');
   for (const asset of shell) {
     const url = new URL(asset, base);
     assert.equal(url.origin, base.origin, `SHELL entry must be local: ${asset}`);
+    if (exceptions.has(asset)) continue;
     const versions = pageReferences.get(url.pathname);
     if (!versions) {
       assert.ok(exceptions.has(asset), `SHELL entry not referenced in v3/index.html: ${asset}`);
