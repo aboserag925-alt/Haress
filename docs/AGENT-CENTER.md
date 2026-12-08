@@ -35,10 +35,27 @@ Secrets (`wrangler secret put <NAME>`):
 | `AGENT_CHAT_DELIVERY_SECRET` | optional; when set (32+ characters) each delivered message is signed |
 | `CENTER_DIAGNOSTIC_KEY` | owner diagnostic tickets, 32+ characters; the path is on while `CENTER_DIAGNOSTICS_ENABLED` is `true` (it is `true` in `wrangler.jsonc`, `false` on the preview Worker) and off without the key |
 
-The production deploy workflow pushes the six agent secrets from repository secrets when they are
-set and skips the ones that are empty, so telemetry can be turned on one agent at a time. Because
-`CENTER_DIAGNOSTICS_ENABLED` is already `true` in `wrangler.jsonc`, setting `CENTER_DIAGNOSTIC_KEY`
-is the only step needed to turn owner diagnostics on in production.
+Because `CENTER_DIAGNOSTICS_ENABLED` is already `true` in `wrangler.jsonc`, setting
+`CENTER_DIAGNOSTIC_KEY` is the only step needed to turn owner diagnostics on in production.
+
+### Where the secrets actually live
+
+Production deploys from `main` through Cloudflare Workers Builds, and that build never reads a
+GitHub secret. So the Worker's own secrets are the source of truth in production: they are set on
+the Worker with `wrangler secret put <NAME> --config wrangler.jsonc`, or from the Cloudflare
+dashboard, and nothing on the GitHub side can change them.
+
+The repository secrets are a second copy, used only by the manual `workflow_dispatch` production
+deploy in `.github/workflows/cloudflare-worker.yml`. That job pushes the six agent secrets when they
+are set and skips the ones that are empty, so telemetry can be turned on one agent at a time — but
+it only reaches the Worker when someone runs it. Between runs the two copies drift silently, and
+nothing fails until a signature check rejects a real snapshot.
+
+Keeping them in step is a manual job:
+
+- change a value in both places, or change it on the Worker and copy it to the repository secret;
+- never rotate one side alone;
+- confirm the Worker's value without printing it, with the curl check below.
 
 ## Heartbeat
 
