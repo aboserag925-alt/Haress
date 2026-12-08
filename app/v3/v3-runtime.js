@@ -326,7 +326,7 @@
       }).catch(function () { status('compassStatus','تعذر تشغيل مستشعر الاتجاه أو لم يُسمح به.',true); });
   }
 
-  /* Daily adhkar: counts are device-local and synced through the same user_data row. */
+  /* Daily adhkar: the counts are device-local; only the prayer-time settings sync. */
   var adhkar = {
     morning:[
       {id:'kursi',text:'آية الكرسي — الله لا إله إلا هو الحي القيوم، تُقرأ كاملة.',count:1,ref:'البقرة: 255'},
