@@ -304,7 +304,7 @@ function seedError(dir, scope, symptom, fix) {
 
 test('scripts/center-worker.py is exactly the worker file this review covered', () => {
   const digest = createHash('sha256').update(readFileSync(workerSource)).digest('hex');
-  assert.equal(digest, '960d5afd5af4f0cce90e1e6bf7c9dba0671ed815717a079031ab1c2593fbdbb6',
+  assert.equal(digest, '4bd63abc6506b59dce57dd81cc75361cd8ecfe4a4a0ebace2687b634eff2b772',
     'the worker file changed. If that was on purpose, update this pinned digest in the same commit');
 });
 
@@ -490,6 +490,88 @@ test('a memory module older than the worker is skipped loudly instead of called 
   assert.match(log, /no kind/);
   assert.match(log, /no scope/);
   assert.doesNotMatch(log, /must not be called without scope/);
+});
+
+test('claim counts the attempt and stamps when the job was taken', () => {
+  const dir = workerFolder();
+  const env = workerEnv(dir);
+  const {id} = worker(dir, env, ['submit', 'research-check']);
+  const first = worker(dir, env, ['claim', 'seragg']);
+  assert.equal(first.id, id);
+  assert.equal(first.attempts, 1, 'the first claim is attempt one');
+  assert.ok(first.claimed_at, 'claimed_at is stamped at claim time');
+  const [taken] = worker(dir, env, ['status']);
+  assert.equal(taken.attempts, 1);
+  assert.equal(taken.claimed_at, first.claimed_at);
+  worker(dir, env, ['requeue', id]);
+  assert.equal(worker(dir, env, ['status'])[0].claimed_at, null, 'requeue clears the stamp');
+  const second = worker(dir, env, ['claim', 'seragg']);
+  assert.equal(second.attempts, 2, 'the count keeps going up, it does not restart');
+});
+
+test('requeue stops at the attempt limit and leaves the row alone', () => {
+  const dir = workerFolder();
+  const env = {...workerEnv(dir), HERMES_MAX_ATTEMPTS: '2'};
+  const {id} = worker(dir, env, ['submit', 'research-check']);
+  worker(dir, env, ['claim', 'seragg']);
+  assert.equal(worker(dir, env, ['requeue', id]).state, 'queued');
+  worker(dir, env, ['claim', 'seragg']);
+  const refused = workerResult(dir, env, ['requeue', id]);
+  assert.notEqual(refused.status, 0);
+  assert.match(refused.stderr, /used 2 of 2 attempts/);
+  const [job] = worker(dir, env, ['status']);
+  assert.equal(job.state, 'running', 'a refused requeue leaves the row running');
+  assert.equal(job.attempts, 2);
+});
+
+test('requeue records the error it was handed', () => {
+  const dir = workerFolder();
+  const env = workerEnv(dir);
+  const {id} = worker(dir, env, ['submit', 'research-check']);
+  worker(dir, env, ['claim', 'seragg']);
+  worker(dir, env, ['requeue', id], JSON.stringify({error: 'capability raised: disk full'}));
+  const [job] = worker(dir, env, ['status']);
+  assert.equal(job.state, 'queued');
+  assert.deepEqual(JSON.parse(job.result),
+    {ok: false, requeued: true, attempts: 1, error: 'capability raised: disk full'});
+});
+
+test('requeue refuses a job that is not running', () => {
+  const dir = workerFolder();
+  const env = workerEnv(dir);
+  const {id} = worker(dir, env, ['submit', 'research-check']);
+  worker(dir, env, ['claim', 'seragg']);
+  worker(dir, env, ['finish', 'seragg', id], '{"ok":true}');
+  const refused = workerResult(dir, env, ['requeue', id]);
+  assert.notEqual(refused.status, 0);
+  assert.match(refused.stderr, /job is done, not running/);
+  assert.equal(worker(dir, env, ['status'])[0].state, 'done');
+});
+
+test('an existing queue without the new columns is upgraded in place', () => {
+  const dir = workerFolder();
+  const env = workerEnv(dir);
+  const db = path.join(dir, 'jobs.sqlite3');
+  const queuedId = 'a'.repeat(32);
+  const doneId = 'b'.repeat(32);
+  const old = [
+    'import sqlite3, sys',
+    'c = sqlite3.connect(sys.argv[1])',
+    'c.execute("CREATE TABLE jobs(id TEXT PRIMARY KEY, kind TEXT NOT NULL, worker TEXT NOT NULL, state TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP, updated TEXT DEFAULT CURRENT_TIMESTAMP, result TEXT)")',
+    'c.execute("INSERT INTO jobs(id,kind,worker,state) VALUES(?,?,?,?)", (sys.argv[2], "research-check", "seragg", "queued"))',
+    'c.execute("INSERT INTO jobs(id,kind,worker,state,result) VALUES(?,?,?,?,?)", (sys.argv[3], "research-check", "seragg", "done", sys.argv[4]))',
+    'c.commit()',
+  ].join(String.fromCharCode(10));
+  const built = spawnSync('python3', ['-c', old, db, queuedId, doneId, '{"ok": true}'], {encoding: 'utf8', timeout: 20000});
+  assert.equal(built.status, 0, built.stderr);
+  const rows = worker(dir, env, ['status']);
+  assert.equal(rows.length, 2, 'the upgrade keeps every row');
+  assert.deepEqual(rows.map((row) => [row.id, row.state, row.attempts, row.claimed_at]),
+    [[queuedId, 'queued', 0, null], [doneId, 'done', 0, null]]);
+  const claimed = worker(dir, env, ['claim', 'seragg']);
+  assert.equal(claimed.id, queuedId);
+  assert.equal(claimed.attempts, 1, 'a migrated row counts attempts like a new one');
+  assert.ok(worker(dir, env, ['status'])[0].claimed_at);
 });
 
 test('finish stores a large UTF-8 result as JSON and keeps only its pointer in SQLite', () => {

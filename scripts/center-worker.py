@@ -244,10 +244,32 @@ def remember_outcome(worker, kind, state, result):
         log_memory_failure(step, error)
 
 
+JOB_COLUMNS = (("attempts", "INTEGER NOT NULL DEFAULT 0"), ("claimed_at", "TEXT"))
+
+
+def ensure_job_columns(c):
+    """Add the columns a queue created before them does not have yet.
+
+    The table is created IF NOT EXISTS, so an existing queue keeps its old shape and needs the
+    ALTER. PRAGMA first: a fresh table is never altered twice, and two processes racing on the
+    same upgrade do not fail each other.
+    """
+    have = {row["name"] for row in c.execute("PRAGMA table_info(jobs)")}
+    for name, spec in JOB_COLUMNS:
+        if name in have:
+            continue
+        try:
+            c.execute("ALTER TABLE jobs ADD COLUMN %s %s" % (name, spec))
+        except sqlite3.OperationalError as error:
+            if "duplicate column" not in str(error):
+                raise
+
+
 def db():
     c = sqlite3.connect(DB, timeout=10)
     c.row_factory = sqlite3.Row
     c.execute("CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, kind TEXT NOT NULL, worker TEXT NOT NULL, state TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP, updated TEXT DEFAULT CURRENT_TIMESTAMP, result TEXT)")
+    ensure_job_columns(c)
     return c
 def emit(x): print(json.dumps(x, ensure_ascii=True))
 def claim(worker):
@@ -256,8 +278,8 @@ def claim(worker):
         c.execute("BEGIN IMMEDIATE")
         r = c.execute("SELECT * FROM jobs WHERE worker=? AND state='queued' ORDER BY created,id LIMIT 1",(worker,)).fetchone()
         if r:
-            c.execute("UPDATE jobs SET state='running',updated=CURRENT_TIMESTAMP WHERE id=?",(r["id"],))
-            job = dict(r)
+            c.execute("UPDATE jobs SET state='running',attempts=attempts+1,claimed_at=CURRENT_TIMESTAMP,updated=CURRENT_TIMESTAMP WHERE id=?",(r["id"],))
+            job = dict(c.execute("SELECT * FROM jobs WHERE id=?",(r["id"],)).fetchone())
     if job:
         try:
             read = recall_for(job["kind"])
@@ -405,6 +427,44 @@ def finish(worker, jid, result):
     except Exception as error:
         log_memory_failure("remember_outcome", error)
     return receipt
+def max_attempts():
+    """How many times one job may be claimed before it needs a human."""
+    try:
+        value = int(os.environ.get("HERMES_MAX_ATTEMPTS") or 3)
+    except ValueError:
+        raise ValueError("HERMES_MAX_ATTEMPTS must be a positive integer") from None
+    if value <= 0:
+        raise ValueError("HERMES_MAX_ATTEMPTS must be a positive integer")
+    return value
+def requeue(jid, note=None):
+    """Put a running job back in the queue, or refuse once it has used its attempts.
+
+    A refused requeue leaves the row exactly as it was: the caller sees the error and a human
+    decides what to do with a job that keeps failing.
+    """
+    limit = max_attempts()
+    if len(jid) != 32 or any(ch not in "0123456789abcdef" for ch in jid):
+        raise ValueError("invalid job id")
+    note = note if isinstance(note, dict) else {}
+    error = str(note.get("error") or "").strip()[:MEMORY_FIELD_LIMIT]
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        row = c.execute("SELECT kind,worker,state,attempts FROM jobs WHERE id=?",(jid,)).fetchone()
+        if row is None: raise ValueError("job not found")
+        if row["state"] != "running": raise ValueError("job is %s, not running" % row["state"])
+        attempts = row["attempts"] or 0
+        if attempts >= limit:
+            raise ValueError("job used %d of %d attempts, so it stays running" % (attempts, limit))
+        stored = {"ok": False, "requeued": True, "attempts": attempts, "error": error} if error else None
+        c.execute("UPDATE jobs SET state='queued', claimed_at=NULL, result=COALESCE(?, result), updated=CURRENT_TIMESTAMP WHERE id=?",
+                  (json.dumps(stored) if stored else None, jid))
+        kind = row["kind"]
+    if stored:
+        try:
+            remember_outcome(row["worker"], kind, "failed", stored)
+        except Exception as failure:
+            log_memory_failure("requeue", failure)
+    return {"id": jid, "state": "queued", "attempts": attempts, "limit": limit, "error": error}
 def local():
     j=claim("seragg")
     if not j: return
@@ -414,7 +474,7 @@ def local():
     except Exception as e: result={"ok":False,"error":str(e)}
     finish("seragg",j["id"],result)
 p=argparse.ArgumentParser()
-p.add_argument("action",choices=["submit","claim","finish","status","local","review-export","artifact"])
+p.add_argument("action",choices=["submit","claim","finish","status","local","review-export","artifact","requeue"])
 p.add_argument("args",nargs="*")
 a=p.parse_args()
 if a.action=="submit":
@@ -442,6 +502,10 @@ elif a.action=="artifact":
     if not stored.get("artifact"): raise ValueError("job has no artifact")
     emit({"id":jid,"artifact":stored["artifact"],"path":str(resolve_artifact(stored["artifact"])),
           "bytes":stored.get("bytes"),"result":read_artifact(stored["artifact"])})
+elif a.action=="requeue":
+    jid,=a.args
+    note = json.loads(sys.stdin.buffer.read() or b"{}") if not sys.stdin.isatty() else {}
+    emit(requeue(jid, note))
 elif a.action=="status":
     with db() as c: emit([dict(r) for r in c.execute("SELECT * FROM jobs ORDER BY created,id")])
 else: local()
