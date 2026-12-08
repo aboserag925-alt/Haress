@@ -9,6 +9,13 @@
   var data = null;
   var view = { subject: 'all', progress: 'all', platform: 'all', mediaType: 'all', rebuttalType: 'all', rebuttalSubject: 'all' };
 
+  /* أرقام عربية هندية في النصوص، وجمع سليم: ١ شرح، ٢ شرحان، ٣–١٠ شروح، ١١+ شرحًا. */
+  function arDigits(value) { return String(value).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; }); }
+  function counted(n, forms) {
+    var k = Number(n) || 0;
+    var word = k === 1 ? forms[0] : (k === 2 ? forms[1] : ((k >= 3 && k <= 10) || k === 0 ? forms[2] : forms[3]));
+    return arDigits(k) + ' ' + word;
+  }
   function el(tag, className, text) {
     var node = document.createElement(tag);
     if (className) node.className = className;
@@ -97,11 +104,11 @@
       var head = el('header', 'v3-subject-head');
       head.appendChild(el('h3', '', subject.title));
       var rc = data.rebuttals.filter(function (r) { return r.subject_id === subject.id; }).length;
-      head.appendChild(el('p', 'v3-subject-count', subject.counts.total + ' شرح · ' + rc + ' رد'));
+      head.appendChild(el('p', 'v3-subject-count', counted(subject.counts.total, ['شرح', 'شرحان', 'شروح', 'شرحًا']) + ' · ' + counted(rc, ['رد', 'ردان', 'ردود', 'ردًا'])));
       section.appendChild(head);
       if (subject.description) section.appendChild(el('p', 'v3-lesson-note', subject.description));
       if (rc) {
-        var go = el('button', 'outline-action v3-go-rebuttals', 'عرض الردود في هذا القسم (' + rc + ')'); go.type = 'button';
+        var go = el('button', 'outline-action v3-go-rebuttals', 'عرض الردود في هذا القسم (' + arDigits(rc) + ')'); go.type = 'button';
         go.addEventListener('click', function () { view.rebuttalSubject = subject.id; view.platform = 'all'; view.rebuttalType = 'all'; renderRebuttals(); var t = $('rebuttals'); if (t) { t.hidden = false; t.scrollIntoView(); } });
         section.appendChild(go);
       }
@@ -109,7 +116,7 @@
       lessons.forEach(function (lesson) { var visible = Object.assign({}, lesson, {resources:lesson.resources.filter(function(r){return view.mediaType === 'all' || r.type === view.mediaType;})}); section.appendChild(renderLesson(visible)); });
       host.appendChild(section);
     });
-    status('archiveStatus', shown ? 'عدد الأقسام: ' + shown : (data.subjects.length ? 'لا توجد شروح بهذه الحالة.' : 'لا توجد أقسام منشورة بعد.'));
+    status('archiveStatus', shown ? 'عدد الأقسام: ' + arDigits(shown) : (data.subjects.length ? 'لا توجد شروح بهذه الحالة.' : 'لا توجد أقسام منشورة بعد.'));
   }
 
   function renderRebuttals() {
@@ -136,7 +143,7 @@
       article.appendChild(renderResource({type:item.type || 'link',title:item.title,url:href,transcript:item.transcript,media:item.media}));
       host.appendChild(article);
     });
-    status('rebuttalStatus', items.length ? 'عدد الردود: ' + items.length : (data.rebuttals.length ? 'لا توجد ردود على هذه المنصة.' : 'لا توجد ردود منشورة بعد.'));
+    status('rebuttalStatus', items.length ? 'عدد الردود: ' + arDigits(items.length) : (data.rebuttals.length ? 'لا توجد ردود على هذه المنصة.' : 'لا توجد ردود منشورة بعد.'));
   }
 
   async function load() {

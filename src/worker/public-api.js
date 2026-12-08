@@ -8,8 +8,8 @@
  *   GET  /api/library/files/:id   بايتات ملف معتمد مع دعم Range (كائن Supabase Storage)
  *   POST /api/questions           سؤال زائر -> Telegram مع Turnstile وحد يومي مشترك
  *
- * كل دالة مسار ترجع null عندما لا تنطبق، فيكمل index.js إلى وكيل Railway الحالي
- * حتى تُضبط أسرار العامل الجديدة. لا تُطبع أي أسرار ولا تُعاد في أي استجابة.
+ * كل دالة مسار ترجع null عندما لا تنطبق، فينتهي الطلب في index.js بـ 404 عربي؛
+ * لا يوجد وكيل خارجي. لا تُطبع أي أسرار ولا تُعاد في أي استجابة.
  */
 
 const SUPABASE_BUCKET = 'haress-media';
@@ -531,7 +531,7 @@ async function questionsRoute(request, env, fetchImpl) {
 
 /**
  * توجيه المسارات العامة الثلاثة. يرجع null للمسار غير المعني أو عندما لا تكتمل
- * إعدادات العامل، فيكمل الطلب إلى وكيل Railway الحالي.
+ * إعدادات العامل، فينتهي الطلب بـ 404 عربي في index.js.
  */
 export async function publicApiRoute(request, env, fetchImpl) {
   if (!env || env.DEPLOYMENT_ENV !== 'production') return null;

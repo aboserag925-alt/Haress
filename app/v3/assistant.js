@@ -175,7 +175,9 @@
     found: 'وجدت في مكتبة المجلس هذه المواد المتعلقة بسؤالك. الإجابة في المواد نفسها، وهذه روابطها:',
     none: 'لم أجد في مواد المكتبة ما يتعلق بسؤالك، فلن أجيب من خارجها. يمكنك إرسال السؤال للشيخ من تبويب «السؤال».',
     empty: 'اكتب سؤالك بكلمات أوضح.',
-    limit: 'انتهت الأسئلة المجانية الثلاثة على هذا الجهاز. يمكنك تصفح المكتبة والبحث فيها كما تشاء.'
+    limit: (typeof document !== 'undefined' && document.documentElement.getAttribute('data-haress-reader') === 'true'
+      ? 'لا يمكن إرسال المزيد من الأسئلة الآن. يمكنك تصفح المكتبة والبحث فيها كما تشاء.'
+      : 'انتهت الأسئلة المجانية الثلاثة على هذا الجهاز. يمكنك تصفح المكتبة والبحث فيها كما تشاء.')
   };
 
   function fetchJson(url) {
@@ -211,7 +213,11 @@
     if (!form) return;
     var input = document.getElementById('assistInput'), status = document.getElementById('assistStatus'),
       list = document.getElementById('assistResults'), left = document.getElementById('assistLeft');
-    function paintLeft() { left.textContent = 'المتبقي من الأسئلة المجانية: ' + remaining() + ' من ' + FREE_LIMIT; }
+    function paintLeft() {
+      // Play reader build: no quota wording in front of a reviewer.
+      if (document.documentElement.getAttribute('data-haress-reader') === 'true') { left.textContent = ''; return; }
+      left.textContent = 'المتبقي من الأسئلة المجانية: ' + remaining() + ' من ' + FREE_LIMIT;
+    }
     paintLeft();
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();

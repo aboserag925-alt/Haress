@@ -129,7 +129,10 @@ function canon(run) {
   const manifestBytes = run.objects.get(MANIFEST);
   const manifest = manifestBytes ? JSON.parse(Buffer.from(manifestBytes).toString('utf8')) : null;
   if (manifest) for (const item of manifest.items) { if (item.reviewedAt) item.reviewedAt = 'TS'; if (item.removedAt) item.removedAt = 'TS'; }
-  const objects = [...run.objects].filter(([k]) => k !== MANIFEST).map(([k, v]) => [k, Buffer.from(v).toString('utf8')]).sort();
+  // نسخ الاحتياطي اليومية سلوك في الوركر وحده (Railway مش بيعملها)، فمش جزء من مقارنة التطابق.
+  const objects = [...run.objects]
+    .filter(([k]) => k !== MANIFEST && !k.startsWith(MANIFEST.replace(/\.json$/, '') + '.backup-'))
+    .map(([k, v]) => [k, Buffer.from(v).toString('utf8')]).sort();
   return JSON.parse(label(JSON.stringify({ calls: run.calls, manifest, objects })));
 }
 

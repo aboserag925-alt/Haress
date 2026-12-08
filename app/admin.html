@@ -317,6 +317,25 @@ body:not([data-active-tab="home"]) [data-tabpanel="home"]{display:none!important
 </div>
 </section>
 <section class="panel" id="membersPanel" data-tabpanel="members" hidden>
+<details>
+  <summary>طلبات حذف الحساب (للمالك)</summary>
+  <p>هذه القائمة للمتابعة اليدوية فقط، ولا تحذف حسابًا أو بيانات تلقائيًا.</p>
+  <button type="button" id="loadDeletionRequests">عرض الطلبات</button>
+  <p id="deletionInboxStatus" role="status"></p>
+  <ul id="deletionRequestsList"></ul>
+</details>
+<dialog id="bookGrantDialog" aria-labelledby="bookGrantTitle">
+  <form method="dialog">
+    <h3 id="bookGrantTitle">افتح كتابًا لهذا الحساب</h3>
+    <p id="bookGrantUser" dir="auto"></p>
+    <label for="bookGrantSelect">الكتاب</label>
+    <select id="bookGrantSelect" required></select>
+    <p>أكّد فقط بعد التحقق من التحويل اليدوي. هذا لا يغيّر اشتراك الحساب.</p>
+    <p id="bookGrantStatus" role="status"></p>
+    <button value="cancel" formnovalidate>إلغاء</button>
+    <button value="grant">تأكيد منح الكتاب</button>
+  </form>
+</dialog>
 <h2>المشتركون</h2>
 <p class="muted">الاشتراك يُفعّل يدويًا الآن: ابحث ببريد العضو ثم فعّل اشتراكه، ويُفتح له قسم المشتركين على حسابه مباشرة. البوابة حين تعمل ستكتب الحالة نفسها، فلا يتغير شيء في هذا القسم ولا في القسم الذي يراه العضو.</p>
 <form id="memberForm"><div class="grid"><div class="field"><label for="memberEmail">بريد العضو</label><input id="memberEmail" type="email" autocomplete="off" placeholder="name@example.com" required></div><div class="field"><label for="memberDays">المدة بالأيام</label><input id="memberDays" type="number" min="1" max="366" value="30"></div></div><div class="actions"><button class="primary" type="submit" id="activateMemberBtn"><span>تفعيل الاشتراك</span></button></div></form>
@@ -556,12 +575,41 @@ setInterval(function(){if(document.hidden||pn.hidden)return;try{load();loadAudit
 
 /* المشتركون والوصول المبكر */
 const membersApi=apiBase+'/api/admin/members';
+$('loadDeletionRequests').addEventListener('click',async function(){
+  const button=$('loadDeletionRequests'),list=$('deletionRequestsList');
+  list.replaceChildren();
+  button.disabled=true;
+  try{
+    const result=await request('/api/admin/account-deletions');
+    status('deletionInboxStatus',result.items.length?'طلبات بانتظار المراجعة.':'لا توجد طلبات مسجلة.');
+    for(const item of result.items){const row=document.createElement('li');row.textContent='الحساب: '+item.userId+' | المرجع: '+item.reference+' | '+item.requestedAt;list.append(row)}
+  }catch(e){status('deletionInboxStatus',e.message,true)}finally{button.disabled=false}
+});
 const memberSubApi=apiBase+'/api/admin/members/subscription';
 const earlyApi=apiBase+'/api/admin/early-access';
+const paidBooksApi='/api/admin/books';
+async function openBookGrant(item,button){
+  button.disabled=true;
+  const dialog=$('bookGrantDialog'), select=$('bookGrantSelect');
+  try{
+    const result=await request(paidBooksApi);
+    if(!result.items?.length){status('memberStatus','لا توجد كتب مهيأة للمنح.',true);return}
+    select.replaceChildren();
+    for(const book of result.items){const option=document.createElement('option');option.value=book.id;option.textContent=book.title;select.append(option)}
+    $('bookGrantUser').textContent=item.email||item.id;
+    $('bookGrantStatus').textContent='';
+    dialog.returnValue='';
+    dialog.showModal();
+    await new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}));
+    if(dialog.returnValue!=='grant')return;
+    const saved=await request(paidBooksApi+'/grant',{method:'POST',body:JSON.stringify({userId:item.id,bookId:select.value,confirmed:true})});
+    status('memberStatus',saved.alreadyGranted?'الكتاب مفتوح لهذا الحساب بالفعل.':'تم فتح الكتاب للحساب المحدد.');
+  }catch(error){status('memberStatus',error.message,true)}finally{button.disabled=false}
+}
 const SUB_STATUS={none:'غير مشترك',pending:'قيد المراجعة',active:'مشترك نشط',canceled:'موقوف',expired:'منتهٍ'};
 function memberWhen(value){if(!value)return '';const d=new Date(value);if(isNaN(d.getTime()))return '';try{return d.toLocaleDateString('ar-EG',{day:'numeric',month:'long',year:'numeric'})}catch(e){return String(value).slice(0,10)}}
 function renderMembers(items){const list=$('memberList');list.textContent='';if(!items.length){const li=document.createElement('li');li.textContent='لا نتائج مطابقة.';list.appendChild(li);return}
-items.forEach(function(item){const li=document.createElement('li');const left=document.createElement('span');const mail=document.createElement('span');mail.className='sup-mail';mail.textContent=item.email||item.id;left.appendChild(mail);if(item.active){const badge=document.createElement('span');badge.className='sup-me';badge.textContent='مشترك';left.appendChild(badge)}const state=document.createElement('span');state.className='sup-when';state.textContent=(SUB_STATUS[item.status]||item.status||'')+(item.current_period_end?(' حتى '+memberWhen(item.current_period_end)):'');left.appendChild(document.createElement('br'));left.appendChild(state);li.appendChild(left);const toggle=document.createElement('button');toggle.type='button';toggle.className=item.active?'remove':'primary';toggle.textContent=item.active?'إيقاف':'تفعيل';toggle.addEventListener('click',function(){setMemberSubscription(item,toggle)});li.appendChild(toggle);list.appendChild(li)})}
+items.forEach(function(item){const li=document.createElement('li');const left=document.createElement('span');const mail=document.createElement('span');mail.className='sup-mail';mail.textContent=item.email||item.id;left.appendChild(mail);if(item.active){const badge=document.createElement('span');badge.className='sup-me';badge.textContent='مشترك';left.appendChild(badge)}const state=document.createElement('span');state.className='sup-when';state.textContent=(SUB_STATUS[item.status]||item.status||'')+(item.current_period_end?(' حتى '+memberWhen(item.current_period_end)):'');left.appendChild(document.createElement('br'));left.appendChild(state);li.appendChild(left);const toggle=document.createElement('button');toggle.type='button';toggle.className=item.active?'remove':'primary';toggle.textContent=item.active?'إيقاف':'تفعيل';toggle.addEventListener('click',function(){setMemberSubscription(item,toggle)});li.appendChild(toggle);const grant=document.createElement('button');grant.type='button';grant.textContent='افتح كتابًا';grant.addEventListener('click',()=>openBookGrant(item,grant));li.appendChild(grant);list.appendChild(li)})}
 async function loadMembers(){try{const query=$('memberSearch').value.trim();const result=await request(membersApi+(query?('?query='+encodeURIComponent(query)):''));renderMembers(result.items||[]);status('memberStatus',result.ready?('المشتركون النشطون: '+(result.active||0)+' من '+(result.total||0)+' حسابًا مطابقًا.'):'')}catch(error){status('memberStatus',error.message,true)}}
 async function setMemberSubscription(item,button){if(!item.email){status('memberStatus','هذا الحساب بلا بريد مسجل، فلا يمكن تفعيله من هنا.',true);return}const action=item.active?'deactivate':'activate';const days=Math.min(Math.max(parseInt($('memberDays').value,10)||30,1),366);button.disabled=true;try{const result=await request(memberSubApi,{method:'POST',body:JSON.stringify({email:item.email,action:action,days:days})});status('memberStatus',(action==='activate'?'فُعّل اشتراك ':'أُوقف اشتراك ')+((result.item&&result.item.email)||item.email)+'.');await loadMembers();loadAudit()}catch(error){status('memberStatus',error.message,true)}finally{button.disabled=false}}
 $('memberForm').addEventListener('submit',async function(event){event.preventDefault();const email=$('memberEmail').value.trim();if(!email)return;const days=Math.min(Math.max(parseInt($('memberDays').value,10)||30,1),366);$('activateMemberBtn').disabled=true;try{const result=await request(memberSubApi,{method:'POST',body:JSON.stringify({email:email,action:'activate',days:days})});status('memberStatus','فُعّل اشتراك '+((result.item&&result.item.email)||email)+' لمدة '+days+' يومًا.');$('memberForm').reset();await loadMembers();loadAudit()}catch(error){status('memberStatus',error.message,true)}finally{$('activateMemberBtn').disabled=false}});

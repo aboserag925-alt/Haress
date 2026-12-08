@@ -2,6 +2,9 @@
 
 import { cairoDay, dayOffset } from './site-stats.js';
 import { membersAdminRoute } from './members.js';
+import { libraryRebuildRoute } from './library-rebuild.js';
+import { agentChatRoute } from './agent-chat.js';
+import { agentCenterRoute } from './agent-center.js';
 
 /**
  * Lectures, admin and health routes served natively by the Cloudflare Worker.
@@ -709,8 +712,20 @@ async function statsRoute(request, access, pathname, env) {
  * Returns a Response for the routes above, or null to let the request continue
  * (to the next handler, and finally to Railway).
  */
+/**
+ * Admin and agent routes run in production. On a preview Worker they run only when
+ * PREVIEW_ADMIN_ENABLED is explicitly "true", which is how the agent center is exercised
+ * against the test Supabase project. Any other value keeps them off, so a stray preview
+ * deployment cannot expose admin APIs by default.
+ */
+export function adminRoutesEnabled(env) {
+  if (!env) return false;
+  if (env.DEPLOYMENT_ENV === 'production') return true;
+  return env.DEPLOYMENT_ENV === 'preview' && env.PREVIEW_ADMIN_ENABLED === 'true';
+}
+
 export async function adminApiRoute(request, env, fetchImpl) {
-  if (!env || env.DEPLOYMENT_ENV !== 'production') return null;
+  if (!adminRoutesEnabled(env)) return null;
   let pathname;
   try {
     pathname = new URL(request.url).pathname;
@@ -724,15 +739,18 @@ export async function adminApiRoute(request, env, fetchImpl) {
   const isStatsAdmin = pathname === '/api/admin/stats';
   const isUsernamesAdmin = pathname === '/api/admin/usernames' || pathname.startsWith('/api/admin/usernames/');
   const isAuditAdmin = pathname === '/api/admin/audit';
+  const isAgentChat = pathname === '/api/admin/agent-chat';
+  const isAgentCenter = pathname === '/api/admin/agent-center';
   const isMembersAdmin = pathname === '/api/admin/members' ||
     pathname === '/api/admin/members/subscription' ||
     pathname === '/api/admin/early-access' ||
     /^\/api\/admin\/early-access\/[0-9a-f-]{36}$/i.test(pathname);
+  const isLibraryRebuild = pathname === '/api/admin/library/rebuild';
   const isHealth = pathname === '/api/health';
-  if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isSupervisorAdmin && !isStatsAdmin && !isUsernamesAdmin && !isAuditAdmin && !isMembersAdmin && !isHealth) return null;
+  if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isSupervisorAdmin && !isStatsAdmin && !isUsernamesAdmin && !isAuditAdmin && !isAgentCenter && !isAgentChat && !isMembersAdmin && !isLibraryRebuild && !isHealth) return null;
 
   const access = supabaseAccess(env, fetchImpl);
-  if (!access) return null;
+  if (!access) return (isAgentCenter || isAgentChat) ? jsonResponse(503,{error:'خدمة الوكلاء غير مهيأة.'},{'Cache-Control':'no-store'}) : null;
   // workerd rejects a call whose `this` is not the global ("Illegal invocation"), so the injected
   // fetch is wrapped instead of being stored and called as a method of the access object.
   access.fetch = (url, init) => fetchImpl(url, init);
@@ -744,6 +762,9 @@ export async function adminApiRoute(request, env, fetchImpl) {
     return request.method === 'GET' ? jsonResponse(200, { ok: true }) : null;
   }
   try {
+    if (isLibraryRebuild) return await libraryRebuildRoute(request, access, env, fetchImpl);
+    if (isAgentChat) return await agentChatRoute(request, access, env);
+    if (isAgentCenter) return await agentCenterRoute(request, access, env);
     if (isAuditAdmin) return await auditRoute(request, access, pathname, env);
     if (isMembersAdmin) return await membersAdminRoute(request, access, pathname, env);
     if (isUsernamesAdmin) return await usernamesRoute(request, access, pathname, env);

@@ -74,6 +74,7 @@
       Promise.resolve().then(fetcher).then(function (data) { state = ui.done(data) ? 'done' : 'idle'; }, function () { state = 'idle'; ui.fail(); });
     };
   }
+  function arDigits(value) { return String(value).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; }); }
   function init() {
     if (!enabled()) return;
     var nav = document.getElementById('t12'), sec = document.getElementById('tgaudio'), list = document.getElementById('tgaudioItems'), count = document.getElementById('tgaudioCount');
@@ -89,7 +90,7 @@
       done: function (data) {
         var items = sortItems(safeItems(data));
         list.textContent = '';
-        if (count) count.textContent = items.length;
+        if (count) count.textContent = arDigits(items.length);
         if (!items.length) { list.textContent = 'لا توجد تسجيلات صوتية بعد.'; return false; }
         items.forEach(function (i) { list.appendChild(row(i)); });
         return true;
@@ -97,6 +98,8 @@
       fail: function () { list.textContent = 'تعذّر تحميل القائمة الآن.'; }
     });
     nav.addEventListener('click', load);
+    /* الوصول المباشر إلى /v3/lectures يفتح العرض دون نقر على زر القائمة، فتُحمَّل القائمة مع فتح العرض أيضًا. */
+    window.addEventListener('haress-v3:navigate', function (event) { if (event.detail === 'tgaudio') load(); });
   }
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

@@ -306,12 +306,16 @@ test('the beacon only counts known pages and plain item ids', async () => {
   assert.deepEqual(counted, ['page:/v3/about.html', 'item:bukhari-12']);
 });
 
-test('every shipped v3 page is on the tracked list', async () => {
+test('public v3 pages are tracked except the private account deletion flow', async () => {
   const { TRACKED_PAGES } = await import('./site-stats.js');
   const fs = await import('node:fs');
   const files = fs.readdirSync(new URL('../../app/v3/', import.meta.url)).filter((f) => f.endsWith('.html'));
   assert.ok(files.length > 0);
-  for (const f of files) assert.ok(TRACKED_PAGES.has('/v3/' + f), f);
+  assert.ok(files.includes('delete-account.html'));
+  assert.equal(TRACKED_PAGES.has('/v3/delete-account.html'), false);
+  for (const f of files.filter(name => name !== 'delete-account.html')) {
+    assert.ok(TRACKED_PAGES.has('/v3/' + f), f);
+  }
 });
 
 test('the daily cap stops new names but keeps counting names already seen', async () => {

@@ -70,11 +70,11 @@ test('Reference-led identity loads one active stylesheet and preserves accessibl
 test('Identity offline shell caches the active stylesheet and project image', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /'\/v3\/site\.css\?v=[\w-]+'/);
-  assert.match(sw, /'\/v3\/royal-v4\.css\?v=20261128-library2'/);
-  assert.match(sw, /'\/v3\/library-media\.js\?v=20261203-library5'/);
+  assert.doesNotMatch(sw, /'\/v3\/royal-v4\.css(?:\?[^']*)?'/);
+  assert.match(sw, /'\/v3\/library-media\.js\?v=[\w-]+'/);
   assert.match(sw, /'\/v3\/council\.jpg\?v=\d+'/);
   assert.doesNotMatch(sw, /'\/v3\/v3\.css'/);
-  assert.match(sw, /pwa-20261205-twa1/);
+  assert.match(sw, /library-v4-20261208-twa1/);
 });
 
 test('V3.1 page has no root base URL and keeps fragment navigation local', () => {
@@ -186,7 +186,7 @@ test('v3 service worker caches the adhan bundle and other page files from outsid
   assert.match(sw, /'\/vendor\/adhan\.umd\.min\.js\?v=\d+'/);
   assert.match(html, /<script defer src="\/vendor\/adhan\.umd\.min\.js\?v=\d+"><\/script>/);
   assert.match(sw, /isExternal\(url\.pathname\)/);
-  assert.match(sw, /pwa-20261205-twa1/);
+  assert.match(sw, /library-v4-20261208-twa1/);
   assert.ok(fs.existsSync(path.join(root, '..', 'vendor', 'adhan.umd.min.js')));
 });
 

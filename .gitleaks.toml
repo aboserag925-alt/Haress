@@ -4,4 +4,10 @@ useDefault = true
 
 [allowlist]
 description = "Public by design: the Cloudflare Web Analytics site id (visible in page source) and the fake webhook secret used only as a fixture in src/worker/media-bot.parity.test.mjs. Neither is a secret."
-regexes = ['''afd700eef0b94e34812e471adcd8a38a''', '''abcdefghijklmnop1234''']
+regexes = [
+  '''afd700eef0b94e34812e471adcd8a38a''',
+  '''abcdefghijklmnop1234''',
+  # Supabase publishable keys (sb_publishable_...) are public client identifiers, not secrets:
+  # the browser bundle ships one and the deploy workflows use one as a PR fallback.
+  '''sb_publishable_[A-Za-z0-9_-]{20,}'''
+]
