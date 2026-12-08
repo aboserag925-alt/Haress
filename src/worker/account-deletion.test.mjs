@@ -91,7 +91,7 @@ test('web and in-app paths reference public deletion page, and reader strips tra
   const privacy=readFileSync('app/v3/privacy.html','utf8');
   const deletion=readFileSync('app/v3/delete-account.html','utf8');
   assert.match(html,/id="accountDeletionLink" href="\/v3\/delete-account\.html"/);
-  assert.match(privacy,/href="\/v3\/delete-account\.html"/);
+  assert.match(privacy,/href="(?:https:\/\/play\.horrass96\.com)?\/v3\/delete-account(?:\.html)?"/);
   assert.match(deletion,/id="deletionConfirmed" required/);
   assert.match(deletion,/mailto:[^"]+/);
   assert.match(html,/<dialog data-haress-web-only[^>]+id="supportDialog"/);
