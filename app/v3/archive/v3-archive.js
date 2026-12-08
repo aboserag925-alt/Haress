@@ -48,10 +48,9 @@
     if (resource.sourceLabel) row.appendChild(el('p', 'v3-lesson-note', 'المصدر: ' + resource.sourceLabel));
     var source = window.HaressSourceLinks && window.HaressSourceLinks.parse(resource.url);
     var yt = source && window.HaressYouTube.parse(resource.url);
-    if (resource.type === 'video' && yt && yt.video && window.HaressIntegratedVideo) {
-      var play = el('button', 'outline-action', '▶ مشاهدة داخل حارس'); play.type = 'button';
-      play.addEventListener('click', function(){ window.HaressIntegratedVideo.open({id:yt.video,title:resource.title || 'فيديو'}); });
-      row.appendChild(play);
+    if (resource.type === 'video' && yt && yt.video) {
+      var player = window.HaressYouTubePlayer;
+      row.append(player.thumbnail(yt.video, resource.title), player.sourceLink(yt.video));
     } else if (source) {
       var action = resource.type === 'audio' ? 'استماع' : resource.type === 'video' ? 'مشاهدة' : 'فتح المادة';
       var link = el('a', 'outline-action', resource.type === 'audio' ? '▶ تشغيل التسجيل' : action + ' على ' + source.platform + ' ↗');

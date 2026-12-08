@@ -28,7 +28,7 @@ test('wiring: scripts, source links, youtube source link', () => {
   assert.ok(html.indexOf('audio-inline.js') < html.indexOf('audio-preview.js'));
   assert.match(runtime, /library-source-link/);
   assert.match(yt, /yt-source/);
-  assert.match(yt, /youtube-nocookie\.com\/embed/);
+  assert.match(yt, /HaressYouTubePlayer/);
 });
 test('coverage lists present and missing numbers; groups follow groupOrder', () => {
   const c = media.coverage([{ number: 1 }, { number: 3 }, { number: 3 }, { number: 0 }]);
@@ -104,10 +104,8 @@ test('collections are data: order, titles and a video entry all come from the fi
   assert.equal(groups[2].items[0].youtubeId, 'dQw4w9WgXcQ');
   assert.equal(groups[2].items[0].url, '');
 });
-test('video opens in a modal with close and share; audio keeps the in-row player', () => {
-  assert.match(runtime, /function openVideoRow[\s\S]*v3VideoModal[\s\S]*youtube-nocookie\.com\/embed\/[\s\S]*autoplay=1/);
-  assert.match(runtime, /v3-video-close/);
-  assert.match(runtime, /v3-video-share/);
-  assert.match(runtime, /e\.key === 'Escape'\) closeVideoModal/);
+test('library video rows use the shared thumbnail; audio keeps the in-row player', () => {
+  assert.match(runtime, /HaressYouTubePlayer\.thumbnail\(item.youtubeId, item.title/);
+  assert.match(runtime, /HaressYouTubePlayer\.thumbnail\(clip.id, item.title/);
   assert.match(runtime, /function openAudioRow/);
 });

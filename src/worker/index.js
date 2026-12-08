@@ -46,7 +46,7 @@ const STATIC_IMAGE_PATH = /\.(?:avif|webp|jpe?g|png|gif|svg|ico)$/i;
 // app/admin.html still use inline <script> blocks and onclick="" handlers. Remove it after
 // moving them to external files, then switch script-src to 'self' only.
 export const SECURITY_HEADERS = {
-  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://www.youtube.com https://static.cloudflareinsights.com https://cdn.onesignal.com https://api.onesignal.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' https:; connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com https://cloudflareinsights.com https://onesignal.com https://api.onesignal.com; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://static.cloudflareinsights.com https://cdn.onesignal.com https://api.onesignal.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://i.ytimg.com; media-src 'self' https:; connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com https://cloudflareinsights.com https://onesignal.com https://api.onesignal.com; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -333,9 +333,8 @@ async function youtubeApiList(env, fetchImpl, pageToken) {
     if (!res.ok) return null;
     const json = await res.json();
     const items = parseYouTubeApiItems(json);
-    if (!items.length) return null;
     const next = typeof json.nextPageToken === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(json.nextPageToken) ? json.nextPageToken : '';
-    return { items, nextPageToken: next };
+    return Array.isArray(json.items) ? { items, nextPageToken: next } : null;
   } catch { return null; }
 }
 async function youtubeVideosRoute(request, fetchImpl, env) {
@@ -385,12 +384,14 @@ async function youtubeArchiveRoute(request, fetchImpl, env) {
   const base = { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff' };
   if (request.method !== 'GET') return new Response(JSON.stringify({ error: 'method' }), { status: 405, headers: base });
   const cacheStore = typeof caches !== 'undefined' && caches && caches.default ? caches.default : null;
-  const cacheKey = new Request('https://cache.haress.invalid/api/youtube-archive');
+  const cacheKey = new Request('https://cache.haress.invalid/api/youtube-archive?schema=2');
   if (cacheStore) {
     try { const hit = await cacheStore.match(cacheKey); if (hit) return hit; } catch { /* ignore */ }
   }
   const all = [];
   let page = '';
+  let complete = false;
+  const visited = new Set();
   for (let i = 0; i < 40; i++) {
     const res = await youtubeApiList(env, fetchImpl, page);
     if (!res) {
@@ -399,14 +400,16 @@ async function youtubeArchiveRoute(request, fetchImpl, env) {
     }
     all.push(...res.items);
     page = res.nextPageToken;
-    if (!page) break;
+    if (!page) { complete = true; break; }
+    if (visited.has(page)) break;
+    visited.add(page);
   }
   const seen = new Set();
   const unique = all.filter((v) => (seen.has(v.id) ? false : (seen.add(v.id), true)));
   const grouped = groupArchive(unique);
-  const body = JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: true, source: 'api', total: grouped.items.length, series: grouped.series, items: grouped.items.map(({ id, title, published, duration, series, episode }) => ({ id, title, published, duration: duration || '', series, episode, url: `https://www.youtube.com/watch?v=${id}` })) });
-  const response = new Response(body, { status: 200, headers: { ...base, 'Cache-Control': `public, max-age=${ARCHIVE_TTL}` } });
-  if (cacheStore) { try { await cacheStore.put(cacheKey, response.clone()); } catch { /* ignore */ } }
+  const body = JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: true, source: 'api', complete, total: grouped.items.length, series: grouped.series, items: grouped.items.map(({ id, title, published, duration, series, episode }) => ({ id, title, published, duration: duration || '', series, episode, url: `https://www.youtube.com/watch?v=${id}` })) });
+  const response = new Response(body, { status: 200, headers: { ...base, 'Cache-Control': complete ? `public, max-age=${ARCHIVE_TTL}` : 'no-store' } });
+  if (cacheStore && complete) { try { await cacheStore.put(cacheKey, response.clone()); } catch { /* ignore */ } }
   return response;
 }
 

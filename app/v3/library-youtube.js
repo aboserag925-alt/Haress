@@ -3,6 +3,7 @@
   var section = document.getElementById('ytSection');
   var grid = document.getElementById('ytItems');
   if (!section || !grid) return;
+  var coverage = document.getElementById('ytCoverage');
   var loaded = false;
   // A shelf entry has to be a real video from the channel: an 11-character YouTube id, a title,
   // and a link that carries that same id. Anything else is dropped, and with nothing left the
@@ -13,6 +14,7 @@
     if (!title) return false;
     try {
       var url = new URL(String(item.url || ''));
+      if (url.protocol !== 'https:') return false;
       var host = url.hostname.toLowerCase();
       if (!/(^|\.)youtube\.com$/.test(host) && !/(^|\.)youtu\.be$/.test(host)) return false;
       var id = url.searchParams.get('v') || url.pathname.replace(/^\/+/, '');
@@ -22,32 +24,12 @@
   function card(item) {
     var el = document.createElement('article');
     el.className = 'yt-card';
-    var stage = document.createElement('button');
-    stage.type = 'button'; stage.className = 'live-stage yt-stage';
-    stage.setAttribute('aria-label', 'تشغيل: ' + item.title);
-    var img = document.createElement('img');
-    img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
-    img.src = 'https://i.ytimg.com/vi/' + item.id + '/mqdefault.jpg';
-    var play = document.createElement('span');
-    play.className = 'live-play yt-play'; play.setAttribute('aria-hidden', 'true');
-    stage.appendChild(img); stage.appendChild(play);
-    stage.addEventListener('click', function () {
-      var f = document.createElement('iframe');
-      f.src = 'https://www.youtube-nocookie.com/embed/' + item.id + '?rel=0&autoplay=1';
-      f.title = item.title;
-      f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-      f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
-      stage.replaceWith(f);
-    });
-    // العنوان يقود إلى صفحة الدرس على الموقع (رابط قابل للمشاركة)؛ التشغيل داخل الصفحة كما هو،
-    // ورابط المصدر على يوتيوب يبقى تحته.
+    var player = window.HaressYouTubePlayer;
+    var stage = player.thumbnail(item.id, item.title);
     var title = document.createElement('a');
     title.className = 'yt-title'; title.href = '/v3/lesson/youtube-' + item.id;
     title.textContent = item.title;
-    var src = document.createElement('a');
-    src.className = 'yt-source'; src.href = item.url; src.target = '_blank'; src.rel = 'noopener noreferrer';
-    src.textContent = 'المصدر على يوتيوب ↗'; src.style.cssText = 'display:block;padding:0 10px 10px;font-size:12px';
-    el.appendChild(stage); el.appendChild(title); el.appendChild(src);
+    el.append(stage, title, player.sourceLink(item.id, 'yt-source'));
     return el;
   }
   // Archive browsing: series chips, a title search and "show more". Everything shown comes from
@@ -124,10 +106,15 @@
     if (loaded) return;
     loaded = true;
     getJson('/api/youtube-archive')
-      .then(function (data) { return data && data.ok && Array.isArray(data.items) && data.items.length ? data : getJson('/api/youtube-videos'); })
-      .then(function (data) {
+      .then(function (data) { return data && data.ok && Array.isArray(data.items) && data.items.length ? { data: data, archive: true } : getJson('/api/youtube-videos').then(function (recent) { return { data: recent, archive: false }; }); })
+      .then(function (response) {
+        var data = response.data;
         var items = data && Array.isArray(data.items) ? data.items.filter(realVideo) : [];
         if (!items.length) { loaded = false; section.hidden = true; grid.textContent = ''; return; }
+        if (coverage) {
+          coverage.hidden = response.archive && data.complete !== false;
+          coverage.textContent = coverage.hidden ? '' : 'أرشيف القناة غير مكتمل حاليًا. يمكنك فتح قناة الشيخ على يوتيوب لكل الفيديوهات.';
+        }
         state.all = items; state.series = data && Array.isArray(data.series) ? data.series : [];
         if (state.series.length || items.length > PAGE) buildControls();
         render();
