@@ -26,7 +26,7 @@ class Queue:
         self.root = root
         self.db = root / "isolated.sqlite3"
         self.art = root / "artifacts"
-        for name in ("center-worker.py", "hermes_capabilities.py", "hermes_report_summary.py", "hermes_library_snapshot.py", "hermes_library_capture.py"):
+        for name in ("center-worker.py", "hermes_capabilities.py", "hermes_report_summary.py", "hermes_library_snapshot.py", "hermes_library_capture.py", "hermes_library_stage_export.py"):
             shutil.copyfile(HERE / name, root / name)
         (root / "review_package.py").write_text("def capture(kind, jid): pass\ndef load(jid): return {}\n")
 
@@ -111,7 +111,7 @@ class CapabilityTests(unittest.TestCase):
         raw, _ = capabilities.probe_case(capabilities.LIBRARY)
         p = self.q.command("submit-library-snapshot", data=raw)
         self.assertEqual(p.returncode, 2)
-        self.assertIn(b"trusted review configuration missing", p.stderr)
+        self.assertIn(b"staging directory must be absolute", p.stderr)
         self.assertFalse(self.q.db.exists())
 
     def test_staged_library_review_is_not_requeued(self):

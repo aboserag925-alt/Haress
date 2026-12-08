@@ -25,7 +25,7 @@ def compare(legacy_package_path, legacy_gate_path, *options):
         worker.mkdir()
         for p in SCRIPTS.glob("*.py"):
             if p.name in {"center-worker.py", "hermes_capabilities.py", "hermes_report_summary.py",
-                          "hermes_library_capture.py", "hermes_library_snapshot.py"}:
+                          "hermes_library_capture.py", "hermes_library_snapshot.py", "hermes_library_stage_export.py"}:
                 shutil.copyfile(p, worker / p.name)
 
         def git(*args):
@@ -70,17 +70,28 @@ def compare(legacy_package_path, legacy_gate_path, *options):
         assert hashlib.sha256(document["diff"].encode()).hexdigest() == original["diff_sha256"]
         print("Exact legacy JSON field parity: " + ", ".join(sorted(candidate)))
         assert command("claim", "seragg") is None
-        env["HERMES_DB"] = str(root / "staging.sqlite")
+        stage = root / "review-stage"
+        stage.mkdir(mode=0o700)
+        env.update(HERMES_REVIEW_STAGE_DIR=str(stage), HERMES_DB=str(stage / "jobs.sqlite3"),
+                   HERMES_ARTIFACTS=str(stage / "artifacts"))
+        assert command("submit-library-snapshot", ok=False) is None
+        assert not (stage / "jobs.sqlite3").exists()
+        (stage / ".hermes-library-review-stage-v1").write_text("staging\n")
+        env["HERMES_DB"] = str(root / "foreign.sqlite")
+        assert command("submit-library-snapshot", ok=False) is None
+        assert not (root / "foreign.sqlite").exists()
+        env["HERMES_DB"] = str(stage / "jobs.sqlite3")
+        print("Stage marker and separate queue guards: PASS.")
         staged = command("submit-library-snapshot")["id"]
         assert command("review-export", staged, ok=False) is None
         repo.rename(root / "repo-not-visible-at-original-path")
         if "--loopback-ssh" in options:
             from hermes_library_handoff_check import exercise
-            receipt = exercise(root, staged, captured, lambda: command("run-capability"))
+            receipt = exercise(root, stage, worker / "hermes_library_stage_export.py", staged, captured, lambda: command("run-capability"))
         else:
             receipt = command("run-capability")
         assert receipt["job_ok"] and receipt["id"] == staged
-        result = json.loads((root / "artifacts" / (staged + ".json")).read_text())
+        result = json.loads((stage / "artifacts" / (staged + ".json")).read_text())
         assert result["sha256"] == packet["sha256"] and result["quality"] == "PASS"
         assert "files" not in result and "diff" not in result
         print("Same captured digest passed real sandbox; legacy export guard unchanged.")

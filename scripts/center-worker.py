@@ -623,13 +623,22 @@ if a.action=="submit":
 elif a.action == "submit-library-snapshot":
     # Staging handoff; preserve existing submit / review-export during review.
     if a.args: p.error("snapshot submission takes no arguments")
-    from hermes_library_capture import CaptureError, capture
-    try:
-        raw = capture()
-    except CaptureError as error:
-        print(json.dumps({"ok": False, "error": str(error)}), file=sys.stderr)
-        raise SystemExit(2) from None
+    from hermes_library_capture import CaptureError, capture_review
+    from hermes_library_stage_export import StageError, open_stage, save_package
     jid = uuid.uuid4().hex
+    try:
+        stage = open_stage(os.environ.get("HERMES_REVIEW_STAGE_DIR", ""))
+        if DB != stage / "jobs.sqlite3" or ARTIFACTS != stage / "artifacts":
+            raise StageError("review queue and artifacts must belong to the staging directory")
+        if DB.is_symlink() or ARTIFACTS.is_symlink():
+            raise StageError("review queue or artifacts cannot be symlinks")
+        captured = capture_review()
+        save_package(stage, jid, captured)
+        raw = captured.packet
+    except (CaptureError, StageError, OSError) as error:
+        detail = str(error) if isinstance(error, (CaptureError, StageError)) else "review staging unavailable"
+        print(json.dumps({"ok": False, "error": detail}), file=sys.stderr)
+        raise SystemExit(2) from None
     with db() as c:
         c.execute("INSERT INTO jobs(id,kind,worker,state,input) VALUES(?,?,?,'queued',?)",
                   (jid,"library-review",CAPABILITY_WORKER,raw.decode("utf-8")))
