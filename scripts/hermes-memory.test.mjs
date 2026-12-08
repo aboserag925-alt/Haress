@@ -279,6 +279,12 @@ function memoryRows(file) {
   return JSON.parse(result.stdout.trim());
 }
 
+function setJobResult(file, id, state, result) {
+  const script = 'import json, sqlite3, sys\nc = sqlite3.connect(sys.argv[1])\nc.execute("UPDATE jobs SET state=?, result=? WHERE id=?", (sys.argv[3], json.dumps(json.loads(sys.argv[4])), sys.argv[2]))\nc.commit()\n';
+  const done = spawnSync('python3', ['-c', script, file, id, state, JSON.stringify(result)], {encoding: 'utf8', timeout: 20000});
+  assert.equal(done.status, 0, done.stderr);
+}
+
 function jobState(file, id) {
   const script = 'import json, sqlite3, sys\nprint(json.dumps(sqlite3.connect(sys.argv[1]).execute("SELECT state FROM jobs WHERE id=?", (sys.argv[2],)).fetchone()))\n';
   const result = spawnSync('python3', ['-c', script, file, id], {encoding: 'utf8', timeout: 20000});
@@ -298,7 +304,7 @@ function seedError(dir, scope, symptom, fix) {
 
 test('scripts/center-worker.py is exactly the worker file this review covered', () => {
   const digest = createHash('sha256').update(readFileSync(workerSource)).digest('hex');
-  assert.equal(digest, '358ea7f9958df2b974ab2537c6778788e16c7721fa26092add52e4018ecfab6d',
+  assert.equal(digest, '870724686bf7553d7034ee078feee02a233439544ffb3c532642d106af7b1aa6',
     'the worker file changed. If that was on purpose, update this pinned digest in the same commit');
 });
 
@@ -498,11 +504,11 @@ test('finish stores a large UTF-8 result as JSON and keeps only its pointer in S
   const content = readFileSync(artifact);
   assert.match(content.toString('utf8'), /نتيجة كاملة/);
   assert.deepEqual(JSON.parse(content), original);
-  assert.deepEqual(receipt, {ok: true, job_ok: true, artifact, bytes: content.length});
+  assert.deepEqual(receipt, {ok: true, job_ok: true, artifact: id + '.json', artifact_path: artifact, bytes: content.length});
   if (process.platform !== 'win32') assert.equal(statSync(artifact).mode & 0o777, 0o600);
   const [job] = worker(dir, env, ['status']);
   assert.equal(job.state, 'done');
-  assert.deepEqual(JSON.parse(job.result), {ok: true, artifact, bytes: content.length});
+  assert.deepEqual(JSON.parse(job.result), {ok: true, artifact: id + '.json', bytes: content.length});
   const [entry] = memoryRows(path.join(dir, 'memory.sqlite3'));
   assert.equal(entry.detail, ('{"ok": true, "note": "' + original.note + '"}').slice(0, 300));
 });
@@ -530,7 +536,7 @@ test('finish treats empty input as failed and rejects non-object JSON', () => {
   assert.equal(jobState(path.join(dir, 'jobs.sqlite3'), id), 'running');
   assert.throws(() => readFileSync(artifact), {code: 'ENOENT'});
   const receipt = worker(dir, env, ['finish', 'seragg', id], '');
-  assert.deepEqual(receipt, {ok: true, job_ok: false, artifact, bytes: 2});
+  assert.deepEqual(receipt, {ok: true, job_ok: false, artifact: id + '.json', artifact_path: artifact, bytes: 2});
   assert.deepEqual(JSON.parse(readFileSync(artifact, 'utf8')), {});
   const [job] = worker(dir, env, ['status']);
   assert.equal(job.state, 'failed');
@@ -575,7 +581,7 @@ test('finish reuses a preexisting byte-identical result without replacing it', (
   writeFileSync(artifact, serialized, {mode: 0o600});
   const before = statSync(artifact);
   const receipt = worker(dir, env, ['finish', 'seragg', id], JSON.stringify(payload));
-  assert.deepEqual(receipt, {ok: true, job_ok: true, artifact, bytes: Buffer.byteLength(serialized)});
+  assert.deepEqual(receipt, {ok: true, job_ok: true, artifact: id + '.json', artifact_path: artifact, bytes: Buffer.byteLength(serialized)});
   assert.equal(statSync(artifact).mtimeMs, before.mtimeMs);
   assert.equal(statSync(artifact).ino, before.ino);
   assert.deepEqual(readdirSync(artifacts), [id + '.json']);
@@ -733,4 +739,40 @@ test('existing artifact is read outside the write lock and changes are rechecked
   assert.equal(readFileSync(artifact, 'utf8'), 'changed artifact');
   assert.equal(worker(dir, env, ['status'])[0].state, 'failed');
   assert.deepEqual(readdirSync(artifacts), [id + '.json']);
+});
+
+test('the stored pointer is a file name, and the artifact action resolves it inside ARTIFACTS', () => {
+  const dir = workerFolder();
+  const env = workerEnv(dir);
+  const {id} = worker(dir, env, ['submit', 'research-check']);
+  worker(dir, env, ['claim', 'seragg']);
+  const payload = {ok: true, summary: 'اسم الملف فقط'};
+  const receipt = worker(dir, env, ['finish', 'seragg', id], JSON.stringify(payload));
+  const artifact = path.join(dir, 'artifacts', id + '.json');
+  assert.equal(receipt.artifact, id + '.json', 'the receipt names the file, not the path');
+  assert.equal(receipt.artifact_path, artifact, 'the receipt still carries the full path');
+  const [job] = worker(dir, env, ['status']);
+  assert.deepEqual(JSON.parse(job.result), {ok: true, artifact: id + '.json', bytes: receipt.bytes});
+  const read = worker(dir, env, ['artifact', id]);
+  assert.equal(read.artifact, id + '.json');
+  assert.equal(read.path, artifact);
+  assert.deepEqual(read.result, payload);
+});
+
+test('a row written before the change, with an absolute artifact path, still reads', () => {
+  const dir = workerFolder();
+  const env = workerEnv(dir);
+  const {id} = worker(dir, env, ['submit', 'research-check']);
+  const artifacts = path.join(dir, 'artifacts');
+  mkdirSync(artifacts);
+  const artifact = path.join(artifacts, id + '.json');
+  const payload = {ok: true, summary: 'old row'};
+  const serialized = JSON.stringify(payload, null, 2);
+  writeFileSync(artifact, serialized, {mode: 0o600});
+  setJobResult(path.join(dir, 'jobs.sqlite3'), id, 'done',
+    {ok: true, artifact, bytes: Buffer.byteLength(serialized)});
+  const read = worker(dir, env, ['artifact', id]);
+  assert.equal(read.artifact, artifact, 'the old absolute value is kept as it is');
+  assert.equal(read.path, artifact);
+  assert.deepEqual(read.result, payload);
 });

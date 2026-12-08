@@ -287,6 +287,33 @@ def compare_artifact(path, info, serialized):
     return matches
 
 
+def artifact_name(path):
+    """What a row stores: the file name, not the path, so the directory can move."""
+    return pathlib.Path(path).name
+
+
+def resolve_artifact(reference):
+    """A stored artifact reference as a real path.
+
+    Rows written before this change hold an absolute path, so an absolute value is used
+    as it is. A bare name is resolved inside ARTIFACTS.
+    """
+    text = str(reference or "").strip()
+    if not text:
+        raise ValueError("artifact reference is empty")
+    path = pathlib.Path(text)
+    return path if path.is_absolute() else ARTIFACTS / text
+
+
+def read_artifact(reference):
+    """The artifact a row points at, parsed back as JSON."""
+    path = resolve_artifact(reference)
+    if not path.is_file():
+        raise ValueError("artifact not found: %s" % path)
+    with open(path, "rb") as file:
+        return json.loads(file.read() or b"{}")
+
+
 def finish(worker, jid, result):
     if not isinstance(result,dict): raise ValueError("invalid result")
     try:
@@ -345,8 +372,8 @@ def finish(worker, jid, result):
                     stored = failure
                     receipt = {**stored, "job_ok": False}
                 else:
-                    stored = {"ok": state == "done", "artifact": str(path), "bytes": size}
-                    receipt = {**stored, "ok": True, "job_ok": stored["ok"]}
+                    stored = {"ok": state == "done", "artifact": artifact_name(path), "bytes": size}
+                    receipt = {**stored, "ok": True, "job_ok": stored["ok"], "artifact_path": str(path)}
                 r=c.execute("UPDATE jobs SET state=?,result=?,updated=CURRENT_TIMESTAMP WHERE id=? AND worker=? AND state='running'",
                             (state,json.dumps(stored),jid,worker))
                 if r.rowcount!=1: raise ValueError("job not owned or not running")
@@ -371,7 +398,7 @@ def local():
     except Exception as e: result={"ok":False,"error":str(e)}
     finish("seragg",j["id"],result)
 p=argparse.ArgumentParser()
-p.add_argument("action",choices=["submit","claim","finish","status","local","review-export"])
+p.add_argument("action",choices=["submit","claim","finish","status","local","review-export","artifact"])
 p.add_argument("args",nargs="*")
 a=p.parse_args()
 if a.action=="submit":
@@ -392,6 +419,13 @@ elif a.action=="review-export":
     with db() as c: r=c.execute("SELECT kind,worker,state FROM jobs WHERE id=?",(jid,)).fetchone()
     if not r or tuple(r)!=("library-review","omaar","running"): raise ValueError("review not claimed")
     emit(load(jid))
+elif a.action=="artifact":
+    jid,=a.args
+    with db() as c: r=c.execute("SELECT result FROM jobs WHERE id=?",(jid,)).fetchone()
+    stored=json.loads(r["result"]) if r and r["result"] else {}
+    if not stored.get("artifact"): raise ValueError("job has no artifact")
+    emit({"id":jid,"artifact":stored["artifact"],"path":str(resolve_artifact(stored["artifact"])),
+          "bytes":stored.get("bytes"),"result":read_artifact(stored["artifact"])})
 elif a.action=="status":
     with db() as c: emit([dict(r) for r in c.execute("SELECT * FROM jobs ORDER BY created,id")])
 else: local()
