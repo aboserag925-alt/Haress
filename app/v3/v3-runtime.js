@@ -357,7 +357,7 @@
       var ref = document.createElement('span'); ref.textContent = entry.ref;
       var button = document.createElement('button'); button.type = 'button'; button.className = 'v3-counter';
       function paint() { button.textContent = count+' / '+entry.count; button.disabled = count>=entry.count; button.setAttribute('aria-label','تسجيل الذكر '+count+' من '+entry.count); }
-      button.addEventListener('click',function () { count=Math.min(entry.count,count+1); if(store(key,String(count))) { paint(); scheduleSync(); } });
+      button.addEventListener('click',function () { count=Math.min(entry.count,count+1); if(store(key,String(count))) { paint(); } });
       paint(); footer.append(ref,button); article.append(text,footer); host.appendChild(article);
     });
   }

@@ -11,90 +11,136 @@ const migrationPath = path.join(__dirname, 'migrations', '20261208005000_user_da
 const migration = fs.readFileSync(migrationPath, 'utf8');
 const skip = PGlite ? false : 'pglite is not installed here (npm install --no-save @electric-sql/pglite)';
 
-const CREATE_TABLE = `create table public.user_data (
-  user_id uuid primary key,
-  data jsonb,
-  updated_at timestamptz not null default now()
-);`;
+const SETUP = `
+  create schema if not exists auth;
+  create table if not exists auth.users (id uuid primary key);
+  create table if not exists public.user_data (
+    user_id uuid primary key references auth.users(id) on delete cascade,
+    data jsonb,
+    updated_at timestamptz not null default now()
+  );
+  -- Roles Supabase provides; the migration grants and revokes against them.
+  do $$ begin
+    if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon; end if;
+    if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
+    if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role; end if;
+  end $$;
+`;
 
 const USER = '11111111-1111-1111-1111-111111111111';
 const OTHER = '22222222-2222-2222-2222-222222222222';
-const LEGACY = { version: 1, calculationMethod: 'egypt', asrMadhab: 'shafi',
-  dhikr: { '2026-12-08-morning-kursi': 4, '2026-12-08-evening-subhanallah': 33 } };
+const LEGACY_DHIKR = { '2026-12-08-morning-kursi': 4, '2026-12-08-evening-subhanallah': 33 };
+const LEGACY = { version: 1, calculationMethod: 'egypt', asrMadhab: 'shafi', dhikr: LEGACY_DHIKR };
 
 async function dataOf(db, user) {
   const result = await db.query('select data from public.user_data where user_id = $1::uuid', [user]);
   return result.rows.length ? result.rows[0].data : undefined;
 }
+async function archiveOf(db, user) {
+  const result = await db.query('select dhikr from public.user_data_dhikr_archive where user_id = $1::uuid', [user]);
+  return result.rows.length ? result.rows[0].dhikr : undefined;
+}
+async function save(db, user, data) {
+  await db.query('update public.user_data set data = $2::jsonb where user_id = $1::uuid', [user, JSON.stringify(data)]);
+}
 
-test('the guard is transactional and never deletes stored data', () => {
+test('the migration is transactional and destroys nothing', () => {
   assert.match(migration, /^\s*(?:--[^\n]*\n\s*)*begin;/i);
   assert.match(migration, /commit;\s*$/i);
-  assert.doesNotMatch(migration, /\b(drop table|truncate|delete from)\b/i);
+  assert.doesNotMatch(migration, /\b(drop table|truncate|delete from|drop column)\b/i);
   assert.match(migration, /before insert or update on public\.user_data/i);
 });
 
-test('the guard runs as the caller and does not change security settings', () => {
+test('the guard runs as the caller and the archive is closed to the app', () => {
   const statements = migration.replace(/--[^\n]*/g, '');
   assert.doesNotMatch(statements, /security definer/i);
-  assert.doesNotMatch(statements, /row level security|\bgrant\b|\brevoke\b/i);
+  assert.match(statements, /alter table public\.user_data_dhikr_archive enable row level security/i);
+  assert.match(statements, /revoke all on public\.user_data_dhikr_archive from public, anon, authenticated/i);
+  assert.match(statements, /grant all on public\.user_data_dhikr_archive to service_role/i);
+  assert.doesNotMatch(statements, /create policy/i, 'the archive gets no policy, so the app cannot read it');
 });
 
-test('a snapshot stored before the guard survives, and no new counter can be written', { skip }, async () => {
+test('applying the migration moves the stored snapshot out of the row, keeping it whole', { skip }, async () => {
   const db = new PGlite();
-  await db.exec(CREATE_TABLE);
-  // The row as it exists in production today, written before the guard existed.
+  await db.exec(SETUP);
+  await db.query('insert into auth.users (id) values ($1::uuid)', [USER]);
   await db.query('insert into public.user_data (user_id, data) values ($1::uuid, $2::jsonb)', [USER, JSON.stringify(LEGACY)]);
   assert.deepEqual(await dataOf(db, USER), LEGACY);
 
   await db.exec(migration);
-  assert.deepEqual(await dataOf(db, USER), LEGACY, 'applying the guard must not change the stored row');
 
-  // A new client syncs: settings only, whole object replaced.
-  await db.query('update public.user_data set data = $2::jsonb where user_id = $1::uuid',
-    [USER, JSON.stringify({ version: 1, calculationMethod: 'umm', asrMadhab: 'hanafi' })]);
-  const afterNewClient = await dataOf(db, USER);
-  assert.equal(afterNewClient.calculationMethod, 'umm', 'settings must still save');
-  assert.equal(afterNewClient.asrMadhab, 'hanafi');
-  assert.deepEqual(afterNewClient.dhikr, LEGACY.dhikr, 'the stored snapshot must not be dropped by the first sync');
+  assert.deepEqual(await dataOf(db, USER), { version: 1, calculationMethod: 'egypt', asrMadhab: 'shafi' },
+    'the row keeps the settings and loses the counters');
+  assert.deepEqual(await archiveOf(db, USER), LEGACY_DHIKR, 'the snapshot is preserved whole in the archive');
 
-  // An old page syncs: it sends counters with bigger numbers.
-  await db.query('update public.user_data set data = $2::jsonb where user_id = $1::uuid',
-    [USER, JSON.stringify({ version: 1, calculationMethod: 'mwl', asrMadhab: 'shafi',
-      dhikr: { '2026-12-08-morning-kursi': 99 } })]);
-  const afterOldClient = await dataOf(db, USER);
-  assert.equal(afterOldClient.calculationMethod, 'mwl', 'settings from the old page still save');
-  assert.deepEqual(afterOldClient.dhikr, LEGACY.dhikr, 'a counter sent by an old page must not be written');
+  const policies = await db.query("select count(*)::int as n from pg_policies where schemaname = 'public' and tablename = 'user_data_dhikr_archive'");
+  assert.equal(policies.rows[0].n, 0, 'no policy means the app cannot read the archive');
+  const rls = await db.query("select relrowsecurity from pg_class where oid = 'public.user_data_dhikr_archive'::regclass");
+  assert.equal(rls.rows[0].relrowsecurity, true);
 
   await db.close();
 });
 
-test('a new row can never be created with counters', { skip }, async () => {
+test('an old page cannot write a counter, and the settings still save', { skip }, async () => {
   const db = new PGlite();
-  await db.exec(CREATE_TABLE);
+  await db.exec(SETUP);
+  await db.query('insert into auth.users (id) values ($1::uuid)', [USER]);
+  await db.query('insert into public.user_data (user_id, data) values ($1::uuid, $2::jsonb)', [USER, JSON.stringify(LEGACY)]);
   await db.exec(migration);
+
+  // The new client syncs settings only, whole object replaced.
+  await save(db, USER, { version: 1, calculationMethod: 'umm', asrMadhab: 'hanafi' });
+  let row = await dataOf(db, USER);
+  assert.equal(row.calculationMethod, 'umm');
+  assert.equal(row.asrMadhab, 'hanafi');
+  assert.equal('dhikr' in row, false, 'the page never gets counters back');
+
+  // An old page syncs counters with bigger numbers.
+  await save(db, USER, { version: 1, calculationMethod: 'mwl', asrMadhab: 'shafi', dhikr: { '2026-12-08-morning-kursi': 99 } });
+  row = await dataOf(db, USER);
+  assert.equal(row.calculationMethod, 'mwl', 'settings from the old page still save');
+  assert.equal('dhikr' in row, false, 'a counter sent by an old page is never written to the row');
+  assert.deepEqual(await archiveOf(db, USER), LEGACY_DHIKR, 'the archive still holds the original snapshot only');
+
+  await db.close();
+});
+
+test('a row created after the migration can never hold counters', { skip }, async () => {
+  const db = new PGlite();
+  await db.exec(SETUP);
+  await db.exec(migration);
+  await db.query('insert into auth.users (id) values ($1::uuid)', [OTHER]);
 
   await db.query('insert into public.user_data (user_id, data) values ($1::uuid, $2::jsonb)',
     [OTHER, JSON.stringify({ version: 1, calculationMethod: 'auto', asrMadhab: 'shafi', dhikr: { '2026-12-08-morning-kursi': 7 } })]);
-  const row = await dataOf(db, OTHER);
-  assert.deepEqual(row, { version: 1, calculationMethod: 'auto', asrMadhab: 'shafi' });
+  assert.deepEqual(await dataOf(db, OTHER), { version: 1, calculationMethod: 'auto', asrMadhab: 'shafi' });
+  assert.equal(await archiveOf(db, OTHER), undefined, 'a counter sent by an old page on a fresh row is ignored, not archived');
 
-  // json null, and a null data object, are handled without an error.
-  await db.query('update public.user_data set data = $2::jsonb where user_id = $1::uuid',
-    [OTHER, JSON.stringify({ version: 1, calculationMethod: 'auto', asrMadhab: 'shafi', dhikr: null })]);
-  assert.equal('dhikr' in (await dataOf(db, OTHER)), false, 'a json null dhikr is removed too');
+  await save(db, OTHER, { version: 1, calculationMethod: 'auto', asrMadhab: 'shafi', dhikr: null });
+  assert.equal('dhikr' in (await dataOf(db, OTHER)), false);
 
   await db.query('update public.user_data set data = null where user_id = $1::uuid', [OTHER]);
   assert.equal(await dataOf(db, OTHER), null);
 
-  // Deleting the row is untouched by the guard.
-  await db.query('delete from public.user_data where user_id = $1::uuid', [OTHER]);
-  assert.equal(await dataOf(db, OTHER), undefined);
+  await db.close();
+});
+
+test('deleting the account removes the row and the archived snapshot', { skip }, async () => {
+  const db = new PGlite();
+  await db.exec(SETUP);
+  await db.query('insert into auth.users (id) values ($1::uuid)', [USER]);
+  await db.query('insert into public.user_data (user_id, data) values ($1::uuid, $2::jsonb)', [USER, JSON.stringify(LEGACY)]);
+  await db.exec(migration);
+  assert.deepEqual(await archiveOf(db, USER), LEGACY_DHIKR);
+
+  await db.query('delete from auth.users where id = $1::uuid', [USER]);
+  assert.equal(await dataOf(db, USER), undefined);
+  assert.equal(await archiveOf(db, USER), undefined, 'account deletion still removes the archived snapshot');
 
   await db.close();
 });
 
-test('the read path never returns the frozen counters to the page', () => {
+test('the page keeps nothing of the counters and never asks for them', () => {
   global.window = {};
   require('../app/v3/user-data-sync.js');
   const settings = global.window.ahlUserData.settingsFrom({ data: LEGACY });

@@ -52,8 +52,7 @@ function apiUrl(path) {
 function saveValue(key, value, statusElement) {
   try {
     localStorage.setItem(key, value);
-    if (key === 'ahl-athar-calculation-method' || key === 'ahl-athar-asr-madhab' ||
-        key.indexOf('ahl-athar-dhikr-') === 0) {
+    if (key === 'ahl-athar-calculation-method' || key === 'ahl-athar-asr-madhab') {
       scheduleAccountSync();
     }
     return true;

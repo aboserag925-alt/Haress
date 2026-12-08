@@ -93,3 +93,16 @@ test('the legacy page (app/app.js) syncs the same small row', () => {
   assert.equal(block.includes('dhikr'), false, 'the legacy sync path must not mention dhikr either');
   assert.match(block, /saveUserData\(user\.id, \{\s*version: 1,\s*calculationMethod:/);
 });
+
+test('a counter tap never schedules a network sync, in either page', () => {
+  assert.match(runtime, /if\(store\(key,String\(count\)\)\) \{ paint\(\); \}/, 'the v3 counter handler must not schedule a sync');
+  assert.equal((runtime.match(/scheduleSync\(\);/g) || []).length, 2, 'only the two prayer-time settings may schedule a sync');
+
+  const legacy = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const saveStart = legacy.indexOf('function saveValue(');
+  const saveValue = legacy.slice(saveStart, legacy.indexOf('\n}\n', saveStart) + 3);
+  assert.ok(saveValue.length > 0, 'saveValue must exist in the legacy page');
+  assert.equal(saveValue.includes('dhikr'), false, 'a dhikr key must not schedule a sync in the legacy page');
+  assert.match(saveValue, /key === 'ahl-athar-calculation-method' \|\| key === 'ahl-athar-asr-madhab'/);
+  assert.match(saveValue, /scheduleAccountSync\(\);/);
+});
