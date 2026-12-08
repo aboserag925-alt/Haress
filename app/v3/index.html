@@ -43,7 +43,7 @@
 <script defer src="/v3/library-media.js?v=20261204-library6"></script>
 <script defer src="/v3/lecture-recordings.js?v=20261207-rec1"></script>
 <script defer src="/v3/user-data-sync.js?v=20261208-sync1"></script>
-<script defer src="/v3/v3-runtime.js?v=20261208-daily1"></script>
+<script defer src="/v3/v3-runtime.js?v=20261208-prayers1"></script>
 <script defer src="/v3/lesson-model.js?v=20261205-lesson1"></script>
 <script defer src="/v3/lesson.js?v=20261205-lesson1"></script>
 <script defer src="/v3/members.js?v=20261207-reader1"></script>
@@ -55,7 +55,7 @@
 <script defer src="/v3/v3-adapter.js?v=20261128"></script>
 
 <style>.footer-legal{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px}.footer-legal a{text-decoration:underline}.text-books-group{margin:26px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line-soft,#2b4a3a);font-size:15px;font-weight:700;color:var(--gold-pale,#f2d9a4)}.text-books-note{font-size:12px;color:var(--muted,#a9b7ae)}.yt-debates{margin:14px 0 4px;padding:12px 14px;border:1px solid var(--line-soft,#2b4a3a);border-radius:14px}.yt-debates-heading{margin:0 0 4px;font-size:15px;font-weight:700;color:var(--gold-pale,#f2d9a4)}.yt-debates-note{margin:0 0 8px;font-size:12px}</style>
-<link rel="stylesheet" href="/v3/nudge-v4.css?v=20261208-daily1">
+<link rel="stylesheet" href="/v3/nudge-v4.css?v=20261208-prayers1">
 <link rel="stylesheet" href="/v3/members.css?v=20261205-members1">
 <link rel="stylesheet" href="/v3/lesson.css?v=20261205-lesson1">
 </head>
@@ -187,9 +187,34 @@
         <div id="managedLectures" class="managed-lectures" hidden></div>
 
         <section id="prayers" hidden tabindex="-1" class="scene">
-          <header class="scene-heading"><p class="eyebrow">عبادة اليوم</p><h2>مواقيت <em>الصلاة</em></h2><p id="nextPrayerLabel" class="status" role="status" aria-live="polite" hidden></p><p id="prayerDate" class="section-subtitle">تُحسب المواقيت حسب موقعك والمنطقة الزمنية لجهازك.</p></header>
-          <div class="scene-card"><div id="locationStatus" class="status" role="status" aria-live="polite">أدخل موقعك يدويًا (خط العرض وخط الطول) ثم احفظه، أو اسمح بتحديده تلقائيًا.</div><div class="prayer-toolbar"><button class="gold-action compact" type="button" id="locateBtn">تحديد موقعي بإذنك</button><span id="timezoneLabel" class="timezone">—</span></div>
-            <div class="prayer-grid" id="prayerList">
+          <header class="scene-heading"><h2>مواقيت <em>الصلاة</em></h2></header>
+          <div class="prayer-location scene-card">
+            <h3>الموقع</h3>
+            <p id="locationStatus" class="status" role="status">اضبط موقعك لعرض المواقيت.</p>
+            <button class="gold-action compact" type="button" id="locateBtn">تحديد موقعي بإذنك</button>
+            <details class="prayer-settings">
+              <summary>الموقع اليدوي وطريقة الحساب</summary>
+              <div class="settings-grid">
+                <label class="field" for="calcMethod">طريقة حساب المواقيت<select id="calcMethod"><option value="auto">تلقائي حسب المنطقة الزمنية</option><option value="egypt">الهيئة المصرية العامة للمساحة</option><option value="umm">أم القرى</option><option value="mwl">رابطة العالم الإسلامي</option></select></label>
+                <label class="field" for="asrMadhab">طريقة حساب العصر<select id="asrMadhab"><option value="shafi">الشافعي والمالكي والحنبلي</option><option value="hanafi">الحنفي</option></select></label>
+                <label class="field" for="latitude">خط العرض<input id="latitude" type="number" step="any" inputmode="decimal" placeholder="30.0444"></label>
+                <label class="field" for="longitude">خط الطول<input id="longitude" type="number" step="any" inputmode="decimal" placeholder="31.2357"></label>
+              </div>
+              <button class="outline-action" id="saveLocation" type="button">حفظ الموقع</button><p id="prayerNotice" class="notice">لا يُرسل موقعك إلى الخادم؛ يُحفظ محليًا على جهازك.</p>
+            </details>
+          </div>
+          <div class="prayer-up-next" id="prayerNextCard" hidden>
+            <h3>الصلاة التالية</h3>
+            <p id="nextPrayerLabel" class="prayer-next-text"></p>
+          </div>
+          <section class="scene-card prayer-schedule" aria-labelledby="prayerScheduleTitle">
+            <h3 id="prayerScheduleTitle">جدول المواقيت</h3>
+            <div class="prayer-days" id="prayerDays" role="group" aria-label="يوم المواقيت" hidden>
+              <button type="button" id="prayerToday" aria-pressed="true">اليوم</button>
+              <button type="button" id="prayerTomorrow" aria-pressed="false">غدًا</button>
+            </div>
+            <p id="prayerDate" class="status" role="status">حدد موقعك لحساب المواقيت.</p>
+            <div class="prayer-grid" id="prayerList" hidden>
               <div class="prayer-cell" id="prayer-fajr"><span>الفجر</span><time id="time-fajr">—</time></div>
               <div class="prayer-cell" id="prayer-sunrise"><span>الشروق</span><time id="time-sunrise">—</time></div>
               <div class="prayer-cell" id="prayer-dhuhr"><span>الظهر</span><time id="time-dhuhr">—</time></div>
@@ -197,14 +222,8 @@
               <div class="prayer-cell" id="prayer-maghrib"><span>المغرب</span><time id="time-maghrib">—</time></div>
               <div class="prayer-cell" id="prayer-isha"><span>العشاء</span><time id="time-isha">—</time></div>
             </div>
-            <div class="settings-grid">
-              <label class="field" for="calcMethod">طريقة حساب المواقيت<select id="calcMethod"><option value="auto">تلقائي حسب المنطقة الزمنية</option><option value="egypt">الهيئة المصرية العامة للمساحة</option><option value="umm">أم القرى</option><option value="mwl">رابطة العالم الإسلامي</option></select></label>
-              <label class="field" for="asrMadhab">طريقة حساب العصر<select id="asrMadhab"><option value="shafi">الشافعي والمالكي والحنبلي</option><option value="hanafi">الحنفي</option></select></label>
-              <label class="field" for="latitude">خط العرض<input id="latitude" type="number" step="any" inputmode="decimal" placeholder="30.0444"></label>
-              <label class="field" for="longitude">خط الطول<input id="longitude" type="number" step="any" inputmode="decimal" placeholder="31.2357"></label>
-            </div>
-            <button class="outline-action" id="saveLocation" type="button">حفظ الموقع</button><p id="prayerNotice" class="notice">لا يُرسل موقعك إلى الخادم؛ يُحفظ محليًا على جهازك.</p>
-          </div>
+          </section>
+          <a class="outline-action prayer-qibla-link" href="/v3/worship/qibla" data-v3-target="qibla">اتجاه القبلة <span aria-hidden="true">←</span></a>
           <div class="scene-card"><h3>تنبيه الأذان</h3><label class="field" for="adhanUrl">رابط ملف صوت الأذان<input id="adhanUrl" type="url" inputmode="url" placeholder="https://…"></label><button class="outline-action" id="saveAdhan" type="button">حفظ رابط الأذان</button><audio id="adhanAudio" class="audio-player" controls preload="none" hidden></audio><p id="audioStatus" class="status" role="status" aria-live="polite"></p></div>
         </section>
 
