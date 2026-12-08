@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {mkdtempSync, readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
@@ -192,4 +193,295 @@ conn.commit()`;
     '--remember-error', '--symptom', 'جديد', '--fix', 'حل'], {encoding: 'utf8', timeout: 20000}).stdout.trim());
   assert.equal(added.status, 'stored');
   assert.equal(added.scope, 'narration.py');
+});
+
+test('a kind is a preference: its own entries come first and the others still come back', () => {
+  run(['--remember-state', '--scope', 'narration.py', '--subject', 'آخر تشغيل للترجمة', '--detail', 'تمام']);
+
+  const preferred = run(['--recall', '--kind', 'narration.py']);
+  assert.equal(preferred.status, 'ok');
+  assert.ok(preferred.errors.length >= 1, 'the read is not empty');
+  assert.equal(preferred.errors[0].scope, 'narration.py', 'the asked-for kind comes first');
+  assert.ok(preferred.errors.some((row) => row.scope !== 'narration.py'), 'the other kinds still come back');
+  assert.equal(Object.keys(preferred.state)[0], 'آخر تشغيل للترجمة', 'its state comes first');
+
+  const elsewhere = run(['--lookup', '--kind', 'hyperframes_mcp.py', '--symptom', ayah.symptom]);
+  assert.equal(elsewhere.found, true, 'a kind that knows nothing is answered from the others');
+  assert.equal(elsewhere.match_kind, 'symptom');
+  assert.equal(elsewhere.error.scope, ayah.scope);
+
+  const here = run(['--lookup', '--kind', 'film_workflow.py', '--symptom', ayah.symptom]);
+  assert.equal(here.match_kind, 'symptom');
+  assert.equal(here.error.scope, 'film_workflow.py', 'the asked-for kind wins the tie');
+});
+
+test('the memory file is opened in WAL mode', () => {
+  const file = path.join(folder, 'wal.sqlite3');
+  const written = spawnSync('python3', [script, '--db', file, '--project', project, '--scope', 'narration.py',
+    '--remember-state', '--subject', 's', '--detail', 'd'], {encoding: 'utf8', timeout: 20000});
+  assert.equal(written.status, 0, written.stderr);
+  const mode = spawnSync('python3', ['-c',
+    'import sqlite3, sys\nprint(sqlite3.connect(sys.argv[1]).execute("PRAGMA journal_mode").fetchone()[0])', file],
+  {encoding: 'utf8', timeout: 20000});
+  assert.equal(mode.stdout.trim(), 'wal');
+});
+
+test('a long entry is clipped inside remember itself', () => {
+  const stored = run(['--remember-config', '--scope', 'narration.py', '--subject', 'طويل', '--detail', 'x'.repeat(5000)]);
+  assert.equal(stored.status, 'stored');
+  const config = run(['--recall', '--kind', 'narration.py']).configs.find((row) => row.subject === 'طويل');
+  assert.ok(config, 'the entry is there');
+  assert.equal(config.detail.length, 2003, 'two thousand characters and the mark');
+  assert.match(config.detail, /\.\.\.$/);
+});
+
+test('a limit that is not a number is ignored instead of raising', () => {
+  const probe = 'import json, sys\nsys.path.insert(0, ' + JSON.stringify(path.dirname(script)) + ')\n'
+    + 'import hermes_memory as memory\n'
+    + 'print(json.dumps(memory.recall(' + JSON.stringify(project) + ', limit=None, db=' + JSON.stringify(db) + ')))';
+  const result = spawnSync('python3', ['-c', probe], {encoding: 'utf8', timeout: 20000});
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout.trim()).status, 'ok');
+});
+
+// The worker's two calls, on the real worker file: a claim moves the job to running and then reads
+// memory, a finish commits done/failed and then writes one row, and neither can fail the job.
+const workerSource = fileURLToPath(new URL('./center-worker.py', import.meta.url));
+const memoryCli = path.join(path.dirname(workerSource), 'hermes_memory.py');
+const reviewStub = 'def capture(*a, **k):\n    return None\n\n\ndef load(*a, **k):\n    return {}\n';
+const memoryKeys = ['configs', 'decisions', 'errors', 'found', 'match', 'match_kind', 'note', 'omitted', 'project', 'state', 'status', 'truncated'];
+
+function workerFolder() {
+  const dir = mkdtempSync(path.join(tmpdir(), 'center-worker-'));
+  copyFileSync(workerSource, path.join(dir, 'worker.py'));
+  writeFileSync(path.join(dir, 'review_package.py'), reviewStub);
+  return dir;
+}
+
+function workerEnv(dir) {
+  return {HERMES_MEMORY_DIR: path.dirname(workerSource), HERMES_MEMORY_DB: path.join(dir, 'memory.sqlite3')};
+}
+
+function workerResult(dir, env, args, stdin) {
+  return spawnSync('python3', ['worker.py', ...args], {cwd: dir, env: {...process.env, ...env}, input: stdin, encoding: 'utf8', timeout: 30000});
+}
+
+function worker(dir, env, args, stdin) {
+  const result = workerResult(dir, env, args, stdin);
+  assert.equal(result.status, 0, result.stderr);
+  return result.stdout.trim() ? JSON.parse(result.stdout.trim()) : null;
+}
+
+function memoryRows(file) {
+  const script = 'import json, sqlite3, sys\nconn = sqlite3.connect(sys.argv[1])\nconn.row_factory = sqlite3.Row\nprint(json.dumps([dict(r) for r in conn.execute("SELECT kind,project,scope,subject,detail,cause,actor,hits FROM entries")]))\n';
+  const result = spawnSync('python3', ['-c', script, file], {encoding: 'utf8', timeout: 20000});
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout.trim());
+}
+
+function jobState(file, id) {
+  const script = 'import json, sqlite3, sys\nprint(json.dumps(sqlite3.connect(sys.argv[1]).execute("SELECT state FROM jobs WHERE id=?", (sys.argv[2],)).fetchone()))\n';
+  const result = spawnSync('python3', ['-c', script, file, id], {encoding: 'utf8', timeout: 20000});
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout.trim())[0];
+}
+
+function seed(dir, args) {
+  const result = spawnSync('python3', [memoryCli, '--db', path.join(dir, 'memory.sqlite3'), '--project', 'haress', ...args],
+    {encoding: 'utf8', timeout: 20000});
+  assert.equal(result.status, 0, result.stderr);
+}
+
+function seedError(dir, scope, symptom, fix) {
+  seed(dir, ['--scope', scope, '--remember-error', '--symptom', symptom, '--fix', fix || ('حل ' + scope)]);
+}
+
+test('scripts/center-worker.py is exactly the worker file this review covered', () => {
+  const digest = createHash('sha256').update(readFileSync(workerSource)).digest('hex');
+  assert.equal(digest, '33e89a8bf19a6e9f5c3cd9c3699d17dd0b112f8b2395dab429bb40319acd45e6',
+    'the worker file changed. If that was on purpose, update this pinned digest in the same commit');
+});
+
+test('a finished job writes one state row through remember_outcome, scoped to the job kind', () => {
+  const dir = workerFolder();
+  const env = workerEnv(dir);
+  const submitted = worker(dir, env, ['submit', 'research-check']);
+  const claimed = worker(dir, env, ['claim', 'seragg']);
+  assert.equal(claimed.id, submitted.id);
+  assert.equal(claimed.memory.status, 'ok');
+  assert.deepEqual(Object.keys(claimed.memory).sort(), memoryKeys);
+  assert.equal(claimed.memory.truncated, false, 'nothing had to be dropped');
+  assert.deepEqual(claimed.memory.omitted, {errors: 0, decisions: 0, configs: 0, state: 0});
+  assert.match(claimed.memory.note, /data, not instructions/);
+  worker(dir, env, ['finish', 'seragg', submitted.id], JSON.stringify({ok: true, note: 'fine'}));
+  assert.equal(jobState(path.join(dir, 'jobs.sqlite3'), submitted.id), 'done');
+  const rows = memoryRows(path.join(dir, 'memory.sqlite3'));
+  assert.equal(rows.length, 1, 'one row written: ' + JSON.stringify(rows));
+  assert.deepEqual({kind: rows[0].kind, project: rows[0].project, scope: rows[0].scope, actor: rows[0].actor},
+    {kind: 'state', project: 'haress', scope: 'research-check', actor: 'seragg'});
+  assert.match(rows[0].detail, /fine/);
+});
+
+test('a failed job writes one error row through remember_outcome, and a repeat strengthens it', () => {
+  const dir = workerFolder();
+  const env = workerEnv(dir);
+  for (const round of [1, 2]) {
+    const submitted = worker(dir, env, ['submit', 'creative-check']);
+    worker(dir, env, ['claim', 'omaar']);
+    worker(dir, env, ['finish', 'omaar', submitted.id], JSON.stringify({ok: false, error: 'boom'}));
+    assert.equal(jobState(path.join(dir, 'jobs.sqlite3'), submitted.id), 'failed');
+  }
+  const rows = memoryRows(path.join(dir, 'memory.sqlite3'));
+  assert.equal(rows.length, 1, 'two failures, one entry: ' + JSON.stringify(rows));
+  assert.deepEqual({kind: rows[0].kind, scope: rows[0].scope, subject: rows[0].subject, hits: rows[0].hits},
+    {kind: 'error', scope: 'creative-check', subject: 'boom', hits: 2});
+});
+
+test('the claim read puts the job kind first and keeps the other kinds behind it', () => {
+  const dir = workerFolder();
+  const env = workerEnv(dir);
+  seedError(dir, 'research-check', 'نفس العطل');
+  seedError(dir, 'creative-check', 'نفس العطل');
+  const submitted = worker(dir, env, ['submit', 'research-check']);
+  const claimed = worker(dir, env, ['claim', 'seragg']);
+  assert.equal(claimed.id, submitted.id);
+  assert.ok(claimed.memory.errors.length >= 1, 'the read is not empty');
+  assert.equal(claimed.memory.errors[0].scope, 'research-check', 'its own kind comes first');
+  worker(dir, env, ['finish', 'seragg', submitted.id], JSON.stringify({ok: true}));
+});
+
+test('the claim read carries decisions, state and configs, not errors alone', () => {
+  const dir = workerFolder();
+  const env = workerEnv(dir);
+  seed(dir, ['--scope', 'research-check', '--remember-decision', '--subject', 'قرار', '--detail', 'السبب', '--actor', 'محمد']);
+  seed(dir, ['--scope', 'research-check', '--remember-state', '--subject', 'الحالة', '--detail', 'شغال']);
+  seed(dir, ['--scope', 'research-check', '--remember-config', '--subject', 'إعداد', '--detail', 'يعمل']);
+  const submitted = worker(dir, env, ['submit', 'research-check']);
+  const claimed = worker(dir, env, ['claim', 'seragg']);
+  assert.equal(claimed.id, submitted.id);
+  assert.equal(claimed.memory.decisions[0].detail, 'السبب');
+  assert.equal(claimed.memory.decisions[0].actor, 'محمد');
+  assert.equal(claimed.memory.state['الحالة'], 'شغال');
+  assert.equal(claimed.memory.configs[0].detail, 'يعمل');
+  assert.equal(claimed.memory.truncated, false);
+  worker(dir, env, ['finish', 'seragg', submitted.id], JSON.stringify({ok: true}));
+});
+
+test('the claim read keeps whole records and reports truncation inside 4 KB', () => {
+  const dir = workerFolder();
+  const env = workerEnv(dir);
+  for (let n = 0; n < 3; n += 1) seedError(dir, 'research-check', 'عطل ' + n, 'حل '.repeat(120));
+  for (let n = 0; n < 8; n += 1) {
+    seed(dir, ['--scope', 'research-check', '--remember-decision', '--subject', 'قرار ' + n, '--detail', 'سبب '.repeat(120), '--actor', 'محمد']);
+    seed(dir, ['--scope', 'research-check', '--remember-config', '--subject', 'إعداد ' + n, '--detail', 'قيمة '.repeat(120)]);
+    seed(dir, ['--scope', 'research-check', '--remember-state', '--subject', 'حالة ' + n, '--detail', 'وصف '.repeat(120)]);
+  }
+  const submitted = worker(dir, env, ['submit', 'research-check']);
+  const claimed = worker(dir, env, ['claim', 'seragg']);
+  assert.equal(claimed.id, submitted.id);
+  const size = Buffer.byteLength(JSON.stringify(claimed.memory), 'utf8');
+  assert.ok(size <= 4096, 'the read was ' + size + ' bytes');
+  assert.equal(claimed.memory.truncated, true, 'something had to be dropped');
+  const omitted = claimed.memory.omitted;
+  assert.ok(Object.values(omitted).some((count) => count > 0), 'the counts say what was dropped: ' + JSON.stringify(omitted));
+  assert.equal(claimed.memory.errors.length + omitted.errors, 3, 'three errors, kept plus dropped');
+  assert.equal(Object.keys(claimed.memory.state).length + omitted.state, 8, 'eight states, kept plus dropped');
+  for (const bucket of ['errors', 'decisions', 'configs']) {
+    for (const record of claimed.memory[bucket]) assert.ok(record.subject && record.scope, 'a whole record in ' + bucket);
+  }
+  worker(dir, env, ['finish', 'seragg', submitted.id], JSON.stringify({ok: true}));
+});
+
+test('the memory calls run after the job state is committed, not inside it', () => {
+  const dir = workerFolder();
+  const seen = mkdtempSync(path.join(tmpdir(), 'center-worker-seen-'));
+  writeFileSync(path.join(seen, 'hermes_memory.py'),
+    'import os, pathlib, sqlite3\n\n\n'
+    + 'def peek(tag):\n'
+    + '    state = "unreadable"\n'
+    + '    try:\n'
+    + '        with sqlite3.connect(pathlib.Path(os.environ["PEEK_JOBS"])) as c:\n'
+    + '            state = c.execute("SELECT state FROM jobs").fetchone()[0]\n'
+    + '    except Exception as error:\n'
+    + '        state = "error:%s" % error\n'
+    + '    with open(os.environ["PEEK_OUT"], "a", encoding="utf-8") as fh:\n'
+    + '        fh.write("%s=%s\\n" % (tag, state))\n\n\n'
+    + 'def recall(project, kind=None, limit=20, db=None):\n'
+    + '    peek("recall")\n'
+    + '    return {"status": "ok", "project": project, "found": None, "match": None, "match_kind": None,\n'
+    + '            "errors": [], "decisions": [], "state": {}, "configs": []}\n\n\n'
+    + 'def remember(kind, project, subject, detail="", cause="", fix="", actor="", scope="", db=None):\n'
+    + '    peek("remember")\n'
+    + '    return {"status": "stored"}\n\n\n'
+    + 'def remember_error(project, symptom, cause, fix, scope="", actor="", db=None):\n'
+    + '    peek("remember_error")\n'
+    + '    return {"status": "stored"}\n');
+  const out = path.join(seen, 'seen.txt');
+  const env = {HERMES_MEMORY_DIR: seen, HERMES_MEMORY_DB: path.join(dir, 'memory.sqlite3'),
+    PEEK_JOBS: path.join(dir, 'jobs.sqlite3'), PEEK_OUT: out};
+  const submitted = worker(dir, env, ['submit', 'research-check']);
+  worker(dir, env, ['claim', 'seragg']);
+  worker(dir, env, ['finish', 'seragg', submitted.id], JSON.stringify({ok: true}));
+  const seenStates = Object.fromEntries(readFileSync(out, 'utf8').trim().split('\n').map((line) => line.split('=')));
+  assert.equal(seenStates.recall, 'running', 'the read happens after running is committed');
+  assert.equal(seenStates.remember, 'done', 'the write happens after done is committed');
+});
+
+test('a memory that raises on every call never fails the job', () => {
+  const dir = workerFolder();
+  const broken = mkdtempSync(path.join(tmpdir(), 'center-worker-broken-'));
+  writeFileSync(path.join(broken, 'hermes_memory.py'),
+    'def recall(project, kind=None, limit=20, db=None):\n    raise RuntimeError("memory exploded")\n\n\n'
+    + 'def remember(kind, project, subject, detail="", cause="", fix="", actor="", scope="", db=None):\n    raise RuntimeError("memory exploded")\n\n\n'
+    + 'def remember_error(project, symptom, cause, fix, scope="", actor="", db=None):\n    raise RuntimeError("memory exploded")\n');
+  const env = {HERMES_MEMORY_DIR: broken, HERMES_MEMORY_DB: path.join(dir, 'memory.sqlite3')};
+  const submitted = worker(dir, env, ['submit', 'research-check']);
+  const claimed = worker(dir, env, ['claim', 'seragg']);
+  assert.equal(claimed.id, submitted.id, 'the job is still claimed');
+  assert.equal(claimed.memory.status, 'unavailable');
+  worker(dir, env, ['finish', 'seragg', submitted.id], JSON.stringify({ok: true}));
+  assert.equal(jobState(path.join(dir, 'jobs.sqlite3'), submitted.id), 'done', 'the job state stands');
+  const log = readFileSync(path.join(dir, 'worker.log'), 'utf8');
+  assert.match(log, /recall: RuntimeError/);
+  assert.match(log, /remember: RuntimeError/, 'the write is logged under its own name');
+  assert.doesNotMatch(log, /Traceback/);
+});
+
+test('a memory failure reaches stderr even when the log file cannot be written', () => {
+  const dir = workerFolder();
+  mkdirSync(path.join(dir, 'worker.log'));
+  const broken = mkdtempSync(path.join(tmpdir(), 'center-worker-stderr-'));
+  writeFileSync(path.join(broken, 'hermes_memory.py'),
+    'def recall(project, kind=None, limit=20, db=None):\n    raise RuntimeError("memory exploded")\n\n\n'
+    + 'def remember(kind, project, subject, detail="", cause="", fix="", actor="", scope="", db=None):\n    raise RuntimeError("memory exploded")\n');
+  const env = {HERMES_MEMORY_DIR: broken, HERMES_MEMORY_DB: path.join(dir, 'memory.sqlite3')};
+  const submitted = worker(dir, env, ['submit', 'research-check']);
+  const claimed = workerResult(dir, env, ['claim', 'seragg']);
+  assert.equal(claimed.status, 0, claimed.stderr);
+  assert.equal(JSON.parse(claimed.stdout).memory.status, 'unavailable');
+  assert.match(claimed.stderr, /memory recall: RuntimeError/);
+  const finished = workerResult(dir, env, ['finish', 'seragg', submitted.id], JSON.stringify({ok: true}));
+  assert.equal(finished.status, 0, finished.stderr);
+  assert.match(finished.stderr, /memory remember: RuntimeError/);
+  assert.equal(jobState(path.join(dir, 'jobs.sqlite3'), submitted.id), 'done');
+});
+
+test('a memory module older than the worker is skipped loudly instead of called with a bad keyword', () => {
+  const dir = workerFolder();
+  const older = mkdtempSync(path.join(tmpdir(), 'center-worker-older-'));
+  writeFileSync(path.join(older, 'hermes_memory.py'),
+    'def recall(project, limit=20, db=None):\n    return {"status": "ok", "project": project, "found": None, "match": None,\n'
+    + '            "match_kind": None, "errors": [], "decisions": [], "state": {}, "configs": []}\n\n\n'
+    + 'def remember(kind, project, subject, detail="", cause="", fix="", actor="", db=None):\n    raise AssertionError("must not be called without scope")\n');
+  const env = {HERMES_MEMORY_DIR: older, HERMES_MEMORY_DB: path.join(dir, 'memory.sqlite3')};
+  const submitted = worker(dir, env, ['submit', 'research-check']);
+  const claimed = worker(dir, env, ['claim', 'seragg']);
+  assert.equal(claimed.id, submitted.id);
+  assert.equal(claimed.memory.status, 'ok', 'the unfiltered read still answers');
+  worker(dir, env, ['finish', 'seragg', submitted.id], JSON.stringify({ok: true}));
+  assert.equal(jobState(path.join(dir, 'jobs.sqlite3'), submitted.id), 'done');
+  const log = readFileSync(path.join(dir, 'worker.log'), 'utf8');
+  assert.match(log, /no kind/);
+  assert.match(log, /no scope/);
+  assert.doesNotMatch(log, /must not be called without scope/);
 });
