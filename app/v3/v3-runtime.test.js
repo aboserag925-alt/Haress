@@ -74,7 +74,7 @@ test('Identity offline shell caches the active stylesheet and project image', ()
   assert.match(sw, /'\/v3\/library-media\.js\?v=[\w-]+'/);
   assert.match(sw, /'\/v3\/council\.jpg\?v=\d+'/);
   assert.doesNotMatch(sw, /'\/v3\/v3\.css'/);
-  assert.match(sw, /library-v4-20261208-yawmi-contract1/);
+  assert.match(sw, /library-v7-20261208-series1/);
 });
 
 test('V3.1 page has no root base URL and keeps fragment navigation local', () => {
@@ -186,7 +186,7 @@ test('v3 service worker caches the adhan bundle and other page files from outsid
   assert.match(sw, /'\/vendor\/adhan\.umd\.min\.js\?v=\d+'/);
   assert.match(html, /<script defer src="\/vendor\/adhan\.umd\.min\.js\?v=\d+"><\/script>/);
   assert.match(sw, /isExternal\(url\.pathname\)/);
-  assert.match(sw, /library-v4-20261208-yawmi-contract1/);
+  assert.match(sw, /library-v7-20261208-series1/);
   assert.ok(fs.existsSync(path.join(root, '..', 'vendor', 'adhan.umd.min.js')));
 });
 
@@ -246,4 +246,17 @@ test('public suggestion form validates, posts to the Edge Function and always re
   assert.match(runtime, /finally\s*\{[\s\S]*button\.disabled=false/);
   assert.match(runtime, /تم إرسال اقتراحك بنجاح/);
   assert.match(runtime, /تعذر الاتصال بالخدمة/);
+});
+
+test('a hash opens the library scene at the named library', () => {
+  const runtime = fs.readFileSync(path.join(root, 'v3-runtime.js'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(runtime, /var LIBRARY_HASH_TARGETS = \{/);
+  assert.match(runtime, /function openLibraryFromHash\(\)/);
+  assert.match(runtime, /window\.addEventListener\('hashchange', openLibraryFromHash\)/);
+  const pairs = { shia: 'shiaBooksSection', documents: 'documentsSection', texts: 'textBooksSection', books: 'bookItems' };
+  for (const [key, id] of Object.entries(pairs)) {
+    assert.match(runtime, new RegExp(key + ": '" + id + "'"), key + ' points at ' + id);
+    assert.match(html, new RegExp('id="' + id + '"'), id + ' exists in the page');
+  }
 });

@@ -28,7 +28,7 @@
 <link rel="preload" href="/v3/fonts/naskh-arabic-400-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/v3/hero-bg.svg" as="image" fetchpriority="high">
 <link rel="preload" as="image" type="image/avif" fetchpriority="high" imagesrcset="/v3/hero-featured-400.avif 400w, /v3/hero-featured-600.avif 600w, /v3/hero-featured-800.avif 800w" imagesizes="(max-width:680px) 92vw, 365px">
-<link rel="stylesheet" href="/v3/site.css?v=20261207-rec1">
+<link rel="stylesheet" href="/v3/site.css?v=20261208-search1">
 <script defer src="/supabase-config.js"></script>
 <script defer src="/runtime-config.js"></script>
 <script defer src="/vendor/adhan.umd.min.js?v=20261128"></script>
@@ -40,18 +40,21 @@
 <script defer src="/v3/audio-inline.js?v=ai1"></script>
 <script defer src="/v3/audio-preview.js?v=ap7"></script>
 <script defer src="/v3/v3.js?v=20261208-daily1"></script>
-<script defer src="/v3/library-media.js?v=20261204-library6"></script>
+<script defer src="/v3/library-search.js?v=20261208-search1"></script>
+<script defer src="/v3/library-media.js?v=20261208-search1"></script>
 <script defer src="/v3/lecture-recordings.js?v=20261207-rec1"></script>
 <script defer src="/v3/user-data-sync.js?v=20261208-sync1"></script>
-<script defer src="/v3/v3-runtime.js?v=20261208-yawmi-contract1"></script>
+<script defer src="/v3/v3-runtime.js?v=20261208-series1"></script>
 <script defer src="/v3/lesson-model.js?v=20261205-lesson1"></script>
 <script defer src="/v3/lesson.js?v=20261205-lesson1"></script>
 <script defer src="/v3/members.js?v=20261207-reader1"></script>
 <script defer src="/v3/owned-books.js?v=20261207-books1"></script>
 <script defer src="/v3/live-now.js?v=20261202-live2"></script>
-<script defer src="/v3/library-youtube.js?v=20261204-yt5"></script>
-<script defer src="/v3/v3-books.js?v=20261128-library2"></script>
-<script defer src="/v3/text-books.js?v=20261204-2"></script>
+<script defer src="/v3/library-youtube.js?v=20261208-search1"></script>
+<script defer src="/v3/v3-books.js?v=20261208-search1"></script>
+<script defer src="/v3/text-books.js?v=20261208-search1"></script>
+<script defer src="/v3/shia-library.js?v=20261208-search1"></script>
+<script defer src="/v3/documents.js?v=20261208-search1"></script>
 <script defer src="/v3/v3-adapter.js?v=20261128"></script>
 
 <style>.footer-legal{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px}.footer-legal a{text-decoration:underline}.text-books-group{margin:26px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line-soft,#2b4a3a);font-size:15px;font-weight:700;color:var(--gold-pale,#f2d9a4)}.text-books-note{font-size:12px;color:var(--muted,#a9b7ae)}.yt-debates{margin:14px 0 4px;padding:12px 14px;border:1px solid var(--line-soft,#2b4a3a);border-radius:14px}.yt-debates-heading{margin:0 0 4px;font-size:15px;font-weight:700;color:var(--gold-pale,#f2d9a4)}.yt-debates-note{margin:0 0 8px;font-size:12px}</style>
@@ -251,23 +254,25 @@
           <div id="mediaFilters" hidden aria-hidden="true"></div>
           <details class="library-fold"><summary><span aria-hidden="true">🔍</span> بحث وتصفية</summary>
           <div class="library-controls" aria-label="البحث وتصفية المواد">
-            <label class="field library-search" for="librarySearch">بحث فوري<input id="librarySearch" type="search" inputmode="search" placeholder="العنوان أو الشيخ أو الوصف أو التصنيف" autocomplete="off"></label>
+            <label class="field library-search" for="librarySearch">بحث فوري<input id="librarySearch" type="search" inputmode="search" enterkeyhint="search" placeholder="العنوان أو الشيخ أو الوصف أو التصنيف" autocomplete="off"></label>
             <button class="outline-action library-clear" id="librarySearchClear" type="button" disabled>مسح البحث</button>
             <label class="field" for="libraryCategoryFilter">التصنيف<select id="libraryCategoryFilter"><option value="all">الكل</option></select></label>
             <label class="field" for="librarySheikhFilter">الشيخ<select id="librarySheikhFilter"><option value="all">كل الشيوخ</option></select></label>
             <label class="field" for="librarySort">الترتيب<select id="librarySort"><option value="newest">الأحدث</option><option value="name">الاسم</option></select></label>
           </div>
           </details>
+          <p id="librarySearchSummary" class="status library-search-summary" role="status" aria-live="polite" hidden></p>
           <section class="library-results" aria-labelledby="lecturesHeading"><h3 id="lecturesHeading">المحاضرات والدروس</h3><p id="lecturesStatus" class="status" role="status" aria-live="polite">جارٍ تحميل المحاضرات…</p><div id="lectureItems" class="editorial-library"></div></section>
-          <section class="library-results" id="textBooksSection" aria-labelledby="textBooksHeading" hidden><h3 id="textBooksHeading">كتب للقراءة داخل الموقع</h3><p>نصوص كاملة قابلة للقراءة والتنقل بين أجزائها، من مشروع OpenITI (المأخوذ من المكتبة الشاملة). لكل كتاب بيان طبعته ومصدره.</p><p class="text-books-note">المكتبة الرقمية مجانية بالكامل،<span data-haress-web-only> ومنفصلة عن الأقسام المدفوعة في الموقع،</span> ولا تُباع الكتب في الموقع.</p><div id="textBookItems"></div></section>
-          <section class="library-results" id="shiaBooksSection" aria-labelledby="shiaBooksHeading" hidden><h3 id="shiaBooksHeading">كتب الشيعة الإمامية</h3><p>مجموعة مستقلة داخل المكتبة، تُعرض كما وردت من مصادرها للقراءة والاطلاع. مجانية مثل بقية المكتبة<span data-haress-web-only>، ومنفصلة عن الأقسام المدفوعة</span>.</p><div id="shiaBookItems" class="editorial-library"></div></section>
+          <section class="library-results" id="textBooksSection" aria-labelledby="textBooksHeading" hidden><h3 id="textBooksHeading">كتب للقراءة داخل الموقع</h3><p>نصوص كاملة قابلة للقراءة والتنقل بين أجزائها، من مشروع OpenITI (المأخوذ من المكتبة الشاملة). لكل كتاب بيان طبعته ومصدره.</p><p class="text-books-note">المكتبة الرقمية مجانية بالكامل،<span data-haress-web-only> ومنفصلة عن الأقسام المدفوعة في الموقع،</span> ولا تُباع الكتب في الموقع.</p><div class="library-controls"><label class="field section-search" for="textBookSearch">بحث في النصوص<input id="textBookSearch" type="search" inputmode="search" enterkeyhint="search" placeholder="عنوان الكتاب أو المؤلف أو الموضوع" autocomplete="off"></label></div><div id="textBookItems"></div></section>
+          <section class="library-results" id="shiaBooksSection" aria-labelledby="shiaBooksHeading" hidden><h3 id="shiaBooksHeading">المكتبة الشيعية</h3><p>كتب كاملة من مصادرها للقراءة والاطلاع، ولكل كتاب بيان مصدره وتصنيفه. مجانية مثل بقية المكتبة<span data-haress-web-only>، ومنفصلة عن الأقسام المدفوعة</span>.</p><div class="library-controls"><label class="field section-search" for="shiaSearch">بحث في المكتبة الشيعية<input id="shiaSearch" type="search" inputmode="search" enterkeyhint="search" placeholder="عنوان الكتاب أو المؤلف أو الموضوع" autocomplete="off"></label><label class="field" for="shiaSourceFilter">المصدر<select id="shiaSourceFilter"><option value="all">كل المصادر</option></select></label></div><div class="shia-chips" id="shiaClassifications" role="group" aria-label="تصنيف الكتاب"></div><p id="shiaStatus" class="status" role="status" aria-live="polite"></p><div id="shiaBookItems" class="editorial-library"></div></section>
           <section id="ownedBooksPanel" class="library-results" aria-labelledby="ownedBooksHeading">
             <h3 id="ownedBooksHeading">كتبي</h3>
             <p id="ownedBooksStatus" class="status" role="status" aria-live="polite">سجّل الدخول لعرض كتب حسابك.</p>
             <button type="button" id="refreshOwnedBooks">تحديث كتبي</button>
             <ul id="ownedBookItems" class="member-list"></ul>
           </section>
-          <section class="library-results" aria-labelledby="booksHeading"><h3 id="booksHeading" tabindex="-1">كتب PDF</h3><p>نسخ مصورة من مقتنيات المكتبات الجامعية، مع بيان نطاق كل نسخة ومصدرها.</p><p id="booksStatus" class="status" role="status" aria-live="polite">جارٍ تحميل الكتب…</p><div id="bookItems" class="editorial-library"></div></section>
+          <section class="library-results" aria-labelledby="booksHeading"><h3 id="booksHeading" tabindex="-1">كتب PDF</h3><p>نسخ مصورة من مقتنيات المكتبات الجامعية، مع بيان نطاق كل نسخة ومصدرها.</p><div class="library-controls"><label class="field section-search" for="bookSearch">بحث في كتب PDF<input id="bookSearch" type="search" inputmode="search" enterkeyhint="search" placeholder="عنوان الكتاب أو المؤلف" autocomplete="off"></label></div><p id="booksStatus" class="status" role="status" aria-live="polite">جارٍ تحميل الكتب…</p><div id="bookItems" class="editorial-library"></div></section>
+          <section class="library-results" id="documentsSection" aria-labelledby="documentsHeading" hidden><h3 id="documentsHeading">الوثائق المصورة</h3><p>مخطوطات وصور ووثائق PDF، تُعرض بمعاينة مصغّرة وتُفتح بالحجم الكامل. البحث يشمل عناوينها ووصفها ومصادرها والنص المستخرج منها.</p><div class="library-controls"><label class="field section-search" for="documentSearch">بحث في الوثائق<input id="documentSearch" type="search" inputmode="search" enterkeyhint="search" placeholder="عنوان الوثيقة أو وصفها أو مصدرها" autocomplete="off"></label><label class="field" for="documentTypeFilter">النوع<select id="documentTypeFilter"><option value="all">الكل</option><option value="image">صور ومخطوطات</option><option value="pdf">ملفات PDF</option></select></label></div><p id="documentsStatus" class="status" role="status" aria-live="polite"></p><div id="documentItems" class="doc-grid"></div></section>
           <section class="library-results yt-library" id="ytSection" aria-labelledby="ytHeading" hidden><h3 id="ytHeading">فيديوهات من قناة الشيخ على يوتيوب</h3><div id="ytItems" class="yt-grid"></div><a class="outline-action yt-all" href="https://www.youtube.com/@Khaled_Najm" target="_blank" rel="noopener noreferrer">كل الفيديوهات على يوتيوب ↗</a></section>
           <section class="library-results" aria-labelledby="mediaHeading"><h3 id="mediaHeading">مواد المكتبة</h3><p id="mediaStatus" class="status" role="status" aria-live="polite">جارٍ تحميل المكتبة…</p><div id="mediaItems" class="editorial-library"></div></section>
 

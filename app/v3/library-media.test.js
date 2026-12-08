@@ -107,3 +107,20 @@ test('shipped archive index is published (user approved Dec 3 2026) and the draf
   assert.equal(draftEntries.length, 3, 'the remaining draft entries stay in the data file');
   assert.equal(media.archiveAudioItems(data).length, data.items.length - draftEntries.length);
 });
+
+test('a numbered series keeps every number in order and marks the missing ones', () => {
+  const rows = media.sequence([
+    { id: 'a', number: 1, part: 0, title: 'المجلس الأول' },
+    { id: 'b', number: 3, part: 0, title: 'المجلس الثالث' },
+    { id: 'c', number: 3, part: 2, title: 'المجلس الثالث جزء ٢' },
+    { id: 'd', number: 0, title: 'مادة بلا رقم' }
+  ]);
+  assert.deepEqual(rows.map(r => (r.gap ? 'gap' + r.number : r.item.id)), ['a', 'gap2', 'b', 'c', 'd']);
+});
+
+test('a series without numbers is left exactly as it came', () => {
+  const rows = media.sequence([{ id: 'x', title: 'أ' }, { id: 'y', title: 'ب' }]);
+  assert.deepEqual(rows.map(r => r.item.id), ['x', 'y']);
+  assert.equal(rows.some(r => r.gap), false);
+  assert.deepEqual(media.sequence([]), []);
+});

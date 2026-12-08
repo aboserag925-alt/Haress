@@ -13,11 +13,13 @@ test('the text-books list only shows what the build produced and stays hidden ot
   assert.match(html, /id="textBooksSection"[^>]*hidden/);
 });
 
-test('the Shia collection is its own labelled, hidden-by-default section', () => {
+test('the Shia collection has its own library section, apart from the text books list', () => {
   assert.match(html, /id="shiaBooksSection"[^>]*hidden/);
-  assert.match(html, /id="shiaBooksHeading">كتب الشيعة الإمامية</);
-  assert.match(list, /b\.section === 'shia'/);
-  assert.match(list, /if \(shia\.length && shiaSection && shiaHost\)/);
+  assert.match(html, /id="shiaBooksHeading">المكتبة الشيعية</);
+  assert.match(list, /b\.section !== 'shia'/, 'the text books list keeps the Shia books out');
+  const shia = fs.readFileSync(path.join(__dirname, 'shia-library.js'), 'utf8');
+  assert.match(shia, /\.section === 'shia'/);
+  assert.match(shia, /if \(!books\.length\) \{ section\.hidden = true; return null; \}/);
 });
 
 test('both library sections say they are free and separate from the paid sections', () => {
