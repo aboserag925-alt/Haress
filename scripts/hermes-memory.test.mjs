@@ -318,7 +318,7 @@ function seedError(dir, scope, symptom, fix) {
 
 test('scripts/center-worker.py is exactly the worker file this review covered', () => {
   const digest = createHash('sha256').update(readFileSync(workerSource)).digest('hex');
-  assert.equal(digest, '49d639514656f9fd0b55350a694f75ab36bbe5fa940461e70e8c077bdd926289',
+  assert.equal(digest, '5594669f952c724122866f9a4aa45e783d0d8a9c08ba40a66231ffa5de154d64',
     'the worker file changed. If that was on purpose, update this pinned digest in the same commit');
 });
 
@@ -986,4 +986,10 @@ test('a review action without review_package.py says the module is missing', () 
   const exported = workerResult(dir, env, ['review-export', 'reviewjob1']);
   assert.notEqual(exported.status, 0);
   assert.match(exported.stderr, /review_package\.py is missing next to this script/);
+});
+
+test('capability registry, queue dispatch and sandbox policy tests', () => {
+  const suite = path.join(path.dirname(workerSource), 'hermes_capabilities_test.py');
+  const result = spawnSync('python3', ['-B', suite], {encoding: 'utf8', timeout: 30000});
+  assert.equal(result.status, 0, [result.error, result.stdout, result.stderr].filter(Boolean).join('\n'));
 });

@@ -7,6 +7,9 @@ REVIEW_MISSING = ("review_package.py is missing next to this script: the deploym
                   "library-review and review-export need was not installed here")
 ROLES = {"research-check":"seragg", "creative-check":"omaar", "library-review":"omaar"}
 PROJECT = "haress"
+CAPABILITY_WORKER = "capability"
+# Legacy workers keep their current known submissions. The new executor never dispatches them.
+LEGACY_NON_REPEATABLE = frozenset({"library-review"})
 MEMORY_LOG = ROOT / "worker.log"
 LOG_LIMIT = 1 << 20
 MEMORY_BUDGET = 4096
@@ -244,7 +247,8 @@ def remember_outcome(worker, kind, state, result):
         log_memory_failure(step, error)
 
 
-JOB_COLUMNS = (("attempts", "INTEGER NOT NULL DEFAULT 0"), ("claimed_at", "TEXT"))
+JOB_COLUMNS = (("attempts", "INTEGER NOT NULL DEFAULT 0"), ("claimed_at", "TEXT"),
+               ("input", "TEXT"), ("duration_ms", "INTEGER"), ("exit_code", "INTEGER"))
 
 
 def ensure_job_columns(c):
@@ -272,7 +276,7 @@ def db():
     ensure_job_columns(c)
     return c
 def emit(x): print(json.dumps(x, ensure_ascii=True))
-def claim(worker):
+def claim(worker, *, with_memory=True):
     job = None
     with db() as c:
         c.execute("BEGIN IMMEDIATE")
@@ -280,7 +284,7 @@ def claim(worker):
         if r:
             c.execute("UPDATE jobs SET state='running',attempts=attempts+1,claimed_at=CURRENT_TIMESTAMP,updated=CURRENT_TIMESTAMP WHERE id=?",(r["id"],))
             job = dict(c.execute("SELECT * FROM jobs WHERE id=?",(r["id"],)).fetchone())
-    if job:
+    if job and with_memory:
         try:
             read = recall_for(job["kind"])
         except Exception as error:
@@ -352,14 +356,19 @@ def read_artifact(reference):
         return json.loads(file.read() or b"{}")
 
 
-def finish(worker, jid, attempt, result):
-    if not isinstance(result,dict): raise ValueError("invalid result")
+def result_limit():
     try:
-        max_result_bytes = int(os.environ.get("HERMES_MAX_RESULT_BYTES") or 2 * 1024 * 1024)
+        limit = int(os.environ.get("HERMES_MAX_RESULT_BYTES") or 2 * 1024 * 1024)
     except ValueError:
         raise ValueError("HERMES_MAX_RESULT_BYTES must be a positive integer") from None
-    if max_result_bytes <= 0:
+    if limit <= 0:
         raise ValueError("HERMES_MAX_RESULT_BYTES must be a positive integer")
+    return limit
+
+
+def finish(worker, jid, attempt, result, *, failure=None, duration_ms=None, exit_code=None):
+    if not isinstance(result,dict): raise ValueError("invalid result")
+    max_result_bytes = result_limit()
     try:
         attempt = int(attempt)
     except (TypeError, ValueError):
@@ -380,7 +389,8 @@ def finish(worker, jid, attempt, result):
     size = len(serialized)
     path = ARTIFACTS / (str(jid) + ".json")
     temporary = None
-    failure = {"ok": False, "error": "result too large", "bytes": size} if size > max_result_bytes else None
+    if failure is None and size > max_result_bytes:
+        failure = {"ok": False, "error": "result too large", "bytes": size}
     try:
         if failure is None:
             ARTIFACTS.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -419,8 +429,8 @@ def finish(worker, jid, attempt, result):
                 else:
                     stored = {"ok": state == "done", "artifact": artifact_name(path), "bytes": size}
                     receipt = {**stored, "ok": True, "job_ok": stored["ok"], "artifact_path": str(path)}
-                r=c.execute("UPDATE jobs SET state=?,result=?,updated=CURRENT_TIMESTAMP WHERE id=? AND worker=? AND state='running' AND attempts=?",
-                            (state,json.dumps(stored),jid,worker,attempt))
+                r=c.execute("UPDATE jobs SET state=?,result=?,duration_ms=?,exit_code=?,updated=CURRENT_TIMESTAMP WHERE id=? AND worker=? AND state='running' AND attempts=?",
+                            (state,json.dumps(stored),duration_ms,exit_code,jid,worker,attempt))
                 if r.rowcount!=1: raise ValueError("stale attempt %d: job not owned or not running" % attempt)
             break
         else:
@@ -430,7 +440,8 @@ def finish(worker, jid, attempt, result):
             temporary.unlink(missing_ok=True)
 
     try:
-        remember_outcome(worker,kind,state,failure if failure is not None else result)
+        if worker != CAPABILITY_WORKER:
+            remember_outcome(worker,kind,state,failure if failure is not None else result)
     except Exception as error:
         log_memory_failure("remember_outcome", error)
     return receipt
@@ -474,6 +485,13 @@ def requeue(jid, note=None):
                         " FROM jobs WHERE id=?",(jid,)).fetchone()
         if row is None: raise ValueError("job not found")
         if row["state"] != "running": raise ValueError("job is %s, not running" % row["state"])
+        if row["kind"] in LEGACY_NON_REPEATABLE:
+            raise ValueError("task type is not idempotent; requeue refused")
+        if row["worker"] == CAPABILITY_WORKER or row["kind"] not in ROLES:
+            import hermes_capabilities as capabilities
+            cap = capabilities.REGISTRY.get(row["kind"])
+            if cap is None or cap.idempotent is not True:
+                raise ValueError("task type is not idempotent; requeue refused")
         attempts = row["attempts"] or 0
         if attempts >= limit:
             raise ValueError("job used %d of %d attempts, so it stays running" % (attempts, limit))
@@ -483,15 +501,78 @@ def requeue(jid, note=None):
         if age < grace:
             raise ValueError("job was claimed %ds ago; requeue is allowed after %ds, so it stays running" % (age, grace))
         stored = {"ok": False, "requeued": True, "attempts": attempts, "error": error} if error else None
-        c.execute("UPDATE jobs SET state='queued', claimed_at=NULL, result=COALESCE(?, result), updated=CURRENT_TIMESTAMP WHERE id=?",
+        c.execute("UPDATE jobs SET state='queued', claimed_at=NULL, duration_ms=NULL, exit_code=NULL, result=COALESCE(?, result), updated=CURRENT_TIMESTAMP WHERE id=?",
                   (json.dumps(stored) if stored else None, jid))
         kind = row["kind"]
-    if stored:
+    if stored and row["worker"] != CAPABILITY_WORKER:
         try:
             remember_outcome(row["worker"], kind, "failed", stored)
         except Exception as failure:
             log_memory_failure("requeue", failure)
     return {"id": jid, "state": "queued", "attempts": attempts, "limit": limit, "error": error}
+def stop_for_isolation(reason):
+    print(json.dumps({"event": "ISOLATION_UNAVAILABLE", "reason": reason}),
+          file=sys.stderr, flush=True)
+    raise SystemExit(78) from None
+
+
+def capability_probe():
+    # No queue handle is opened until the exact execution path has passed its probe.
+    try:
+        import hermes_capabilities as capabilities
+        capabilities.validate_registry()
+        limit = result_limit()
+        for cap in capabilities.REGISTRY.values():
+            probe = capabilities.run(cap, b'{"tests":["passed"]}', min(cap.result_bytes, limit), probe=True)
+            if probe != {"total": 1, "passed": 1, "failed": 0, "skipped": 0}:
+                raise ValueError("unexpected probe result")
+        return capabilities, limit
+    except Exception as error:
+        detail = getattr(error, "code", None)
+        stop_for_isolation(detail or "invalid or unavailable sandbox configuration")
+
+
+def run_one_capability(capabilities, global_limit):
+    job = claim(CAPABILITY_WORKER, with_memory=False)
+    if not job:
+        return False
+    start = time.monotonic()
+    exit_code = None
+    failure = None
+    isolation_error = None
+    result = {}
+    cap = capabilities.REGISTRY.get(job["kind"])
+    if cap is None:
+        failure = {"ok": False, "error": "unknown task type", "kind": job["kind"][:80]}
+    else:
+        try:
+            raw = capabilities.parse_input((job["input"] or "").encode("utf-8"), cap)
+            limit = min(cap.result_bytes, global_limit)
+            summary = capabilities.run(cap, raw, limit)
+            exit_code = 0
+            result = {"ok": True, **summary}
+            length = len(json.dumps(result, ensure_ascii=False, indent=2).encode("utf-8"))
+            if length > limit:
+                raise capabilities.CapabilityError("result too large", 0, length)
+        except capabilities.CapabilityError as error:
+            result = {}
+            exit_code = error.exit_code
+            failure = {"ok": False, "error": error.code}
+            if error.code in capabilities.INFRASTRUCTURE_ERRORS:
+                isolation_error = error.code
+            if error.size is not None:
+                failure["bytes"] = error.size
+                failure["bytes_at_least"] = True
+    duration_ms = round((time.monotonic() - start) * 1000)
+    receipt = finish(CAPABILITY_WORKER, job["id"], job["attempts"], result,
+                     failure=failure, duration_ms=duration_ms, exit_code=exit_code)
+    emit({"id": job["id"], "kind": job["kind"][:80], "duration_ms": duration_ms,
+          "exit_code": exit_code, **receipt})
+    if isolation_error:
+        stop_for_isolation(isolation_error)
+    return True
+
+
 def local():
     j=claim("seragg")
     if not j: return
@@ -501,21 +582,49 @@ def local():
     except Exception as e: result={"ok":False,"error":str(e)}
     finish("seragg",j["id"],j["attempts"],result)
 p=argparse.ArgumentParser()
-p.add_argument("action",choices=["submit","claim","finish","status","local","review-export","artifact","requeue"])
+p.add_argument("action",choices=["submit","claim","finish","status","local","review-export","artifact","requeue","run-capability","serve-capabilities"])
 p.add_argument("args",nargs="*")
 a=p.parse_args()
 if a.action=="submit":
     kind,=a.args
     jid=uuid.uuid4().hex
-    if kind=="library-review": review_call("capture")(kind,jid)
-    with db() as c: c.execute("INSERT INTO jobs(id,kind,worker,state) VALUES(?,?,?,'queued')",(jid,kind,ROLES[kind]))
-    emit({"id":jid,"worker":ROLES[kind]})
+    if kind in ROLES:
+        if kind=="library-review": review_call("capture")(kind,jid)
+        with db() as c:
+            c.execute("INSERT INTO jobs(id,kind,worker,state) VALUES(?,?,?,'queued')",
+                      (jid,kind,ROLES[kind]))
+        emit({"id":jid,"worker":ROLES[kind]})
+    else:
+        import hermes_capabilities as capabilities
+        cap = capabilities.REGISTRY.get(kind)
+        if cap is None:
+            print(json.dumps({"ok":False,"error":"unknown task type","kind":kind[:80]}), file=sys.stderr)
+            raise SystemExit(2)
+        try:
+            raw = capabilities.parse_input(sys.stdin.buffer.read(capabilities.INPUT_LIMIT + 1), cap)
+        except capabilities.CapabilityError as error:
+            print(json.dumps({"ok": False, "error": error.code}), file=sys.stderr)
+            raise SystemExit(2) from None
+        with db() as c:
+            c.execute("INSERT INTO jobs(id,kind,worker,state,input) VALUES(?,?,?,'queued',?)",
+                      (jid,kind,CAPABILITY_WORKER,raw.decode("utf-8")))
+        emit({"id":jid,"worker":CAPABILITY_WORKER})
+elif a.action in ("run-capability", "serve-capabilities"):
+    if a.args: p.error("capability runner takes no arguments")
+    capabilities, limit = capability_probe()
+    if a.action == "run-capability":
+        run_one_capability(capabilities, limit)
+    else:
+        while True:
+            if not run_one_capability(capabilities, limit): time.sleep(2)
 elif a.action=="claim":
     worker,=a.args
     if worker not in ROLES.values(): raise ValueError("unknown worker")
     emit(claim(worker))
 elif a.action=="finish":
     worker,jid,attempt=a.args
+    if worker == CAPABILITY_WORKER:
+        p.error("capability results must come from the isolated runner")
     emit(finish(worker,jid,attempt,json.loads(sys.stdin.buffer.read() or b"{}")))
 elif a.action=="review-export":
     jid,=a.args
@@ -532,7 +641,11 @@ elif a.action=="artifact":
 elif a.action=="requeue":
     jid,=a.args
     note = json.loads(sys.stdin.buffer.read() or b"{}") if not sys.stdin.isatty() else {}
-    emit(requeue(jid, note))
+    try:
+        emit(requeue(jid, note))
+    except ValueError as error:
+        print(json.dumps({"ok":False,"error":str(error)}), file=sys.stderr)
+        raise SystemExit(2) from None
 elif a.action=="status":
     with db() as c: emit([dict(r) for r in c.execute("SELECT * FROM jobs ORDER BY created,id")])
 else: local()
