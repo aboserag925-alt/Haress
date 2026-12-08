@@ -40,16 +40,20 @@ Because `CENTER_DIAGNOSTICS_ENABLED` is already `true` in `wrangler.jsonc`, sett
 
 ### Where the secrets actually live
 
-Production deploys from `main` through Cloudflare Workers Builds, and that build never reads a
-GitHub secret. So the Worker's own secrets are the source of truth in production: they are set on
-the Worker with `wrangler secret put <NAME> --config wrangler.jsonc`, or from the Cloudflare
-dashboard, and nothing on the GitHub side can change them.
+Merging to `main` does not deploy. The production deploy job in
+`.github/workflows/cloudflare-worker.yml` runs only on `workflow_dispatch` with `confirm_production`,
+so a merge, however green, leaves the live Worker on its previous version until someone runs that
+job — or `wrangler deploy` — by hand. The Worker's deployment history shows the same thing: every
+entry is `source: wrangler`, and none is a build.
 
-The repository secrets are a second copy, used only by the manual `workflow_dispatch` production
-deploy in `.github/workflows/cloudflare-worker.yml`. That job pushes the six agent secrets when they
-are set and skips the ones that are empty, so telemetry can be turned on one agent at a time — but
-it only reaches the Worker when someone runs it. Between runs the two copies drift silently, and
-nothing fails until a signature check rejects a real snapshot.
+So the Worker's own secrets are the source of truth in production: they are set on the Worker with
+`wrangler secret put <NAME> --config wrangler.jsonc`, or from the Cloudflare dashboard, and nothing
+on the GitHub side can change them.
+
+The repository secrets are a second copy, used only by that manual deploy job. It pushes the six
+agent secrets when they are set and skips the ones that are empty, so telemetry can be turned on one
+agent at a time — but it only reaches the Worker when someone runs it. Between runs the two copies
+drift silently, and nothing fails until a signature check rejects a real snapshot.
 
 Keeping them in step is a manual job:
 
@@ -163,6 +167,9 @@ Two places hold addresses, and both are read on every tick:
 ```json
 {"hermes":"https://hermes.example.workers.dev/health","center":"https://center.example/health"}
 ```
+
+The cron itself only exists on the Worker once a production deploy has run with this code: see
+"Where the secrets actually live" below, where the deploy path is spelled out.
 
 `PUT /api/admin/agent-health-targets` with an admin bearer token and `{"targets":{...}}` replaces the
 stored set; `GET` on the same path returns the stored set, the variable, the effective set, the agents
