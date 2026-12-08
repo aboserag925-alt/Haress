@@ -1,6 +1,6 @@
 'use strict';
 var CACHE_NAMESPACE = 'haress-v3-cache-';
-var CACHE_NAME = CACHE_NAMESPACE + 'library-v5-20261208-search1';
+var CACHE_NAME = CACHE_NAMESPACE + 'library-v6-20261208-search2';
 var SHELL = [
   '/v3/',
   '/v3/index.html',
@@ -17,7 +17,7 @@ var SHELL = [
   '/v3/yawmi-portrait.webp',
   '/v3/lecture-recordings.js?v=20261207-rec1',
   '/v3/user-data-sync.js?v=20261208-sync1',
-  '/v3/v3-runtime.js?v=20261208-search1',
+  '/v3/v3-runtime.js?v=20261208-search2',
   '/v3/v3-books.js?v=20261208-search1',
   '/v3/library-search.js?v=20261208-search1',
   '/v3/library-media.js?v=20261208-search1',

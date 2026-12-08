@@ -597,6 +597,34 @@
       window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
     } catch (error) { /* بلا تعديل رابط: البحث يعمل على أي حال */ }
   }
+  /* رابط مباشر إلى مكتبة بعينها: /v3/library#shia أو #documents أو #books … يفتح مشهد المكتبة
+     وينزل إلى القسم المطلوب، فيصلح للمشاركة وللمداخل من المنتدى. */
+  var LIBRARY_HASH_TARGETS = {
+    shia: 'shiaBooksSection', 'shia-books': 'shiaBooksSection', shiaBooks: 'shiaBooksSection',
+    documents: 'documentsSection', docs: 'documentsSection', manuscripts: 'documentsSection',
+    books: 'bookItems', pdf: 'bookItems',
+    texts: 'textBooksSection', 'text-books': 'textBooksSection',
+    lectures: 'lectureItems', materials: 'mediaItems', youtube: 'ytSection'
+  };
+  function openLibraryFromHash() {
+    var raw = '';
+    try { raw = String(window.location.hash || '').replace(/^#/, '').trim(); } catch (error) { return false; }
+    if (!raw) return false;
+    if (raw === 'media') { navigate('media'); return true; }
+    var id = LIBRARY_HASH_TARGETS[raw] || '';
+    if (!id) {
+      var direct = $(raw);
+      if (!direct || !direct.closest || !direct.closest('#media')) return false;
+      id = raw;
+    }
+    navigate('media');
+    var target = $(id);
+    if (!target) return false;
+    setTimeout(function () {
+      try { target.scrollIntoView({ block: 'start' }); } catch (error) { /* متصفح قديم: يبقى القسم مفتوحًا بلا تمرير */ }
+    }, 80);
+    return true;
+  }
   function restoreLibrarySearch() {
     var query = '';
     try { query = new URL(window.location.href).searchParams.get('q') || ''; } catch (error) { query = ''; }
@@ -1588,6 +1616,8 @@
       applyLibrarySearch();syncLibrarySearchUrl();
     });
     restoreLibrarySearch();
+    openLibraryFromHash();
+    window.addEventListener('hashchange', openLibraryFromHash);
     initLibraryPlayer();
     window.addEventListener('pagehide', closeMediaPlayer);
     $('questionConsent').addEventListener('change',function(){ $('sendQuestionBtn').disabled=!this.checked;if(this.checked&&siteKey())prepareTurnstile();if(!this.checked&&window.turnstile&&state.turnstileId!==null)window.turnstile.reset(state.turnstileId);});
