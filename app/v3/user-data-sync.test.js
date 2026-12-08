@@ -85,3 +85,11 @@ test('a row left by an older version is neither restored nor written back', () =
   assert.equal(JSON.stringify(rewritten).includes('kursi'), false);
   assert.equal(JSON.stringify(rewritten).includes('subhanallah'), false);
 });
+
+test('the legacy page (app/app.js) syncs the same small row', () => {
+  const legacy = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const block = legacy.slice(legacy.indexOf('async function syncAccountData'), legacy.indexOf('function ', legacy.indexOf('async function syncAccountData') + 10));
+  assert.ok(block.length > 0, 'syncAccountData must exist in the legacy page');
+  assert.equal(block.includes('dhikr'), false, 'the legacy sync path must not mention dhikr either');
+  assert.match(block, /saveUserData\(user\.id, \{\s*version: 1,\s*calculationMethod:/);
+});
