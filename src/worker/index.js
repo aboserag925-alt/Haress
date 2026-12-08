@@ -568,6 +568,7 @@ import { publicApiRoute } from './public-api.js';
 import { authGateRoute } from './auth-gate.js';
 import { adminApiRoute } from './admin-api.js';
 import { memberApiRoute } from './members.js';
+import { forumApiRoute } from './forum.js';
 import { bookOwnershipRoute } from './book-ownership.js';
 import { accountDeletionRoute } from './account-deletion.js';
 import { readerRequestMode, readerPathBlocked, readerUnavailable, readerPage } from './play-reader.js';
@@ -819,6 +820,10 @@ async function routeRequest(request, env, fetchImpl, ctx) {
     archive: () => memberArchiveItems(env, fetchImpl)
   });
   if (member) return member;
+
+  // منتدى الحوار: قراءة للجميع، وكتابة للمسجلين، ومراجعة قبل النشر حيث يُطلب.
+  const forum = await forumApiRoute(request, env, fetchImpl);
+  if (forum) return forum;
 
   // واجهة الدروس: درس واحد بكل حقوله، وبحث كل نتيجته تحمل رابط صفحتها.
   const lessonsApi = await lessonsApiRoute(request, env, fetchImpl, { channelId: LIVE_CHANNEL_ID, loadYoutube: () => youtubeItemsForApi(env, fetchImpl) });

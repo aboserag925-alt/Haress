@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>لوحة مراجعة المنتدى | استراحة أهل الأثر</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#08251A">
+<link rel="icon" href="/favicon.ico?v=20261203" sizes="48x48 32x32 16x16">
+<style>html{background:#faf7f0}</style>
+<link rel="stylesheet" href="/v3/site.css?v=20261207-rec1">
+<link rel="stylesheet" href="/v3/forum.css?v=20261208-forum5">
+<script defer src="/v3/app-mode.js"></script>
+<script defer src="/supabase-config.js"></script>
+<script defer src="/runtime-config.js"></script>
+<script defer src="/auth-client.js"></script>
+<script defer src="/v3/forum.js?v=20261208-forum5"></script>
+</head>
+<body class="forum-page" data-forum-page="mod">
+<a class="skip-link" href="#main">تجاوز إلى المحتوى</a>
+<div class="frame">
+  <header class="masthead editorial-masthead">
+    <a class="wordmark" href="/v3/" aria-label="الرئيسية — استراحة أهل الأثر">
+      <span class="shield brand-portrait"><img src="/v3/yawmi-logo.webp" width="54" height="54" alt="" decoding="async"></span>
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span><b>أهل الأثر</b><small>مجلس العلم والذكر</small></span>
+    </a>
+    <nav class="primary-links" aria-label="التنقل الرئيسي">
+      <a href="/v3/library">الدروس والمكتبة</a>
+      <a href="/v3/questions">السؤال والمشاركة</a>
+      <a href="/v3/forum.html" class="is-current">منتدى الحوار</a>
+      <a href="/v3/council">عن المجلس</a>
+      <a href="/v3/account">حسابي</a>
+    </nav>
+    <div class="masthead-meta">
+      <button class="forum-menu-btn" type="button" id="forumMenuButton" aria-expanded="false" aria-controls="forumAside">القائمة</button>
+    </div>
+    <div class="forum-scrim" id="forumScrim" hidden></div>
+  </header>
+
+  <main id="main" class="forum-main">
+  <div class="forum-layout">
+    <aside class="forum-aside" id="forumAside" aria-label="لوحة المراجعة">
+      <div class="forum-mod-tabs" id="forumModTabs" role="tablist" aria-label="أقسام لوحة المراجعة">
+      <button class="forum-mod-tab" type="button" role="tab" aria-selected="true" data-mod-tab="threads">مواضيع تنتظر</button>
+      <button class="forum-mod-tab" type="button" role="tab" aria-selected="false" data-mod-tab="posts">ردود تنتظر</button>
+      <button class="forum-mod-tab" type="button" role="tab" aria-selected="false" data-mod-tab="settings">إعداد الأقسام</button>
+      <button class="forum-mod-tab" type="button" role="tab" aria-selected="false" data-mod-tab="verifications">التحقق العلمي</button>
+    </div>
+    </aside>
+    <div class="forum-content">
+    <section class="forum-hero">
+      <p class="forum-crumbs"><a href="/v3/questions">السؤال والمشاركة</a> › <a href="/v3/forum.html">منتدى الحوار</a> › الإشراف</p>
+      <p class="forum-eyebrow">إشراف المنتدى</p>
+      <h1>لوحة مراجعة المنتدى</h1>
+      <p class="forum-hero-lede">اعتماد ما ينتظر، وضبط أي قسم يحتاج مراجعة قبل النشر. كل قرار يُسجَّل باسم صاحبه.</p>
+      <p class="forum-viewer" id="forumViewer"></p>
+    </section>
+
+    <p class="forum-notice" id="forumStatus" hidden></p>
+
+
+    <section class="forum-mod-panel" id="mod-threads" role="tabpanel" aria-label="مواضيع تنتظر المراجعة">
+      <div id="modThreads"></div>
+      <div class="forum-composer forum-checklist-card">
+        <h2>قبل أن تعتمد</h2>
+        <ul class="forum-checklist">
+          <li>اقرأ الموضوع كاملًا، لا العنوان فقط.</li>
+          <li>احذف ما فيه سبّ أو تجريح لأحد بعينه، ولو كان الخصم على غير السنة.</li>
+          <li>أبقِ الدليل في مكانه: لا تحذف نصًا اعتمد عليه الكاتب في رده.</li>
+          <li>الموضوع المعتمد يظهر باسم كاتبه، وقرارك يُسجَّل باسمك في سجل الإشراف.</li>
+        </ul>
+        <p class="forum-hint">إن احتاج النص تحققًا علميًا مستقلًا، سجّله من تبويب «التحقق العلمي» بعد الاعتماد.</p>
+      </div>
+    </section>
+    <section class="forum-mod-panel" id="mod-posts" role="tabpanel" aria-label="ردود تنتظر المراجعة" hidden>
+      <div id="modPosts"></div>
+    </section>
+    <section class="forum-mod-panel" id="mod-settings" role="tabpanel" aria-label="إعداد الأقسام" hidden>
+      <div id="modSettings"></div>
+      <div class="forum-composer" id="modRoles" hidden>
+        <h2>من يراجع معك</h2>
+        <p class="forum-hint">امنح حسابًا مسجّلًا دور مشرف (يراجع ويعتمد) أو مدير (يضبط الأقسام أيضًا). يُكتب بريد الحساب كما سجّل به.</p>
+        <form id="modRoleForm">
+          <label for="modRoleEmail">بريد الحساب</label>
+          <input type="text" id="modRoleEmail" inputmode="email" placeholder="name@example.com">
+          <label for="modRoleSelect">الدور</label>
+          <select id="modRoleSelect">
+            <option value="moderator">مشرف</option>
+            <option value="admin">مدير</option>
+            <option value="none">إلغاء الدور</option>
+          </select>
+          <div class="forum-composer-foot"><button class="forum-btn forum-btn-gold" type="submit">احفظ الدور</button></div>
+        </form>
+      </div>
+    </section>
+    <section class="forum-mod-panel" id="mod-verifications" role="tabpanel" aria-label="التحقق العلمي" hidden>
+      <div class="forum-composer">
+        <h2>تسجيل تحقق علمي</h2>
+        <p class="forum-hint">المراجعة التحريرية تعتمد النشر؛ التحقق العلمي سجل مستقل يوقّعه من راجع المادة علميًا ويظهر في صفحة «المراجعة والتحقق».</p>
+        <form id="modVerifyForm">
+          <label for="verifyTitle">عنوان المادة</label>
+          <input type="text" id="verifyTitle" maxlength="180" placeholder="مثال: تخريج حديث الغدير">
+          <label for="verifyScope">نوع المادة</label>
+          <select id="verifyScope">
+            <option value="hadith">حديث وتخريج</option>
+            <option value="quote">نقل وعزو قول</option>
+            <option value="translation">ترجمة نص</option>
+            <option value="creed">مسألة عقيدة</option>
+            <option value="refutation">رد على شبهة</option>
+            <option value="other">أخرى</option>
+          </select>
+          <label for="verifyVerdict">نتيجة التحقق</label>
+          <select id="verifyVerdict">
+            <option value="verified">محقَّق</option>
+            <option value="verified_with_notes">محقَّق بملاحظات</option>
+            <option value="rejected">غير صحيح</option>
+          </select>
+          <label for="verifySummary">خلاصة التحقق</label>
+          <textarea id="verifySummary" maxlength="1200" placeholder="ما الذي تحقّق، وعلى أي أساس، وما الملاحظات"></textarea>
+          <div class="forum-composer-foot"><button class="forum-btn forum-btn-gold" type="submit">سجّل التحقق</button></div>
+        </form>
+      </div>
+      <div id="modVerificationList" class="forum-verify-list"></div>
+    </section>
+    </div>
+  </div>
+  </main>
+
+  <footer class="colophon">
+    <span>استراحة أهل الأثر — مجلس العلم والذكر</span>
+    <nav class="footer-legal">
+      <a href="/v3/forum.html">المنتدى</a>
+      <a href="/v3/contact.html">اتصل بنا</a>
+    </nav>
+  </footer>
+</div>
+<nav class="forum-bottomnav" aria-label="تنقل سريع">
+  <a href="/v3/">الرئيسية</a>
+  <a href="/v3/library">المكتبة</a>
+  <a href="/v3/questions">السؤال</a>
+  <a href="/v3/forum.html" aria-current="page">المنتدى</a>
+  <a href="/v3/account">حسابي</a>
+</nav>
+</body>
+</html>
