@@ -527,8 +527,10 @@ def capability_probe():
         capabilities.validate_registry()
         limit = result_limit()
         for cap in capabilities.REGISTRY.values():
-            probe = capabilities.run(cap, b'{"tests":["passed"]}', min(cap.result_bytes, limit), probe=True)
-            if probe != {"total": 1, "passed": 1, "failed": 0, "skipped": 0}:
+            raw, expected = capabilities.probe_case(cap)
+            # The self-test is not a job result; it has the capability's own output ceiling.
+            probe = capabilities.run(cap, raw, cap.result_bytes, probe=True)
+            if probe != expected:
                 raise ValueError("unexpected probe result")
         return capabilities, limit
     except Exception as error:
@@ -591,7 +593,7 @@ def local():
     except Exception as e: result={"ok":False,"error":str(e)}
     finish("seragg",j["id"],j["attempts"],result)
 p=argparse.ArgumentParser()
-p.add_argument("action",choices=["submit","claim","finish","status","local","review-export","artifact","requeue","run-capability","serve-capabilities"])
+p.add_argument("action",choices=["submit","submit-library-snapshot","claim","finish","status","local","review-export","artifact","requeue","run-capability","serve-capabilities"])
 p.add_argument("args",nargs="*")
 a=p.parse_args()
 if a.action=="submit":
@@ -618,6 +620,29 @@ if a.action=="submit":
             c.execute("INSERT INTO jobs(id,kind,worker,state,input) VALUES(?,?,?,'queued',?)",
                       (jid,kind,CAPABILITY_WORKER,raw.decode("utf-8")))
         emit({"id":jid,"worker":CAPABILITY_WORKER})
+elif a.action == "submit-library-snapshot":
+    # Staging handoff; preserve existing submit / review-export during review.
+    if a.args: p.error("snapshot submission takes no arguments")
+    from hermes_library_capture import CaptureError, capture_review
+    from hermes_library_stage_export import StageError, open_stage, save_package
+    jid = uuid.uuid4().hex
+    try:
+        stage = open_stage(os.environ.get("HERMES_REVIEW_STAGE_DIR", ""))
+        if DB != stage / "jobs.sqlite3" or ARTIFACTS != stage / "artifacts":
+            raise StageError("review queue and artifacts must belong to the staging directory")
+        if DB.is_symlink() or ARTIFACTS.is_symlink():
+            raise StageError("review queue or artifacts cannot be symlinks")
+        captured = capture_review()
+        save_package(stage, jid, captured)
+        raw = captured.packet
+    except (CaptureError, StageError, OSError) as error:
+        detail = str(error) if isinstance(error, (CaptureError, StageError)) else "review staging unavailable"
+        print(json.dumps({"ok": False, "error": detail}), file=sys.stderr)
+        raise SystemExit(2) from None
+    with db() as c:
+        c.execute("INSERT INTO jobs(id,kind,worker,state,input) VALUES(?,?,?,'queued',?)",
+                  (jid,"library-review",CAPABILITY_WORKER,raw.decode("utf-8")))
+    emit({"id": jid, "worker": CAPABILITY_WORKER})
 elif a.action in ("run-capability", "serve-capabilities"):
     if a.args: p.error("capability runner takes no arguments")
     capabilities, limit = capability_probe()

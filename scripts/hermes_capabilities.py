@@ -49,7 +49,36 @@ class Capability:
 
 REPORT = Capability("report-summary", "hermes_report_summary.py", REPORT_SCHEMA, SUMMARY_SCHEMA, "report.json",
                     "/work", False, 10, 64 * 1024, 1024 * 1024, True)
-REGISTRY = {REPORT.name: REPORT}
+HEX40 = {"type": "string", "length": 40, "pattern": "[0-9a-f]+"}
+HEX64 = {"type": "string", "length": 64, "pattern": "[0-9a-f]+"}
+LIBRARY = Capability(
+    "library-review", "hermes_library_snapshot.py",
+    {"type": "object", "properties": {
+        "snapshot": {"type": "string", "maxLength": INPUT_LIMIT}, "sha256": HEX64,
+    }},
+    {"type": "object", "properties": {
+        "base": HEX40, "head": HEX40, "sha256": HEX64, "quality": {"enum": ("PASS",)},
+        "diff_bytes": {"type": "integer", "minimum": 0, "maximum": INPUT_LIMIT},
+    }},
+    "review.json", "/work", False, 10, 4096, 1024 * 1024, False,
+)
+REGISTRY = {cap.name: cap for cap in (REPORT, LIBRARY)}
+APPROVED_LEAVES = {
+    REPORT.name: (REPORT.handler, REPORT.input_file),
+    LIBRARY.name: (LIBRARY.handler, LIBRARY.input_file),
+}
+
+
+def probe_case(cap):
+    if cap.name == REPORT.name:
+        return b'{"tests":["passed"]}', {"total": 1, "passed": 1, "failed": 0, "skipped": 0}
+    import hashlib
+    base, head = "1" * 40, "2" * 40
+    snapshot = json.dumps({"base": base, "head": head, "diff": "", "quality": "PASS"})
+    sha = hashlib.sha256(snapshot.encode()).hexdigest()
+    return (json.dumps({"snapshot": snapshot, "sha256": sha}).encode(),
+            {"base": base, "head": head, "sha256": sha, "diff_bytes": 0, "quality": "PASS"})
+
 
 
 class CapabilityError(Exception):
@@ -61,8 +90,8 @@ class CapabilityError(Exception):
 def validate_registry(registry=REGISTRY):
     for key, cap in registry.items():
         if (not isinstance(cap, Capability) or cap.name != key or
-                cap.handler != "hermes_report_summary.py" or not cap.input_schema or not cap.output_schema or
-                cap.input_file != "report.json" or cap.writable_dir != "/work" or
+                (cap.handler, cap.input_file) != APPROVED_LEAVES.get(key) or
+                not cap.input_schema or not cap.output_schema or cap.writable_dir != "/work" or
                 type(cap.idempotent) is not bool or cap.network is not False or
                 any(type(n) is not int or n <= 0
                     for n in (cap.timeout, cap.result_bytes, cap.scratch_bytes))):
@@ -81,27 +110,36 @@ def validate(value, schema):
             validate(item, schema["items"]) for item in value)
     if kind == "integer":
         return type(value) is int and schema["minimum"] <= value <= schema["maximum"]
+    if kind == "string":
+        return (type(value) is str and
+                ("length" not in schema or len(value) == schema["length"]) and
+                ("maxLength" not in schema or len(value) <= schema["maxLength"]) and
+                ("pattern" not in schema or re.fullmatch(schema["pattern"], value) is not None))
     return "enum" in schema and type(value) is str and value in schema["enum"]
 
 
 def parse_input(raw, capability):
     if len(raw) > INPUT_LIMIT:
         raise CapabilityError("input too large")
+    error = "invalid review snapshot input" if capability.name == LIBRARY.name else "invalid report input"
     try:
         value = json.loads(raw)
+        if not validate(value, capability.input_schema):
+            raise ValueError
+        canonical = json.dumps(value, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     except (ValueError, UnicodeError, RecursionError):
-        raise CapabilityError("invalid report input") from None
-    if not validate(value, capability.input_schema):
-        raise CapabilityError("invalid report input")
-    return json.dumps(value, separators=(",", ":")).encode("utf-8")
+        raise CapabilityError(error) from None
+    if len(canonical) > INPUT_LIMIT:
+        raise CapabilityError("input too large")
+    return canonical
 
 
-def run_bounded(cmd, fds, timeout, maximum):
+def run_bounded(cmd, fds, timeout, maximum, *, env=None):
     data = bytearray()
     start = time.monotonic()
     try:
         p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                             stderr=subprocess.DEVNULL, env={}, start_new_session=True,
+                             stderr=subprocess.DEVNULL, env={} if env is None else env, start_new_session=True,
                              pass_fds=fds, close_fds=True)
     except OSError:
         raise CapabilityError("sandbox launcher unavailable") from None
@@ -125,6 +163,8 @@ def run_bounded(cmd, fds, timeout, maximum):
         if status != 0:
             if status == 74:
                 raise CapabilityError("scratch storage limit reached", status)
+            if status == 66:
+                raise CapabilityError("snapshot digest mismatch", status)
             if status == 65:
                 raise CapabilityError("capability handler failed", status)
             reason = {78: "network isolation verification failed",
@@ -196,6 +236,7 @@ def run(capability, raw, limit, probe=False):
         value = json.loads(output)
     except (ValueError, UnicodeError, RecursionError):
         raise CapabilityError("invalid capability output", 0) from None
-    if not validate(value, capability.output_schema) or value["total"] != sum(value[k] for k in STATUSES):
+    if not validate(value, capability.output_schema) or (
+            capability.name == REPORT.name and value["total"] != sum(value[k] for k in STATUSES)):
         raise CapabilityError("invalid capability output", 0)
     return value

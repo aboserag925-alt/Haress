@@ -1,5 +1,6 @@
 """Portable policy tests; opt into the real Linux integration with --real-sandbox."""
 import dataclasses
+import hashlib
 import json
 import os
 import pathlib
@@ -25,7 +26,7 @@ class Queue:
         self.root = root
         self.db = root / "isolated.sqlite3"
         self.art = root / "artifacts"
-        for name in ("center-worker.py", "hermes_capabilities.py", "hermes_report_summary.py"):
+        for name in ("center-worker.py", "hermes_capabilities.py", "hermes_report_summary.py", "hermes_library_snapshot.py", "hermes_library_capture.py", "hermes_library_stage_export.py"):
             shutil.copyfile(HERE / name, root / name)
         (root / "review_package.py").write_text("def capture(kind, jid): pass\ndef load(jid): return {}\n")
 
@@ -63,10 +64,10 @@ class Queue:
 
 
 GOOD = ('import hermes_capabilities as cap; cap.run=lambda capability, raw, limit, probe=False: '
-        '{"total":1,"passed":1,"failed":0,"skipped":0}')
+        'cap.probe_case(capability)[1]')
 OVER = ('import hermes_capabilities as cap; '
         'cap.run=lambda capability,raw,limit,probe=False: '
-        '{"total":1,"passed":1,"failed":0,"skipped":0} if probe else '
+        'cap.probe_case(capability)[1] if probe else '
         '(_ for _ in ()).throw(cap.CapabilityError("result too large",-9,limit+1))')
 BAD_ISOLATION = ('import hermes_capabilities as cap; cap.run=lambda *a,**kw: '
                  '(_ for _ in ()).throw(cap.CapabilityError("network isolation verification failed"))')
@@ -98,6 +99,65 @@ class CapabilityTests(unittest.TestCase):
         legacy = self.q.command("submit", "library-review")
         self.assertEqual(legacy.returncode, 0, legacy.stderr)
         self.assertEqual(self.q.rows()[0]["kind"], "library-review")
+
+    def insert_snapshot(self, raw):
+        self.q.rows()
+        jid = os.urandom(16).hex()
+        self.q.sql("INSERT INTO jobs(id,kind,worker,state,input) VALUES(?,'library-review','capability','queued',?)",
+                   (jid, raw.decode()))
+        return jid
+
+    def test_review_rejects_supplied_snapshot_without_trusted_configuration(self):
+        raw, _ = capabilities.probe_case(capabilities.LIBRARY)
+        p = self.q.command("submit-library-snapshot", data=raw)
+        self.assertEqual(p.returncode, 2)
+        self.assertIn(b"staging directory must be absolute", p.stderr)
+        self.assertFalse(self.q.db.exists())
+
+    def test_staged_library_review_is_not_requeued(self):
+        raw, _ = capabilities.probe_case(capabilities.LIBRARY)
+        jid = self.insert_snapshot(raw)
+        self.q.sql("UPDATE jobs SET state='running', attempts=1, claimed_at='2000-01-01' WHERE id=?", (jid,))
+        p = self.q.command("requeue", jid)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn(b"requeue refused", p.stderr + p.stdout)
+        self.assertEqual(self.q.rows()[0]["attempts"], 1)
+        self.assertEqual(self.q.rows()[0]["state"], "running")
+
+    @unittest.skipUnless(REAL, "Requires explicit real Linux sandbox test")
+    def test_real_review_snapshot_handoff_and_digest_rejection(self):
+        repo = self.q.root / "fixture-git"
+        repo.mkdir()
+        def git(*args):
+            return subprocess.check_output(
+                ["git", "-C", str(repo), "-c", "user.name=Fixture",
+                 "-c", "user.email=fixture@example.invalid", *args], timeout=5)
+        git("init", "-q")
+        (repo / "book.txt").write_text("old\n")
+        git("add", "book.txt")
+        git("commit", "-qm", "fixture base")
+        base = git("rev-parse", "HEAD").decode().strip()
+        (repo / "book.txt").write_text("new\n")
+        git("commit", "-qam", "fixture head")
+        head = git("rev-parse", "HEAD").decode().strip()
+        patch = git("diff", "--no-ext-diff", "--no-textconv", base, head, "--")
+        snapshot = json.dumps({"base": base, "head": head, "diff": patch.decode(), "quality": "PASS"})
+        digest = hashlib.sha256(snapshot.encode()).hexdigest()
+        shutil.rmtree(repo)
+        for expected, sha in (("done", digest), ("failed", "0" * 64)):
+            raw = json.dumps({"snapshot": snapshot, "sha256": sha}).encode()
+            jid = self.insert_snapshot(raw)
+            p = self.q.command("run-capability")
+            self.assertEqual(p.returncode, 0, p.stderr)
+            row = next(r for r in self.q.rows() if r["id"] == jid)
+            self.assertEqual(row["state"], expected)
+            artifact = self.q.art / (jid + ".json")
+            if expected == "done":
+                self.assertEqual(json.loads(artifact.read_text()),
+                    {"ok": True, "base": base, "head": head, "sha256": digest, "diff_bytes": len(patch), "quality": "PASS"})
+            else:
+                self.assertIn("snapshot digest mismatch", row["result"])
+                self.assertFalse(artifact.exists())
 
     def test_known_and_job_metadata(self):
         jid = self.q.submit(["passed"])
@@ -220,7 +280,7 @@ import os, sqlite3, time
 import hermes_capabilities as cap
 
 def run(capability, raw, limit, probe=False):
-    value = {"total": 1, "passed": 1, "failed": 0, "skipped": 0}
+    value = cap.probe_case(capability)[1]
     if not probe and b"failed" in raw:
         # Model a concurrent new claim replacing this running attempt.
         with sqlite3.connect(os.environ["HERMES_DB"]) as db:
