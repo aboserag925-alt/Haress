@@ -8,7 +8,8 @@
     "SUPABASE_URL": "https://uzepglfimareggswjzlf.supabase.co",
     "TELEGRAM_MEDIA_GROUP_ID": "-1002660217755",
     "CENTER_DIAGNOSTICS_ENABLED": "true",
-    "ACCOUNT_DELETION_ENABLED": "true"
+    "ACCOUNT_DELETION_ENABLED": "true",
+    "AGENT_HEALTH_URLS": ""
   },
   "durable_objects": {
     "bindings": [
@@ -28,6 +29,9 @@
   ],
   "observability": {
     "enabled": true
+  },
+  "triggers": {
+    "crons": ["* * * * *"]
   },
   "secrets": {
     "required": ["PROXY_SHARED_SECRET"]

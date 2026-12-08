@@ -13,7 +13,7 @@ const countKeys=['done','failed','queued','running'];
 function validCounts(c){
  return c&&typeof c==='object'&&!Array.isArray(c)&&Object.keys(c).sort().join(',')===countKeys.join(',')&&Object.values(c).every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000);
 }
-function validate(body,now){
+export function validateHeartbeat(body,now){
  if(!body||typeof body!=='object'||Array.isArray(body)||!Object.hasOwn(config,body.agent))return false;
  const center=body.agent==='center';
  const detailed=center&&Object.hasOwn(body,'workers');
@@ -41,7 +41,7 @@ export class AgentHeartbeat {
   }
   if(path!=='/ingest'||request.method!=='POST')return json(404,{error:'Not found'});
   const row=await request.json();
-  if(!validate(row,Date.now()))return json(400,{error:'Invalid snapshot'});
+  if(!validateHeartbeat(row,Date.now()))return json(400,{error:'Invalid snapshot'});
   const accepted=await this.state.storage.transaction(async tx=>{
    const old=await tx.get(row.agent);
    if(old&&old.observedAt>=row.observedAt)return false;
@@ -64,7 +64,7 @@ export async function heartbeatRoute(request,env){
  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>1024){await reader.cancel();return json(413,{error:'Payload too large'});}chunks.push(value);}}finally{reader.releaseLock();}
  const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
  let body;try{body=JSON.parse(new TextDecoder().decode(bytes));}catch{return json(400,{error:'Invalid JSON'});}
- if(!validate(body,Date.now()))return json(400,{error:'Invalid snapshot'});
+ if(!validateHeartbeat(body,Date.now()))return json(400,{error:'Invalid snapshot'});
  const secret=env[config[body.agent].key];
  if(typeof secret!=='string'||secret.length<32)return json(503,{error:'Telemetry disabled'});
  const key=await crypto.subtle.importKey('raw',encoder.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['verify']);
@@ -83,7 +83,7 @@ export async function readHeartbeat(env,now=Date.now()){
   for(const id of Object.keys(config)){
    const row=rows[id];
    if(!row||row.agent!==id||!Number.isSafeInteger(row.observedAt)||row.observedAt>now+MAX_AGE)continue;
-   out[id]={state:now-row.observedAt>MAX_AGE?'stale':validate(row,now)?row.state:'unknown',observedAt:new Date(row.observedAt).toISOString()};
+   out[id]={state:now-row.observedAt>MAX_AGE?'stale':validateHeartbeat(row,now)?row.state:'unknown',observedAt:new Date(row.observedAt).toISOString()};
    if(id==='center'){
     out[id].counts=out[id].state==='queue_ready'?row.counts:null;
     out[id].workers=out[id].state==='queue_ready'?row.workers||null:null;
