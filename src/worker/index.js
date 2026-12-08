@@ -582,6 +582,7 @@ export { AdminDirectory } from './admin-directory.js';
 export { AgentChat } from './agent-chat.js';
 export { AgentHeartbeat } from './agent-heartbeat.js';
 import { heartbeatRoute } from './agent-heartbeat.js';
+import { dhikrGuardRoute } from './dhikr-guard.js';
 
 // Book PDFs are ~10-13 MB parts. Workers static assets answer a Range request for them with the
 // whole file (200), so pdf.js had to download every part in full before showing page 1, which
@@ -746,6 +747,10 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
       Link: '</.well-known/api-catalog>; rel="api-catalog", </docs/api.md>; rel="service-doc"; type="text/markdown", </index.md>; rel="alternate"; type="text/markdown"'
     }});
   }
+  // عدّادات الأذكار تفضل على الجهاز: الخادم يرفض كتابتها أو إرجاعها بدل ما يحفظها.
+  const dhikrGuard = dhikrGuardRoute(request);
+  if (dhikrGuard) return dhikrGuard;
+
   const bookPdf = await bookPdfRoute(request, env);
   if (bookPdf) return bookPdf;
   const audioStream = await audioStreamRoute(request, env, fetchImpl);
