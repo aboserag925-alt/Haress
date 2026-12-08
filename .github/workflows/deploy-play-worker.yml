@@ -59,6 +59,20 @@ jobs:
           echo "read access to the hares-play-reader script settings: HTTP $code"
           test "$code" = "200" || { echo "Token cannot read the hares-play-reader Worker"; exit 1; }
 
+      - name: Record the deployed version and the domain binding (read-only)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          api=https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID
+          echo "== deployments of hares-play-reader (newest first; the first entry is what serves now)"
+          curl -s -H "$auth" $api/workers/scripts/hares-play-reader/deployments | jq -r '.result.deployments[:3][]? | "\(.created_on) deployment=\(.id) versions=\([.versions[]|"\(.version_id)@\(.percentage)%"]|join(","))"'
+          echo "== custom domains bound to Workers whose hostname contains horrass96.com"
+          curl -s -H "$auth" $api/workers/domains | jq -r '.result[]? | select(.hostname|test("horrass96.com")) | "\(.hostname) -> service=\(.service) environment=\(.environment)"'
+          echo "== routes: not read here (zone-level); the domain list above is the binding"
+          echo "Rollback if a deploy fails: npx wrangler@4 rollback <previous version id from the list above> --config wrangler.play.jsonc"
+
       - name: Validate Worker configuration (dry run only)
         run: npx --yes wrangler@4 deploy --dry-run --config wrangler.play.jsonc
 
