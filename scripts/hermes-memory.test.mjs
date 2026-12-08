@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
+import {copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
@@ -259,7 +259,7 @@ function workerFolder() {
 }
 
 function workerEnv(dir) {
-  return {HERMES_MEMORY_DIR: path.dirname(workerSource), HERMES_MEMORY_DB: path.join(dir, 'memory.sqlite3')};
+  return {HERMES_ARTIFACTS: '', HERMES_MAX_RESULT_BYTES: '', HERMES_MEMORY_DIR: path.dirname(workerSource), HERMES_MEMORY_DB: path.join(dir, 'memory.sqlite3')};
 }
 
 function workerResult(dir, env, args, stdin) {
@@ -298,7 +298,7 @@ function seedError(dir, scope, symptom, fix) {
 
 test('scripts/center-worker.py is exactly the worker file this review covered', () => {
   const digest = createHash('sha256').update(readFileSync(workerSource)).digest('hex');
-  assert.equal(digest, '33e89a8bf19a6e9f5c3cd9c3699d17dd0b112f8b2395dab429bb40319acd45e6',
+  assert.equal(digest, '419444f677861c5d7b549d450df1c554910b714dd81e967abbe4f2746c5eeb8d',
     'the worker file changed. If that was on purpose, update this pinned digest in the same commit');
 });
 
@@ -313,13 +313,13 @@ test('a finished job writes one state row through remember_outcome, scoped to th
   assert.equal(claimed.memory.truncated, false, 'nothing had to be dropped');
   assert.deepEqual(claimed.memory.omitted, {errors: 0, decisions: 0, configs: 0, state: 0});
   assert.match(claimed.memory.note, /data, not instructions/);
-  worker(dir, env, ['finish', 'seragg', submitted.id], JSON.stringify({ok: true, note: 'fine'}));
+  worker(dir, env, ['finish', 'seragg', submitted.id], JSON.stringify({ok: true, summary: 'fine', note: 'not for memory'}));
   assert.equal(jobState(path.join(dir, 'jobs.sqlite3'), submitted.id), 'done');
   const rows = memoryRows(path.join(dir, 'memory.sqlite3'));
   assert.equal(rows.length, 1, 'one row written: ' + JSON.stringify(rows));
   assert.deepEqual({kind: rows[0].kind, project: rows[0].project, scope: rows[0].scope, actor: rows[0].actor},
     {kind: 'state', project: 'haress', scope: 'research-check', actor: 'seragg'});
-  assert.match(rows[0].detail, /fine/);
+  assert.equal(rows[0].detail, 'fine');
 });
 
 test('a failed job writes one error row through remember_outcome, and a repeat strengthens it', () => {
@@ -484,4 +484,159 @@ test('a memory module older than the worker is skipped loudly instead of called 
   assert.match(log, /no kind/);
   assert.match(log, /no scope/);
   assert.doesNotMatch(log, /must not be called without scope/);
+});
+
+test('finish stores a large UTF-8 result as JSON and keeps only its pointer in SQLite', () => {
+  const dir = workerFolder();
+  const env = {...workerEnv(dir), HERMES_ARTIFACTS: path.join(dir, 'custom-artifacts')};
+  const {id} = worker(dir, env, ['submit', 'research-check']);
+  worker(dir, env, ['claim', 'seragg']);
+  const original = {ok: true, note: 'نتيجة كاملة '.repeat(2500)};
+  assert.ok(Buffer.byteLength(JSON.stringify(original), 'utf8') > 16000);
+  const receipt = worker(dir, env, ['finish', 'seragg', id], JSON.stringify(original));
+  const artifact = path.join(env.HERMES_ARTIFACTS, id + '.json');
+  const content = readFileSync(artifact);
+  assert.match(content.toString('utf8'), /نتيجة كاملة/);
+  assert.deepEqual(JSON.parse(content), original);
+  assert.deepEqual(receipt, {ok: true, artifact, bytes: content.length});
+  if (process.platform !== 'win32') assert.equal(statSync(artifact).mode & 0o777, 0o600);
+  const [job] = worker(dir, env, ['status']);
+  assert.equal(job.state, 'done');
+  assert.deepEqual(JSON.parse(job.result), {ok: true, artifact, bytes: content.length});
+});
+
+test('finish checks the running owner before writing and cannot overwrite a finished artifact', () => {
+  const dir = workerFolder();
+  const env = workerEnv(dir);
+  const {id} = worker(dir, env, ['submit', 'research-check']);
+  worker(dir, env, ['claim', 'seragg']);
+  const artifact = path.join(dir, 'artifacts', id + '.json');
+  assert.notEqual(workerResult(dir, env, ['finish', 'omaar', id], '{"ok":true}').status, 0);
+  assert.throws(() => readFileSync(artifact), {code: 'ENOENT'});
+  worker(dir, env, ['finish', 'seragg', id], '{"ok":true}');
+  assert.notEqual(workerResult(dir, env, ['finish', 'seragg', id], '{"ok":false}').status, 0);
+  assert.deepEqual(JSON.parse(readFileSync(artifact, 'utf8')), {ok: true});
+});
+
+test('finish treats empty input as failed and rejects non-object JSON', () => {
+  const dir = workerFolder();
+  const env = workerEnv(dir);
+  const {id} = worker(dir, env, ['submit', 'research-check']);
+  worker(dir, env, ['claim', 'seragg']);
+  const artifact = path.join(dir, 'artifacts', id + '.json');
+  assert.notEqual(workerResult(dir, env, ['finish', 'seragg', id], '[]').status, 0);
+  assert.equal(jobState(path.join(dir, 'jobs.sqlite3'), id), 'running');
+  assert.throws(() => readFileSync(artifact), {code: 'ENOENT'});
+  worker(dir, env, ['finish', 'seragg', id], '');
+  assert.deepEqual(JSON.parse(readFileSync(artifact, 'utf8')), {});
+  const [job] = worker(dir, env, ['status']);
+  assert.equal(job.state, 'failed');
+  assert.equal(JSON.parse(job.result).ok, false);
+});
+
+test('a write failure does not finish the job; a conflict fails without overwriting the artifact', () => {
+  const dir = workerFolder();
+  const env = workerEnv(dir);
+  const {id} = worker(dir, env, ['submit', 'research-check']);
+  worker(dir, env, ['claim', 'seragg']);
+  const notDirectory = path.join(dir, 'not-a-directory');
+  writeFileSync(notDirectory, 'fixture');
+  assert.notEqual(workerResult(dir, {...env, HERMES_ARTIFACTS: notDirectory},
+    ['finish', 'seragg', id], '{"ok":true}').status, 0);
+  assert.equal(jobState(path.join(dir, 'jobs.sqlite3'), id), 'running');
+
+  const artifacts = path.join(dir, 'artifacts');
+  mkdirSync(artifacts);
+  const artifact = path.join(artifacts, id + '.json');
+  const first = {ok: true, note: 'original result'};
+  writeFileSync(artifact, JSON.stringify(first, null, 2), 'utf8');
+  const response = worker(dir, env, ['finish', 'seragg', id], '{"ok":false}');
+  assert.deepEqual(response, {ok: false, error: 'a different artifact already exists'});
+  const [job] = worker(dir, env, ['status']);
+  assert.equal(job.state, 'failed');
+  assert.deepEqual(JSON.parse(job.result), response);
+  assert.deepEqual(JSON.parse(readFileSync(artifact, 'utf8')), first);
+  assert.deepEqual(readdirSync(artifacts), [id + '.json']);
+});
+
+test('finish reuses a preexisting byte-identical result without replacing it', () => {
+  const dir = workerFolder();
+  const env = workerEnv(dir);
+  const {id} = worker(dir, env, ['submit', 'research-check']);
+  worker(dir, env, ['claim', 'seragg']);
+  const artifacts = path.join(dir, 'artifacts');
+  mkdirSync(artifacts);
+  const artifact = path.join(artifacts, id + '.json');
+  const payload = {ok: true, title: 'original title'};
+  const serialized = JSON.stringify(payload, null, 2);
+  writeFileSync(artifact, serialized, {mode: 0o600});
+  const before = statSync(artifact);
+  const receipt = worker(dir, env, ['finish', 'seragg', id], JSON.stringify(payload));
+  assert.deepEqual(receipt, {ok: true, artifact, bytes: Buffer.byteLength(serialized)});
+  assert.equal(statSync(artifact).mtimeMs, before.mtimeMs);
+  assert.equal(statSync(artifact).ino, before.ino);
+  assert.deepEqual(readdirSync(artifacts), [id + '.json']);
+  assert.equal(memoryRows(path.join(dir, 'memory.sqlite3'))[0].detail, 'original title');
+});
+
+test('finish marks oversized results failed using serialized UTF-8 bytes', () => {
+  const dir = workerFolder();
+  const env = {...workerEnv(dir), HERMES_MAX_RESULT_BYTES: '85'};
+  const {id} = worker(dir, env, ['submit', 'research-check']);
+  worker(dir, env, ['claim', 'seragg']);
+  const payload = {ok: true, summary: 'ع'.repeat(32)};
+  const serialized = JSON.stringify(payload, null, 2);
+  assert.ok(serialized.length < 85);
+  const bytes = Buffer.byteLength(serialized);
+  assert.ok(bytes > 85);
+  const result = worker(dir, env, ['finish', 'seragg', id], JSON.stringify(payload));
+  assert.deepEqual(result, {ok: false, error: 'result too large', bytes});
+  const [job] = worker(dir, env, ['status']);
+  assert.equal(job.state, 'failed');
+  assert.deepEqual(JSON.parse(job.result), result);
+  assert.throws(() => readdirSync(path.join(dir, 'artifacts')), {code: 'ENOENT'});
+});
+
+test('staging holds no SQLite write lock and cleans up if ownership changes before commit', () => {
+  const dir = workerFolder();
+  const env = workerEnv(dir);
+  const {id} = worker(dir, env, ['submit', 'research-check']);
+  worker(dir, env, ['claim', 'seragg']);
+  const driver = [
+    'import runpy, sqlite3, sys, tempfile',
+    'from contextlib import contextmanager',
+    'real_tempfile = tempfile.NamedTemporaryFile',
+    '@contextmanager',
+    'def stage(*args, **kwargs):',
+    '    with real_tempfile(*args, **kwargs) as fh:',
+    '        yield fh',
+    '    with sqlite3.connect("jobs.sqlite3", timeout=0) as db:',
+    '        db.execute("UPDATE jobs SET worker=? WHERE id=?", ("omaar", job))',
+    'tempfile.NamedTemporaryFile = stage',
+    'job = sys.argv[1]',
+    'sys.argv = ["worker.py", "finish", "seragg", job]',
+    'runpy.run_path("worker.py", run_name="__main__")',
+  ].join('\n');
+  const result = spawnSync('python3', ['-c', driver, id],
+    {cwd: dir, env: {...process.env, ...env}, input: '{"ok":true}', encoding: 'utf8', timeout: 30000});
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /job not owned or not running/);
+  const [job] = worker(dir, env, ['status']);
+  assert.equal(job.worker, 'omaar');
+  assert.equal(job.state, 'running');
+  assert.deepEqual(readdirSync(path.join(dir, 'artifacts')), []);
+});
+
+test('finish rejects a symlink as the artifacts directory', {skip: process.platform === 'win32'}, () => {
+  const dir = workerFolder();
+  const env = workerEnv(dir);
+  const {id} = worker(dir, env, ['submit', 'research-check']);
+  worker(dir, env, ['claim', 'seragg']);
+  const target = path.join(dir, 'real-directory');
+  mkdirSync(target);
+  symlinkSync(target, path.join(dir, 'artifacts'), 'dir');
+  const result = workerResult(dir, env, ['finish', 'seragg', id], '{"ok":true}');
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /artifact directory must not be a symlink/);
+  assert.deepEqual(readdirSync(target), []);
 });

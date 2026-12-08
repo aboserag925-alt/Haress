@@ -1,6 +1,10 @@
-import argparse, inspect, json, os, pathlib, shutil, sqlite3, subprocess, sys, threading, time, uuid
+import argparse, inspect, json, os, pathlib, shutil, sqlite3, stat, subprocess, sys, tempfile, threading, time, uuid
 ROOT = pathlib.Path(__file__).resolve().parent
 DB = ROOT / "jobs.sqlite3"
+ARTIFACTS = pathlib.Path(os.environ.get("HERMES_ARTIFACTS") or (ROOT / "artifacts"))
+MAX_RESULT_BYTES = int(os.environ.get("HERMES_MAX_RESULT_BYTES") or 2 * 1024 * 1024)
+if MAX_RESULT_BYTES <= 0:
+    raise ValueError("HERMES_MAX_RESULT_BYTES must be positive")
 from review_package import capture, load
 ROLES = {"research-check":"seragg", "creative-check":"omaar", "library-review":"omaar"}
 PROJECT = "haress"
@@ -213,7 +217,8 @@ def remember_outcome(worker, kind, state, result):
         if not accepts(function, "scope"):
             log_memory_failure("signature", TypeError("%s() has no scope" % step))
             return
-        detail = json.dumps(result, ensure_ascii=False)[:MEMORY_FIELD_LIMIT]
+        detail = result.get("summary") or result.get("title") or ""
+        detail = detail[:MEMORY_FIELD_LIMIT] if isinstance(detail, str) else ""
         options = memory_options()
         if state == "done":
             with_timeout(lambda: module.remember("state", PROJECT, kind, detail=detail,
@@ -250,17 +255,64 @@ def claim(worker):
             job["memory"] = read
     return job
 def finish(worker, jid, result):
-    if not isinstance(result,dict) or len(json.dumps(result))>16000: raise ValueError("invalid result")
+    if not isinstance(result,dict): raise ValueError("invalid result")
     state = "done" if result.get("ok") is True else "failed"
+    # submit() creates UUID hex IDs. Never treat an arbitrary CLI argument as a filename.
+    if len(jid) != 32 or any(ch not in "0123456789abcdef" for ch in jid):
+        raise ValueError("invalid job id")
+    owner_query = "SELECT kind FROM jobs WHERE id=? AND worker=? AND state='running'"
     with db() as c:
-        r=c.execute("UPDATE jobs SET state=?,result=?,updated=CURRENT_TIMESTAMP WHERE id=? AND worker=? AND state='running'",(state,json.dumps(result),jid,worker))
-        if r.rowcount!=1: raise ValueError("job not owned or not running")
-        row=c.execute("SELECT kind FROM jobs WHERE id=?",(jid,)).fetchone()
-        kind=row["kind"] if row else ""
+        if c.execute(owner_query,(jid,worker)).fetchone() is None:
+            raise ValueError("job not owned or not running")
+
+    serialized = json.dumps(result, ensure_ascii=False, indent=2).encode("utf-8")
+    size = len(serialized)
+    path = ARTIFACTS / (str(jid) + ".json")
+    temporary = None
+    failure = {"ok": False, "error": "result too large", "bytes": size} if size > MAX_RESULT_BYTES else None
     try:
-        remember_outcome(worker,kind,state,result)
+        if failure is None:
+            ARTIFACTS.mkdir(mode=0o700, parents=True, exist_ok=True)
+            if not stat.S_ISDIR(ARTIFACTS.lstat().st_mode):
+                raise ValueError("artifact directory must not be a symlink")
+            # NamedTemporaryFile creates a private (0600) file on the same filesystem.
+            with tempfile.NamedTemporaryFile(mode="wb", dir=ARTIFACTS, delete=False) as file:
+                temporary = pathlib.Path(file.name)
+                file.write(serialized)
+
+        with db() as c:
+            c.execute("BEGIN IMMEDIATE")
+            row = c.execute(owner_query,(jid,worker)).fetchone()
+            if row is None:
+                raise ValueError("job not owned or not running")
+            kind = row["kind"]
+            if failure is None:
+                try:
+                    current = path.lstat()
+                except FileNotFoundError:
+                    os.replace(temporary, path)
+                else:
+                    if (not stat.S_ISREG(current.st_mode) or current.st_size != size
+                            or path.read_bytes() != serialized):
+                        failure = {"ok": False, "error": "a different artifact already exists"}
+            if failure is not None:
+                state = "failed"
+                stored = receipt = failure
+            else:
+                receipt = {"ok": True, "artifact": str(path), "bytes": size}
+                stored = {**receipt, "ok": state == "done"}
+            r=c.execute("UPDATE jobs SET state=?,result=?,updated=CURRENT_TIMESTAMP WHERE id=? AND worker=? AND state='running'",
+                        (state,json.dumps(stored),jid,worker))
+            if r.rowcount!=1: raise ValueError("job not owned or not running")
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+    try:
+        remember_outcome(worker,kind,state,failure if failure is not None else result)
     except Exception as error:
         log_memory_failure("remember_outcome", error)
+    return receipt
 def local():
     j=claim("seragg")
     if not j: return
@@ -285,8 +337,7 @@ elif a.action=="claim":
     emit(claim(worker))
 elif a.action=="finish":
     worker,jid=a.args
-    finish(worker,jid,json.loads(sys.stdin.read(16001)))
-    emit({"ok":True})
+    emit(finish(worker,jid,json.loads(sys.stdin.buffer.read() or b"{}")))
 elif a.action=="review-export":
     jid,=a.args
     with db() as c: r=c.execute("SELECT kind,worker,state FROM jobs WHERE id=?",(jid,)).fetchone()
