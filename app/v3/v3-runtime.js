@@ -152,6 +152,14 @@
     if (views.indexOf(id) < 0) return;
     views.forEach(function (key) { var el = $(key); if (el) el.hidden = key !== id; });
     var scheduleView = id === 'sched';
+    var dailyHome = $('dailyHome');
+    if (dailyHome) dailyHome.hidden = !scheduleView;
+    document.querySelectorAll('.v4-mobile-nav a, .v4-mobile-nav button').forEach(function (item) {
+      var key = item.getAttribute('data-v3-target');
+      var current = key ? key !== 'sched' && key === id : scheduleView;
+      if (current) item.setAttribute('aria-current','page');
+      else item.removeAttribute('aria-current');
+    });
     document.querySelectorAll('.side-nav .nav-item[data-v3-target]').forEach(function (button) {
       var active = button.getAttribute('data-v3-target') === id;
       button.classList.toggle('is-active', active); button.setAttribute('aria-pressed', String(active));
@@ -162,6 +170,9 @@
     if (heading) heading.hidden = !scheduleView;
     if (next) next.hidden = !scheduleView;
     var target = $(id);
+    if (id === 'media' && location.hash === '#booksHeading' && /^\/v3\/library\/?$/.test(location.pathname)) {
+      target = $('booksHeading') || target;
+    }
     if (target) {
       target.setAttribute('tabindex','-1');
       target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
@@ -180,12 +191,14 @@
   /* Quran radio */
   function initRadio() {
     var button = $('quranRadioButton'), panel = $('quranRadioPanel'), audio = $('quranRadioAudio');
+    var dailyButton = $('dailyQuranRadio');
     var station = $('quranRadioStation'), open = $('quranRadioOpen'), mute = $('quranRadioMute');
     if (!button || !panel || !audio || !station) return;
     var cairoStream = 'https://stream.radiojar.com/8s5u5tpdtwzuv';
     function stop() { clearTimeout(state.radioTimer); audio.pause(); audio.removeAttribute('src'); audio.load(); }
     function sync() {
       button.setAttribute('aria-expanded', String(!panel.hidden));
+      if (dailyButton) dailyButton.setAttribute('aria-expanded', String(!panel.hidden));
       mute.textContent = audio.muted ? 'إلغاء الكتم' : 'كتم الإذاعة';
       mute.setAttribute('aria-pressed', String(audio.muted));
     }
@@ -202,6 +215,14 @@
     button.addEventListener('click', function () {
       panel.hidden = !panel.hidden; sync();
       if (!panel.hidden && station.value === 'cairo' && audio.paused) playCairo();
+    });
+    if (dailyButton) dailyButton.addEventListener('click', function () {
+      button.click();
+      if (!panel.hidden) {
+        panel.setAttribute('tabindex','-1');
+        panel.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+        panel.focus({ preventScroll:true });
+      }
     });
     station.addEventListener('change', function () {
       if (station.value === 'saudi') {
@@ -251,39 +272,129 @@
   function computePrayerTimes(date) {
     return new window.adhan.PrayerTimes(new window.adhan.Coordinates(state.location.latitude, state.location.longitude), date, prayerParams());
   }
+  var prayerTimeFormat = new Intl.DateTimeFormat('ar-EG',{hour:'numeric',minute:'2-digit',timeZone:tz});
   function formatPrayerTime(date) {
-    return new Intl.DateTimeFormat('ar-EG',{hour:'numeric',minute:'2-digit',timeZone:tz}).format(date);
+    return prayerTimeFormat.format(date);
+  }
+  var prayerDay = 0;
+  function setPrayerDay(day) {
+    prayerDay = day;
+    $('prayerToday').setAttribute('aria-pressed', String(day === 0));
+    $('prayerTomorrow').setAttribute('aria-pressed', String(day === 1));
+    updatePrayerTimes();
   }
   function updatePrayerTimes() {
-    if ($('timezoneLabel')) $('timezoneLabel').textContent = tz;
-    if (!state.location || !window.adhan) { status('prayerDate','حدد موقعك لحساب المواقيت.'); return; }
+    var nextCard = $('prayerNextCard'), days = $('prayerDays'), table = $('prayerList');
+    var details = $('dailyPrayerDetails'), hint = $('dailyPrayerHint');
+    var timezoneLabel = $('timezoneLabel');
+    if (timezoneLabel && timezoneLabel.textContent !== tz) timezoneLabel.textContent = tz;
+    if (!state.location || !window.adhan) {
+      state.nextPrayer = null;
+      if (days) days.hidden = true;
+      if (table) table.hidden = true;
+      if (nextCard) nextCard.hidden = true;
+      if (details) details.hidden = true;
+      if (hint) {
+        hint.hidden = false;
+        hint.textContent = state.location ? 'تعذر تحميل المواقيت حاليًا.' : 'اضبط موقعك في صفحة المواقيت لعرض الصلاة التالية.';
+      }
+      status('prayerDate','حدد موقعك لحساب المواقيت.');
+      return;
+    }
     try {
       var now = new Date(), times = computePrayerTimes(now);
-      $('prayerDate').textContent = new Intl.DateTimeFormat('ar-EG',{dateStyle:'full',timeZone:tz}).format(now) + ' · ' + tz;
+      var date = new Date(now);
+      date.setDate(date.getDate()+prayerDay);
+      var shownTimes = prayerDay ? computePrayerTimes(date) : times;
+      var dateLabel = new Intl.DateTimeFormat('ar-EG',{dateStyle:'full',timeZone:tz}).format(date) + ' · ' + tz;
+      var dateOutput = $('prayerDate');
+      if (dateOutput.textContent !== dateLabel) dateOutput.textContent = dateLabel;
       prayerKeys.forEach(function (key) {
-        var time = times.timeForPrayer(window.adhan.Prayer[key.charAt(0).toUpperCase()+key.slice(1)]);
+        var prayer = window.adhan.Prayer[key.charAt(0).toUpperCase()+key.slice(1)];
+        var time = times.timeForPrayer(prayer);
+        var shownTime = prayerDay ? shownTimes.timeForPrayer(prayer) : time;
         var output = $('time-'+key);
-        if (output) output.textContent = time ? formatPrayerTime(time) : 'غير متاح';
-        var cell = $('prayer-'+key); if (cell) cell.classList.remove('next-prayer');
+        if (output) {
+          output.textContent = shownTime ? formatPrayerTime(shownTime) : 'غير متاح';
+          if (shownTime) output.dateTime = shownTime.toISOString();
+          else output.removeAttribute('datetime');
+        }
+        var cell = $('prayer-'+key);
+        if (cell) {
+          cell.classList.remove('next-prayer');
+          cell.removeAttribute('aria-current');
+        }
+        var dailyCell = $('dailyPrayer-'+key);
+        if (dailyCell) {
+          dailyCell.removeAttribute('aria-current');
+          var dailyTime = dailyCell.querySelector('time');
+          dailyTime.textContent = time ? formatPrayerTime(time) : '—';
+          if (time) dailyTime.dateTime = time.toISOString();
+          else dailyTime.removeAttribute('datetime');
+        }
       });
       state.nextPrayer = null;
       salatKeys.some(function (key) {
         var candidate = times.timeForPrayer(window.adhan.Prayer[key.charAt(0).toUpperCase()+key.slice(1)]);
-        if (candidate && candidate > now) { state.nextPrayer = candidate; state.nextPrayerName = prayerNames[key]; $('prayer-'+key).classList.add('next-prayer'); return true; }
+        if (candidate && candidate > now) {
+          state.nextPrayer = candidate; state.nextPrayerName = prayerNames[key];
+          if (!prayerDay) {
+            var current = $('prayer-'+key);
+            if (current) {
+              current.classList.add('next-prayer');
+              current.setAttribute('aria-current','true');
+            }
+          }
+          var dailyCell = $('dailyPrayer-'+key);
+          if (dailyCell) dailyCell.setAttribute('aria-current','true');
+          return true;
+        }
         return false;
       });
-      if (!state.nextPrayer) { var tomorrow = new Date(now); tomorrow.setDate(tomorrow.getDate()+1); state.nextPrayer = computePrayerTimes(tomorrow).fajr; state.nextPrayerName = 'الفجر'; }
+      if (!state.nextPrayer) {
+        var tomorrow = new Date(now);
+        tomorrow.setDate(tomorrow.getDate()+1);
+        state.nextPrayer = (prayerDay ? shownTimes : computePrayerTimes(tomorrow)).fajr;
+        state.nextPrayerName = 'الفجر';
+      }
+      if (days) days.hidden = false;
+      if (table) table.hidden = false;
+      if (nextCard) nextCard.hidden = !state.nextPrayer;
+      if (details && hint) {
+        details.hidden = !state.nextPrayer;
+        hint.hidden = Boolean(state.nextPrayer);
+        if (state.nextPrayer) {
+          $('dailyPrayerName').textContent = state.nextPrayerName;
+          var nextTime = $('dailyPrayerNextTime');
+          nextTime.textContent = formatPrayerTime(state.nextPrayer);
+          nextTime.dateTime = state.nextPrayer.toISOString();
+        } else hint.textContent = 'المواقيت غير متاحة حاليًا.';
+      }
       updatePrayerCountdown();
-    } catch (e) { status('locationStatus','تعذر حساب المواقيت. تحقق من الإحداثيات وطريقة الحساب.',true); }
+    } catch (e) {
+      state.nextPrayer = null;
+      if (days) days.hidden = true;
+      if (table) table.hidden = true;
+      if (nextCard) nextCard.hidden = true;
+      status('prayerDate','تعذر حساب المواقيت.');
+      if (details) details.hidden = true;
+      if (hint) { hint.hidden = false; hint.textContent = 'تعذر حساب المواقيت. راجع إعدادات الموقع وطريقة الحساب.'; }
+      status('locationStatus','تعذر حساب المواقيت. تحقق من الإحداثيات وطريقة الحساب.',true);
+    }
   }
   function updatePrayerCountdown() {
     if (!state.nextPrayer) return;
     var remaining = Math.max(0,Math.floor((state.nextPrayer-Date.now())/60000));
-    status('nextPrayerLabel','الصلاة التالية: '+state.nextPrayerName+' بعد '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0'));
-    $('nextPrayerLabel').hidden = false;
+    var duration = arDigits(Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0'));
+    var text = 'متبقّي '+duration+' (ساعة:دقيقة)';
+    var next = $('nextPrayerLabel');
+    var nextText = state.nextPrayerName+' · '+formatPrayerTime(state.nextPrayer)+' · '+text;
+    if (next && next.textContent !== nextText) next.textContent = nextText;
+    var daily = $('dailyPrayerCountdown');
+    if (daily && daily.textContent !== text) daily.textContent = text;
   }
   function saveLocation() {
-    var lat = Number($('latitude').value), lon = Number($('longitude').value);
+    var lat = $('latitude').valueAsNumber, lon = $('longitude').valueAsNumber;
     if (!Number.isFinite(lat) || Math.abs(lat)>90 || !Number.isFinite(lon) || Math.abs(lon)>180) {
       status('locationStatus','أدخل خط عرض بين -90 و90 وخط طول بين -180 و180.',true); return;
     }
@@ -1353,6 +1464,10 @@
     if(state.location){$('latitude').value=state.location.latitude;$('longitude').value=state.location.longitude;updateLocationStatus();}
     $('calcMethod').addEventListener('change',function(){store('ahl-athar-calculation-method',this.value);updatePrayerTimes();scheduleSync();});
     $('asrMadhab').addEventListener('change',function(){store('ahl-athar-asr-madhab',this.value);updatePrayerTimes();scheduleSync();});
+    if ($('prayerToday') && $('prayerTomorrow')) {
+      $('prayerToday').addEventListener('click',function(){setPrayerDay(0);});
+      $('prayerTomorrow').addEventListener('click',function(){setPrayerDay(1);});
+    }
     $('saveLocation').addEventListener('click',saveLocation);$('locateBtn').addEventListener('click',locate);$('qiblaLocateBtn').addEventListener('click',locate);$('compassBtn').addEventListener('click',startCompass);
     $('morningBtn').addEventListener('click',function(){selectPeriod('morning');});$('eveningBtn').addEventListener('click',function(){selectPeriod('evening');});
     $('librarySearch').addEventListener('input',function(){ $('librarySearchClear').disabled=!this.value; renderLectures(); renderLibrary(); if (typeof window.HaressBooksRender === 'function') window.HaressBooksRender(currentLibraryFilters()); });

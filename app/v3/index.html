@@ -39,11 +39,11 @@
 <script defer src="/v3/greats-preview.js?v=gp4"></script>
 <script defer src="/v3/audio-inline.js?v=ai1"></script>
 <script defer src="/v3/audio-preview.js?v=ap7"></script>
-<script defer src="/v3/v3.js?v=20261128"></script>
+<script defer src="/v3/v3.js?v=20261208-daily1"></script>
 <script defer src="/v3/library-media.js?v=20261204-library6"></script>
 <script defer src="/v3/lecture-recordings.js?v=20261207-rec1"></script>
 <script defer src="/v3/user-data-sync.js?v=20261208-sync1"></script>
-<script defer src="/v3/v3-runtime.js?v=20261208-reader1"></script>
+<script defer src="/v3/v3-runtime.js?v=20261208-yawmi-contract1"></script>
 <script defer src="/v3/lesson-model.js?v=20261205-lesson1"></script>
 <script defer src="/v3/lesson.js?v=20261205-lesson1"></script>
 <script defer src="/v3/members.js?v=20261207-reader1"></script>
@@ -55,7 +55,7 @@
 <script defer src="/v3/v3-adapter.js?v=20261128"></script>
 
 <style>.footer-legal{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px}.footer-legal a{text-decoration:underline}.text-books-group{margin:26px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line-soft,#2b4a3a);font-size:15px;font-weight:700;color:var(--gold-pale,#f2d9a4)}.text-books-note{font-size:12px;color:var(--muted,#a9b7ae)}.yt-debates{margin:14px 0 4px;padding:12px 14px;border:1px solid var(--line-soft,#2b4a3a);border-radius:14px}.yt-debates-heading{margin:0 0 4px;font-size:15px;font-weight:700;color:var(--gold-pale,#f2d9a4)}.yt-debates-note{margin:0 0 8px;font-size:12px}</style>
-<link rel="stylesheet" href="/v3/nudge-v4.css?v=20261204-nav1">
+<link rel="stylesheet" href="/v3/nudge-v4.css?v=20261208-yawmi-brand1">
 <link rel="stylesheet" href="/v3/members.css?v=20261205-members1">
 <link rel="stylesheet" href="/v3/lesson.css?v=20261205-lesson1">
 </head>
@@ -64,7 +64,7 @@
 <div class="frame editorial-frame">
   <header class="masthead editorial-masthead">
     <button class="drawer-open" id="drawerOpen" type="button" aria-label="فتح القائمة" aria-haspopup="dialog" aria-controls="siteDrawer" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-    <a class="wordmark" href="/v3/" aria-label="أهل الأثر مجلس العلم والذكر، الرئيسية"><span class="shield brand-portrait"><img src="/v3/sheikh-portrait-320.webp" width="54" height="54" alt="الدكتور خالد الحارس" decoding="async"></span>
+    <a class="wordmark" href="/v3/" aria-label="أهل الأثر مجلس العلم والذكر، الرئيسية"><span class="shield brand-portrait"><img src="/v3/yawmi-logo.webp" width="54" height="54" alt="" decoding="async"></span>
       <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       <span><b>أهل الأثر</b><small>مجلس العلم والذكر</small></span>
     </a>
@@ -79,8 +79,39 @@
   </header>
 
   <main id="main">
+    <section id="dailyHome" class="daily-home" aria-label="الرئيسية">
+      <section class="daily-prayer" aria-labelledby="dailyPrayerHeading">
+        <p class="daily-prayer-label yawmi-with-icon"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5l3 2"/></svg>مواقيت الصلاة</p>
+        <h2 id="dailyPrayerHeading">الصلاة التالية</h2>
+        <div id="dailyPrayerDetails" hidden>
+          <div class="daily-prayer-next"><strong id="dailyPrayerName"></strong><time id="dailyPrayerNextTime"></time></div>
+          <p id="dailyPrayerCountdown" class="daily-prayer-note"></p>
+          <dl class="daily-prayer-times" aria-label="مواقيت اليوم">
+            <div id="dailyPrayer-fajr"><dt>الفجر</dt><dd><time>—</time></dd></div>
+            <div id="dailyPrayer-dhuhr"><dt>الظهر</dt><dd><time>—</time></dd></div>
+            <div id="dailyPrayer-asr"><dt>العصر</dt><dd><time>—</time></dd></div>
+            <div id="dailyPrayer-maghrib"><dt>المغرب</dt><dd><time>—</time></dd></div>
+            <div id="dailyPrayer-isha"><dt>العشاء</dt><dd><time>—</time></dd></div>
+          </dl>
+        </div>
+        <p id="dailyPrayerHint" class="daily-prayer-note">اضبط موقعك في صفحة المواقيت لعرض الصلاة التالية.</p>
+        <a class="daily-prayer-action" href="/v3/worship" data-v3-target="prayers">عرض المواقيت</a>
+      </section>
+      <section aria-labelledby="dailyLinksHeading">
+        <h2 id="dailyLinksHeading">وصول سريع</h2>
+        <div class="daily-links">
+          <button type="button" id="dailyQuranRadio" aria-controls="quranRadioPanel" aria-expanded="false"><span class="yawmi-icon-tile"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7.5" width="18" height="13" rx="2.5"/><path d="m5 7.5 13-4M6.5 12h5M6.5 15h5M6.5 18h5"/><circle cx="16.8" cy="14.6" r="2"/></svg></span><span class="yawmi-icon-label">إذاعة القرآن</span></button>
+          <a href="/v3/library/hadith"><span class="yawmi-icon-tile"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5h10a2 2 0 0 1 2 2v13H8a3 3 0 0 1 0-6h12M8 5a3 3 0 0 0-3 3v9M9 8.5h7M9 11h5"/></svg></span><span class="yawmi-icon-label">الحديث</span></a>
+          <a href="/v3/worship/adhkar" data-v3-target="adhkar"><span class="yawmi-icon-tile"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17.5v4m-1.5 0h3"/><circle cx="12" cy="11" r="6.5" stroke-dasharray=".8 3.3" stroke-width="2.4"/></svg></span><span class="yawmi-icon-label">الأذكار</span></a>
+          <a href="/v3/library#booksHeading"><span class="yawmi-icon-tile"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19c-2.6-2-5.5-2.6-9-2.1V5.8C6.5 5.3 9.4 6 12 8c2.6-2 5.5-2.7 9-2.2v11.1c-3.5-.5-6.4.1-9 2.1Zm0 0V8"/></svg></span><span class="yawmi-icon-label">الكتب</span></a>
+          <button type="button" data-v3-target="sched"><span class="yawmi-icon-tile"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="m10 9 5 3-5 3z"/></svg></span><span class="yawmi-icon-label">الدروس</span></button>
+          <a href="/v3/greats" data-v3-target="greats"><span class="yawmi-icon-tile"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M6 17V10h12v7M5 10l7-5 7 5M9 17v-4m6 4v-4M12 2.5V5"/></svg></span><span class="yawmi-icon-label">العظماء</span></a>
+        </div>
+      </section>
+    </section>
+
     <section class="live-now" id="liveNow" aria-labelledby="liveNowTitle" hidden>
-      <div class="live-now-head"><span class="live-dot"></span><h2 id="liveNowTitle">البث المباشر</h2><span class="live-trial">تجريبي</span></div>
+      <div class="live-now-head"><img class="yawmi-live-portrait" src="/v3/yawmi-portrait.webp" width="34" height="34" alt="" loading="lazy"><span class="live-dot"></span><h2 id="liveNowTitle">البث المباشر</h2><span class="live-trial">تجريبي</span></div>
       <p class="live-trial-note">البث في هذه المرحلة تجريبي: نجرّبه ونضبطه، وقد يتوقف أو يبدأ متأخرًا. القنوات الرسمية تعمل كالمعتاد.</p>
       <div id="liveNowBody"></div>
     </section>
@@ -156,9 +187,19 @@
         <div id="managedLectures" class="managed-lectures" hidden></div>
 
         <section id="prayers" hidden tabindex="-1" class="scene">
-          <header class="scene-heading"><p class="eyebrow">عبادة اليوم</p><h2>مواقيت <em>الصلاة</em></h2><p id="nextPrayerLabel" class="status" role="status" aria-live="polite" hidden></p><p id="prayerDate" class="section-subtitle">تُحسب المواقيت حسب موقعك والمنطقة الزمنية لجهازك.</p></header>
-          <div class="scene-card"><div id="locationStatus" class="status" role="status" aria-live="polite">أدخل موقعك يدويًا (خط العرض وخط الطول) ثم احفظه، أو اسمح بتحديده تلقائيًا.</div><div class="prayer-toolbar"><button class="gold-action compact" type="button" id="locateBtn">تحديد موقعي بإذنك</button><span id="timezoneLabel" class="timezone">—</span></div>
-            <div class="prayer-grid" id="prayerList">
+          <header class="scene-heading"><h2>مواقيت <em>الصلاة</em></h2></header>
+          <div class="prayer-up-next" id="prayerNextCard" hidden>
+            <h3>الصلاة التالية</h3>
+            <p id="nextPrayerLabel" class="prayer-next-text"></p>
+          </div>
+          <section class="scene-card prayer-schedule" aria-labelledby="prayerScheduleTitle">
+            <h3 id="prayerScheduleTitle" class="yawmi-with-icon"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5l3 2"/></svg>جدول المواقيت</h3>
+            <div class="prayer-days" id="prayerDays" role="group" aria-label="يوم المواقيت" hidden>
+              <button type="button" id="prayerToday" aria-pressed="true">اليوم</button>
+              <button type="button" id="prayerTomorrow" aria-pressed="false">غدًا</button>
+            </div>
+            <p id="prayerDate" class="status" role="status">حدد موقعك لحساب المواقيت.</p>
+            <div class="prayer-grid" id="prayerList" hidden>
               <div class="prayer-cell" id="prayer-fajr"><span>الفجر</span><time id="time-fajr">—</time></div>
               <div class="prayer-cell" id="prayer-sunrise"><span>الشروق</span><time id="time-sunrise">—</time></div>
               <div class="prayer-cell" id="prayer-dhuhr"><span>الظهر</span><time id="time-dhuhr">—</time></div>
@@ -166,13 +207,23 @@
               <div class="prayer-cell" id="prayer-maghrib"><span>المغرب</span><time id="time-maghrib">—</time></div>
               <div class="prayer-cell" id="prayer-isha"><span>العشاء</span><time id="time-isha">—</time></div>
             </div>
-            <div class="settings-grid">
-              <label class="field" for="calcMethod">طريقة حساب المواقيت<select id="calcMethod"><option value="auto">تلقائي حسب المنطقة الزمنية</option><option value="egypt">الهيئة المصرية العامة للمساحة</option><option value="umm">أم القرى</option><option value="mwl">رابطة العالم الإسلامي</option></select></label>
-              <label class="field" for="asrMadhab">طريقة حساب العصر<select id="asrMadhab"><option value="shafi">الشافعي والمالكي والحنبلي</option><option value="hanafi">الحنفي</option></select></label>
-              <label class="field" for="latitude">خط العرض<input id="latitude" type="number" step="any" inputmode="decimal" placeholder="30.0444"></label>
-              <label class="field" for="longitude">خط الطول<input id="longitude" type="number" step="any" inputmode="decimal" placeholder="31.2357"></label>
-            </div>
-            <button class="outline-action" id="saveLocation" type="button">حفظ الموقع</button><p id="prayerNotice" class="notice">لا يُرسل موقعك إلى الخادم؛ يُحفظ محليًا على جهازك.</p>
+          </section>
+          <a class="outline-action prayer-qibla-link" href="/v3/worship/qibla" data-v3-target="qibla"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m15.8 8.2-2.2 5.4-5.4 2.2 2.2-5.4z"/></svg>اتجاه القبلة <span aria-hidden="true">←</span></a>
+          <div class="prayer-location scene-card">
+            <h3>الموقع</h3>
+            <p id="locationStatus" class="status" role="status">اضبط موقعك لعرض المواقيت.</p>
+            <button class="gold-action compact" type="button" id="locateBtn">تحديد موقعي بإذنك</button>
+            <details class="prayer-settings">
+              <summary>الموقع اليدوي وطريقة الحساب</summary>
+              <div class="settings-grid">
+                <label class="field" for="calcMethod">طريقة حساب المواقيت<select id="calcMethod"><option value="auto">تلقائي حسب المنطقة الزمنية</option><option value="egypt">الهيئة المصرية العامة للمساحة</option><option value="umm">أم القرى</option><option value="mwl">رابطة العالم الإسلامي</option></select></label>
+                <label class="field" for="asrMadhab">طريقة حساب العصر<select id="asrMadhab"><option value="shafi">الشافعي والمالكي والحنبلي</option><option value="hanafi">الحنفي</option></select></label>
+                <label class="field" for="latitude">خط العرض<input id="latitude" type="number" step="any" inputmode="decimal" placeholder="30.0444"></label>
+                <label class="field" for="longitude">خط الطول<input id="longitude" type="number" step="any" inputmode="decimal" placeholder="31.2357"></label>
+              </div>
+              <p class="status">المنطقة الزمنية: <span id="timezoneLabel">حسب إعدادات جهازك</span></p>
+              <button class="outline-action" id="saveLocation" type="button">حفظ الموقع</button><p id="prayerNotice" class="notice">لا يُرسل موقعك إلى الخادم؛ يُحفظ محليًا على جهازك.</p>
+            </details>
           </div>
           <div class="scene-card"><h3>تنبيه الأذان</h3><label class="field" for="adhanUrl">رابط ملف صوت الأذان<input id="adhanUrl" type="url" inputmode="url" placeholder="https://…"></label><button class="outline-action" id="saveAdhan" type="button">حفظ رابط الأذان</button><audio id="adhanAudio" class="audio-player" controls preload="none" hidden></audio><p id="audioStatus" class="status" role="status" aria-live="polite"></p></div>
         </section>
@@ -216,7 +267,7 @@
             <button type="button" id="refreshOwnedBooks">تحديث كتبي</button>
             <ul id="ownedBookItems" class="member-list"></ul>
           </section>
-          <section class="library-results" aria-labelledby="booksHeading"><h3 id="booksHeading">كتب PDF</h3><p>نسخ مصورة من مقتنيات المكتبات الجامعية، مع بيان نطاق كل نسخة ومصدرها.</p><p id="booksStatus" class="status" role="status" aria-live="polite">جارٍ تحميل الكتب…</p><div id="bookItems" class="editorial-library"></div></section>
+          <section class="library-results" aria-labelledby="booksHeading"><h3 id="booksHeading" tabindex="-1">كتب PDF</h3><p>نسخ مصورة من مقتنيات المكتبات الجامعية، مع بيان نطاق كل نسخة ومصدرها.</p><p id="booksStatus" class="status" role="status" aria-live="polite">جارٍ تحميل الكتب…</p><div id="bookItems" class="editorial-library"></div></section>
           <section class="library-results yt-library" id="ytSection" aria-labelledby="ytHeading" hidden><h3 id="ytHeading">فيديوهات من قناة الشيخ على يوتيوب</h3><div id="ytItems" class="yt-grid"></div><a class="outline-action yt-all" href="https://www.youtube.com/@Khaled_Najm" target="_blank" rel="noopener noreferrer">كل الفيديوهات على يوتيوب ↗</a></section>
           <section class="library-results" aria-labelledby="mediaHeading"><h3 id="mediaHeading">مواد المكتبة</h3><p id="mediaStatus" class="status" role="status" aria-live="polite">جارٍ تحميل المكتبة…</p><div id="mediaItems" class="editorial-library"></div></section>
 
@@ -430,7 +481,7 @@
 </dialog>
 <div id="deploy-probe" hidden></div>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "afd700eef0b94e34812e471adcd8a38a"}'></script>
-<nav class="v4-mobile-nav" aria-label="التنقل السريع"><button type="button" data-v3-target="sched">الدروس</button><button type="button" data-v3-target="media">المكتبة</button><button type="button" data-v3-target="greats">العظماء</button><button type="button" data-v3-target="account">حسابي</button><button type="button" data-v3-target="sponsors">الرعاة</button></nav>
+<nav class="v4-mobile-nav" aria-label="التنقل السريع"><a href="/v3/" aria-current="page"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 11 8.5-7 8.5 7M6 10v9h12v-9m-8 9v-5h4v5"/></svg><span>الرئيسية</span></a><button type="button" data-v3-target="sched"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="m10 9 5 3-5 3z"/></svg><span>الدروس</span></button><button type="button" data-v3-target="media"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19c-2.6-2-5.5-2.6-9-2.1V5.8C6.5 5.3 9.4 6 12 8c2.6-2 5.5-2.7 9-2.2v11.1c-3.5-.5-6.4.1-9 2.1Zm0 0V8"/></svg><span>المكتبة</span></button><button type="button" data-v3-target="greats"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M6 17V10h12v7M5 10l7-5 7 5M9 17v-4m6 4v-4M12 2.5V5"/></svg><span>العظماء</span></button><button type="button" data-v3-target="account"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.2"/><path d="M5 20v-1.5A4.5 4.5 0 0 1 9.5 14h5a4.5 4.5 0 0 1 4.5 4.5V20"/></svg><span>حسابي</span></button></nav>
 <script defer src="/v3/nudge-media.js?v=20261203-v4b"></script>
 <div class="site-drawer" id="siteDrawer" hidden>
   <div class="drawer-backdrop" data-drawer-close></div>

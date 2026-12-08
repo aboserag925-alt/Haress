@@ -65,14 +65,14 @@ test('sponsors section sits above the footer, uses existing contact channels, sh
   assert.ok(fs.existsSync(path.join(dir, 'sponsor-msheireb.webp')));
   assert.doesNotMatch(sec, /جنيه|\$|iban|InstaPay|دفع|<script|<form/i);
 });
-test('sponsors link is in the top nav, the side index, the mobile nav and the drawer, and opens its own view', () => {
+test('sponsors link is in the top nav, the side index and the drawer, and opens its own view', () => {
   const html = read('index.html');
-  assert.equal((html.match(/data-v3-target="sponsors"/g) || []).length, 4);
+  assert.equal((html.match(/data-v3-target="sponsors"/g) || []).length, 3);
   assert.doesNotMatch(html, /data-scroll-to="sponsors"/);
   assert.match(html, /<section id="sponsors" hidden/);
   assert.match(read('v3-runtime.js'), /'suggestions','sponsors'/);
   assert.match(html, /<nav class="primary-links"[^>]*>.*data-v3-target="sponsors">الرعاة<\/button><\/nav>/);
-  assert.match(html, /<nav class="v4-mobile-nav"[^>]*>.*data-v3-target="sponsors">الرعاة<\/button><\/nav>/);
+  assert.match(html, /<nav class="v4-mobile-nav"[^>]*><a href="\/v3\/" aria-current="page"><svg[^>]*aria-hidden="true"[^>]*>.*?<\/svg><span>الرئيسية<\/span><\/a>/);
 });
 test('mobile drawer: hamburger, ask button, real sections incl. sponsors, close controls', () => {
   const fs2 = require('fs'), path2 = require('path');
@@ -125,4 +125,18 @@ test('the subscription (payment) page links both legal pages the payment gateway
   assert.match(sub, /href="\/v3\/terms.html"/);
   assert.match(sub, /href="\/v3\/refund.html"/);
   assert.match(sub, /<h2>بياناتك والدفع<\/h2>/);
+});
+
+test('Daily design keeps shortcut names beside decorative icons', () => {
+  const html = read('index.html');
+  const shortcuts = html.split('<div class="daily-links">')[1].split('</div>')[0];
+  const labels = [...shortcuts.matchAll(/class="yawmi-icon-label">([^<]+)</g)].map((match) => match[1]);
+  assert.deepEqual(labels, ['إذاعة القرآن', 'الحديث', 'الأذكار', 'الكتب', 'الدروس', 'العظماء']);
+  assert.equal((shortcuts.match(/aria-hidden="true" focusable="false"/g) || []).length, labels.length);
+  assert.ok(html.indexOf('id="prayerScheduleTitle"') < html.indexOf('class="prayer-location scene-card"'));
+  const sw = read('sw.js');
+  ['yawmi-logo.webp','yawmi-portrait.webp'].forEach((asset) => {
+    assert.ok(html.includes('/v3/' + asset));
+    assert.ok(sw.includes('/v3/' + asset));
+  });
 });
