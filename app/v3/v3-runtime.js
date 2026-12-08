@@ -326,7 +326,7 @@
       }).catch(function () { status('compassStatus','تعذر تشغيل مستشعر الاتجاه أو لم يُسمح به.',true); });
   }
 
-  /* Daily adhkar: counts are device-local; only prayer-time settings are synced. */
+  /* Daily adhkar: the counts are device-local; only the prayer-time settings sync. */
   var adhkar = {
     morning:[
       {id:'kursi',text:'آية الكرسي — الله لا إله إلا هو الحي القيوم، تُقرأ كاملة.',count:1,ref:'البقرة: 255'},
@@ -1050,11 +1050,8 @@
   }
 
   /* Supabase client contract is provided by the generated authentication bundle. */
-  function collectDhikr() {
-    var data={}, prefix='ahl-athar-dhikr-'+dateKey(new Date())+'-';
-    try { var storage = safeStorage(); if (storage) for(var i=0;i<storage.length;i++){var key=storage.key(i);if(key&&key.indexOf(prefix)===0)data[key.slice('ahl-athar-dhikr-'.length)]=Number(readStore(key))||0;} } catch(e){}
-    return data;
-  }
+  /* The account row carries the two prayer-time preferences and nothing else;
+     the dhikr counters are device-local (see app/v3/user-data-sync.js). */
   async function syncAccount(user,merge) {
     if(!user||!window.ahlAuth||!window.ahlAuth.configured)return;
     if(!window.ahlUserData||typeof window.ahlUserData.payload!=='function')return;

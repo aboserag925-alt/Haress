@@ -582,6 +582,10 @@ import { lessonsApiRoute, sitemapRoute } from './lessons-api.js';
 export { MediaBotQueue } from './media-bot.js';
 export { SiteStats } from './site-stats.js';
 export { AdminDirectory } from './admin-directory.js';
+export { AgentChat } from './agent-chat.js';
+export { AgentHeartbeat } from './agent-heartbeat.js';
+import { heartbeatRoute } from './agent-heartbeat.js';
+import { dhikrGuardRoute } from './dhikr-guard.js';
 
 // Book PDFs are ~10-13 MB parts. Workers static assets answer a Range request for them with the
 // whole file (200), so pdf.js had to download every part in full before showing page 1, which
@@ -761,6 +765,10 @@ async function routeRequest(request, env, fetchImpl, ctx) {
       Link: '</.well-known/api-catalog>; rel="api-catalog", </docs/api.md>; rel="service-doc"; type="text/markdown", </index.md>; rel="alternate"; type="text/markdown"'
     }});
   }
+  // عدّادات الأذكار تفضل على الجهاز: الخادم يرفض كتابتها أو إرجاعها بدل ما يحفظها.
+  const dhikrGuard = dhikrGuardRoute(request);
+  if (dhikrGuard) return dhikrGuard;
+
   const bookPdf = await bookPdfRoute(request, env);
   if (bookPdf) return bookPdf;
   const audioStream = await audioStreamRoute(request, env, fetchImpl);
@@ -845,6 +853,8 @@ async function routeRequest(request, env, fetchImpl, ctx) {
 
   // Lectures, admin and health routes: served by the Worker once the public Supabase key is
   // configured; otherwise the request ends at the native /api 404 below.
+  const telemetry = await heartbeatRoute(request, env);
+  if (telemetry) return telemetry;
   const nativeAdmin = await adminApiRoute(request, env, fetchImpl);
   if (nativeAdmin) return nativeAdmin;
   const nativeApproval = await approvalApiRoute(request, env, fetchImpl);
