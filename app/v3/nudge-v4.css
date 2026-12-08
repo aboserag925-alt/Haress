@@ -106,3 +106,59 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--bronze-soft)!import
   #prayers .prayer-cell time{font-size:16px}
   #prayers .prayer-settings .settings-grid{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Daily mobile identity: readable colors and icons beside their labels. */
+.yawmi-icon{vertical-align:middle}
+.yawmi-live-portrait{display:none}
+.masthead .shield.brand-portrait:has(img[src$="yawmi-logo.webp"]){border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px #a98a45;background:#0d291e}
+.masthead .brand-portrait img[src$="yawmi-logo.webp"]{width:100%;height:100%;object-fit:cover;border-radius:0;transform:scale(1.06)}
+@media(max-width:680px){
+ :root[data-theme=light]{--paper:#faf8f1;--panel:#fffdf8;--surface:#eef5ee;--ink:#142d23;--forest:#154c37;--forest-soft:#e2f0e6;--line:#cfddd0;--paper-deep:#f5eddb;--bronze:#72541d;--bronze-soft:#a17a35}
+ :root[data-theme=dark]{--paper:#101c17;--panel:#182a21;--surface:#23372b;--ink:#f6f2e6;--forest:#b5e0c2;--forest-soft:#274235;--line:#3b5948;--paper-deep:#2b3427;--bronze:#f0d08a}
+ [data-theme=light] .masthead::before{background:#fffdf8!important;border-color:#dedfd0!important}
+ [data-theme=light] .editorial-masthead{background:#fffdf8!important;color:var(--ink)!important;border-color:#d9dfd2!important}
+ [data-theme=light] .masthead .wordmark b,[data-theme=light] .masthead .wordmark small,[data-theme=light] .masthead .drawer-open{color:#164632!important}
+ [data-theme=light] .masthead .drawer-open{background:#edf3ea!important;border-color:#cfddd0!important}
+ .masthead .shield.brand-portrait:has(img[src$="yawmi-logo.webp"]){width:45px;height:45px}
+ .daily-home{gap:14px;margin-block:12px 16px}
+ .daily-prayer,.prayer-up-next{padding:13px 14px;border-radius:22px}
+ [data-theme=light] .daily-prayer,[data-theme=light] .prayer-up-next{background:linear-gradient(135deg,#f4f8ed,#e2efe5 62%,#f4efdc);color:#132d22;border:1px solid #bacfbd}
+ [data-theme=dark] .daily-prayer,[data-theme=dark] .prayer-up-next{background:linear-gradient(135deg,#22372b,#154332 60%,#203d36);border-color:#557e64}
+ [data-theme=light] .daily-prayer-label,[data-theme=light] .prayer-up-next h3{color:#6b501b}
+ #dailyPrayerHeading{font-size:17px}
+ [data-theme=light] #dailyPrayerHeading{color:#244d39}
+ .daily-prayer-next{margin-block-start:1px}
+ .daily-prayer-next strong{font-size:27px}
+ [data-theme=light] .daily-prayer-next time{color:#19513a}
+ .daily-prayer-note{margin-block:3px 8px}
+ [data-theme=light] .daily-prayer-note{color:#3e5548}
+ .daily-prayer-times{margin-block-end:8px}
+ .daily-prayer-times div{padding:4px 1px}
+ [data-theme=light] .daily-prayer-times div{background:#f8fbf5;border:1px solid #d0dfd0}
+ [data-theme=light] .daily-prayer-times div[aria-current]{background:#d4e8d8;box-shadow:inset 0 -2px #836329}
+ [data-theme=light] .daily-prayer-times dt{color:#3a5043}
+ [data-theme=dark] .daily-prayer-times div{background:#17382b;border:1px solid #426652}
+ [data-theme=dark] .daily-prayer-times div[aria-current]{background:#2a5140;box-shadow:inset 0 -2px #f0d08a}
+ [data-theme=light] .daily-prayer-action{background:#1c654a;color:#fff}
+ [data-theme=light] .daily-prayer-action:focus-visible{outline-color:#76561f!important}
+ .yawmi-with-icon{display:flex;align-items:center;gap:7px}
+ .daily-links > :is(a,button){flex-direction:row;gap:5px;min-height:57px;text-align:start;font-weight:650}
+ [data-theme=light] .daily-links > :is(a,button){background:#fffdf8;color:#183a2a}
+ [data-theme=light] .daily-links > :is(a,button):nth-child(3n+1){background:#edf5ea}
+ [data-theme=light] .daily-links > :is(a,button):nth-child(3n+2){background:#f6eddb}
+ .daily-links .yawmi-icon-tile{width:27px;height:27px;flex:0 0 27px;border-radius:8px}
+ .daily-links .yawmi-icon-label{display:inline;width:auto;height:auto;min-width:0;background:none;color:inherit;font-size:13px;line-height:1.24;text-wrap:balance}
+ .daily-links .yawmi-icon,.v4-mobile-nav .yawmi-icon{width:17px;height:17px;flex:none}
+ .v4-mobile-nav :is(a,button){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.12;font-size:11px}
+ .prayer-qibla-link .yawmi-icon{margin-inline-end:6px;flex:none}
+ #prayers .scene-heading{padding:9px 12px}
+ [data-theme=light] #prayers .scene-heading{background:#fffdf8!important;color:var(--ink)!important}
+ [data-theme=light] #prayers .status,[data-theme=light] #prayers .notice{color:#435b4c!important}
+ [data-theme=dark] #prayers .status,[data-theme=dark] #prayers .notice{color:#c1d3c5!important}
+ #prayers{scroll-margin-top:12px}
+ .live-now{padding:13px!important;box-shadow:0 6px 18px #0003!important}
+ [data-theme=light] .live-now{background:#fffdf8!important;color:#183a2a!important;border-color:#ded3b6!important;box-shadow:0 6px 18px #253e2310!important}
+ [data-theme=light] .live-now h2,[data-theme=light] .live-now p,[data-theme=light] #liveNowBody{color:#294535!important}
+ [data-theme=light] .live-trial{color:#63491a!important;border-color:#a17a35!important}
+ .yawmi-live-portrait{display:block;flex:none;width:34px;height:34px;border-radius:50%;object-fit:cover;border:1px solid #a48c51}
+}
