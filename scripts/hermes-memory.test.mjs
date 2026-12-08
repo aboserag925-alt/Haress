@@ -318,7 +318,7 @@ function seedError(dir, scope, symptom, fix) {
 
 test('scripts/center-worker.py is exactly the worker file this review covered', () => {
   const digest = createHash('sha256').update(readFileSync(workerSource)).digest('hex');
-  assert.equal(digest, '5594669f952c724122866f9a4aa45e783d0d8a9c08ba40a66231ffa5de154d64',
+  assert.equal(digest, 'ff283409518130e2a8a592c9a1e7f47aeef94e66499e7c5deaf9824f3e5406cc',
     'the worker file changed. If that was on purpose, update this pinned digest in the same commit');
 });
 

@@ -33,7 +33,9 @@ are permitted inside. The trusted handler has 10 seconds and a 64 KiB result
 ceiling, further limited by the existing global result ceiling.
 
 Both one-shot and long-running mode run the same sandboxed handler as the probe
-before claiming anything. The probe checks the network namespace and effective
+before claiming anything. Missing sandbox executables or Bubblewrap options are
+named in the startup log; an options check never replaces the sandboxed probe.
+The probe checks the network namespace and effective
 environment, verifies read-only input, and checks that the kernel enforces the
 scratch quota. Unsupported or broken isolation logs `ISOLATION_UNAVAILABLE` and
 exits 78. If the backend disappears after a claim, the runner records an

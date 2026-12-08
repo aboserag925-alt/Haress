@@ -366,6 +366,10 @@ def result_limit():
     return limit
 
 
+class StaleAttempt(ValueError):
+    """This result belongs to a job that is no longer held by the caller."""
+
+
 def finish(worker, jid, attempt, result, *, failure=None, duration_ms=None, exit_code=None):
     if not isinstance(result,dict): raise ValueError("invalid result")
     max_result_bytes = result_limit()
@@ -383,7 +387,7 @@ def finish(worker, jid, attempt, result, *, failure=None, duration_ms=None, exit
     owner_query = "SELECT kind FROM jobs WHERE id=? AND worker=? AND state='running' AND attempts=?"
     with db() as c:
         if c.execute(owner_query,(jid,worker,attempt)).fetchone() is None:
-            raise ValueError("stale attempt %d: job not owned or not running" % attempt)
+            raise StaleAttempt("stale attempt %d: job not owned or not running" % attempt)
 
     serialized = json.dumps(result, ensure_ascii=False, indent=2).encode("utf-8")
     size = len(serialized)
@@ -411,7 +415,7 @@ def finish(worker, jid, attempt, result, *, failure=None, duration_ms=None, exit
                 c.execute("BEGIN IMMEDIATE")
                 row = c.execute(owner_query,(jid,worker,attempt)).fetchone()
                 if row is None:
-                    raise ValueError("stale attempt %d: job not owned or not running" % attempt)
+                    raise StaleAttempt("stale attempt %d: job not owned or not running" % attempt)
                 kind = row["kind"]
                 if failure is None:
                     # Do not read artifact contents under a SQLite write lock. If the
@@ -431,7 +435,7 @@ def finish(worker, jid, attempt, result, *, failure=None, duration_ms=None, exit
                     receipt = {**stored, "ok": True, "job_ok": stored["ok"], "artifact_path": str(path)}
                 r=c.execute("UPDATE jobs SET state=?,result=?,duration_ms=?,exit_code=?,updated=CURRENT_TIMESTAMP WHERE id=? AND worker=? AND state='running' AND attempts=?",
                             (state,json.dumps(stored),duration_ms,exit_code,jid,worker,attempt))
-                if r.rowcount!=1: raise ValueError("stale attempt %d: job not owned or not running" % attempt)
+                if r.rowcount!=1: raise StaleAttempt("stale attempt %d: job not owned or not running" % attempt)
             break
         else:
             raise ValueError("artifact changed while finishing; retry")
@@ -564,8 +568,13 @@ def run_one_capability(capabilities, global_limit):
                 failure["bytes"] = error.size
                 failure["bytes_at_least"] = True
     duration_ms = round((time.monotonic() - start) * 1000)
-    receipt = finish(CAPABILITY_WORKER, job["id"], job["attempts"], result,
-                     failure=failure, duration_ms=duration_ms, exit_code=exit_code)
+    try:
+        receipt = finish(CAPABILITY_WORKER, job["id"], job["attempts"], result,
+                         failure=failure, duration_ms=duration_ms, exit_code=exit_code)
+    except StaleAttempt:
+        print(json.dumps({"event": "STALE_ATTEMPT_IGNORED", "id": job["id"],
+                          "attempt": job["attempts"]}), file=sys.stderr, flush=True)
+        receipt = {"ok": False, "discarded": True, "reason": "stale attempt"}
     emit({"id": job["id"], "kind": job["kind"][:80], "duration_ms": duration_ms,
           "exit_code": exit_code, **receipt})
     if isolation_error:

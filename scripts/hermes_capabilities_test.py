@@ -140,6 +140,26 @@ class CapabilityTests(unittest.TestCase):
         self.assertIn(b"network isolation verification failed", result.stderr)
         self.assertEqual(self.q.rows(), before)
 
+    @unittest.skipUnless(sys.platform == "linux", "Linux namespace policy")
+    def test_old_bwrap_names_missing_options_and_leaves_queue_untouched(self):
+        self.q.submit(["passed"])
+        before = self.q.db.read_bytes()
+        fake = r"""
+import hermes_capabilities as cap
+cap.UNSHARE = cap.BWRAP = cap.RUNTIME_PYTHON = __import__("sys").executable
+def old_help(cmd, fds, timeout, limit):
+    assert cmd == [cap.BWRAP, "--help"]
+    return b"Usage: bwrap\n    --size-extra BYTES\n    --ro-bind-data FD DEST\n    --remount-ro DEST\n"
+cap.run_bounded = old_help
+"""
+        result = self.q.command("serve-capabilities", inject="exec(" + repr(fake) + ")")
+        self.assertEqual(result.returncode, 78)
+        self.assertEqual(json.loads(result.stderr), {"event": "ISOLATION_UNAVAILABLE",
+            "reason": "bwrap missing required options: --size, --disable-userns"})
+        self.assertEqual(self.q.db.read_bytes(), before)
+        self.assertEqual(self.q.rows()[0]["attempts"], 0)
+        self.assertFalse(self.q.art.exists())
+
     def test_non_idempotent_capability_requeue_refuses_before_mutating(self):
         jid = self.q.submit(["passed"])
         self.q.sql("UPDATE jobs SET state='running',attempts=1,claimed_at='2000-01-01' WHERE id=?", (jid,))
@@ -190,6 +210,43 @@ class CapabilityTests(unittest.TestCase):
         self.assertIn(b"isolated runner", p.stderr)
         self.assertEqual(self.q.rows()[0]["state"], "running")
         self.assertFalse(self.q.art.exists())
+
+    def test_stale_finish_is_ignored_and_same_loop_services_next_job(self):
+        stale = self.q.submit(["failed"])
+        next_job = self.q.submit(["passed"])
+        self.q.sql("UPDATE jobs SET created='2000-01-01' WHERE id=?", (stale,))
+        injected = """
+import os, sqlite3, time
+import hermes_capabilities as cap
+
+def run(capability, raw, limit, probe=False):
+    value = {"total": 1, "passed": 1, "failed": 0, "skipped": 0}
+    if not probe and b"failed" in raw:
+        # Model a concurrent new claim replacing this running attempt.
+        with sqlite3.connect(os.environ["HERMES_DB"]) as db:
+            db.execute("UPDATE jobs SET attempts=2 WHERE id=?", (STALE_ID,))
+    return value
+
+def stop_after_empty_queue(seconds):
+    raise SystemExit(0)
+
+cap.run = run
+time.sleep = stop_after_empty_queue
+""".replace("STALE_ID", repr(stale))
+        p = self.q.command("serve-capabilities", inject="exec(" + repr(injected) + ")")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        received = [json.loads(line) for line in p.stdout.splitlines()]
+        self.assertEqual([q["id"] for q in received], [stale, next_job])
+        self.assertTrue(received[0]["discarded"])
+        self.assertTrue(received[1]["job_ok"])
+        event = json.loads(p.stderr)
+        self.assertEqual(event, {"event": "STALE_ATTEMPT_IGNORED", "id": stale, "attempt": 1})
+        rows = {r["id"]: r for r in self.q.rows()}
+        self.assertEqual((rows[stale]["state"], rows[stale]["attempts"]), ("running", 2))
+        self.assertIsNone(rows[stale]["result"])
+        self.assertFalse((self.q.art / (stale + ".json")).exists())
+        self.assertEqual(rows[next_job]["state"], "done")
+        self.assertTrue((self.q.art / (next_job + ".json")).is_file())
 
     @unittest.skipUnless(REAL, "Requires explicit real Linux sandbox test")
     def test_real_namespaces_normal_and_streaming_oversize(self):

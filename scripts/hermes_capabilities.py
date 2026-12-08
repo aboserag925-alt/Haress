@@ -4,12 +4,17 @@ import dataclasses
 import json
 import os
 import pathlib
+import re
 import selectors
 import signal
 import subprocess
 import sys
 import time
 
+UNSHARE = "/usr/bin/unshare"
+BWRAP = "/usr/bin/bwrap"
+RUNTIME_PYTHON = "/usr/bin/python3"
+BWRAP_REQUIRED_OPTIONS = (b"--size", b"--disable-userns", b"--ro-bind-data", b"--remount-ro")
 INPUT_LIMIT = 64 * 1024
 STATUSES = ("passed", "failed", "skipped")
 INFRASTRUCTURE_ERRORS = frozenset({
@@ -138,10 +143,27 @@ def run_bounded(cmd, fds, timeout, maximum):
         raise
 
 
+def check_launcher():
+    """Diagnose missing features; only the execution probe can approve isolation."""
+    for binary in (UNSHARE, BWRAP, RUNTIME_PYTHON):
+        if not os.path.isfile(binary) or not os.access(binary, os.X_OK):
+            raise CapabilityError("sandbox executable unavailable: " + binary)
+    try:
+        help_text = run_bounded([BWRAP, "--help"], (), 3, 65536)
+    except CapabilityError as error:
+        raise CapabilityError("cannot inspect bwrap options", error.exit_code) from None
+    advertised = set(re.findall(rb"^[ \t]+(--[a-z][a-z0-9-]*)(?=[ \t]|$)", help_text, re.M))
+    missing = [option.decode("ascii") for option in BWRAP_REQUIRED_OPTIONS if option not in advertised]
+    if missing:
+        raise CapabilityError("bwrap missing required options: " + ", ".join(missing))
+
+
 def run(capability, raw, limit, probe=False):
     """Both probe and work use identical namespaces, mounts, launcher and input path."""
     if sys.platform != "linux" or not hasattr(os, "memfd_create"):
         raise CapabilityError("Linux namespace sandbox unavailable")
+    if probe:
+        check_launcher()
     source = pathlib.Path(__file__).with_name(capability.handler)
     fds = []
     try:
@@ -152,17 +174,17 @@ def run(capability, raw, limit, probe=False):
                 stream.write(blob)
             os.lseek(fd, 0, os.SEEK_SET)
         host_net = str(os.stat("/proc/self/ns/net").st_ino)
-        cmd = ["/usr/bin/unshare", "--user", "--map-root-user", "-n", "--",
-               "/usr/bin/bwrap", "--unshare-user", "--disable-userns", "--unshare-pid",
+        cmd = [UNSHARE, "--user", "--map-root-user", "-n", "--",
+               BWRAP, "--unshare-user", "--disable-userns", "--unshare-pid",
                "--unshare-ipc", "--unshare-uts", "--die-with-parent", "--cap-drop", "ALL",
                "--ro-bind", "/usr/lib", "/usr/lib", "--ro-bind", "/lib", "/lib",
                "--ro-bind-try", "/lib64", "/lib64",
-               "--ro-bind", "/usr/bin/python3", "/usr/bin/python3", "--proc", "/proc", "--remount-ro", "/proc",
+               "--ro-bind", RUNTIME_PYTHON, RUNTIME_PYTHON, "--proc", "/proc", "--remount-ro", "/proc",
                "--size", str(capability.scratch_bytes), "--perms", "0700", "--tmpfs",
                capability.writable_dir, "--ro-bind-data", str(fds[0]), "/handler.py",
                "--dir", "/inputs", "--ro-bind-data", str(fds[1]), "/inputs/" + capability.input_file,
                "--remount-ro", "/", "--chdir", capability.writable_dir, "--clearenv", "--",
-               "/usr/bin/python3", "-I", "-S", "-B", "/handler.py", host_net,
+               RUNTIME_PYTHON, "-I", "-S", "-B", "/handler.py", host_net,
                str(capability.scratch_bytes), "probe" if probe else "summary"]
         output = run_bounded(cmd, tuple(fds), capability.timeout, limit)
     except OSError:
