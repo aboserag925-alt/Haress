@@ -690,7 +690,7 @@ async function syncAccountData(user, mergeRemote) {
   var status = document.getElementById('syncStatus');
   setStatus(status, 'جاري مزامنة طريقة الحساب…');
   try {
-    var remote = await window.ahlAuth.loadUserData(user.id);
+    var remote = mergeRemote ? await window.ahlAuth.loadUserData(user.id) : null;
     var remoteData = remote && remote.data && typeof remote.data === 'object'
       ? remote.data
       : {};
@@ -708,7 +708,7 @@ async function syncAccountData(user, mergeRemote) {
       updatePrayerTimes(true);
     }
 
-    await window.ahlAuth.saveUserData(user.id, {
+    if (!mergeRemote) await window.ahlAuth.saveUserData(user.id, {
       version: 1,
       calculationMethod: document.getElementById('calcMethod').value,
       asrMadhab: document.getElementById('asrMadhab').value

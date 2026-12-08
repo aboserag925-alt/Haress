@@ -1057,11 +1057,10 @@
     if(!window.ahlUserData||typeof window.ahlUserData.payload!=='function')return;
     status('syncStatus','جارٍ مزامنة طريقة حساب المواقيت…');
     try {
-      var remote=await window.ahlAuth.loadUserData(user.id);
-      var settings=window.ahlUserData.settingsFrom(remote);
+      var settings=merge?window.ahlUserData.settingsFrom(await window.ahlAuth.loadUserData(user.id)):{};
       if(merge&&settings.calculationMethod){$('calcMethod').value=settings.calculationMethod;store('ahl-athar-calculation-method',settings.calculationMethod);}
       if(merge&&settings.asrMadhab){$('asrMadhab').value=settings.asrMadhab;store('ahl-athar-asr-madhab',settings.asrMadhab);}
-      await window.ahlAuth.saveUserData(user.id,window.ahlUserData.payload($('calcMethod').value,$('asrMadhab').value));
+      if(!merge) await window.ahlAuth.saveUserData(user.id,window.ahlUserData.payload($('calcMethod').value,$('asrMadhab').value));
       renderAdhkar();updatePrayerTimes();status('syncStatus','تمت المزامنة. عدّادات الأذكار والموقع الدقيق محفوظان على هذا الجهاز فقط.');
     } catch(e) { status('syncStatus','تعذرت المزامنة: '+e.message,true); }
   }

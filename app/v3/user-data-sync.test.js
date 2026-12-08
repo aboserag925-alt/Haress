@@ -106,3 +106,18 @@ test('a counter tap never schedules a network sync, in either page', () => {
   assert.match(saveValue, /key === 'ahl-athar-calculation-method' \|\| key === 'ahl-athar-asr-madhab'/);
   assert.match(saveValue, /scheduleAccountSync\(\);/);
 });
+
+test('sign-in only reads the settings, and the row is written only when they change', () => {
+  assert.match(syncBlock, /var settings=merge\?window\.ahlUserData\.settingsFrom\(await window\.ahlAuth\.loadUserData\(user\.id\)\):\{\};/,
+    'the v3 runtime must read the row on sign-in and nothing else');
+  assert.match(syncBlock, /if\(!merge\) await window\.ahlAuth\.saveUserData\(/, 'the v3 runtime must write only on a settings change');
+
+  const legacy = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const start = legacy.indexOf('async function syncAccountData(');
+  const block = legacy.slice(start, legacy.indexOf('\n}\n', start) + 3);
+  assert.ok(block.length > 0, 'syncAccountData must exist in the legacy page');
+  assert.match(block, /mergeRemote \? await window\.ahlAuth\.loadUserData\(user\.id\) : null/,
+    'the legacy page must read the row on sign-in and nothing else');
+  assert.match(block, /if \(!mergeRemote\) await window\.ahlAuth\.saveUserData\(user\.id, \{/,
+    'the legacy page must write only on a settings change');
+});
