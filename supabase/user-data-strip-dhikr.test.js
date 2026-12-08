@@ -5,11 +5,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 let PGlite = null;
-try { ({ PGlite } = require('@electric-sql/pglite')); } catch (error) { PGlite = null; }
+try {
+  ({ PGlite } = require('@electric-sql/pglite'));
+} catch (error) {
+  if (error.code !== 'MODULE_NOT_FOUND' ||
+      !error.message.startsWith("Cannot find module '@electric-sql/pglite'")) throw error;
+  if (Object.hasOwn(process.env, 'CI')) {
+    throw new Error('PGlite is required in CI; run npm ci before npm test.', { cause: error });
+  }
+}
 
 const migrationPath = path.join(__dirname, 'migrations', '20261208005000_user_data_strip_dhikr.sql');
 const migration = fs.readFileSync(migrationPath, 'utf8');
-const skip = PGlite ? false : 'pglite is not installed here (npm install --no-save @electric-sql/pglite)';
+const skip = PGlite ? false : 'PGlite is not installed locally (run npm ci)';
 
 const SETUP = `
   create schema if not exists auth;
