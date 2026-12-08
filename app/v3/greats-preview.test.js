@@ -27,3 +27,23 @@ test('episodes are plain buttons that open the video, not thumbnail cards', () =
   assert.doesNotMatch(src, /iframe|ytimg|yt-card|yt-stage/);
   assert.match(html, /id="greatsItems" class="greats-list"/);
 });
+test('the episode counter is written in Arabic digits, with no ReferenceError', () => {
+  const vm = require('node:vm');
+  const nodes = {
+    t11: { hidden: true, click() {} },
+    greats: { hidden: true },
+    greatsItems: { children: [], appendChild(node) { this.children.push(node); } },
+    greatsCount: { textContent: '؟' }
+  };
+  const document = {
+    readyState: 'complete',
+    getElementById: (id) => nodes[id] || null,
+    createElement: () => ({ className: '', href: '', textContent: '', setAttribute() {} }),
+    addEventListener() {}
+  };
+  const sandbox = { document, location: { search: '' }, console };
+  sandbox.window = sandbox;
+  vm.runInNewContext(src, sandbox);
+  assert.equal(nodes.greatsItems.children.length, 11, 'every episode is listed');
+  assert.equal(nodes.greatsCount.textContent, '١١', 'the counter shows Arabic digits');
+});
