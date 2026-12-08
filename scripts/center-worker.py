@@ -2,9 +2,6 @@ import argparse, inspect, json, os, pathlib, shutil, sqlite3, stat, subprocess, 
 ROOT = pathlib.Path(__file__).resolve().parent
 DB = ROOT / "jobs.sqlite3"
 ARTIFACTS = pathlib.Path(os.environ.get("HERMES_ARTIFACTS") or (ROOT / "artifacts"))
-MAX_RESULT_BYTES = int(os.environ.get("HERMES_MAX_RESULT_BYTES") or 2 * 1024 * 1024)
-if MAX_RESULT_BYTES <= 0:
-    raise ValueError("HERMES_MAX_RESULT_BYTES must be positive")
 from review_package import capture, load
 ROLES = {"research-check":"seragg", "creative-check":"omaar", "library-review":"omaar"}
 PROJECT = "haress"
@@ -217,8 +214,8 @@ def remember_outcome(worker, kind, state, result):
         if not accepts(function, "scope"):
             log_memory_failure("signature", TypeError("%s() has no scope" % step))
             return
-        detail = result.get("summary") or result.get("title") or ""
-        detail = detail[:MEMORY_FIELD_LIMIT] if isinstance(detail, str) else ""
+        detail = result.get("summary") or result.get("title") or json.dumps(result, ensure_ascii=False)
+        detail = str(detail)[:MEMORY_FIELD_LIMIT]
         options = memory_options()
         if state == "done":
             with_timeout(lambda: module.remember("state", PROJECT, kind, detail=detail,
@@ -254,8 +251,50 @@ def claim(worker):
         if read is not None:
             job["memory"] = read
     return job
+def artifact_stat(path):
+    try:
+        return path.lstat()
+    except FileNotFoundError:
+        return None
+
+
+def artifact_identity(info):
+    if info is None:
+        return None
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def compare_artifact(path, info, serialized):
+    """Return None if the file changed during the comparison, so the caller can retry."""
+    if info is None:
+        return True
+    if not stat.S_ISREG(info.st_mode) or info.st_size != len(serialized):
+        return False
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    identity = artifact_identity(info)
+    try:
+        fd = os.open(path, flags)
+    except OSError:
+        if artifact_identity(artifact_stat(path)) != identity:
+            return None
+        raise
+    with os.fdopen(fd, "rb") as file:
+        if artifact_identity(os.fstat(file.fileno())) != identity:
+            return None
+        matches = file.read(len(serialized) + 1) == serialized
+        if artifact_identity(os.fstat(file.fileno())) != identity:
+            return None
+    return matches
+
+
 def finish(worker, jid, result):
     if not isinstance(result,dict): raise ValueError("invalid result")
+    try:
+        max_result_bytes = int(os.environ.get("HERMES_MAX_RESULT_BYTES") or 2 * 1024 * 1024)
+    except ValueError:
+        raise ValueError("HERMES_MAX_RESULT_BYTES must be a positive integer") from None
+    if max_result_bytes <= 0:
+        raise ValueError("HERMES_MAX_RESULT_BYTES must be a positive integer")
     state = "done" if result.get("ok") is True else "failed"
     # submit() creates UUID hex IDs. Never treat an arbitrary CLI argument as a filename.
     if len(jid) != 32 or any(ch not in "0123456789abcdef" for ch in jid):
@@ -269,7 +308,7 @@ def finish(worker, jid, result):
     size = len(serialized)
     path = ARTIFACTS / (str(jid) + ".json")
     temporary = None
-    failure = {"ok": False, "error": "result too large", "bytes": size} if size > MAX_RESULT_BYTES else None
+    failure = {"ok": False, "error": "result too large", "bytes": size} if size > max_result_bytes else None
     try:
         if failure is None:
             ARTIFACTS.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -280,30 +319,40 @@ def finish(worker, jid, result):
                 temporary = pathlib.Path(file.name)
                 file.write(serialized)
 
-        with db() as c:
-            c.execute("BEGIN IMMEDIATE")
-            row = c.execute(owner_query,(jid,worker)).fetchone()
-            if row is None:
-                raise ValueError("job not owned or not running")
-            kind = row["kind"]
+        for _ in range(3):
+            existing = artifact_stat(path) if failure is None else None
             if failure is None:
-                try:
-                    current = path.lstat()
-                except FileNotFoundError:
-                    os.replace(temporary, path)
-                else:
-                    if (not stat.S_ISREG(current.st_mode) or current.st_size != size
-                            or path.read_bytes() != serialized):
+                matches = compare_artifact(path, existing, serialized)
+                if matches is None:
+                    continue
+            with db() as c:
+                c.execute("BEGIN IMMEDIATE")
+                row = c.execute(owner_query,(jid,worker)).fetchone()
+                if row is None:
+                    raise ValueError("job not owned or not running")
+                kind = row["kind"]
+                if failure is None:
+                    # Do not read artifact contents under a SQLite write lock. If the
+                    # file changed since the comparison, retry outside the transaction.
+                    if artifact_identity(artifact_stat(path)) != artifact_identity(existing):
+                        continue
+                    if existing is None:
+                        os.replace(temporary, path)
+                    elif not matches:
                         failure = {"ok": False, "error": "a different artifact already exists"}
-            if failure is not None:
-                state = "failed"
-                stored = receipt = failure
-            else:
-                receipt = {"ok": True, "artifact": str(path), "bytes": size}
-                stored = {**receipt, "ok": state == "done"}
-            r=c.execute("UPDATE jobs SET state=?,result=?,updated=CURRENT_TIMESTAMP WHERE id=? AND worker=? AND state='running'",
-                        (state,json.dumps(stored),jid,worker))
-            if r.rowcount!=1: raise ValueError("job not owned or not running")
+                if failure is not None:
+                    state = "failed"
+                    stored = failure
+                    receipt = {**stored, "job_ok": False}
+                else:
+                    stored = {"ok": state == "done", "artifact": str(path), "bytes": size}
+                    receipt = {**stored, "ok": True, "job_ok": stored["ok"]}
+                r=c.execute("UPDATE jobs SET state=?,result=?,updated=CURRENT_TIMESTAMP WHERE id=? AND worker=? AND state='running'",
+                            (state,json.dumps(stored),jid,worker))
+                if r.rowcount!=1: raise ValueError("job not owned or not running")
+            break
+        else:
+            raise ValueError("artifact changed while finishing; retry")
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
