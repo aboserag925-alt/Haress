@@ -1,0 +1,99 @@
+name: Deploy Play Reader Worker
+
+# Publishes the Worker behind https://play.horrass96.com (wrangler.play.jsonc, hares-play-reader).
+# Manual only. Uses the same repository secrets as the production Worker deploy; no new key.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_play:
+        description: "Confirm deployment to the play.horrass96.com Worker"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-play-worker
+  cancel-in-progress: false
+
+jobs:
+  deploy-play:
+    name: Build and deploy play reader Worker
+    if: inputs.confirm_play == true && github.ref == 'refs/heads/main'
+    environment:
+      name: Main
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Validate Worker configuration (dry run only)
+        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.play.jsonc
+
+      - name: Run test suite
+        run: npm test
+
+      - name: Build application assets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          test -n "$SUPABASE_URL" && test -n "$SUPABASE_PUBLISHABLE_KEY" || { echo "Missing Supabase build inputs"; exit 1; }
+          test "$SUPABASE_URL" = "https://uzepglfimareggswjzlf.supabase.co" || { echo "Unexpected Supabase project"; exit 1; }
+          npm run build:app
+
+      - name: Set up Python for library assets
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build library assets (pdf.js and book PDFs)
+        run: |
+          bash ./scripts/vendor-pdfjs.sh
+          python -m pip install PyMuPDF==1.26.7 pikepdf==9.5.2
+          cp app/books.json /tmp/books.committed.json
+          python scripts/prepare-pdf-books.py
+          cp /tmp/books.committed.json app/books.json
+          test "$(find app/books -name '*.pdf' | wc -l)" = "35"
+          test -z "$(find app/books -name '*.pdf' -size +20M)"
+
+      - name: Restore readable text books (OpenITI) from cache
+        id: texts-cache
+        uses: actions/cache@v4
+        with:
+          path: app/v3/texts
+          key: openiti-texts-${{ hashFiles('content/openiti-books.json') }}
+
+      - name: Build readable text books (OpenITI)
+        if: steps.texts-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: node scripts/prepare-openiti-books.mjs
+
+      - name: Deploy play Worker with Wrangler
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing Cloudflare secrets"; exit 1; }
+          npx --yes wrangler@4 deploy --config wrangler.play.jsonc --keep-vars
+
+      - name: Verify the live play host
+        run: |
+          sleep 10
+          code=$(curl -s -o /dev/null -w '%{http_code}' https://play.horrass96.com/v3/app-mode.js)
+          test "$code" = "200" || { echo "app-mode.js returned $code"; exit 1; }
+          curl -s https://play.horrass96.com/v3/privacy | grep -q 'youtube-nocookie' || { echo "privacy page is missing the YouTube paragraph"; exit 1; }
+          echo "play.horrass96.com serves app-mode.js and the current privacy page"
