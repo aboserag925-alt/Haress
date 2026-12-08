@@ -185,6 +185,32 @@
     for (var n = 1; n <= max; n++) if (!seen[n]) missing.push(n);
     return { present: present, missing: missing, max: max };
   }
+  /* A numbered series in reading order: every majlis row where the number exists, and a
+     placeholder where a number is missing, so the numbers never jump without a trace.
+     Items without a number keep their place at the end of the series. */
+  function sequence(items) {
+    var list = (items || []).slice();
+    var byNumber = new Map(), rest = [];
+    list.forEach(function (item) {
+      var n = Number(item && item.number) || 0;
+      if (n <= 0) { rest.push(item); return; }
+      if (!byNumber.has(n)) byNumber.set(n, []);
+      byNumber.get(n).push(item);
+    });
+    var out = [];
+    if (byNumber.size) {
+      var max = Math.max.apply(null, Array.from(byNumber.keys()));
+      for (var n = 1; n <= max; n++) {
+        var found = byNumber.get(n);
+        if (!found) { out.push({ gap: true, number: n }); continue; }
+        found.slice().sort(function (a, b) {
+          return (Number(a.part) || 0) - (Number(b.part) || 0) || String(a.title).localeCompare(String(b.title), 'ar');
+        }).forEach(function (item) { out.push({ gap: false, number: n, item: item }); });
+      }
+    }
+    rest.forEach(function (item) { out.push({ gap: false, number: 0, item: item }); });
+    return out;
+  }
   function progressKey(id) { return 'haress-media-progress-v1:' + String(id || ''); }
   function safeUrl(value) {
     try {
@@ -193,7 +219,7 @@
     } catch (error) { return ''; }
   }
   var api = { text: text, unique: unique, search: search, filterSort: filterSort,
-    mediaType: mediaType, durationLabel: durationLabel, archiveAudioItems: archiveAudioItems, collectionMeta: collectionMeta, groupItems: groupItems, coverage: coverage, progressKey: progressKey, safeUrl: safeUrl, fetchList: fetchList };
+    mediaType: mediaType, durationLabel: durationLabel, archiveAudioItems: archiveAudioItems, collectionMeta: collectionMeta, groupItems: groupItems, coverage: coverage, sequence: sequence, progressKey: progressKey, safeUrl: safeUrl, fetchList: fetchList };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.HaressLibraryMedia = api;
 })(typeof window !== 'undefined' ? window : globalThis);

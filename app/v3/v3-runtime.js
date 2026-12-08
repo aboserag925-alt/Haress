@@ -872,7 +872,16 @@
     toggle.type = 'button'; toggle.className = 'v3-collection-toggle';
     toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-controls', bodyId);
     var label = document.createElement('span'); label.className = 'v3-collection-label'; label.textContent = group.name;
-    var count = document.createElement('span'); count.className = 'v3-collection-count'; count.textContent = group.items.length + ' مادة';
+    var count = document.createElement('span'); count.className = 'v3-collection-count'; count.textContent = arDigits(group.items.length) + ' مادة';
+    var seriesCov = window.HaressLibraryMedia ? window.HaressLibraryMedia.coverage(group.items) : null;
+    if (seriesCov && seriesCov.max > 0) {
+      count.textContent = arDigits(group.items.length) + ' مادة · ' + (seriesCov.missing.length
+        ? arDigits(seriesCov.missing.length) + ' غير متاح'
+        : 'الترقيم كامل حتى ' + arDigits(seriesCov.max));
+      count.title = seriesCov.missing.length
+        ? 'أرقام غير موجودة في الأرشيف: ' + seriesCov.missing.map(arDigits).join('، ')
+        : 'كل الأرقام من ١ إلى ' + arDigits(seriesCov.max) + ' موجودة';
+    }
     var chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     chevron.setAttribute('viewBox', '0 0 24 24'); chevron.setAttribute('aria-hidden', 'true'); chevron.setAttribute('class', 'v3-collection-chevron');
     var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -896,8 +905,24 @@
   function renderCollectionBody(body, group) {
     var H = window.HaressLibraryMedia;
     var list = document.createElement('ol'); list.className = 'v3-rows';
-    group.items.forEach(function (item) { list.appendChild(buildRow(item)); });
+    var rows = H && typeof H.sequence === 'function' ? H.sequence(group.items) : group.items.map(function (item) { return { gap: false, item: item }; });
+    rows.forEach(function (entry) {
+      list.appendChild(entry.gap ? buildGapRow(entry.number) : buildRow(entry.item));
+    });
     body.appendChild(list);
+  }
+
+  /* A number with no recording behind it. It keeps the series readable instead of letting
+     the numbering jump, and it says plainly that the archive does not have it. */
+  function buildGapRow(number) {
+    var li = document.createElement('li'); li.className = 'v3-row is-missing';
+    var num = document.createElement('span'); num.className = 'v3-row-number'; num.textContent = arDigits(number);
+    var main = document.createElement('div'); main.className = 'v3-row-main';
+    var title = document.createElement('span'); title.className = 'v3-row-title';
+    title.textContent = 'المجلس ' + arDigits(number) + ' — غير متاح في الأرشيف';
+    main.appendChild(title);
+    li.append(num, main);
+    return li;
   }
 
   /* Clips: an item can have a video as well as its audio. The map is built from the channel's own
