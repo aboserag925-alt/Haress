@@ -91,19 +91,62 @@ test('only known agents over https are accepted as targets',async()=>{
 
 test('an address added at runtime is watched on the next tick, with no deploy',async()=>{
  const {env,rows}=fixture();
- await runHealthProbe(env,respond({ok:true}));
+ let now=Date.now();
+ await runHealthProbe(env,respond({ok:true}),now);
  assert.equal(rows.get('hermes').state,'not_configured');
 
  const saved=await putTargets(env,{targets:{hermes:'https://agent.example/hermes/health'}});
  assert.equal(saved.status,200);
  assert.deepEqual(await effectiveTargets(env),{hermes:'https://agent.example/hermes/health'});
- await runHealthProbe(env,respond({ok:true}));
+ await runHealthProbe(env,respond({ok:true}),now+=1000);
  assert.equal(rows.get('hermes').state,'gateway_running');
 
  const cleared=await putTargets(env,{targets:{}});
  assert.equal(cleared.status,200);
- await runHealthProbe(env,respond({ok:true}));
+ await runHealthProbe(env,respond({ok:true}),now+=1000);
  assert.equal(rows.get('hermes').state,'not_configured');
+});
+
+test('a snapshot the store refuses is counted, not reported as probed',async()=>{
+ const {env,rows}=fixture({hermes:'https://agent.example/hermes/health'});
+ const now=Date.now();
+ await runHealthProbe(env,respond({ok:true}),now);
+ // The same instant again: the store keeps the row it already has, so the probe must not claim it.
+ const second=await runHealthProbe(env,respond({ok:false}),now);
+ assert.deepEqual(second.probed,[]);
+ // All four agents are probed at the same instant, so every row is refused by the same guard.
+ assert.deepEqual(second.rejected.map(r=>r.reason),['stale_snapshot','stale_snapshot','stale_snapshot','stale_snapshot']);
+ assert.deepEqual(second.rejected.map(r=>r.agent),['hermes','crewai','opencode','center']);
+ assert.equal(rows.get('hermes').state,'gateway_running');
+
+ // One second later the same answer is stored, which is what makes the clock the cause above.
+ const third=await runHealthProbe(env,respond({ok:false}),now+1000);
+ assert.deepEqual(third.probed,[{agent:'hermes',state:'gateway_stopped'}]);
+ assert.deepEqual(third.rejected,[]);
+ assert.equal(rows.get('hermes').state,'gateway_stopped');
+});
+
+test('an ingest that refuses the row is counted, not reported as probed',async()=>{
+ const {env}=fixture({hermes:'https://agent.example/hermes/health'});
+ const refusing={...env,AGENT_HEARTBEAT:{idFromName:n=>n,get:()=>({fetch:async()=>new Response('{"error":"nope"}',{status:500})})}};
+ const out=await runHealthProbe(refusing,respond({ok:true}),Date.now());
+ assert.deepEqual(out.probed,[]);
+ assert.equal(out.rejected.length,4);
+ assert.ok(out.rejected.every(r=>r.reason==='ingest_refused'));
+});
+
+test('an ingest that throws is counted, not reported as probed',async()=>{
+ const {env}=fixture({hermes:'https://agent.example/hermes/health'});
+ const broken={...env,AGENT_HEARTBEAT:{idFromName:n=>n,get:()=>({fetch:async()=>{throw new Error('binding unavailable');}})}};
+ const out=await runHealthProbe(broken,respond({ok:true}),Date.now());
+ assert.deepEqual(out.probed,[]);
+ assert.equal(out.rejected.length,4);
+ assert.ok(out.rejected.every(r=>r.reason==='ingest_failed'));
+});
+
+test('without the heartbeat binding the probe reports an empty result and never throws',async()=>{
+ const out=await runHealthProbe({DEPLOYMENT_ENV:'production'},respond({ok:true}));
+ assert.deepEqual(out,{probed:[],rejected:[],unconfigured:[],watched:[]});
 });
 
 test('the targets route refuses anonymous callers and invalid addresses',async()=>{
@@ -144,7 +187,7 @@ test('the scheduled handler probes, writes and says what it did',async()=>{
   assert.equal(rows.get('crewai').state,'lab_ready');
   assert.equal(rows.get('hermes').state,'not_configured');
   const summary=JSON.parse(logged.find(line=>line.includes('agent_health_probe')));
-  assert.deepEqual(summary,{event:'agent_health_probe',cron:'* * * * *',probed:1,unconfigured:3,watched:1});
+  assert.deepEqual(summary,{event:'agent_health_probe',cron:'* * * * *',probed:1,rejected:0,unconfigured:3,watched:1});
  }finally{globalThis.fetch=original;console.log=originalLog;}
 });
 
