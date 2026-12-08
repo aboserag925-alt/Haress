@@ -571,6 +571,7 @@ import { memberApiRoute } from './members.js';
 import { bookOwnershipRoute } from './book-ownership.js';
 import { accountDeletionRoute } from './account-deletion.js';
 import { readerRequestMode, readerPathBlocked, readerUnavailable, readerPage } from './play-reader.js';
+import { dhikrGuardRoute } from './dhikr-guard.js';
 import { ASSETLINKS } from './assetlinks.js';
 import { adminLoginRoute } from './admin-login.js';
 import { cairoDay, dayOffset, trackNameProblem } from './site-stats.js';
@@ -769,6 +770,10 @@ async function routeRequest(request, env, fetchImpl, ctx) {
       Link: '</.well-known/api-catalog>; rel="api-catalog", </docs/api.md>; rel="service-doc"; type="text/markdown", </index.md>; rel="alternate"; type="text/markdown"'
     }});
   }
+  // عدّادات الأذكار تفضل على الجهاز: الخادم يرفض كتابتها أو إرجاعها بدل ما يحفظها.
+  const dhikrGuard = dhikrGuardRoute(request);
+  if (dhikrGuard) return dhikrGuard;
+
   const bookPdf = await bookPdfRoute(request, env);
   if (bookPdf) return bookPdf;
   const audioStream = await audioStreamRoute(request, env, fetchImpl);
