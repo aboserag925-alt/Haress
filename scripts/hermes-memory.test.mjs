@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync} from 'node:fs';
+import {copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
@@ -259,7 +259,7 @@ function workerFolder() {
 }
 
 function workerEnv(dir) {
-  return {HERMES_ARTIFACTS: '', HERMES_MAX_RESULT_BYTES: '', HERMES_MEMORY_DIR: path.dirname(workerSource), HERMES_MEMORY_DB: path.join(dir, 'memory.sqlite3')};
+  return {HERMES_ARTIFACTS: '', HERMES_DB: '', HERMES_MAX_RESULT_BYTES: '', HERMES_MEMORY_DIR: path.dirname(workerSource), HERMES_MEMORY_DB: path.join(dir, 'memory.sqlite3')};
 }
 
 function workerResult(dir, env, args, stdin) {
@@ -304,8 +304,31 @@ function seedError(dir, scope, symptom, fix) {
 
 test('scripts/center-worker.py is exactly the worker file this review covered', () => {
   const digest = createHash('sha256').update(readFileSync(workerSource)).digest('hex');
-  assert.equal(digest, '960d5afd5af4f0cce90e1e6bf7c9dba0671ed815717a079031ab1c2593fbdbb6',
+  assert.equal(digest, 'df07f7faf73474acb4e4374ae850ecd91a5c15dd2062f5e571fb6ce7eb81b676',
     'the worker file changed. If that was on purpose, update this pinned digest in the same commit');
+});
+
+// HERMES_DB moves the queue file. Unset or empty keeps the old path next to the worker, so a
+// deployment that does not set it keeps reading the queue it always read.
+test('the queue file follows HERMES_DB and keeps the old default when it is empty', () => {
+  const dir = workerFolder();
+  const elsewhere = mkdtempSync(path.join(tmpdir(), 'center-worker-db-'));
+  const queue = path.join(elsewhere, 'jobs.sqlite3');
+  const env = {...workerEnv(dir), HERMES_DB: queue};
+  const submitted = worker(dir, env, ['submit', 'research-check']);
+  assert.equal(existsSync(queue), true, 'the queue file is where HERMES_DB points');
+  assert.equal(existsSync(path.join(dir, 'jobs.sqlite3')), false, 'nothing was written next to the worker');
+  const claimed = worker(dir, env, ['claim', 'seragg']);
+  assert.equal(claimed.id, submitted.id, 'the claim read the file HERMES_DB points at');
+  worker(dir, env, ['finish', 'seragg', submitted.id], JSON.stringify({ok: true, summary: 'fine'}));
+  assert.equal(jobState(queue, submitted.id), 'done');
+
+  const plain = workerFolder();
+  const fallback = {...workerEnv(plain), HERMES_DB: ''};
+  worker(plain, fallback, ['submit', 'research-check']);
+  assert.equal(existsSync(path.join(plain, 'jobs.sqlite3')), true, 'empty means the old path');
+  assert.equal(worker(plain, fallback, ['status']).length, 1);
+  assert.equal(existsSync(queue), true);
 });
 
 test('a finished job writes one state row through remember_outcome, scoped to the job kind', () => {

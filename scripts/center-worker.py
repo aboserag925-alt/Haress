@@ -1,6 +1,6 @@
 import argparse, importlib, inspect, json, os, pathlib, shutil, sqlite3, stat, subprocess, sys, tempfile, threading, time, uuid
 ROOT = pathlib.Path(__file__).resolve().parent
-DB = ROOT / "jobs.sqlite3"
+DB = pathlib.Path(os.environ.get("HERMES_DB") or (ROOT / "jobs.sqlite3"))
 ARTIFACTS = pathlib.Path(os.environ.get("HERMES_ARTIFACTS") or (ROOT / "artifacts"))
 REVIEW_MODULE = "review_package"
 REVIEW_MISSING = ("review_package.py is missing next to this script: the deployment module that "

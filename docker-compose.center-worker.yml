@@ -1,0 +1,43 @@
+# Center worker, for a machine that already has Docker Compose.
+#
+# This is an overlay, not a replacement: keep your existing compose file and add this one,
+#   docker compose -f docker-compose.yml -f docker-compose.center-worker.yml config --quiet
+# or run it alone on a test machine:
+#   docker compose -f docker-compose.center-worker.yml config --quiet
+#
+# Before you run it, export the three values it requires:
+#   export WORKER_UID=$(id -u) WORKER_GID=$(id -g)
+#   export HERMES_QUEUE_DIR=/tmp/hermes-test/queue
+#   export HERMES_ARTIFACTS_DIR=/tmp/hermes-test/artifacts
+#   mkdir -p "$HERMES_QUEUE_DIR" "$HERMES_ARTIFACTS_DIR"
+#
+# The container runs as your own uid/gid, so the host and the container can both read and
+# write the same two directories. SQLite also writes its journal next to the database file,
+# which is why the whole queue directory is mounted, not just the .sqlite3 file.
+#
+# The worker is a one-shot CLI, so the container stays up doing nothing and you call into it:
+#   docker compose -f docker-compose.center-worker.yml exec center-worker \
+#     python /srv/hermes/center-worker.py claim seragg
+#
+# Nothing here touches the live queue: HERMES_DB and HERMES_ARTIFACTS point at the two
+# mounted test directories only.
+
+services:
+  center-worker:
+    image: python:3.12-slim
+    working_dir: /srv/hermes
+    user: "${WORKER_UID:?set WORKER_UID first}:${WORKER_GID:?set WORKER_GID first}"
+    environment:
+      HERMES_DB: /srv/hermes/queue/jobs.sqlite3
+      HERMES_ARTIFACTS: /srv/hermes/artifacts
+      HERMES_MEMORY_DB: /srv/hermes/queue/memory.sqlite3
+      HERMES_MEMORY_DIR: /srv/hermes
+      HERMES_MAX_RESULT_BYTES: "${HERMES_MAX_RESULT_BYTES:-2097152}"
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - "${HERMES_SCRIPT_DIR:-./scripts}:/srv/hermes:rw"
+      - "${HERMES_QUEUE_DIR:?set HERMES_QUEUE_DIR}:/srv/hermes/queue"
+      - "${HERMES_ARTIFACTS_DIR:?set HERMES_ARTIFACTS_DIR}:/srv/hermes/artifacts"
+    command: ["sleep", "infinity"]
+    init: true
+    restart: "no"
