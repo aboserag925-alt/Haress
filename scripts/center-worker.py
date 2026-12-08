@@ -1,6 +1,6 @@
 import argparse, importlib, inspect, json, os, pathlib, shutil, sqlite3, stat, subprocess, sys, tempfile, threading, time, uuid
 ROOT = pathlib.Path(__file__).resolve().parent
-DB = ROOT / "jobs.sqlite3"
+DB = pathlib.Path(os.environ.get("HERMES_DB") or (ROOT / "jobs.sqlite3"))
 ARTIFACTS = pathlib.Path(os.environ.get("HERMES_ARTIFACTS") or (ROOT / "artifacts"))
 REVIEW_MODULE = "review_package"
 REVIEW_MISSING = ("review_package.py is missing next to this script: the deployment module that "
@@ -244,10 +244,32 @@ def remember_outcome(worker, kind, state, result):
         log_memory_failure(step, error)
 
 
+JOB_COLUMNS = (("attempts", "INTEGER NOT NULL DEFAULT 0"), ("claimed_at", "TEXT"))
+
+
+def ensure_job_columns(c):
+    """Add the columns a queue created before them does not have yet.
+
+    The table is created IF NOT EXISTS, so an existing queue keeps its old shape and needs the
+    ALTER. PRAGMA first: a fresh table is never altered twice, and two processes racing on the
+    same upgrade do not fail each other.
+    """
+    have = {row["name"] for row in c.execute("PRAGMA table_info(jobs)")}
+    for name, spec in JOB_COLUMNS:
+        if name in have:
+            continue
+        try:
+            c.execute("ALTER TABLE jobs ADD COLUMN %s %s" % (name, spec))
+        except sqlite3.OperationalError as error:
+            if "duplicate column" not in str(error):
+                raise
+
+
 def db():
     c = sqlite3.connect(DB, timeout=10)
     c.row_factory = sqlite3.Row
     c.execute("CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, kind TEXT NOT NULL, worker TEXT NOT NULL, state TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP, updated TEXT DEFAULT CURRENT_TIMESTAMP, result TEXT)")
+    ensure_job_columns(c)
     return c
 def emit(x): print(json.dumps(x, ensure_ascii=True))
 def claim(worker):
@@ -256,8 +278,8 @@ def claim(worker):
         c.execute("BEGIN IMMEDIATE")
         r = c.execute("SELECT * FROM jobs WHERE worker=? AND state='queued' ORDER BY created,id LIMIT 1",(worker,)).fetchone()
         if r:
-            c.execute("UPDATE jobs SET state='running',updated=CURRENT_TIMESTAMP WHERE id=?",(r["id"],))
-            job = dict(r)
+            c.execute("UPDATE jobs SET state='running',attempts=attempts+1,claimed_at=CURRENT_TIMESTAMP,updated=CURRENT_TIMESTAMP WHERE id=?",(r["id"],))
+            job = dict(c.execute("SELECT * FROM jobs WHERE id=?",(r["id"],)).fetchone())
     if job:
         try:
             read = recall_for(job["kind"])
@@ -330,7 +352,7 @@ def read_artifact(reference):
         return json.loads(file.read() or b"{}")
 
 
-def finish(worker, jid, result):
+def finish(worker, jid, attempt, result):
     if not isinstance(result,dict): raise ValueError("invalid result")
     try:
         max_result_bytes = int(os.environ.get("HERMES_MAX_RESULT_BYTES") or 2 * 1024 * 1024)
@@ -338,14 +360,21 @@ def finish(worker, jid, result):
         raise ValueError("HERMES_MAX_RESULT_BYTES must be a positive integer") from None
     if max_result_bytes <= 0:
         raise ValueError("HERMES_MAX_RESULT_BYTES must be a positive integer")
+    try:
+        attempt = int(attempt)
+    except (TypeError, ValueError):
+        raise ValueError("attempt must be a positive integer") from None
+    if attempt <= 0:
+        raise ValueError("attempt must be a positive integer")
     state = "done" if result.get("ok") is True else "failed"
     # submit() creates UUID hex IDs. Never treat an arbitrary CLI argument as a filename.
     if len(jid) != 32 or any(ch not in "0123456789abcdef" for ch in jid):
         raise ValueError("invalid job id")
-    owner_query = "SELECT kind FROM jobs WHERE id=? AND worker=? AND state='running'"
+    # The attempt is part of the claim: a worker that lost the job to a requeue must not finish it.
+    owner_query = "SELECT kind FROM jobs WHERE id=? AND worker=? AND state='running' AND attempts=?"
     with db() as c:
-        if c.execute(owner_query,(jid,worker)).fetchone() is None:
-            raise ValueError("job not owned or not running")
+        if c.execute(owner_query,(jid,worker,attempt)).fetchone() is None:
+            raise ValueError("stale attempt %d: job not owned or not running" % attempt)
 
     serialized = json.dumps(result, ensure_ascii=False, indent=2).encode("utf-8")
     size = len(serialized)
@@ -370,9 +399,9 @@ def finish(worker, jid, result):
                     continue
             with db() as c:
                 c.execute("BEGIN IMMEDIATE")
-                row = c.execute(owner_query,(jid,worker)).fetchone()
+                row = c.execute(owner_query,(jid,worker,attempt)).fetchone()
                 if row is None:
-                    raise ValueError("job not owned or not running")
+                    raise ValueError("stale attempt %d: job not owned or not running" % attempt)
                 kind = row["kind"]
                 if failure is None:
                     # Do not read artifact contents under a SQLite write lock. If the
@@ -390,9 +419,9 @@ def finish(worker, jid, result):
                 else:
                     stored = {"ok": state == "done", "artifact": artifact_name(path), "bytes": size}
                     receipt = {**stored, "ok": True, "job_ok": stored["ok"], "artifact_path": str(path)}
-                r=c.execute("UPDATE jobs SET state=?,result=?,updated=CURRENT_TIMESTAMP WHERE id=? AND worker=? AND state='running'",
-                            (state,json.dumps(stored),jid,worker))
-                if r.rowcount!=1: raise ValueError("job not owned or not running")
+                r=c.execute("UPDATE jobs SET state=?,result=?,updated=CURRENT_TIMESTAMP WHERE id=? AND worker=? AND state='running' AND attempts=?",
+                            (state,json.dumps(stored),jid,worker,attempt))
+                if r.rowcount!=1: raise ValueError("stale attempt %d: job not owned or not running" % attempt)
             break
         else:
             raise ValueError("artifact changed while finishing; retry")
@@ -405,6 +434,64 @@ def finish(worker, jid, result):
     except Exception as error:
         log_memory_failure("remember_outcome", error)
     return receipt
+def max_attempts():
+    """How many times one job may be claimed before it needs a human."""
+    try:
+        value = int(os.environ.get("HERMES_MAX_ATTEMPTS") or 3)
+    except ValueError:
+        raise ValueError("HERMES_MAX_ATTEMPTS must be a positive integer") from None
+    if value <= 0:
+        raise ValueError("HERMES_MAX_ATTEMPTS must be a positive integer")
+    return value
+def requeue_grace():
+    """How long a claimed job must sit before a manual requeue may touch it."""
+    try:
+        value = int(os.environ.get("HERMES_REQUEUE_GRACE_SECONDS") or 900)
+    except ValueError:
+        raise ValueError("HERMES_REQUEUE_GRACE_SECONDS must be a positive integer") from None
+    if value <= 0:
+        raise ValueError("HERMES_REQUEUE_GRACE_SECONDS must be a positive integer")
+    return value
+def requeue(jid, note=None):
+    """Put a running job back in the queue, or refuse once it has used its attempts.
+
+    A refused requeue leaves the row exactly as it was: the caller sees the error and a human
+    decides what to do with a job that keeps failing. The grace runs from claimed_at and says
+    only that the attempt may be retried: a quiet job is not proof that the worker stopped, so a
+    job that causes an outside effect still needs a human before it runs again. A job with no
+    claimed_at cannot be aged at all, so it is left for review.
+    """
+    limit = max_attempts()
+    grace = requeue_grace()
+    if len(jid) != 32 or any(ch not in "0123456789abcdef" for ch in jid):
+        raise ValueError("invalid job id")
+    note = note if isinstance(note, dict) else {}
+    error = str(note.get("error") or "").strip()[:MEMORY_FIELD_LIMIT]
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        row = c.execute("SELECT kind,worker,state,attempts,claimed_at,"
+                        "CAST((julianday(CURRENT_TIMESTAMP) - julianday(claimed_at)) * 86400 AS INTEGER) AS age"
+                        " FROM jobs WHERE id=?",(jid,)).fetchone()
+        if row is None: raise ValueError("job not found")
+        if row["state"] != "running": raise ValueError("job is %s, not running" % row["state"])
+        attempts = row["attempts"] or 0
+        if attempts >= limit:
+            raise ValueError("job used %d of %d attempts, so it stays running" % (attempts, limit))
+        if not row["claimed_at"]:
+            raise ValueError("job has no claimed_at, so it is left for review instead of requeued")
+        age = row["age"] or 0
+        if age < grace:
+            raise ValueError("job was claimed %ds ago; requeue is allowed after %ds, so it stays running" % (age, grace))
+        stored = {"ok": False, "requeued": True, "attempts": attempts, "error": error} if error else None
+        c.execute("UPDATE jobs SET state='queued', claimed_at=NULL, result=COALESCE(?, result), updated=CURRENT_TIMESTAMP WHERE id=?",
+                  (json.dumps(stored) if stored else None, jid))
+        kind = row["kind"]
+    if stored:
+        try:
+            remember_outcome(row["worker"], kind, "failed", stored)
+        except Exception as failure:
+            log_memory_failure("requeue", failure)
+    return {"id": jid, "state": "queued", "attempts": attempts, "limit": limit, "error": error}
 def local():
     j=claim("seragg")
     if not j: return
@@ -412,9 +499,9 @@ def local():
         h=subprocess.run(["systemctl","--user","is-active","hermes-gateway.service"],capture_output=True,text=True,timeout=10)
         result={"ok":True,"hostname":os.uname().nodename,"hermes":h.stdout.strip(),"crawl4ai_lab":(pathlib.Path.home()/"haress-crew-lab"/"crawl4ai_reader.py").is_file(),"git":bool(shutil.which("git"))}
     except Exception as e: result={"ok":False,"error":str(e)}
-    finish("seragg",j["id"],result)
+    finish("seragg",j["id"],j["attempts"],result)
 p=argparse.ArgumentParser()
-p.add_argument("action",choices=["submit","claim","finish","status","local","review-export","artifact"])
+p.add_argument("action",choices=["submit","claim","finish","status","local","review-export","artifact","requeue"])
 p.add_argument("args",nargs="*")
 a=p.parse_args()
 if a.action=="submit":
@@ -428,8 +515,8 @@ elif a.action=="claim":
     if worker not in ROLES.values(): raise ValueError("unknown worker")
     emit(claim(worker))
 elif a.action=="finish":
-    worker,jid=a.args
-    emit(finish(worker,jid,json.loads(sys.stdin.buffer.read() or b"{}")))
+    worker,jid,attempt=a.args
+    emit(finish(worker,jid,attempt,json.loads(sys.stdin.buffer.read() or b"{}")))
 elif a.action=="review-export":
     jid,=a.args
     with db() as c: r=c.execute("SELECT kind,worker,state FROM jobs WHERE id=?",(jid,)).fetchone()
@@ -442,6 +529,10 @@ elif a.action=="artifact":
     if not stored.get("artifact"): raise ValueError("job has no artifact")
     emit({"id":jid,"artifact":stored["artifact"],"path":str(resolve_artifact(stored["artifact"])),
           "bytes":stored.get("bytes"),"result":read_artifact(stored["artifact"])})
+elif a.action=="requeue":
+    jid,=a.args
+    note = json.loads(sys.stdin.buffer.read() or b"{}") if not sys.stdin.isatty() else {}
+    emit(requeue(jid, note))
 elif a.action=="status":
     with db() as c: emit([dict(r) for r in c.execute("SELECT * FROM jobs ORDER BY created,id")])
 else: local()
