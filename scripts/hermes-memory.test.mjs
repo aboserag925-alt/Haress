@@ -279,6 +279,12 @@ function memoryRows(file) {
   return JSON.parse(result.stdout.trim());
 }
 
+function setJobResult(file, id, state, result) {
+  const script = 'import json, sqlite3, sys\nc = sqlite3.connect(sys.argv[1])\nc.execute("UPDATE jobs SET state=?, result=? WHERE id=?", (sys.argv[3], json.dumps(json.loads(sys.argv[4])), sys.argv[2]))\nc.commit()\n';
+  const done = spawnSync('python3', ['-c', script, file, id, state, JSON.stringify(result)], {encoding: 'utf8', timeout: 20000});
+  assert.equal(done.status, 0, done.stderr);
+}
+
 function jobState(file, id) {
   const script = 'import json, sqlite3, sys\nprint(json.dumps(sqlite3.connect(sys.argv[1]).execute("SELECT state FROM jobs WHERE id=?", (sys.argv[2],)).fetchone()))\n';
   const result = spawnSync('python3', ['-c', script, file, id], {encoding: 'utf8', timeout: 20000});
@@ -298,7 +304,7 @@ function seedError(dir, scope, symptom, fix) {
 
 test('scripts/center-worker.py is exactly the worker file this review covered', () => {
   const digest = createHash('sha256').update(readFileSync(workerSource)).digest('hex');
-  assert.equal(digest, '419444f677861c5d7b549d450df1c554910b714dd81e967abbe4f2746c5eeb8d',
+  assert.equal(digest, '960d5afd5af4f0cce90e1e6bf7c9dba0671ed815717a079031ab1c2593fbdbb6',
     'the worker file changed. If that was on purpose, update this pinned digest in the same commit');
 });
 
@@ -498,11 +504,13 @@ test('finish stores a large UTF-8 result as JSON and keeps only its pointer in S
   const content = readFileSync(artifact);
   assert.match(content.toString('utf8'), /نتيجة كاملة/);
   assert.deepEqual(JSON.parse(content), original);
-  assert.deepEqual(receipt, {ok: true, artifact, bytes: content.length});
+  assert.deepEqual(receipt, {ok: true, job_ok: true, artifact: id + '.json', artifact_path: artifact, bytes: content.length});
   if (process.platform !== 'win32') assert.equal(statSync(artifact).mode & 0o777, 0o600);
   const [job] = worker(dir, env, ['status']);
   assert.equal(job.state, 'done');
-  assert.deepEqual(JSON.parse(job.result), {ok: true, artifact, bytes: content.length});
+  assert.deepEqual(JSON.parse(job.result), {ok: true, artifact: id + '.json', bytes: content.length});
+  const [entry] = memoryRows(path.join(dir, 'memory.sqlite3'));
+  assert.equal(entry.detail, ('{"ok": true, "note": "' + original.note + '"}').slice(0, 300));
 });
 
 test('finish checks the running owner before writing and cannot overwrite a finished artifact', () => {
@@ -527,7 +535,8 @@ test('finish treats empty input as failed and rejects non-object JSON', () => {
   assert.notEqual(workerResult(dir, env, ['finish', 'seragg', id], '[]').status, 0);
   assert.equal(jobState(path.join(dir, 'jobs.sqlite3'), id), 'running');
   assert.throws(() => readFileSync(artifact), {code: 'ENOENT'});
-  worker(dir, env, ['finish', 'seragg', id], '');
+  const receipt = worker(dir, env, ['finish', 'seragg', id], '');
+  assert.deepEqual(receipt, {ok: true, job_ok: false, artifact: id + '.json', artifact_path: artifact, bytes: 2});
   assert.deepEqual(JSON.parse(readFileSync(artifact, 'utf8')), {});
   const [job] = worker(dir, env, ['status']);
   assert.equal(job.state, 'failed');
@@ -551,10 +560,10 @@ test('a write failure does not finish the job; a conflict fails without overwrit
   const first = {ok: true, note: 'original result'};
   writeFileSync(artifact, JSON.stringify(first, null, 2), 'utf8');
   const response = worker(dir, env, ['finish', 'seragg', id], '{"ok":false}');
-  assert.deepEqual(response, {ok: false, error: 'a different artifact already exists'});
+  assert.deepEqual(response, {ok: false, job_ok: false, error: 'a different artifact already exists'});
   const [job] = worker(dir, env, ['status']);
   assert.equal(job.state, 'failed');
-  assert.deepEqual(JSON.parse(job.result), response);
+  assert.deepEqual(JSON.parse(job.result), {ok: false, error: 'a different artifact already exists'});
   assert.deepEqual(JSON.parse(readFileSync(artifact, 'utf8')), first);
   assert.deepEqual(readdirSync(artifacts), [id + '.json']);
 });
@@ -572,7 +581,7 @@ test('finish reuses a preexisting byte-identical result without replacing it', (
   writeFileSync(artifact, serialized, {mode: 0o600});
   const before = statSync(artifact);
   const receipt = worker(dir, env, ['finish', 'seragg', id], JSON.stringify(payload));
-  assert.deepEqual(receipt, {ok: true, artifact, bytes: Buffer.byteLength(serialized)});
+  assert.deepEqual(receipt, {ok: true, job_ok: true, artifact: id + '.json', artifact_path: artifact, bytes: Buffer.byteLength(serialized)});
   assert.equal(statSync(artifact).mtimeMs, before.mtimeMs);
   assert.equal(statSync(artifact).ino, before.ino);
   assert.deepEqual(readdirSync(artifacts), [id + '.json']);
@@ -590,10 +599,10 @@ test('finish marks oversized results failed using serialized UTF-8 bytes', () =>
   const bytes = Buffer.byteLength(serialized);
   assert.ok(bytes > 85);
   const result = worker(dir, env, ['finish', 'seragg', id], JSON.stringify(payload));
-  assert.deepEqual(result, {ok: false, error: 'result too large', bytes});
+  assert.deepEqual(result, {ok: false, job_ok: false, error: 'result too large', bytes});
   const [job] = worker(dir, env, ['status']);
   assert.equal(job.state, 'failed');
-  assert.deepEqual(JSON.parse(job.result), result);
+  assert.deepEqual(JSON.parse(job.result), {ok: false, error: 'result too large', bytes});
   assert.throws(() => readdirSync(path.join(dir, 'artifacts')), {code: 'ENOENT'});
 });
 
@@ -639,4 +648,172 @@ test('finish rejects a symlink as the artifacts directory', {skip: process.platf
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /artifact directory must not be a symlink/);
   assert.deepEqual(readdirSync(target), []);
+});
+
+test('an invalid result limit only affects finish, not status or claim', () => {
+  const dir = workerFolder();
+  const env = {...workerEnv(dir), HERMES_MAX_RESULT_BYTES: 'invalid'};
+  const {id} = worker(dir, env, ['submit', 'research-check']);
+  assert.equal(worker(dir, env, ['status'])[0].state, 'queued');
+  assert.equal(worker(dir, env, ['claim', 'seragg']).id, id);
+  assert.equal(worker(dir, env, ['status'])[0].state, 'running');
+  const rejected = workerResult(dir, env, ['finish', 'seragg', id], '{"ok":true}');
+  assert.notEqual(rejected.status, 0);
+  assert.match(rejected.stderr, /HERMES_MAX_RESULT_BYTES must be a positive integer/);
+  assert.equal(worker(dir, env, ['status'])[0].state, 'running');
+});
+
+function instrumentFinish(dir, env, id, shim, input = '{"ok":true}') {
+  const driver = [...shim,
+    'import runpy, sys',
+    'sys.argv = ["worker.py", "finish", "seragg", sys.argv[1]]',
+    'runpy.run_path("worker.py", run_name="__main__")',
+  ].join('\n');
+  return spawnSync('python3', ['-c', driver, id],
+    {cwd: dir, env: {...process.env, ...env}, input, encoding: 'utf8', timeout: 30000});
+}
+
+test('failure during a partial staging write leaves running state and cleans the temporary file', () => {
+  const dir = workerFolder();
+  const env = workerEnv(dir);
+  const {id} = worker(dir, env, ['submit', 'research-check']);
+  worker(dir, env, ['claim', 'seragg']);
+  const failed = instrumentFinish(dir, env, id, [
+    'import tempfile',
+    'from contextlib import contextmanager',
+    'real_tempfile = tempfile.NamedTemporaryFile',
+    '@contextmanager',
+    'def staging(*args, **kwargs):',
+    '    with real_tempfile(*args, **kwargs) as fh:',
+    '        def broken_write(payload):',
+    '            write = broken_write.original',
+    '            write(payload[:1])',
+    '            raise OSError("simulated staging write failure")',
+    '        broken_write.original = fh.write',
+    '        fh.write = broken_write',
+    '        yield fh',
+    'tempfile.NamedTemporaryFile = staging',
+  ]);
+  assert.notEqual(failed.status, 0);
+  assert.match(failed.stderr, /simulated staging write failure/);
+  const [job] = worker(dir, env, ['status']);
+  assert.equal(job.state, 'running');
+  assert.equal(job.result, null);
+  assert.deepEqual(readdirSync(path.join(dir, 'artifacts')), []);
+});
+
+test('existing artifact is read outside the write lock and changes are rechecked under it', () => {
+  const dir = workerFolder();
+  const env = workerEnv(dir);
+  const {id} = worker(dir, env, ['submit', 'research-check']);
+  worker(dir, env, ['claim', 'seragg']);
+  const artifacts = path.join(dir, 'artifacts');
+  mkdirSync(artifacts);
+  const artifact = path.join(artifacts, id + '.json');
+  writeFileSync(artifact, JSON.stringify({ok: true}, null, 2));
+  const result = instrumentFinish(dir, env, id, [
+    'import os, pathlib, sqlite3, sys',
+    'artifact = pathlib.Path("artifacts") / (sys.argv[1] + ".json")',
+    'base_open = os.open',
+    'base_lstat = pathlib.Path.lstat',
+    'read_started = False',
+    'artifact_changed = False',
+    'def checking_open(path, flags, *args, **kwargs):',
+    '    global read_started',
+    '    if pathlib.Path(path).name == artifact.name:',
+    '        with sqlite3.connect("jobs.sqlite3", timeout=0) as db:',
+    '            db.execute("BEGIN IMMEDIATE")',
+    '        read_started = True',
+    '    return base_open(path, flags, *args, **kwargs)',
+    'def change_after_compare(path):',
+    '    global artifact_changed',
+    '    if path.name == artifact.name and read_started and not artifact_changed:',
+    '        artifact_changed = True',
+    '        path.write_text("changed artifact", encoding="utf-8")',
+    '    return base_lstat(path)',
+    'os.open = checking_open',
+    'pathlib.Path.lstat = change_after_compare',
+  ]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), {ok: false, job_ok: false, error: 'a different artifact already exists'});
+  assert.equal(readFileSync(artifact, 'utf8'), 'changed artifact');
+  assert.equal(worker(dir, env, ['status'])[0].state, 'failed');
+  assert.deepEqual(readdirSync(artifacts), [id + '.json']);
+});
+
+test('the stored pointer is a file name, and the artifact action resolves it inside ARTIFACTS', () => {
+  const dir = workerFolder();
+  const env = workerEnv(dir);
+  const {id} = worker(dir, env, ['submit', 'research-check']);
+  worker(dir, env, ['claim', 'seragg']);
+  const payload = {ok: true, summary: 'اسم الملف فقط'};
+  const receipt = worker(dir, env, ['finish', 'seragg', id], JSON.stringify(payload));
+  const artifact = path.join(dir, 'artifacts', id + '.json');
+  assert.equal(receipt.artifact, id + '.json', 'the receipt names the file, not the path');
+  assert.equal(receipt.artifact_path, artifact, 'the receipt still carries the full path');
+  const [job] = worker(dir, env, ['status']);
+  assert.deepEqual(JSON.parse(job.result), {ok: true, artifact: id + '.json', bytes: receipt.bytes});
+  const read = worker(dir, env, ['artifact', id]);
+  assert.equal(read.artifact, id + '.json');
+  assert.equal(read.path, artifact);
+  assert.deepEqual(read.result, payload);
+});
+
+test('a row written before the change, with an absolute artifact path, still reads', () => {
+  const dir = workerFolder();
+  const env = workerEnv(dir);
+  const {id} = worker(dir, env, ['submit', 'research-check']);
+  const artifacts = path.join(dir, 'artifacts');
+  mkdirSync(artifacts);
+  const artifact = path.join(artifacts, id + '.json');
+  const payload = {ok: true, summary: 'old row'};
+  const serialized = JSON.stringify(payload, null, 2);
+  writeFileSync(artifact, serialized, {mode: 0o600});
+  setJobResult(path.join(dir, 'jobs.sqlite3'), id, 'done',
+    {ok: true, artifact, bytes: Buffer.byteLength(serialized)});
+  const read = worker(dir, env, ['artifact', id]);
+  assert.equal(read.artifact, artifact, 'the old absolute value is kept as it is');
+  assert.equal(read.path, artifact);
+  assert.deepEqual(read.result, payload);
+});
+
+// The review module is not part of this repository. The queue actions must work without it, and a
+// review action that needs it must say what is missing instead of dying on an import.
+function bareFolder() {
+  const dir = mkdtempSync(path.join(tmpdir(), 'center-worker-bare-'));
+  copyFileSync(workerSource, path.join(dir, 'worker.py'));
+  return dir;
+}
+
+function seedJob(file, id, kind, worker, state) {
+  const script = 'import sqlite3, sys\nc = sqlite3.connect(sys.argv[1])\nc.execute("INSERT INTO jobs(id,kind,worker,state) VALUES(?,?,?,?)", (sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]))\nc.commit()\n';
+  const done = spawnSync('python3', ['-c', script, file, id, kind, worker, state], {encoding: 'utf8', timeout: 20000});
+  assert.equal(done.status, 0, done.stderr);
+}
+
+test('without review_package.py the queue actions still work', () => {
+  const dir = bareFolder();
+  const env = workerEnv(dir);
+  assert.deepEqual(worker(dir, env, ['status']), []);
+  const submitted = worker(dir, env, ['submit', 'research-check']);
+  assert.equal(submitted.worker, 'seragg');
+  const claimed = worker(dir, env, ['claim', 'seragg']);
+  assert.equal(claimed.id, submitted.id);
+  worker(dir, env, ['finish', 'seragg', submitted.id], JSON.stringify({ok: true, summary: 'fine'}));
+  const status = worker(dir, env, ['status']);
+  assert.equal(status.length, 1);
+  assert.equal(status[0].state, 'done');
+});
+
+test('a review action without review_package.py says the module is missing', () => {
+  const dir = bareFolder();
+  const env = workerEnv(dir);
+  const submit = workerResult(dir, env, ['submit', 'library-review']);
+  assert.notEqual(submit.status, 0, 'library-review cannot be queued without the module');
+  assert.match(submit.stderr, /review_package\.py is missing next to this script/);
+  worker(dir, env, ['status']);
+  seedJob(path.join(dir, 'jobs.sqlite3'), 'reviewjob1', 'library-review', 'omaar', 'running');
+  const exported = workerResult(dir, env, ['review-export', 'reviewjob1']);
+  assert.notEqual(exported.status, 0);
+  assert.match(exported.stderr, /review_package\.py is missing next to this script/);
 });

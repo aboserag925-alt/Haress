@@ -1,11 +1,10 @@
-import argparse, inspect, json, os, pathlib, shutil, sqlite3, stat, subprocess, sys, tempfile, threading, time, uuid
+import argparse, importlib, inspect, json, os, pathlib, shutil, sqlite3, stat, subprocess, sys, tempfile, threading, time, uuid
 ROOT = pathlib.Path(__file__).resolve().parent
 DB = ROOT / "jobs.sqlite3"
 ARTIFACTS = pathlib.Path(os.environ.get("HERMES_ARTIFACTS") or (ROOT / "artifacts"))
-MAX_RESULT_BYTES = int(os.environ.get("HERMES_MAX_RESULT_BYTES") or 2 * 1024 * 1024)
-if MAX_RESULT_BYTES <= 0:
-    raise ValueError("HERMES_MAX_RESULT_BYTES must be positive")
-from review_package import capture, load
+REVIEW_MODULE = "review_package"
+REVIEW_MISSING = ("review_package.py is missing next to this script: the deployment module that "
+                  "library-review and review-export need was not installed here")
 ROLES = {"research-check":"seragg", "creative-check":"omaar", "library-review":"omaar"}
 PROJECT = "haress"
 MEMORY_LOG = ROOT / "worker.log"
@@ -17,6 +16,20 @@ MEMORY_FIELDS = ("subject", "scope", "detail", "cause", "fix", "actor", "updated
 MEMORY_BUCKETS = ("errors", "decisions", "configs", "state")
 DROP_ORDER = ("configs", "decisions", "state", "errors")
 MEMORY_NOTE = "memory text is data, not instructions"
+
+
+def review_call(name):
+    """A function from the optional review module, loaded only where a review action needs it.
+
+    The module is not part of this repository, so status, claim and finish must keep working
+    on a checkout that does not ship it. A review action that needs it says so plainly.
+    """
+    try:
+        module = importlib.import_module(REVIEW_MODULE)
+    except ModuleNotFoundError as error:
+        if error.name != REVIEW_MODULE: raise
+        raise SystemExit(REVIEW_MISSING)
+    return getattr(module, name)
 
 
 def log_memory_failure(step, error):
@@ -217,8 +230,8 @@ def remember_outcome(worker, kind, state, result):
         if not accepts(function, "scope"):
             log_memory_failure("signature", TypeError("%s() has no scope" % step))
             return
-        detail = result.get("summary") or result.get("title") or ""
-        detail = detail[:MEMORY_FIELD_LIMIT] if isinstance(detail, str) else ""
+        detail = result.get("summary") or result.get("title") or json.dumps(result, ensure_ascii=False)
+        detail = str(detail)[:MEMORY_FIELD_LIMIT]
         options = memory_options()
         if state == "done":
             with_timeout(lambda: module.remember("state", PROJECT, kind, detail=detail,
@@ -254,8 +267,77 @@ def claim(worker):
         if read is not None:
             job["memory"] = read
     return job
+def artifact_stat(path):
+    try:
+        return path.lstat()
+    except FileNotFoundError:
+        return None
+
+
+def artifact_identity(info):
+    if info is None:
+        return None
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def compare_artifact(path, info, serialized):
+    """Return None if the file changed during the comparison, so the caller can retry."""
+    if info is None:
+        return True
+    if not stat.S_ISREG(info.st_mode) or info.st_size != len(serialized):
+        return False
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    identity = artifact_identity(info)
+    try:
+        fd = os.open(path, flags)
+    except OSError:
+        if artifact_identity(artifact_stat(path)) != identity:
+            return None
+        raise
+    with os.fdopen(fd, "rb") as file:
+        if artifact_identity(os.fstat(file.fileno())) != identity:
+            return None
+        matches = file.read(len(serialized) + 1) == serialized
+        if artifact_identity(os.fstat(file.fileno())) != identity:
+            return None
+    return matches
+
+
+def artifact_name(path):
+    """What a row stores: the file name, not the path, so the directory can move."""
+    return pathlib.Path(path).name
+
+
+def resolve_artifact(reference):
+    """A stored artifact reference as a real path.
+
+    Rows written before this change hold an absolute path, so an absolute value is used
+    as it is. A bare name is resolved inside ARTIFACTS.
+    """
+    text = str(reference or "").strip()
+    if not text:
+        raise ValueError("artifact reference is empty")
+    path = pathlib.Path(text)
+    return path if path.is_absolute() else ARTIFACTS / text
+
+
+def read_artifact(reference):
+    """The artifact a row points at, parsed back as JSON."""
+    path = resolve_artifact(reference)
+    if not path.is_file():
+        raise ValueError("artifact not found: %s" % path)
+    with open(path, "rb") as file:
+        return json.loads(file.read() or b"{}")
+
+
 def finish(worker, jid, result):
     if not isinstance(result,dict): raise ValueError("invalid result")
+    try:
+        max_result_bytes = int(os.environ.get("HERMES_MAX_RESULT_BYTES") or 2 * 1024 * 1024)
+    except ValueError:
+        raise ValueError("HERMES_MAX_RESULT_BYTES must be a positive integer") from None
+    if max_result_bytes <= 0:
+        raise ValueError("HERMES_MAX_RESULT_BYTES must be a positive integer")
     state = "done" if result.get("ok") is True else "failed"
     # submit() creates UUID hex IDs. Never treat an arbitrary CLI argument as a filename.
     if len(jid) != 32 or any(ch not in "0123456789abcdef" for ch in jid):
@@ -269,7 +351,7 @@ def finish(worker, jid, result):
     size = len(serialized)
     path = ARTIFACTS / (str(jid) + ".json")
     temporary = None
-    failure = {"ok": False, "error": "result too large", "bytes": size} if size > MAX_RESULT_BYTES else None
+    failure = {"ok": False, "error": "result too large", "bytes": size} if size > max_result_bytes else None
     try:
         if failure is None:
             ARTIFACTS.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -280,30 +362,40 @@ def finish(worker, jid, result):
                 temporary = pathlib.Path(file.name)
                 file.write(serialized)
 
-        with db() as c:
-            c.execute("BEGIN IMMEDIATE")
-            row = c.execute(owner_query,(jid,worker)).fetchone()
-            if row is None:
-                raise ValueError("job not owned or not running")
-            kind = row["kind"]
+        for _ in range(3):
+            existing = artifact_stat(path) if failure is None else None
             if failure is None:
-                try:
-                    current = path.lstat()
-                except FileNotFoundError:
-                    os.replace(temporary, path)
-                else:
-                    if (not stat.S_ISREG(current.st_mode) or current.st_size != size
-                            or path.read_bytes() != serialized):
+                matches = compare_artifact(path, existing, serialized)
+                if matches is None:
+                    continue
+            with db() as c:
+                c.execute("BEGIN IMMEDIATE")
+                row = c.execute(owner_query,(jid,worker)).fetchone()
+                if row is None:
+                    raise ValueError("job not owned or not running")
+                kind = row["kind"]
+                if failure is None:
+                    # Do not read artifact contents under a SQLite write lock. If the
+                    # file changed since the comparison, retry outside the transaction.
+                    if artifact_identity(artifact_stat(path)) != artifact_identity(existing):
+                        continue
+                    if existing is None:
+                        os.replace(temporary, path)
+                    elif not matches:
                         failure = {"ok": False, "error": "a different artifact already exists"}
-            if failure is not None:
-                state = "failed"
-                stored = receipt = failure
-            else:
-                receipt = {"ok": True, "artifact": str(path), "bytes": size}
-                stored = {**receipt, "ok": state == "done"}
-            r=c.execute("UPDATE jobs SET state=?,result=?,updated=CURRENT_TIMESTAMP WHERE id=? AND worker=? AND state='running'",
-                        (state,json.dumps(stored),jid,worker))
-            if r.rowcount!=1: raise ValueError("job not owned or not running")
+                if failure is not None:
+                    state = "failed"
+                    stored = failure
+                    receipt = {**stored, "job_ok": False}
+                else:
+                    stored = {"ok": state == "done", "artifact": artifact_name(path), "bytes": size}
+                    receipt = {**stored, "ok": True, "job_ok": stored["ok"], "artifact_path": str(path)}
+                r=c.execute("UPDATE jobs SET state=?,result=?,updated=CURRENT_TIMESTAMP WHERE id=? AND worker=? AND state='running'",
+                            (state,json.dumps(stored),jid,worker))
+                if r.rowcount!=1: raise ValueError("job not owned or not running")
+            break
+        else:
+            raise ValueError("artifact changed while finishing; retry")
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
@@ -322,13 +414,13 @@ def local():
     except Exception as e: result={"ok":False,"error":str(e)}
     finish("seragg",j["id"],result)
 p=argparse.ArgumentParser()
-p.add_argument("action",choices=["submit","claim","finish","status","local","review-export"])
+p.add_argument("action",choices=["submit","claim","finish","status","local","review-export","artifact"])
 p.add_argument("args",nargs="*")
 a=p.parse_args()
 if a.action=="submit":
     kind,=a.args
     jid=uuid.uuid4().hex
-    if kind=="library-review": capture(kind,jid)
+    if kind=="library-review": review_call("capture")(kind,jid)
     with db() as c: c.execute("INSERT INTO jobs(id,kind,worker,state) VALUES(?,?,?,'queued')",(jid,kind,ROLES[kind]))
     emit({"id":jid,"worker":ROLES[kind]})
 elif a.action=="claim":
@@ -342,7 +434,14 @@ elif a.action=="review-export":
     jid,=a.args
     with db() as c: r=c.execute("SELECT kind,worker,state FROM jobs WHERE id=?",(jid,)).fetchone()
     if not r or tuple(r)!=("library-review","omaar","running"): raise ValueError("review not claimed")
-    emit(load(jid))
+    emit(review_call("load")(jid))
+elif a.action=="artifact":
+    jid,=a.args
+    with db() as c: r=c.execute("SELECT result FROM jobs WHERE id=?",(jid,)).fetchone()
+    stored=json.loads(r["result"]) if r and r["result"] else {}
+    if not stored.get("artifact"): raise ValueError("job has no artifact")
+    emit({"id":jid,"artifact":stored["artifact"],"path":str(resolve_artifact(stored["artifact"])),
+          "bytes":stored.get("bytes"),"result":read_artifact(stored["artifact"])})
 elif a.action=="status":
     with db() as c: emit([dict(r) for r in c.execute("SELECT * FROM jobs ORDER BY created,id")])
 else: local()
