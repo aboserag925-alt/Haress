@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {AgentHeartbeat,readHeartbeat} from './agent-heartbeat.js';
-import {runHealthProbe,healthTargets} from './agent-health-probe.js';
+import {AgentHeartbeat,readHeartbeat,heartbeatRoute} from './agent-heartbeat.js';
+import {runHealthProbe,healthTargets,sanitizeTargets,effectiveTargets} from './agent-health-probe.js';
+import {agentHealthTargetsRoute} from './agent-health-targets.js';
 import {handleRequest} from './index.js';
 
 function fixture(urls){
@@ -10,20 +11,31 @@ function fixture(urls){
  const object=new AgentHeartbeat({storage});
  const env={DEPLOYMENT_ENV:'production',AGENT_HEARTBEAT:{idFromName:n=>n,get:()=>({fetch:(url,init)=>object.fetch(new Request(url,init))})}};
  if(urls!==undefined)env.AGENT_HEALTH_URLS=typeof urls==='string'?urls:JSON.stringify(urls);
- return {env,rows};
+ return {env,rows,object};
+}
+const admin={id:'00000000-0000-0000-0000-000000000001',email:'owner@example.test'};
+const access={authenticateAdmin:async req=>(req.headers.get('authorization')==='Bearer admin'?admin:null)};
+function putTargets(env,body,token='admin'){
+ return agentHealthTargetsRoute(new Request('https://test.example/api/admin/agent-health-targets',{method:'PUT',body:JSON.stringify(body),headers:{authorization:'Bearer '+token}}),access,env);
 }
 function respond(body,{status=200}={}){
  return async()=>new Response(typeof body==='string'?body:JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
 }
 
-test('no configured URL means no probe and no heartbeat',async()=>{
+test('with no address an agent is recorded as not configured, never as down',async()=>{
  const {env,rows}=fixture();
  let called=0;
  const out=await runHealthProbe(env,async()=>{called++;return new Response('{"ok":true}');});
- assert.deepEqual(out.probed,[]);
  assert.equal(called,0);
- assert.equal(rows.size,0);
- assert.deepEqual(out.skipped.sort(),['center','crewai','hermes','opencode']);
+ assert.deepEqual(out.probed,[]);
+ assert.deepEqual(out.unconfigured.sort(),['center','crewai','hermes','opencode']);
+ assert.deepEqual(out.watched,[]);
+ for(const id of ['hermes','crewai','opencode','center'])assert.equal(rows.get(id).state,'not_configured');
+ const snap=await readHeartbeat(env);
+ assert.equal(snap.hermes.state,'not_configured');
+ assert.match(snap.hermes.checkedAt,/^\d{4}-\d{2}-\d{2}T/);
+ // A configuration fact does not age into stale, however long ago it was checked.
+ assert.equal((await readHeartbeat(env,Date.now()+86400000)).hermes.state,'not_configured');
 });
 
 test('a healthy endpoint records the ready state it observed',async()=>{
@@ -33,7 +45,10 @@ test('a healthy endpoint records the ready state it observed',async()=>{
  assert.deepEqual(seen,['https://agent.example/hermes/health']);
  assert.deepEqual(out.probed,[{agent:'hermes',state:'gateway_running'}]);
  assert.equal(rows.get('hermes').state,'gateway_running');
- assert.equal((await readHeartbeat(env)).hermes.state,'gateway_running');
+ assert.equal(rows.get('crewai').state,'not_configured');
+ const snap=await readHeartbeat(env);
+ assert.equal(snap.hermes.state,'gateway_running');
+ assert.equal(snap.crewai.state,'not_configured');
 });
 
 test('an unreachable, failing or unconvincing endpoint records the down state',async()=>{
@@ -58,8 +73,7 @@ test('the center reports queue counts only when its endpoint supplies valid ones
  await runHealthProbe(env,respond(good));
  assert.equal(rows.get('center').state,'queue_ready');
  assert.deepEqual(rows.get('center').counts,{done:3,failed:0,queued:1,running:2});
- const snap=await readHeartbeat(env);
- assert.deepEqual(snap.center.counts,{done:3,failed:0,queued:1,running:2});
+ assert.deepEqual((await readHeartbeat(env)).center.counts,{done:3,failed:0,queued:1,running:2});
 
  for(const body of [{ok:true},{ok:true,counts:{done:1}},{ok:true,counts:{done:1,failed:0,queued:0,running:'2'}},{ok:false,counts:good.counts}]){
   const f=fixture({center:'https://agent.example/center/health'});
@@ -68,14 +82,51 @@ test('the center reports queue counts only when its endpoint supplies valid ones
  }
 });
 
-test('only known agents over https are probed',async()=>{
+test('only known agents over https are accepted as targets',async()=>{
  assert.deepEqual(healthTargets({AGENT_HEALTH_URLS:'not json'}),{});
  assert.deepEqual(healthTargets({AGENT_HEALTH_URLS:'[]'}),{});
- assert.deepEqual(healthTargets({AGENT_HEALTH_URLS:JSON.stringify({
-  hermes:'http://agent.example/hermes',crewai:'ftp://x/y',opencode:'nonsense',foreign:'https://agent.example/x'
- })}),{});
- const ok=healthTargets({AGENT_HEALTH_URLS:JSON.stringify({opencode:'https://agent.example/opencode'})});
- assert.deepEqual(Object.keys(ok),['opencode']);
+ assert.deepEqual(sanitizeTargets({hermes:'http://agent.example/hermes',crewai:'ftp://x/y',opencode:'nonsense',foreign:'https://agent.example/x'}),{});
+ assert.deepEqual(Object.keys(healthTargets({AGENT_HEALTH_URLS:JSON.stringify({opencode:'https://agent.example/opencode'})})),['opencode']);
+});
+
+test('an address added at runtime is watched on the next tick, with no deploy',async()=>{
+ const {env,rows}=fixture();
+ await runHealthProbe(env,respond({ok:true}));
+ assert.equal(rows.get('hermes').state,'not_configured');
+
+ const saved=await putTargets(env,{targets:{hermes:'https://agent.example/hermes/health'}});
+ assert.equal(saved.status,200);
+ assert.deepEqual(await effectiveTargets(env),{hermes:'https://agent.example/hermes/health'});
+ await runHealthProbe(env,respond({ok:true}));
+ assert.equal(rows.get('hermes').state,'gateway_running');
+
+ const cleared=await putTargets(env,{targets:{}});
+ assert.equal(cleared.status,200);
+ await runHealthProbe(env,respond({ok:true}));
+ assert.equal(rows.get('hermes').state,'not_configured');
+});
+
+test('the targets route refuses anonymous callers and invalid addresses',async()=>{
+ const {env,rows}=fixture();
+ assert.equal((await putTargets(env,{targets:{hermes:'https://a.example/h'}},'nope')).status,403);
+ assert.equal((await putTargets(env,{targets:{hermes:'http://a.example/h'}})).status,400);
+ assert.equal((await putTargets(env,{targets:{foreign:'https://a.example/h'}})).status,400);
+ assert.equal((await putTargets(env,{targets:'x'})).status,400);
+ assert.equal(rows.get('targets'),undefined);
+
+ await runHealthProbe(env,respond({ok:true}));
+ const get=await agentHealthTargetsRoute(new Request('https://test.example/api/admin/agent-health-targets',{headers:{authorization:'Bearer admin'}}),access,env);
+ assert.equal(get.status,200);
+ const body=await get.json();
+ assert.deepEqual(body.unconfigured.sort(),['center','crewai','hermes','opencode']);
+ assert.equal(body.runtime.hermes.state,'not_configured');
+});
+
+test('the public heartbeat route still refuses a probe-only state',async()=>{
+ const {env}=fixture();
+ const body=JSON.stringify({agent:'hermes',observedAt:Date.now(),state:'not_configured'});
+ const res=await heartbeatRoute(new Request('https://test.example/api/agent-heartbeat',{method:'POST',body,headers:{'x-haress-signature':'a'.repeat(64)}}),env);
+ assert.equal(res.status,400);
 });
 
 test('the scheduled handler probes and writes without any request',async()=>{
@@ -85,9 +136,10 @@ test('the scheduled handler probes and writes without any request',async()=>{
  try{
   const pending=[];
   const mod=await import('./index.js');
-  await mod.default.scheduled({cron:'*/5 * * * *'},env,{waitUntil:p=>pending.push(p)});
+  await mod.default.scheduled({cron:'* * * * *'},env,{waitUntil:p=>pending.push(p)});
   await Promise.all(pending);
   assert.equal(rows.get('crewai').state,'lab_ready');
+  assert.equal(rows.get('hermes').state,'not_configured');
  }finally{globalThis.fetch=original;}
 });
 

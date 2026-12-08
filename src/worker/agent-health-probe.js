@@ -25,16 +25,12 @@ function validWorkers(w) {
     Object.keys(w).sort().join(',') === 'omaar,seragg' && validCounts(w.omaar) && validCounts(w.seragg);
 }
 
-// AGENT_HEALTH_URLS is a JSON object of agent -> https URL. Anything else is ignored, so a typo
-// leaves an agent silent instead of silently probing the wrong place.
-export function healthTargets(env) {
-  const raw = env?.AGENT_HEALTH_URLS;
-  if (typeof raw !== 'string' || raw.trim() === '') return {};
-  let parsed;
-  try { parsed = JSON.parse(raw); } catch { return {}; }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+// A target map is a JSON object of agent -> https URL. Anything else is ignored, so a typo leaves an
+// agent unwatched instead of silently probing the wrong place.
+export function sanitizeTargets(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
   const out = {};
-  for (const [agent, url] of Object.entries(parsed)) {
+  for (const [agent, url] of Object.entries(input)) {
     if (!Object.hasOwn(PROBE_TARGETS, agent) || typeof url !== 'string') continue;
     let parsedUrl;
     try { parsedUrl = new URL(url); } catch { continue; }
@@ -42,6 +38,29 @@ export function healthTargets(env) {
     out[agent] = parsedUrl.toString();
   }
   return out;
+}
+
+// The deploy-time variable. Kept as the seed, and as the way to pin an address in code.
+export function healthTargets(env) {
+  const raw = env?.AGENT_HEALTH_URLS;
+  if (typeof raw !== 'string' || raw.trim() === '') return {};
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch { return {}; }
+  return sanitizeTargets(parsed);
+}
+
+// Addresses added at runtime live in the heartbeat object, so a new agent starts being watched on
+// the next tick without a deploy. A stored address wins over the variable for the same agent.
+export async function effectiveTargets(env) {
+  const fromVariable = healthTargets(env);
+  if (!env?.AGENT_HEARTBEAT) return fromVariable;
+  try {
+    const stub = env.AGENT_HEARTBEAT.get(env.AGENT_HEARTBEAT.idFromName('hermes'));
+    const res = await stub.fetch('https://heartbeat/targets');
+    if (!res.ok) return fromVariable;
+    const body = await res.json();
+    return { ...fromVariable, ...sanitizeTargets(body?.targets) };
+  } catch { return fromVariable; }
 }
 
 async function probeOne(agent, url, fetchImpl) {
@@ -84,23 +103,30 @@ async function probeOne(agent, url, fetchImpl) {
 }
 
 export async function runHealthProbe(env, fetchImpl = globalThis.fetch, now = Date.now()) {
-  const targets = healthTargets(env);
-  const agents = Object.keys(targets);
-  const skipped = Object.keys(PROBE_TARGETS).filter(a => !targets[a]);
-  if (!agents.length || !env?.AGENT_HEARTBEAT) return { probed: [], skipped };
+  if (!env?.AGENT_HEARTBEAT) return { probed: [], unconfigured: [] };
+  const targets = await effectiveTargets(env);
+  const agents = Object.keys(PROBE_TARGETS);
+  const watched = agents.filter(a => targets[a]);
   const rows = await Promise.all(agents.map(async agent => {
+    if (!targets[agent]) {
+      // Recorded as unwatched, with the time we last checked for an address, and never as down.
+      const row = { agent, observedAt: now, state: 'not_configured' };
+      if (agent === 'center') row.counts = null;
+      return row;
+    }
     const row = await probeOne(agent, targets[agent], fetchImpl);
     row.observedAt = now;
     return row;
   }));
   const stub = env.AGENT_HEARTBEAT.get(env.AGENT_HEARTBEAT.idFromName('hermes'));
-  const probed = [];
+  const probed = [], unconfigured = [];
   for (const row of rows) {
-    if (!validateHeartbeat(row, now)) continue;
+    if (!validateHeartbeat(row, now, { allowUnconfigured: true })) continue;
     try {
       await stub.fetch('https://heartbeat/ingest', { method: 'POST', body: JSON.stringify(row) });
-      probed.push({ agent: row.agent, state: row.state });
+      if (row.state === 'not_configured') unconfigured.push(row.agent);
+      else probed.push({ agent: row.agent, state: row.state });
     } catch { /* the snapshot stays stale, which is the honest reading */ }
   }
-  return { probed, skipped };
+  return { probed, unconfigured, watched };
 }

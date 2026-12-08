@@ -140,12 +140,35 @@ that fails, times out, answers a non-200, or answers a 200 without an explicit `
 agent's *down* state. An agent with no URL configured is not probed at all, so it stays silent and
 the center reads "no signal" — which is the truth, and better than a green light nobody earned.
 
-Configure it with the `AGENT_HEALTH_URLS` var: a JSON object of agent to `https` URL. Empty (the
-default) means no probing.
+Three states, kept apart on purpose:
+
+| state | meaning |
+| --- | --- |
+| ready (`gateway_running`, `lab_ready`, `installed`, `queue_ready`) | the endpoint answered `{"ok":true}` on the last check |
+| unavailable (`gateway_stopped`, `lab_unavailable`, `unavailable`, `queue_unavailable`) | an address is configured and did not answer convincingly on the last check |
+| `not_configured` | there is no monitoring address for this agent |
+
+Every one of them carries the time of the last check (`observedAt`, also returned as `checkedAt`).
+`not_configured` never ages into `stale`: an absent address is a configuration fact, not a missed
+signal. A configured address that stops answering does age into `stale`, like any other snapshot.
+
+### Adding an address without a deploy
+
+Two places hold addresses, and both are read on every tick:
+
+- the `AGENT_HEALTH_URLS` var, a JSON object of agent to `https` URL, empty by default;
+- the stored set, written through the admin route below. A stored address wins over the variable
+  for the same agent.
 
 ```json
 {"hermes":"https://hermes.example.workers.dev/health","center":"https://center.example/health"}
 ```
+
+`PUT /api/admin/agent-health-targets` with an admin bearer token and `{"targets":{...}}` replaces the
+stored set; `GET` on the same path returns the stored set, the variable, the effective set, the agents
+still unconfigured, and the current runtime snapshot. An agent added this way is probed on the next
+tick, with no deploy and no restart. Sending `{"targets":{}}` puts every agent back to
+`not_configured`.
 
 Only the four heartbeat agents are accepted, only `https`, and an unparsable value is ignored rather
 than guessed at. The cron is every minute because a snapshot counts as stale after two minutes
