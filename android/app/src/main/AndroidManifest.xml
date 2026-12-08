@@ -30,13 +30,12 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="horrass96.com" />
-                <data android:scheme="https" android:host="www.horrass96.com" />
+                <data android:scheme="https" android:host="play.horrass96.com" />
             </intent-filter>
 
             <meta-data
                 android:name="android.support.customtabs.trusted.DEFAULT_URL"
-                android:value="https://horrass96.com/v3/" />
+                android:value="https://play.horrass96.com/v3/" />
             <meta-data
                 android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR"
                 android:resource="@color/colorPrimary" />
