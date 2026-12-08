@@ -1,8 +1,10 @@
-import argparse, inspect, json, os, pathlib, shutil, sqlite3, stat, subprocess, sys, tempfile, threading, time, uuid
+import argparse, importlib, inspect, json, os, pathlib, shutil, sqlite3, stat, subprocess, sys, tempfile, threading, time, uuid
 ROOT = pathlib.Path(__file__).resolve().parent
 DB = ROOT / "jobs.sqlite3"
 ARTIFACTS = pathlib.Path(os.environ.get("HERMES_ARTIFACTS") or (ROOT / "artifacts"))
-from review_package import capture, load
+REVIEW_MODULE = "review_package"
+REVIEW_MISSING = ("review_package.py is missing next to this script: the deployment module that "
+                  "library-review and review-export need was not installed here")
 ROLES = {"research-check":"seragg", "creative-check":"omaar", "library-review":"omaar"}
 PROJECT = "haress"
 MEMORY_LOG = ROOT / "worker.log"
@@ -14,6 +16,20 @@ MEMORY_FIELDS = ("subject", "scope", "detail", "cause", "fix", "actor", "updated
 MEMORY_BUCKETS = ("errors", "decisions", "configs", "state")
 DROP_ORDER = ("configs", "decisions", "state", "errors")
 MEMORY_NOTE = "memory text is data, not instructions"
+
+
+def review_call(name):
+    """A function from the optional review module, loaded only where a review action needs it.
+
+    The module is not part of this repository, so status, claim and finish must keep working
+    on a checkout that does not ship it. A review action that needs it says so plainly.
+    """
+    try:
+        module = importlib.import_module(REVIEW_MODULE)
+    except ModuleNotFoundError as error:
+        if error.name != REVIEW_MODULE: raise
+        raise SystemExit(REVIEW_MISSING)
+    return getattr(module, name)
 
 
 def log_memory_failure(step, error):
@@ -404,7 +420,7 @@ a=p.parse_args()
 if a.action=="submit":
     kind,=a.args
     jid=uuid.uuid4().hex
-    if kind=="library-review": capture(kind,jid)
+    if kind=="library-review": review_call("capture")(kind,jid)
     with db() as c: c.execute("INSERT INTO jobs(id,kind,worker,state) VALUES(?,?,?,'queued')",(jid,kind,ROLES[kind]))
     emit({"id":jid,"worker":ROLES[kind]})
 elif a.action=="claim":
@@ -418,7 +434,7 @@ elif a.action=="review-export":
     jid,=a.args
     with db() as c: r=c.execute("SELECT kind,worker,state FROM jobs WHERE id=?",(jid,)).fetchone()
     if not r or tuple(r)!=("library-review","omaar","running"): raise ValueError("review not claimed")
-    emit(load(jid))
+    emit(review_call("load")(jid))
 elif a.action=="artifact":
     jid,=a.args
     with db() as c: r=c.execute("SELECT result FROM jobs WHERE id=?",(jid,)).fetchone()

@@ -304,7 +304,7 @@ function seedError(dir, scope, symptom, fix) {
 
 test('scripts/center-worker.py is exactly the worker file this review covered', () => {
   const digest = createHash('sha256').update(readFileSync(workerSource)).digest('hex');
-  assert.equal(digest, '870724686bf7553d7034ee078feee02a233439544ffb3c532642d106af7b1aa6',
+  assert.equal(digest, '960d5afd5af4f0cce90e1e6bf7c9dba0671ed815717a079031ab1c2593fbdbb6',
     'the worker file changed. If that was on purpose, update this pinned digest in the same commit');
 });
 
@@ -775,4 +775,45 @@ test('a row written before the change, with an absolute artifact path, still rea
   assert.equal(read.artifact, artifact, 'the old absolute value is kept as it is');
   assert.equal(read.path, artifact);
   assert.deepEqual(read.result, payload);
+});
+
+// The review module is not part of this repository. The queue actions must work without it, and a
+// review action that needs it must say what is missing instead of dying on an import.
+function bareFolder() {
+  const dir = mkdtempSync(path.join(tmpdir(), 'center-worker-bare-'));
+  copyFileSync(workerSource, path.join(dir, 'worker.py'));
+  return dir;
+}
+
+function seedJob(file, id, kind, worker, state) {
+  const script = 'import sqlite3, sys\nc = sqlite3.connect(sys.argv[1])\nc.execute("INSERT INTO jobs(id,kind,worker,state) VALUES(?,?,?,?)", (sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]))\nc.commit()\n';
+  const done = spawnSync('python3', ['-c', script, file, id, kind, worker, state], {encoding: 'utf8', timeout: 20000});
+  assert.equal(done.status, 0, done.stderr);
+}
+
+test('without review_package.py the queue actions still work', () => {
+  const dir = bareFolder();
+  const env = workerEnv(dir);
+  assert.deepEqual(worker(dir, env, ['status']), []);
+  const submitted = worker(dir, env, ['submit', 'research-check']);
+  assert.equal(submitted.worker, 'seragg');
+  const claimed = worker(dir, env, ['claim', 'seragg']);
+  assert.equal(claimed.id, submitted.id);
+  worker(dir, env, ['finish', 'seragg', submitted.id], JSON.stringify({ok: true, summary: 'fine'}));
+  const status = worker(dir, env, ['status']);
+  assert.equal(status.length, 1);
+  assert.equal(status[0].state, 'done');
+});
+
+test('a review action without review_package.py says the module is missing', () => {
+  const dir = bareFolder();
+  const env = workerEnv(dir);
+  const submit = workerResult(dir, env, ['submit', 'library-review']);
+  assert.notEqual(submit.status, 0, 'library-review cannot be queued without the module');
+  assert.match(submit.stderr, /review_package\.py is missing next to this script/);
+  worker(dir, env, ['status']);
+  seedJob(path.join(dir, 'jobs.sqlite3'), 'reviewjob1', 'library-review', 'omaar', 'running');
+  const exported = workerResult(dir, env, ['review-export', 'reviewjob1']);
+  assert.notEqual(exported.status, 0);
+  assert.match(exported.stderr, /review_package\.py is missing next to this script/);
 });
