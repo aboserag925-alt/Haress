@@ -51,9 +51,15 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "FAIL missing Cloudflare secrets"; exit 1; }
           auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
           api=https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID
-          status=$(curl -s -H "$auth" $api/tokens/verify | jq -r '.result.status // "unknown"')
-          echo "token status: $status"
-          test "$status" = "active" || { echo "FAIL token is not active for this account"; exit 1; }
+          # A user-scoped token verifies at /user/tokens/verify, an account-owned token at /accounts/<id>/tokens/verify.
+          status=$(curl -s -H "$auth" https://api.cloudflare.com/client/v4/user/tokens/verify | jq -r '.result.status // empty')
+          kind=user
+          if [ "$status" != "active" ]; then
+            status=$(curl -s -H "$auth" $api/tokens/verify | jq -r '.result.status // "unknown"')
+            kind=account
+          fi
+          echo "token status: $status (verified as a $kind-scoped token)"
+          test "$status" = "active" || { echo "FAIL token is not active (checked user and account verify endpoints)"; exit 1; }
           code=$(curl -s -o /dev/null -w '%{http_code}' -H "$auth" $api/workers/scripts/hares-play-reader/settings)
           echo "READ  hares-play-reader script settings: HTTP $code"
           test "$code" = "200" || { echo "FAIL token cannot read the hares-play-reader Worker"; exit 1; }
