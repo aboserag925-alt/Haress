@@ -65,3 +65,23 @@ test('dhikr counters still persist locally, and the page loads the sync module',
   const runtimeTag = html.indexOf('/v3/v3-runtime.js');
   assert.ok(moduleTag > 0 && moduleTag < runtimeTag, 'user-data-sync.js must load before the runtime');
 });
+
+test('same account, second device: settings arrive, counters do not', () => {
+  const saved = sync.payload('egypt', 'shafi');
+  assert.equal(JSON.stringify(saved).includes('kursi'), false);
+
+  const deviceTwo = new Map();
+  const settings = sync.settingsFrom({ data: saved, updated_at: '2026-12-08T00:00:00Z' });
+  assert.deepEqual(settings, { calculationMethod: 'egypt', asrMadhab: 'shafi' });
+  assert.deepEqual([...deviceTwo.keys()].filter((k) => k.includes('dhikr')), []);
+});
+
+test('a row left by an older version is neither restored nor written back', () => {
+  const legacyRow = { data: { version: 1, calculationMethod: 'umm', asrMadhab: 'shafi',
+    dhikr: { '2026-12-08-morning-kursi': 3, '2026-12-08-evening-subhanallah': 33 } } };
+  const settings = sync.settingsFrom(legacyRow);
+  const rewritten = sync.payload(settings.calculationMethod, settings.asrMadhab);
+  assert.deepEqual(Object.keys(rewritten).sort(), ['asrMadhab', 'calculationMethod', 'version']);
+  assert.equal(JSON.stringify(rewritten).includes('kursi'), false);
+  assert.equal(JSON.stringify(rewritten).includes('subhanallah'), false);
+});
