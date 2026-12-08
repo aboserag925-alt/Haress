@@ -1,4 +1,4 @@
-﻿begin;
+begin;
 
 create table public.paid_books (
   id uuid primary key default gen_random_uuid(),
