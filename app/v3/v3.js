@@ -40,7 +40,11 @@
   }
 
   navButtons.forEach(function (button) {
-    button.addEventListener('click', function () {
+    button.addEventListener('click', function (event) {
+      if (button.tagName === 'A') {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+      }
       var target = button.getAttribute('data-v3-target');
       announceNavigation(button);
       window.dispatchEvent(new CustomEvent('haress-v3:navigate', { detail: target }));

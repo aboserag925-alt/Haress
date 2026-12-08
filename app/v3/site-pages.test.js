@@ -65,14 +65,14 @@ test('sponsors section sits above the footer, uses existing contact channels, sh
   assert.ok(fs.existsSync(path.join(dir, 'sponsor-msheireb.webp')));
   assert.doesNotMatch(sec, /جنيه|\$|iban|InstaPay|دفع|<script|<form/i);
 });
-test('sponsors link is in the top nav, the side index, the mobile nav and the drawer, and opens its own view', () => {
+test('sponsors link is in the top nav, the side index and the drawer, and opens its own view', () => {
   const html = read('index.html');
-  assert.equal((html.match(/data-v3-target="sponsors"/g) || []).length, 4);
+  assert.equal((html.match(/data-v3-target="sponsors"/g) || []).length, 3);
   assert.doesNotMatch(html, /data-scroll-to="sponsors"/);
   assert.match(html, /<section id="sponsors" hidden/);
   assert.match(read('v3-runtime.js'), /'suggestions','sponsors'/);
   assert.match(html, /<nav class="primary-links"[^>]*>.*data-v3-target="sponsors">الرعاة<\/button><\/nav>/);
-  assert.match(html, /<nav class="v4-mobile-nav"[^>]*>.*data-v3-target="sponsors">الرعاة<\/button><\/nav>/);
+  assert.match(html, /<nav class="v4-mobile-nav"[^>]*><a href="\/v3\/" aria-current="page">الرئيسية<\/a>/);
 });
 test('mobile drawer: hamburger, ask button, real sections incl. sponsors, close controls', () => {
   const fs2 = require('fs'), path2 = require('path');

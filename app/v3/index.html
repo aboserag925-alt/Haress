@@ -39,11 +39,11 @@
 <script defer src="/v3/greats-preview.js?v=gp4"></script>
 <script defer src="/v3/audio-inline.js?v=ai1"></script>
 <script defer src="/v3/audio-preview.js?v=ap7"></script>
-<script defer src="/v3/v3.js?v=20261128"></script>
+<script defer src="/v3/v3.js?v=20261208-daily1"></script>
 <script defer src="/v3/library-media.js?v=20261204-library6"></script>
 <script defer src="/v3/lecture-recordings.js?v=20261207-rec1"></script>
 <script defer src="/v3/user-data-sync.js?v=20261208-sync1"></script>
-<script defer src="/v3/v3-runtime.js?v=20261208-reader1"></script>
+<script defer src="/v3/v3-runtime.js?v=20261208-daily1"></script>
 <script defer src="/v3/lesson-model.js?v=20261205-lesson1"></script>
 <script defer src="/v3/lesson.js?v=20261205-lesson1"></script>
 <script defer src="/v3/members.js?v=20261207-reader1"></script>
@@ -55,7 +55,7 @@
 <script defer src="/v3/v3-adapter.js?v=20261128"></script>
 
 <style>.footer-legal{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px}.footer-legal a{text-decoration:underline}.text-books-group{margin:26px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line-soft,#2b4a3a);font-size:15px;font-weight:700;color:var(--gold-pale,#f2d9a4)}.text-books-note{font-size:12px;color:var(--muted,#a9b7ae)}.yt-debates{margin:14px 0 4px;padding:12px 14px;border:1px solid var(--line-soft,#2b4a3a);border-radius:14px}.yt-debates-heading{margin:0 0 4px;font-size:15px;font-weight:700;color:var(--gold-pale,#f2d9a4)}.yt-debates-note{margin:0 0 8px;font-size:12px}</style>
-<link rel="stylesheet" href="/v3/nudge-v4.css?v=20261204-nav1">
+<link rel="stylesheet" href="/v3/nudge-v4.css?v=20261208-daily1">
 <link rel="stylesheet" href="/v3/members.css?v=20261205-members1">
 <link rel="stylesheet" href="/v3/lesson.css?v=20261205-lesson1">
 </head>
@@ -79,6 +79,37 @@
   </header>
 
   <main id="main">
+    <section id="dailyHome" class="daily-home" aria-label="الرئيسية">
+      <section class="daily-prayer" aria-labelledby="dailyPrayerHeading">
+        <p class="daily-prayer-label">مواقيت الصلاة</p>
+        <h2 id="dailyPrayerHeading">الصلاة التالية</h2>
+        <div id="dailyPrayerDetails" hidden>
+          <div class="daily-prayer-next"><strong id="dailyPrayerName"></strong><time id="dailyPrayerNextTime"></time></div>
+          <p id="dailyPrayerCountdown" class="daily-prayer-note"></p>
+          <dl class="daily-prayer-times" aria-label="مواقيت اليوم">
+            <div id="dailyPrayer-fajr"><dt>الفجر</dt><dd><time>—</time></dd></div>
+            <div id="dailyPrayer-dhuhr"><dt>الظهر</dt><dd><time>—</time></dd></div>
+            <div id="dailyPrayer-asr"><dt>العصر</dt><dd><time>—</time></dd></div>
+            <div id="dailyPrayer-maghrib"><dt>المغرب</dt><dd><time>—</time></dd></div>
+            <div id="dailyPrayer-isha"><dt>العشاء</dt><dd><time>—</time></dd></div>
+          </dl>
+        </div>
+        <p id="dailyPrayerHint" class="daily-prayer-note">اضبط موقعك في صفحة المواقيت لعرض الصلاة التالية.</p>
+        <a class="daily-prayer-action" href="/v3/worship" data-v3-target="prayers">عرض المواقيت</a>
+      </section>
+      <section aria-labelledby="dailyLinksHeading">
+        <h2 id="dailyLinksHeading">وصول سريع</h2>
+        <div class="daily-links">
+          <button type="button" id="dailyQuranRadio" aria-controls="quranRadioPanel" aria-expanded="false"><span aria-hidden="true">♪</span>إذاعة القرآن</button>
+          <a href="/v3/library/hadith"><span aria-hidden="true">✦</span>الحديث</a>
+          <a href="/v3/worship/adhkar" data-v3-target="adhkar"><span aria-hidden="true">◌</span>الأذكار</a>
+          <a href="/v3/library#booksHeading"><span aria-hidden="true">▤</span>الكتب</a>
+          <button type="button" data-v3-target="sched"><span aria-hidden="true">▷</span>الدروس</button>
+          <a href="/v3/greats" data-v3-target="greats"><span aria-hidden="true">◇</span>العظماء</a>
+        </div>
+      </section>
+    </section>
+
     <section class="live-now" id="liveNow" aria-labelledby="liveNowTitle" hidden>
       <div class="live-now-head"><span class="live-dot"></span><h2 id="liveNowTitle">البث المباشر</h2><span class="live-trial">تجريبي</span></div>
       <p class="live-trial-note">البث في هذه المرحلة تجريبي: نجرّبه ونضبطه، وقد يتوقف أو يبدأ متأخرًا. القنوات الرسمية تعمل كالمعتاد.</p>
@@ -216,7 +247,7 @@
             <button type="button" id="refreshOwnedBooks">تحديث كتبي</button>
             <ul id="ownedBookItems" class="member-list"></ul>
           </section>
-          <section class="library-results" aria-labelledby="booksHeading"><h3 id="booksHeading">كتب PDF</h3><p>نسخ مصورة من مقتنيات المكتبات الجامعية، مع بيان نطاق كل نسخة ومصدرها.</p><p id="booksStatus" class="status" role="status" aria-live="polite">جارٍ تحميل الكتب…</p><div id="bookItems" class="editorial-library"></div></section>
+          <section class="library-results" aria-labelledby="booksHeading"><h3 id="booksHeading" tabindex="-1">كتب PDF</h3><p>نسخ مصورة من مقتنيات المكتبات الجامعية، مع بيان نطاق كل نسخة ومصدرها.</p><p id="booksStatus" class="status" role="status" aria-live="polite">جارٍ تحميل الكتب…</p><div id="bookItems" class="editorial-library"></div></section>
           <section class="library-results yt-library" id="ytSection" aria-labelledby="ytHeading" hidden><h3 id="ytHeading">فيديوهات من قناة الشيخ على يوتيوب</h3><div id="ytItems" class="yt-grid"></div><a class="outline-action yt-all" href="https://www.youtube.com/@Khaled_Najm" target="_blank" rel="noopener noreferrer">كل الفيديوهات على يوتيوب ↗</a></section>
           <section class="library-results" aria-labelledby="mediaHeading"><h3 id="mediaHeading">مواد المكتبة</h3><p id="mediaStatus" class="status" role="status" aria-live="polite">جارٍ تحميل المكتبة…</p><div id="mediaItems" class="editorial-library"></div></section>
 
@@ -430,7 +461,7 @@
 </dialog>
 <div id="deploy-probe" hidden></div>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "afd700eef0b94e34812e471adcd8a38a"}'></script>
-<nav class="v4-mobile-nav" aria-label="التنقل السريع"><button type="button" data-v3-target="sched">الدروس</button><button type="button" data-v3-target="media">المكتبة</button><button type="button" data-v3-target="greats">العظماء</button><button type="button" data-v3-target="account">حسابي</button><button type="button" data-v3-target="sponsors">الرعاة</button></nav>
+<nav class="v4-mobile-nav" aria-label="التنقل السريع"><a href="/v3/" aria-current="page">الرئيسية</a><button type="button" data-v3-target="sched">الدروس</button><button type="button" data-v3-target="media">المكتبة</button><button type="button" data-v3-target="greats">العظماء</button><button type="button" data-v3-target="account">حسابي</button></nav>
 <script defer src="/v3/nudge-media.js?v=20261203-v4b"></script>
 <div class="site-drawer" id="siteDrawer" hidden>
   <div class="drawer-backdrop" data-drawer-close></div>
