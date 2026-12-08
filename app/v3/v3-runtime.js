@@ -326,7 +326,7 @@
       }).catch(function () { status('compassStatus','تعذر تشغيل مستشعر الاتجاه أو لم يُسمح به.',true); });
   }
 
-  /* Daily adhkar: counts are device-local and synced through the same user_data row. */
+  /* Daily adhkar: counts are device-local; only prayer-time settings are synced. */
   var adhkar = {
     morning:[
       {id:'kursi',text:'آية الكرسي — الله لا إله إلا هو الحي القيوم، تُقرأ كاملة.',count:1,ref:'البقرة: 255'},
@@ -357,7 +357,7 @@
       var ref = document.createElement('span'); ref.textContent = entry.ref;
       var button = document.createElement('button'); button.type = 'button'; button.className = 'v3-counter';
       function paint() { button.textContent = count+' / '+entry.count; button.disabled = count>=entry.count; button.setAttribute('aria-label','تسجيل الذكر '+count+' من '+entry.count); }
-      button.addEventListener('click',function () { count=Math.min(entry.count,count+1); if(store(key,String(count))) { paint(); scheduleSync(); } });
+      button.addEventListener('click',function () { count=Math.min(entry.count,count+1); if(store(key,String(count))) { paint(); } });
       paint(); footer.append(ref,button); article.append(text,footer); host.appendChild(article);
     });
   }
@@ -1057,16 +1057,14 @@
   }
   async function syncAccount(user,merge) {
     if(!user||!window.ahlAuth||!window.ahlAuth.configured)return;
-    status('syncStatus','جارٍ مزامنة الأذكار وطريقة الحساب…');
+    if(!window.ahlUserData||typeof window.ahlUserData.payload!=='function')return;
+    status('syncStatus','جارٍ مزامنة طريقة حساب المواقيت…');
     try {
-      var remote=await window.ahlAuth.loadUserData(user.id), data=remote&&remote.data&&typeof remote.data==='object'?remote.data:{};
-      if(merge&&['auto','egypt','umm','mwl'].indexOf(data.calculationMethod)>=0){$('calcMethod').value=data.calculationMethod;store('ahl-athar-calculation-method',data.calculationMethod);}
-      if(merge&&['shafi','hanafi'].indexOf(data.asrMadhab)>=0){$('asrMadhab').value=data.asrMadhab;store('ahl-athar-asr-madhab',data.asrMadhab);}
-      var local=collectDhikr(), remoteDhikr=data.dhikr&&typeof data.dhikr==='object'&&!Array.isArray(data.dhikr)?data.dhikr:{};
-      var today=dateKey(new Date())+'-';
-      Object.keys(remoteDhikr).forEach(function(key){if(key.indexOf(today)!==0)return;var n=Number(remoteDhikr[key]);if(Number.isFinite(n)&&n>=0){var merged=Math.max(Number(local[key])||0,n);local[key]=merged;store('ahl-athar-dhikr-'+key,String(merged));}});
-      await window.ahlAuth.saveUserData(user.id,{version:1,calculationMethod:$('calcMethod').value,asrMadhab:$('asrMadhab').value,dhikr:collectDhikr()});
-      renderAdhkar();updatePrayerTimes();status('syncStatus','تمت المزامنة. الموقع الدقيق محفوظ على هذا الجهاز فقط.');
+      var settings=merge?window.ahlUserData.settingsFrom(await window.ahlAuth.loadUserData(user.id)):{};
+      if(merge&&settings.calculationMethod){$('calcMethod').value=settings.calculationMethod;store('ahl-athar-calculation-method',settings.calculationMethod);}
+      if(merge&&settings.asrMadhab){$('asrMadhab').value=settings.asrMadhab;store('ahl-athar-asr-madhab',settings.asrMadhab);}
+      if(!merge) await window.ahlAuth.saveUserData(user.id,window.ahlUserData.payload($('calcMethod').value,$('asrMadhab').value));
+      renderAdhkar();updatePrayerTimes();status('syncStatus','تمت المزامنة. عدّادات الأذكار والموقع الدقيق محفوظان على هذا الجهاز فقط.');
     } catch(e) { status('syncStatus','تعذرت المزامنة: '+e.message,true); }
   }
   function scheduleSync() {
