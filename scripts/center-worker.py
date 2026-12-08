@@ -1,6 +1,7 @@
-import argparse, inspect, json, os, pathlib, shutil, sqlite3, subprocess, sys, threading, time, uuid
+import argparse, inspect, json, os, pathlib, shutil, sqlite3, subprocess, sys, tempfile, threading, time, uuid
 ROOT = pathlib.Path(__file__).resolve().parent
 DB = ROOT / "jobs.sqlite3"
+ARTIFACTS = pathlib.Path(os.environ.get("HERMES_ARTIFACTS") or (ROOT / "artifacts"))
 from review_package import capture, load
 ROLES = {"research-check":"seragg", "creative-check":"omaar", "library-review":"omaar"}
 PROJECT = "haress"
@@ -250,15 +251,43 @@ def claim(worker):
             job["memory"] = read
     return job
 def finish(worker, jid, result):
-    if not isinstance(result,dict) or len(json.dumps(result))>16000: raise ValueError("invalid result")
+    if not isinstance(result,dict): raise ValueError("invalid result")
     state = "done" if result.get("ok") is True else "failed"
+    # submit() creates UUID hex IDs. Never treat an arbitrary CLI argument as a filename.
+    if len(jid) != 32 or any(ch not in "0123456789abcdef" for ch in jid):
+        raise ValueError("invalid job id")
+    full_result = result
     with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        row = c.execute("SELECT kind FROM jobs WHERE id=? AND worker=? AND state='running'",(jid,worker)).fetchone()
+        if not row: raise ValueError("job not owned or not running")
+        ARTIFACTS.mkdir(mode=0o700, parents=True, exist_ok=True)
+        path = ARTIFACTS / (str(jid) + ".json")
+        serialized = json.dumps(full_result, ensure_ascii=False, indent=2)
+        if path.is_symlink():
+            raise ValueError("artifact must not be a symlink")
+        if path.exists():
+            # A prior attempt may have written the file but failed to commit SQLite.
+            # Only reuse that file if it contains exactly this result.
+            if not path.is_file() or path.read_bytes() != serialized.encode("utf-8"):
+                raise ValueError("a different artifact already exists")
+        else:
+            temporary = None
+            try:
+                with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="\n",
+                                                 dir=ARTIFACTS, delete=False) as file:
+                    temporary = pathlib.Path(file.name)
+                    file.write(serialized)
+                os.replace(temporary, path)
+            finally:
+                if temporary is not None:
+                    temporary.unlink(missing_ok=True)
+        result = {"ok": state == "done", "artifact": str(path), "bytes": path.stat().st_size}
         r=c.execute("UPDATE jobs SET state=?,result=?,updated=CURRENT_TIMESTAMP WHERE id=? AND worker=? AND state='running'",(state,json.dumps(result),jid,worker))
         if r.rowcount!=1: raise ValueError("job not owned or not running")
-        row=c.execute("SELECT kind FROM jobs WHERE id=?",(jid,)).fetchone()
-        kind=row["kind"] if row else ""
+        kind=row["kind"]
     try:
-        remember_outcome(worker,kind,state,result)
+        remember_outcome(worker,kind,state,full_result)
     except Exception as error:
         log_memory_failure("remember_outcome", error)
 def local():
@@ -285,7 +314,7 @@ elif a.action=="claim":
     emit(claim(worker))
 elif a.action=="finish":
     worker,jid=a.args
-    finish(worker,jid,json.loads(sys.stdin.read(16001)))
+    finish(worker,jid,json.loads(sys.stdin.buffer.read() or b"{}"))
     emit({"ok":True})
 elif a.action=="review-export":
     jid,=a.args
