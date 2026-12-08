@@ -1,0 +1,5 @@
+{
+  "published": false,
+  "note": "الوثائق المصورة: مخطوطات وصور وملفات PDF. لا يظهر القسم حتى يُضاف محتوى ويُعلَن النشر (published: true). كل عنصر: id، title، description، source، type (image أو pdf)، file، وimage للمعاينة، وextractedText اختياري للبحث في النص.",
+  "items": []
+}

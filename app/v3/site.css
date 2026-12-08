@@ -882,3 +882,24 @@ body.drawer-is-open{overflow:hidden}
 .lecture-recording-title{flex:1 1 200px;min-width:0;font-size:13.5px;line-height:1.8;text-align:start}
 .lecture-recording-action{flex:none;min-height:38px;padding:0 14px;font-size:13px;text-decoration:none}
 .lecture-recordings-more{display:block;margin-top:8px;font-size:12.5px;color:var(--gold-pale,#f2d9a4);text-decoration:underline;text-align:start}
+
+/* بحث المكتبة الموحّد: سطر نتيجة واحد فوق الأقسام، وإبراز الكلمات المطابقة داخل البطاقات. */
+.library-search-summary{margin:10px 0 2px;font-size:13px;line-height:1.7;color:var(--gold-pale,#f2d9a4)}
+.library-search-summary[hidden]{display:none}
+mark.library-hit{background:rgba(198,160,86,.22);color:inherit;border-radius:4px;padding:0 2px}
+
+/* مكتبات متعددة: لكل قسم بحثه بالكلمات، وفوقها البحث الشامل. */
+.section-search{margin:6px 0 2px}
+.doc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:12px}
+.doc-card{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--line-soft,#2b4a3a);border-radius:14px;background:rgba(255,255,255,.02)}
+.doc-preview{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;overflow:hidden;border-radius:10px;background:rgba(0,0,0,.25)}
+.doc-preview img{width:100%;height:100%;object-fit:cover;display:block}
+.doc-badge{font-weight:700;letter-spacing:.08em;color:var(--gold-pale,#f2d9a4)}
+.doc-card h4{margin:0;font-size:15px;line-height:1.5}
+.doc-meta{margin:0;font-size:12px;color:var(--muted,#a9b7ae)}
+.doc-desc{margin:0;font-size:13px;line-height:1.6}
+.shia-chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.shia-chip[aria-pressed="true"]{border-color:var(--gold-pale,#f2d9a4);color:var(--gold-pale,#f2d9a4)}
+.shia-classification{display:inline-block;margin:4px 0 0;padding:2px 10px;border:1px solid var(--gold-pale,#f2d9a4);border-radius:999px;font-size:12px;color:var(--gold-pale,#f2d9a4)}
+.shia-classification.is-unclassified{border-color:var(--line-soft,#2b4a3a);color:var(--muted,#a9b7ae)}
+@media (max-width:520px){.doc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.doc-card{padding:8px}}

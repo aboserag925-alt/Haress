@@ -88,7 +88,7 @@
     try {
       state.lectures = await window.HaressLibraryMedia.fetchList(window.fetch.bind(window), api('/api/lectures'));
       renderLibraryFilters();
-      renderLectures();
+      applyLibrarySearch();
       loadRecordings();
     } catch (error) {
       state.lectures = []; state.lectureLoadError = true;
@@ -513,6 +513,102 @@
     if ($('librarySearchClear')) $('librarySearchClear').disabled = !currentLibraryFilters().query;
     if (typeof window.HaressBooksRender === 'function') window.HaressBooksRender(currentLibraryFilters());
   }
+  /* بحث المكتبة: مدخل واحد يصفّي كل الأقسام معًا — المحاضرات والمواد وكتب PDF والكتب النصية ورف يوتيوب.
+     التطبيع والترتيب في محرّك واحد (library-search.js)، والرسم هنا بعد مهلة قصيرة حتى لا يتجمد الهاتف.
+     لا شيء هنا يخرج إلى الخادم: البيانات محمّلة في الصفحة أصلًا، فالبحث فوري وبلا تكلفة. */
+  var librarySearchTimer = null;
+  var LIBRARY_SECTIONS = [
+    { host: 'lectureItems', card: '.v3-library-entry', label: 'محاضرات' },
+    { host: 'mediaItems', card: '.v3-library-entry', label: 'مواد' },
+    { host: 'bookItems', card: '.v3-library-entry', label: 'كتب PDF' },
+    { host: 'textBookItems', card: '.v3-library-entry', label: 'كتب نصية' },
+    { host: 'documentItems', card: '.doc-card', label: 'وثائق' },
+    { host: 'ytItems', card: '.yt-card', label: 'فيديو' }
+  ];
+  function librarySearchQuery() { return String(currentLibraryFilters().query || '').trim(); }
+  function librarySectionCounts() {
+    var counts = [];
+    LIBRARY_SECTIONS.forEach(function (entry) {
+      var host = $(entry.host); if (!host) return;
+      var found = entry.host === 'mediaItems' ? Number(host.dataset.matches || 0) : host.querySelectorAll(entry.card).length;
+      if (found) counts.push({ label: entry.label, count: found });
+    });
+    return counts;
+  }
+  function renderLibrarySearchSummary() {
+    var summary = $('librarySearchSummary'); if (!summary) return;
+    var query = librarySearchQuery();
+    if (!query) { summary.hidden = true; summary.textContent = ''; return; }
+    var parts = librarySectionCounts();
+    var total = parts.reduce(function (sum, part) { return sum + part.count; }, 0);
+    summary.hidden = false;
+    if (!total) { summary.textContent = 'لا نتائج لـ«' + query + '» في المكتبة.'; return; }
+    summary.textContent = 'نتائج «' + query + '»: ' + arDigits(total) + ' في ' + arDigits(parts.length) +
+      (parts.length === 1 ? ' قسم' : ' أقسام') + ' · ' +
+      parts.map(function (part) { return part.label + ' ' + arDigits(part.count); }).join(' · ');
+  }
+  /* إبراز الكلمات المطابقة داخل العناوين وسطور البيانات، من غير المساس بالروابط داخلها. */
+  function highlightLibrarySection(host, query) {
+    var shared = window.HaressLibrarySearch;
+    if (!host || !shared || !query) return;
+    Array.prototype.forEach.call(host.querySelectorAll('h3, h4, .yt-title'), function (node) {
+      var walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, null);
+      var texts = [];
+      while (walker.nextNode()) texts.push(walker.currentNode);
+      texts.forEach(function (textNode) {
+        if (!textNode.nodeValue) return;
+        if (textNode.parentNode && textNode.parentNode.nodeName === 'MARK') return;
+        var parts = shared.segments(textNode.nodeValue, query);
+        if (!parts.some(function (part) { return part.hit; })) return;
+        var fragment = document.createDocumentFragment();
+        parts.forEach(function (part) {
+          if (!part.hit) { fragment.appendChild(document.createTextNode(part.text)); return; }
+          var mark = document.createElement('mark'); mark.className = 'library-hit'; mark.textContent = part.text; fragment.appendChild(mark);
+        });
+        if (textNode.parentNode) textNode.parentNode.replaceChild(fragment, textNode);
+      });
+    });
+  }
+  function refreshLibrarySearchView() {
+    var query = librarySearchQuery();
+    if (!query) { renderLibrarySearchSummary(); return; }
+    LIBRARY_SECTIONS.forEach(function (entry) { highlightLibrarySection($(entry.host), query); });
+    renderLibrarySearchSummary();
+  }
+  function applyLibrarySearch() {
+    renderLectures();
+    renderLibrary();
+    if (typeof window.HaressBooksRender === 'function') window.HaressBooksRender(currentLibraryFilters());
+    if (typeof window.HaressTextBooksApply === 'function') window.HaressTextBooksApply(currentLibraryFilters());
+    if (typeof window.HaressYoutubeApply === 'function') window.HaressYoutubeApply(currentLibraryFilters().query);
+    if (typeof window.HaressDocumentsApply === 'function') window.HaressDocumentsApply(currentLibraryFilters().query);
+    refreshLibrarySearchView();
+  }
+  function scheduleLibrarySearch() {
+    if (librarySearchTimer) clearTimeout(librarySearchTimer);
+    librarySearchTimer = setTimeout(function () { librarySearchTimer = null; applyLibrarySearch(); }, 140);
+  }
+  /* البحث يُحفظ في الرابط (?q=) فيصلح للمشاركة وللرجوع إليه بعد إعادة التحميل. */
+  function syncLibrarySearchUrl() {
+    try {
+      var url = new URL(window.location.href);
+      var query = librarySearchQuery();
+      if (query) url.searchParams.set('q', query); else url.searchParams.delete('q');
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    } catch (error) { /* بلا تعديل رابط: البحث يعمل على أي حال */ }
+  }
+  function restoreLibrarySearch() {
+    var query = '';
+    try { query = new URL(window.location.href).searchParams.get('q') || ''; } catch (error) { query = ''; }
+    var field = $('librarySearch');
+    if (!query || !field) return false;
+    field.value = query;
+    if ($('librarySearchClear')) $('librarySearchClear').disabled = false;
+    var fold = field.closest ? field.closest('details') : null;
+    if (fold) fold.open = true;
+    applyLibrarySearch();
+    return true;
+  }
   /* لكل درس عنوانه: الرابط يُبنى من هوية المادة نفسها (app/v3/lesson-model.js)، ويبقى التشغيل
      داخل الصفحة كما هو. البطاقة والعنوان يقودان إلى صفحة الدرس. */
   function lessonHref(item) {
@@ -612,6 +708,7 @@
     state.recordingPromise = module.load(window.fetch.bind(window)).then(function (index) {
       state.recordingIndex = index || null;
       renderLectures();
+      refreshLibrarySearchView();
       return index;
     }).catch(function () { state.recordingIndex = null; return null; });
     return state.recordingPromise;
@@ -678,7 +775,7 @@
             state.media = state.media.concat(window.HaressLibraryMedia.archiveAudioItems(await archiveResponse.json()));
           }
         } catch (archiveError) { /* the archive index is optional */ }
-        renderLibraryFilters(); renderLibrary();
+        renderLibraryFilters(); applyLibrarySearch();
       } catch (error) {
         state.media = []; state.libraryLoadError = true;
         if ($('mediaItems')) $('mediaItems').replaceChildren();
@@ -698,6 +795,8 @@
     if (!state.media.length) { status('mediaStatus', 'لا توجد مواد منشورة في المكتبة حتى الآن.'); return; }
     if (!items.length) { status('mediaStatus', 'لا توجد نتائج مطابقة لبحثك أو عوامل التصفية.'); return; }
     status('mediaStatus', 'عدد مواد المكتبة: ' + items.length);
+    /* المواد تُعرض مجموعاتٍ قابلة للفتح، فعدد المطابقات يُحفظ على الحاوية لسطر الملخص. */
+    host.dataset.matches = String(items.length);
     function buildCard(item) {
       var article = document.createElement('article'); article.className = 'v3-library-entry';
       var title = titledHeading('h3', '', item, 'مادة علمية');
@@ -1470,9 +1569,25 @@
     }
     $('saveLocation').addEventListener('click',saveLocation);$('locateBtn').addEventListener('click',locate);$('qiblaLocateBtn').addEventListener('click',locate);$('compassBtn').addEventListener('click',startCompass);
     $('morningBtn').addEventListener('click',function(){selectPeriod('morning');});$('eveningBtn').addEventListener('click',function(){selectPeriod('evening');});
-    $('librarySearch').addEventListener('input',function(){ $('librarySearchClear').disabled=!this.value; renderLectures(); renderLibrary(); if (typeof window.HaressBooksRender === 'function') window.HaressBooksRender(currentLibraryFilters()); });
-    $('librarySearchClear').addEventListener('click',function(){ $('librarySearch').value=''; this.disabled=true; renderLectures(); renderLibrary(); if (typeof window.HaressBooksRender === 'function') window.HaressBooksRender(currentLibraryFilters()); $('librarySearch').focus(); });
-    ['libraryCategoryFilter','librarySheikhFilter','librarySort'].forEach(function(id){ $(id).addEventListener('change',function(){renderLectures();renderLibrary();}); });
+    $('librarySearch').addEventListener('input',function(){ $('librarySearchClear').disabled=!this.value; scheduleLibrarySearch(); syncLibrarySearchUrl(); });
+    $('librarySearchClear').addEventListener('click',function(){ $('librarySearch').value=''; this.disabled=true; applyLibrarySearch(); syncLibrarySearchUrl(); $('librarySearch').focus(); });
+    ['libraryCategoryFilter','librarySheikhFilter','librarySort'].forEach(function(id){ $(id).addEventListener('change',function(){applyLibrarySearch();}); });
+    /* «/» يفتح البحث من أي مكان في الصفحة، و«Esc» داخل الحقل يمسحه. */
+    document.addEventListener('keydown',function(event){
+      var target=event.target,tag=target&&target.tagName?String(target.tagName).toLowerCase():'';
+      if(event.key!=='/'||event.ctrlKey||event.metaKey||event.altKey)return;
+      if(tag==='input'||tag==='textarea'||tag==='select'||(target&&target.isContentEditable))return;
+      var field=$('librarySearch');if(!field)return;
+      event.preventDefault();
+      var fold=field.closest?field.closest('details'):null;if(fold)fold.open=true;
+      field.focus();
+    });
+    $('librarySearch').addEventListener('keydown',function(event){
+      if(event.key!=='Escape'||!this.value)return;
+      this.value='';if($('librarySearchClear'))$('librarySearchClear').disabled=true;
+      applyLibrarySearch();syncLibrarySearchUrl();
+    });
+    restoreLibrarySearch();
     initLibraryPlayer();
     window.addEventListener('pagehide', closeMediaPlayer);
     $('questionConsent').addEventListener('change',function(){ $('sendQuestionBtn').disabled=!this.checked;if(this.checked&&siteKey())prepareTurnstile();if(!this.checked&&window.turnstile&&state.turnstileId!==null)window.turnstile.reset(state.turnstileId);});
@@ -1495,5 +1610,5 @@
     window.dispatchEvent(new CustomEvent('haress-v3:ready'));
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
-  window.HaressV3Runtime={navigate:navigate,loadLibrary:loadLibrary,renderAdhkar:renderAdhkar};
+  window.HaressV3Runtime={navigate:navigate,loadLibrary:loadLibrary,renderAdhkar:renderAdhkar,refreshLibrarySearch:refreshLibrarySearchView};
 })();

@@ -1,6 +1,17 @@
 (function (root) {
   'use strict';
+  /* محرّك البحث الموحّد (library-search.js) يُستخدم حين يكون محمّلًا: تطبيع واحد لكل أقسام
+     المكتبة وترتيب بالصلة. بلا المحرّك تبقى المطابقة البسيطة أدناه خطة بديلة. */
+  function engine() {
+    if (root && root.HaressLibrarySearch) return root.HaressLibrarySearch;
+    if (typeof require === 'function') {
+      try { return require('./library-search.js'); } catch (error) { return null; }
+    }
+    return null;
+  }
   function text(value) {
+    var shared = engine();
+    if (shared) return shared.normalize(value);
     return String(value == null ? '' : value).normalize('NFKD')
       .replace(/[\u064B-\u065F\u0670]/g, '').replace(/\u0640/g, '')
       .toLocaleLowerCase('ar').trim();
@@ -14,6 +25,8 @@
     });
   }
   function search(items, query) {
+    var shared = engine();
+    if (shared) return shared.search(items, query);
     var needle = text(query);
     if (!needle) return items.slice();
     return items.filter(function (item) {
@@ -32,8 +45,15 @@
         text(sheikh) === text(filters.sheikh);
       return categoryOk && sheikhOk;
     });
+    var shared = engine();
+    var ranked = Boolean(shared) && shared.tokenize(filters.query || '').length > 0;
+    if (filters.sort === 'name') {
+      result.sort(function (a, b) { return text(a.title).localeCompare(text(b.title), 'ar'); });
+      return result;
+    }
+    /* مع وجود بحث يبقى ترتيب الصلة هو المعتمد؛ والتاريخ للفرز وحده حين لا بحث. */
+    if (ranked) return result;
     result.sort(function (a, b) {
-      if (filters.sort === 'name') return text(a.title).localeCompare(text(b.title), 'ar');
       var aDate = Date.parse(a.uploadedAt || a.created_at || a.starts_at || '') || 0;
       var bDate = Date.parse(b.uploadedAt || b.created_at || b.starts_at || '') || 0;
       return bDate - aDate;

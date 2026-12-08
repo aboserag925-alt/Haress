@@ -54,14 +54,21 @@
   // /api/youtube-archive (the channel's real uploads); with that route unavailable the shelf falls back
   // to the latest-videos route and then to staying hidden.
   var PAGE = 24;
-  var state = { all: [], series: [], active: 'all', query: '', shown: PAGE };
+  var state = { all: [], series: [], active: 'all', query: '', externalQuery: '', shown: PAGE };
   var bar = null, more = null, count = null;
   function norm(v) { return String(v || '').replace(/[\u064B-\u065F\u0670\u0640]/g, '').toLowerCase(); }
   function visible() {
-    var q = norm(state.query);
+    var query = state.externalQuery || state.query;
+    var q = norm(query);
+    var shared = window.HaressLibrarySearch;
+    var seriesName = {};
+    state.series.forEach(function (s) { seriesName[s.id] = s.name || ''; });
     return state.all.filter(function (i) {
       if (state.active === 'none' ? i.series : (state.active !== 'all' && i.series !== state.active)) return false;
-      return !q || norm(i.title).indexOf(q) !== -1;
+      if (!q) return true;
+      /* العنوان أو اسم السلسلة: بحث المكتبة الموحّد يطابق الاثنين بتطبيع عربي واحد. */
+      if (shared) return shared.matches(i.title, query) || shared.matches(seriesName[i.series] || '', query);
+      return norm(i.title).indexOf(q) !== -1;
     });
   }
   function seriesSorted(list) {
@@ -74,7 +81,20 @@
     list.slice(0, state.shown).forEach(function (i) { grid.appendChild(card(i)); });
     if (count) count.textContent = 'عدد الفيديوهات: ' + list.length + ' من ' + state.all.length;
     if (more) more.hidden = list.length <= state.shown;
+    /* بحث المكتبة: الرف يختفي إن لم يطابق شيئًا ويعود إذا مُسح البحث. */
+    var query = String(state.externalQuery || state.query || '').trim();
+    if (state.all.length) section.hidden = Boolean(query) && !list.length;
+    /* الرف يُحمَّل عند فتح المكتبة: بعد وصول الفيديوهات يُحدَّث سطر نتائج البحث الشامل. */
+    if (state.externalQuery && window.HaressV3Runtime && typeof window.HaressV3Runtime.refreshLibrarySearch === 'function') {
+      window.HaressV3Runtime.refreshLibrarySearch();
+    }
   }
+  /* بحث المكتبة الموحّد يمرّر استعلامه إلى الرف كله، قبل تحميله أو بعده. */
+  window.HaressYoutubeApply = function (query) {
+    state.externalQuery = String(query || '');
+    state.shown = PAGE;
+    if (state.all.length) render();
+  };
   function chip(label, id) {
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'outline-action yt-chip'; b.textContent = label; b.dataset.series = id;
@@ -91,7 +111,7 @@
     bar = document.createElement('div'); bar.className = 'yt-filters';
     var search = document.createElement('input');
     search.type = 'search'; search.className = 'yt-search'; search.setAttribute('aria-description', 'تصفية بالعنوان'); search.title = 'ابحث في عناوين الفيديوهات'; search.setAttribute('aria-label', 'ابحث في فيديوهات القناة');
-    search.addEventListener('input', function () { state.query = search.value; state.shown = PAGE; render(); });
+    search.addEventListener('input', function () { state.query = search.value; state.externalQuery = ''; state.shown = PAGE; render(); });
     var lab = document.createElement('label'); lab.className = 'status yt-label'; lab.textContent = 'ابحث بعنوان الفيديو'; lab.appendChild(search);
     var chips = document.createElement('div'); chips.className = 'yt-chips';
     chips.appendChild(chip('الكل', 'all'));
