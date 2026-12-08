@@ -286,6 +286,8 @@
   function updatePrayerTimes() {
     var nextCard = $('prayerNextCard'), days = $('prayerDays'), table = $('prayerList');
     var details = $('dailyPrayerDetails'), hint = $('dailyPrayerHint');
+    var timezoneLabel = $('timezoneLabel');
+    if (timezoneLabel && timezoneLabel.textContent !== tz) timezoneLabel.textContent = tz;
     if (!state.location || !window.adhan) {
       state.nextPrayer = null;
       if (days) days.hidden = true;
