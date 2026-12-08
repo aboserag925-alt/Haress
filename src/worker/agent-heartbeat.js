@@ -3,17 +3,19 @@ const PATH='/api/agent-heartbeat';
 const MAX_AGE=120000;
 const encoder=new TextEncoder();
 const config=Object.freeze({
- hermes:{key:'HERMES_HEARTBEAT_KEY',states:['gateway_running','gateway_stopped','unknown']},
- crewai:{key:'CREWAI_HEARTBEAT_KEY',states:['lab_ready','lab_unavailable','unknown']},
- opencode:{key:'OPENCODE_HEARTBEAT_KEY',states:['installed','unavailable','unknown']},
- center:{key:'CENTER_HEARTBEAT_KEY',states:['queue_ready','queue_unavailable','unknown']}
+ hermes:{key:'HERMES_HEARTBEAT_KEY',states:['gateway_running','gateway_stopped','unknown'],probe:'not_configured'},
+ crewai:{key:'CREWAI_HEARTBEAT_KEY',states:['lab_ready','lab_unavailable','unknown'],probe:'not_configured'},
+ opencode:{key:'OPENCODE_HEARTBEAT_KEY',states:['installed','unavailable','unknown'],probe:'not_configured'},
+ center:{key:'CENTER_HEARTBEAT_KEY',states:['queue_ready','queue_unavailable','unknown'],probe:'not_configured'}
 });
 const json=(status,body)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
 const countKeys=['done','failed','queued','running'];
 function validCounts(c){
  return c&&typeof c==='object'&&!Array.isArray(c)&&Object.keys(c).sort().join(',')===countKeys.join(',')&&Object.values(c).every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000);
 }
-function validate(body,now){
+// `allowUnconfigured` is for the probe's own rows only: an agent with no monitoring address is not
+// down and not unknown, it is simply unwatched, and that state must never arrive over HTTP.
+export function validateHeartbeat(body,now,{allowUnconfigured=false,maxAge=MAX_AGE}={}){
  if(!body||typeof body!=='object'||Array.isArray(body)||!Object.hasOwn(config,body.agent))return false;
  const center=body.agent==='center';
  const detailed=center&&Object.hasOwn(body,'workers');
@@ -29,7 +31,9 @@ function validate(body,now){
    }
   }else if(c!==null||(detailed&&body.workers!==null))return false;
  }
- return config[body.agent].states.includes(body.state)&&Number.isSafeInteger(body.observedAt)&&Math.abs(now-body.observedAt)<=MAX_AGE;
+ const states=config[body.agent].states;
+ const stateOk=states.includes(body.state)||(allowUnconfigured&&body.state===config[body.agent].probe);
+ return stateOk&&Number.isSafeInteger(body.observedAt)&&Math.abs(now-body.observedAt)<=maxAge;
 }
 export class AgentHeartbeat {
  constructor(state){this.state=state;}
@@ -39,9 +43,20 @@ export class AgentHeartbeat {
    const rows=await Promise.all(Object.keys(config).map(async id=>[id,await this.state.storage.get(id)||null]));
    return json(200,Object.fromEntries(rows));
   }
+  if(path==='/targets'){
+   if(request.method==='GET')return json(200,{targets:await this.state.storage.get('targets')||{}});
+   if(request.method!=='PUT')return json(405,{error:'Method not allowed'});
+   const raw=await request.text();
+   if(raw.length>4096)return json(413,{error:'Payload too large'});
+   let body;try{body=JSON.parse(raw);}catch{return json(400,{error:'Invalid JSON'});}
+   const targets=body&&body.targets;
+   if(!targets||typeof targets!=='object'||Array.isArray(targets))return json(400,{error:'Invalid targets'});
+   await this.state.storage.put('targets',targets);
+   return json(200,{targets});
+  }
   if(path!=='/ingest'||request.method!=='POST')return json(404,{error:'Not found'});
   const row=await request.json();
-  if(!validate(row,Date.now()))return json(400,{error:'Invalid snapshot'});
+  if(!validateHeartbeat(row,Date.now(),{allowUnconfigured:true}))return json(400,{error:'Invalid snapshot'});
   const accepted=await this.state.storage.transaction(async tx=>{
    const old=await tx.get(row.agent);
    if(old&&old.observedAt>=row.observedAt)return false;
@@ -64,7 +79,7 @@ export async function heartbeatRoute(request,env){
  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>1024){await reader.cancel();return json(413,{error:'Payload too large'});}chunks.push(value);}}finally{reader.releaseLock();}
  const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
  let body;try{body=JSON.parse(new TextDecoder().decode(bytes));}catch{return json(400,{error:'Invalid JSON'});}
- if(!validate(body,Date.now()))return json(400,{error:'Invalid snapshot'});
+ if(!validateHeartbeat(body,Date.now()))return json(400,{error:'Invalid snapshot'});
  const secret=env[config[body.agent].key];
  if(typeof secret!=='string'||secret.length<32)return json(503,{error:'Telemetry disabled'});
  const key=await crypto.subtle.importKey('raw',encoder.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['verify']);
@@ -83,7 +98,11 @@ export async function readHeartbeat(env,now=Date.now()){
   for(const id of Object.keys(config)){
    const row=rows[id];
    if(!row||row.agent!==id||!Number.isSafeInteger(row.observedAt)||row.observedAt>now+MAX_AGE)continue;
-   out[id]={state:now-row.observedAt>MAX_AGE?'stale':validate(row,now)?row.state:'unknown',observedAt:new Date(row.observedAt).toISOString()};
+   // "No monitoring address" is a configuration fact, not a liveness one, so it never ages into stale.
+   const unconfigured=row.state==='not_configured';
+   const shaped=validateHeartbeat(row,now,{allowUnconfigured:true,maxAge:Number.MAX_SAFE_INTEGER});
+   const state=!shaped?'unknown':unconfigured?row.state:now-row.observedAt>MAX_AGE?'stale':row.state;
+   out[id]={state,observedAt:new Date(row.observedAt).toISOString(),checkedAt:new Date(row.observedAt).toISOString()};
    if(id==='center'){
     out[id].counts=out[id].state==='queue_ready'?row.counts:null;
     out[id].workers=out[id].state==='queue_ready'?row.workers||null:null;

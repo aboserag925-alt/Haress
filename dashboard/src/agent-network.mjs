@@ -8,7 +8,7 @@ export function nodeState(id,snapshot){
  if(!a)return {tone:'unknown',label:'غير معروف'};
  if(a.group==='runtime'){
   const state=snapshot?.runtime?.[id]?.state;
-  const labels={gateway_running:['ready','البوابة تعمل'],lab_ready:['ready','المختبر جاهز'],installed:['unknown','مثبت فقط'],gateway_stopped:['warning','البوابة متوقفة'],lab_unavailable:['warning','المختبر غير جاهز'],unavailable:['warning','غير متاح'],stale:['warning','رصد قديم']};
+  const labels={gateway_running:['ready','البوابة تعمل'],lab_ready:['ready','المختبر جاهز'],installed:['unknown','مثبت فقط'],gateway_stopped:['warning','البوابة متوقفة'],lab_unavailable:['warning','المختبر غير جاهز'],unavailable:['warning','غير متاح'],stale:['warning','رصد قديم'],not_configured:['unknown','غير مهيأ — لا يوجد عنوان مراقبة']};
   const [tone,label]=Object.hasOwn(labels,state)?labels[state]:['unknown','غير متحقق'];
   return {tone,label};
  }

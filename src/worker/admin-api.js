@@ -4,6 +4,7 @@ import { cairoDay, dayOffset } from './site-stats.js';
 import { membersAdminRoute } from './members.js';
 import { libraryRebuildRoute } from './library-rebuild.js';
 import { agentChatRoute } from './agent-chat.js';
+import { agentHealthTargetsRoute } from './agent-health-targets.js';
 import { agentCenterRoute } from './agent-center.js';
 
 /**
@@ -741,13 +742,14 @@ export async function adminApiRoute(request, env, fetchImpl) {
   const isAuditAdmin = pathname === '/api/admin/audit';
   const isAgentChat = pathname === '/api/admin/agent-chat';
   const isAgentCenter = pathname === '/api/admin/agent-center';
+  const isAgentHealthTargets = pathname === '/api/admin/agent-health-targets';
   const isMembersAdmin = pathname === '/api/admin/members' ||
     pathname === '/api/admin/members/subscription' ||
     pathname === '/api/admin/early-access' ||
     /^\/api\/admin\/early-access\/[0-9a-f-]{36}$/i.test(pathname);
   const isLibraryRebuild = pathname === '/api/admin/library/rebuild';
   const isHealth = pathname === '/api/health';
-  if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isSupervisorAdmin && !isStatsAdmin && !isUsernamesAdmin && !isAuditAdmin && !isAgentCenter && !isAgentChat && !isMembersAdmin && !isLibraryRebuild && !isHealth) return null;
+  if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isSupervisorAdmin && !isStatsAdmin && !isUsernamesAdmin && !isAuditAdmin && !isAgentCenter && !isAgentChat && !isAgentHealthTargets && !isMembersAdmin && !isLibraryRebuild && !isHealth) return null;
 
   const access = supabaseAccess(env, fetchImpl);
   if (!access) return (isAgentCenter || isAgentChat) ? jsonResponse(503,{error:'خدمة الوكلاء غير مهيأة.'},{'Cache-Control':'no-store'}) : null;
@@ -765,6 +767,7 @@ export async function adminApiRoute(request, env, fetchImpl) {
     if (isLibraryRebuild) return await libraryRebuildRoute(request, access, env, fetchImpl);
     if (isAgentChat) return await agentChatRoute(request, access, env);
     if (isAgentCenter) return await agentCenterRoute(request, access, env);
+    if (isAgentHealthTargets) return await agentHealthTargetsRoute(request, access, env);
     if (isAuditAdmin) return await auditRoute(request, access, pathname, env);
     if (isMembersAdmin) return await membersAdminRoute(request, access, pathname, env);
     if (isUsernamesAdmin) return await usernamesRoute(request, access, pathname, env);
