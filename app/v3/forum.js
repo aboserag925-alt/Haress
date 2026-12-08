@@ -199,6 +199,7 @@
 
     var signedIn = Boolean(viewer.signed_in);
     host.appendChild(h('a', { class: 'forum-btn forum-btn-quiet', href: '/v3/forum-verification.html', text: 'المراجعة والتحقق العلمي' }));
+    host.appendChild(h('a', { class: 'forum-btn forum-btn-quiet', href: '/v3/library', text: 'المكتبة الشيعية والوثائق' }));
     host.appendChild(h('a', {
       class: 'forum-btn forum-btn-gold',
       href: signedIn ? '/v3/forum.html#forumGroups' : '/v3/account',
@@ -371,6 +372,26 @@
   }
 
   /* ————— قسم واحد: قائمة مواضيعه + فتح موضوع جديد ————— */
+  /* القسم الشيعي: الحوار هنا، والكتب الكاملة والوثائق في مكتبة الموقع. */
+  function libraryEntryCard() {
+    function card(title, desc, href, cta) {
+      return h('a', { class: 'forum-lib-entry-card', href: href }, [
+        h('b', { text: title }),
+        h('span', { text: desc }),
+        h('em', { text: cta })
+      ]);
+    }
+    return h('section', { class: 'forum-lib-entry', id: 'forumLibraryEntry' }, [
+      h('p', { class: 'forum-eyebrow', text: 'القسم الشيعي' }),
+      h('h2', { text: 'هذا القسم للحوار والمناقشة' }),
+      h('p', { class: 'forum-lib-entry-lede', text: 'أما كتبهم ورواياتهم ووثائقهم فمكانها المكتبة: كتب كاملة تُقرأ من أولها، ووثائق مصورة محفوظة كما هي، وبحث يوصل إليها بكلمة.' }),
+      h('div', { class: 'forum-lib-entry-grid' }, [
+        card('المكتبة الشيعية', 'كتبهم كاملة، بمصادرها وفهارسها، وبحث داخل الكتاب.', '/v3/library', 'افتح المكتبة الشيعية'),
+        card('الوثائق المصورة', 'مخطوطات وصور ووثائق محفوظة بصورتها.', '/v3/library', 'افتح الوثائق المصورة')
+      ])
+    ]);
+  }
+
   function renderCategory(data) {
     renderViewer(data.viewer);
     state.category = data.category;
@@ -381,12 +402,17 @@
     clear(badges);
     if (data.category.review_required) badges.appendChild(h('span', { class: 'forum-badge review', text: 'مراجعة قبل النشر' }));
     if (data.category.read_only) badges.appendChild(h('span', { class: 'forum-badge locked', text: 'قراءة فقط' }));
+    var previousEntry = el('forumLibraryEntry');
+    if (previousEntry && previousEntry.parentNode) previousEntry.parentNode.removeChild(previousEntry);
     var listHost = el('forumThreads');
     clear(listHost);
     if (!data.threads.length) {
       listHost.appendChild(h('p', { class: 'forum-empty', text: 'لا مواضيع منشورة في هذا القسم بعد. كن أول من يكتب.' }));
     } else {
       listHost.appendChild(h('ul', { class: 'forum-thread-list' }, data.threads.map(threadRow)));
+    }
+    if (data.category.slug === 'rawafid' && listHost && listHost.parentNode) {
+      listHost.parentNode.insertBefore(libraryEntryCard(), listHost);
     }
     var pager = el('forumPager');
     clear(pager);

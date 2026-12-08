@@ -241,3 +241,15 @@ details.forum-composer form{margin-top:10px}
 
 .forum-aside .forum-btn-quiet{background:#fff;border-color:var(--f-line);color:var(--f-green);min-height:46px}
 .forum-bottomnav a[href="/v3/forum-verification.html"]{display:none}
+
+/* مدخل المكتبة داخل القسم الشيعي */
+.forum-lib-entry{margin:0 0 22px;padding:20px 22px;border:1px solid var(--f-gold);border-radius:20px;background:linear-gradient(180deg,#fffdf6,#f4f8f2);box-shadow:0 10px 26px rgba(20,80,58,.06)}
+.forum-lib-entry h2{margin:4px 0 6px;font-size:22px;color:var(--f-green)}
+.forum-lib-entry-lede{margin:0 0 16px;color:var(--f-muted);line-height:1.9;font-size:15px}
+.forum-lib-entry-grid{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.forum-lib-entry-card{display:flex;flex-direction:column;gap:6px;padding:16px 18px;min-height:96px;border:1px solid var(--f-line);border-radius:16px;background:#fff;text-decoration:none;color:var(--f-ink)}
+.forum-lib-entry-card b{font-size:17px;color:var(--f-green)}
+.forum-lib-entry-card span{font-size:14px;line-height:1.8;color:var(--f-muted)}
+.forum-lib-entry-card em{margin-top:auto;font-style:normal;font-weight:700;font-size:14px;color:var(--f-gold-strong)}
+.forum-lib-entry-card:hover{border-color:var(--f-gold);box-shadow:0 8px 20px rgba(20,80,58,.08)}
+@media (max-width:560px){.forum-lib-entry{padding:16px}.forum-lib-entry-grid{grid-template-columns:1fr}.forum-lib-entry h2{font-size:19px}}
