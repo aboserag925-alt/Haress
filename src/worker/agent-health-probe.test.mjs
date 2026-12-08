@@ -129,10 +129,13 @@ test('the public heartbeat route still refuses a probe-only state',async()=>{
  assert.equal(res.status,400);
 });
 
-test('the scheduled handler probes and writes without any request',async()=>{
+test('the scheduled handler probes, writes and says what it did',async()=>{
  const {env,rows}=fixture({crewai:'https://agent.example/crewai/health'});
  const original=globalThis.fetch;
+ const logged=[];
  globalThis.fetch=respond({ok:true});
+ const originalLog=console.log;
+ console.log=(...args)=>logged.push(args.join(' '));
  try{
   const pending=[];
   const mod=await import('./index.js');
@@ -140,7 +143,9 @@ test('the scheduled handler probes and writes without any request',async()=>{
   await Promise.all(pending);
   assert.equal(rows.get('crewai').state,'lab_ready');
   assert.equal(rows.get('hermes').state,'not_configured');
- }finally{globalThis.fetch=original;}
+  const summary=JSON.parse(logged.find(line=>line.includes('agent_health_probe')));
+  assert.deepEqual(summary,{event:'agent_health_probe',cron:'* * * * *',probed:1,unconfigured:3,watched:1});
+ }finally{globalThis.fetch=original;console.log=originalLog;}
 });
 
 test('the probe never widens the heartbeat surface',async()=>{

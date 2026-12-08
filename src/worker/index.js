@@ -968,7 +968,17 @@ export default {
   // Cron: probe each agent's own health endpoint and record what answered. Inert until
   // AGENT_HEALTH_URLS names a URL, so a deploy of this handler reports nothing on its own.
   async scheduled(event, env, ctx) {
-    const work = runHealthProbe(env, globalThis.fetch, Date.now());
+    const work = runHealthProbe(env, globalThis.fetch, Date.now()).then(result => {
+      // A background job that says nothing is indistinguishable from one that never ran.
+      console.log(JSON.stringify({
+        event: 'agent_health_probe',
+        cron: typeof event?.cron === 'string' ? event.cron : null,
+        probed: result.probed.length,
+        unconfigured: result.unconfigured.length,
+        watched: result.watched.length
+      }));
+      return result;
+    });
     if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(work); else await work;
   }
 };
