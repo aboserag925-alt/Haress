@@ -129,8 +129,7 @@
       var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/v3/archive/archive.css?v=20261128';
       await new Promise(function (resolve) { css.onload = resolve; css.onerror = resolve; document.head.appendChild(css); });
       var files = ['/v3/archive/youtube.js?v=20261128','/v3/archive/source-links.js?v=20261128',
-        '/v3/archive/video-live/model.js?v=20261128','/v3/archive/video-live/player.js?v=20261128',
-        '/v3/archive/v3-archive.js?v=20261128','/v3/archive/archive-init.js?v=20261128'];
+        '/v3/archive/v3-archive.js?v=20261208-yt1','/v3/archive/archive-init.js?v=20261208-yt1'];
       for (var i = 0; i < files.length; i++) {
         await new Promise(function (resolve, reject) {
           var script = document.createElement('script'); script.src = files[i]; script.async = false;
@@ -697,17 +696,14 @@
     meta.textContent = bits.join(' · ');
     main.append(title);
     if (meta.textContent) main.appendChild(meta);
-    var play = document.createElement('button'); play.type = 'button'; play.className = 'v3-row-play';
-    var isVideoRow = item.kind === 'video' && item.youtubeId;
-    play.setAttribute('aria-label', (isVideoRow ? 'تشغيل الفيديو: ' : 'تشغيل الصوت: ') + (item.title || ''));
-    // A video row must not wear the audio triangle: the control says what it will play.
-    play.innerHTML = isVideoRow
-      ? '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.6" y="5.4" width="18.8" height="13.2" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10.2 9.3v5.4l4.8-2.7z" fill="currentColor"/></svg>'
-      : '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
     li.append(num, main);
+    var play;
     if (item.kind === 'video' && item.youtubeId) {
-      play.addEventListener('click', function () { openVideoRow(li, item, play); });
+      play = window.HaressYouTubePlayer.thumbnail(item.youtubeId, item.title, { className: 'v3-row-video-thumb' });
     } else {
+      play = document.createElement('button'); play.type = 'button'; play.className = 'v3-row-play';
+      play.setAttribute('aria-label', 'تشغيل الصوت: ' + (item.title || ''));
+      play.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
       play.addEventListener('click', function () {
         var url = /^https:\/\//.test(item.url || '') ? item.url : api(item.url);
         openAudioRow(li, item, url, play);
@@ -715,15 +711,10 @@
     }
     var clip = item.kind === 'audio' ? videoFor(item) : null;
     var controls = document.createElement('div'); controls.className = 'v3-row-controls';
-    controls.appendChild(play);
+    if (play) controls.appendChild(play);
     if (clip) {
-      var watch = document.createElement('button'); watch.type = 'button'; watch.className = 'v3-row-watch';
-      watch.textContent = 'فيديو';
-      watch.setAttribute('aria-label', 'تشغيل الفيديو: ' + (item.title || ''));
-      watch.addEventListener('click', function () {
-        openVideoRow(li, { youtubeId: clip.id, title: item.title }, watch);
-      });
-      controls.appendChild(watch);
+      var watch = window.HaressYouTubePlayer.thumbnail(clip.id, item.title, { className: 'v3-row-video-thumb' });
+      if (watch) controls.appendChild(watch);
     }
     li.appendChild(controls);
     if (/^https:\/\/t\.me\/[A-Za-z0-9_]+\/\d+$/.test(item.sourceUrl || '')) {
@@ -812,51 +803,6 @@
     audio.addEventListener('ended', function () { label(false); paintProgress(seek, 0); time.textContent = '0:00 / ' + clock(audio.duration || item.durationSeconds); });
     audio.play().catch(function () { label(false); });
   }
-
-  /* Video entries are shown, not hosted: a modal over the same page opens an autoplay youtube-nocookie
-     embed (16:9) with a close button and a share button. Audio keeps the in-row site player. */
-  function openVideoRow(li, item, play) {
-    closeVideoModal();
-    var id = String(item.youtubeId || '');
-    var watchUrl = 'https://www.youtube.com/watch?v=' + encodeURIComponent(id);
-    var overlay = document.createElement('div'); overlay.className = 'v3-video-modal'; overlay.id = 'v3VideoModal';
-    overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true');
-    overlay.setAttribute('aria-label', item.title || 'فيديو');
-    var box = document.createElement('div'); box.className = 'v3-video-box';
-    var bar = document.createElement('div'); bar.className = 'v3-video-bar';
-    var title = document.createElement('span'); title.className = 'v3-video-title'; title.textContent = item.title || 'فيديو';
-    var share = document.createElement('button'); share.type = 'button'; share.className = 'v3-video-btn v3-video-share';
-    share.textContent = 'مشاركة'; share.setAttribute('aria-label', 'مشاركة الفيديو');
-    var close = document.createElement('button'); close.type = 'button'; close.className = 'v3-video-btn v3-video-close';
-    close.textContent = '\u00d7'; close.setAttribute('aria-label', 'إغلاق الفيديو');
-    bar.append(title, share, close);
-    var frame = document.createElement('div'); frame.className = 'v3-video-frame';
-    var iframe = document.createElement('iframe');
-    iframe.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) + '?autoplay=1&rel=0';
-    iframe.title = item.title || 'فيديو';
-    iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture');
-    iframe.setAttribute('allowfullscreen', '');
-    frame.appendChild(iframe);
-    box.append(bar, frame); overlay.appendChild(box);
-    var note = document.createElement('span'); note.className = 'v3-video-note'; note.setAttribute('role', 'status'); bar.after(note);
-    share.addEventListener('click', async function () {
-      try {
-        if (navigator.share) await navigator.share({ title: item.title || 'فيديو', url: watchUrl });
-        else { await navigator.clipboard.writeText(watchUrl); note.textContent = 'تم نسخ رابط الفيديو.'; }
-      } catch (e) { if (e.name !== 'AbortError') note.textContent = 'تعذرت المشاركة.'; }
-    });
-    close.addEventListener('click', closeVideoModal);
-    overlay.addEventListener('click', function (e) { if (e.target === overlay) closeVideoModal(); });
-    overlay._opener = play || null;
-    document.body.appendChild(overlay); document.body.classList.add('v3-video-open');
-    close.focus();
-  }
-  function closeVideoModal() {
-    var m = document.getElementById('v3VideoModal'); if (!m) return;
-    var opener = m._opener; m.remove(); document.body.classList.remove('v3-video-open');
-    if (opener && opener.focus) { try { opener.focus({ preventScroll: true }); } catch (e) {} }
-  }
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeVideoModal(); });
 
   function closeMediaPlayer() {
     var panel = $('libraryPlayer'), host = $('libraryPlayerMedia');

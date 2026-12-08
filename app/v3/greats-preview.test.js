@@ -22,8 +22,9 @@ test('section and nav entry are hidden by default and wired', () => {
 test('no network, storage, lock or payment code', () => {
   assert.doesNotMatch(src, /fetch\(|XMLHttpRequest|localStorage|sessionStorage|supabase|paymob|subscri/i);
 });
-test('episodes are plain buttons that open the video, not thumbnail cards', () => {
-  assert.match(src, /greats-btn/);
-  assert.doesNotMatch(src, /iframe|ytimg|yt-card|yt-stage/);
-  assert.match(html, /id="greatsItems" class="greats-list"/);
+test('episodes use the same thumbnail-first player as the library', () => {
+  assert.match(src, /player\.thumbnail\(item.id, item.title\)/);
+  assert.match(src, /player\.sourceLink\(item.id\)/);
+  assert.doesNotMatch(src, /createElement\('iframe'\)/);
+  assert.match(html, /id="greatsItems" class="greats-list yt-grid"/);
 });

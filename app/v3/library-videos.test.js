@@ -31,5 +31,5 @@ test('the row renderer offers a video control only when a clip exists, and loads
   assert.match(runtime, /function videoFor\(item\)/);
   assert.match(runtime, /library-videos\.json/);
   assert.match(runtime, /item\.kind === 'audio' \? videoFor\(item\)/);
-  assert.match(runtime, /classList\.add\('v3-row-watch'\)|className = 'v3-row-watch'/);
+  assert.match(runtime, /if \(clip\) \{\s*var watch = window\.HaressYouTubePlayer\.thumbnail\(clip.id/);
 });

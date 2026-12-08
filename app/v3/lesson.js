@@ -57,20 +57,8 @@
     clear(host);
     var youtubeId = MODEL.youtubeIdOf(item);
     if (youtubeId) {
-      var frame = make('div', 'lesson-frame');
-      var iframe = document.createElement('iframe');
-      iframe.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(youtubeId) + '?rel=0';
-      iframe.title = item.title || 'فيديو الدرس';
-      iframe.setAttribute('loading', 'lazy');
-      iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture; fullscreen');
-      iframe.setAttribute('allowfullscreen', '');
-      iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-      frame.appendChild(iframe);
-      host.appendChild(frame);
-      var note = make('p', 'lesson-note');
-      note.appendChild(document.createTextNode('الفيديو من قناة الشيخ على يوتيوب. '));
-      note.appendChild(link('lesson-inline-link', 'https://www.youtube.com/watch?v=' + encodeURIComponent(youtubeId), 'المصدر على يوتيوب ↗'));
-      host.appendChild(note);
+      var player = window.HaressYouTubePlayer;
+      host.append(player.thumbnail(youtubeId, item.title || 'فيديو الدرس'), player.sourceLink(youtubeId));
       return;
     }
     var audioUrl = MODEL.audioUrlOf(item);

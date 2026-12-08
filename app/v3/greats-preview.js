@@ -1,5 +1,5 @@
 /* "عظماء الإسلام". Shown to all visitors; ?greats=preview also opens it on load.
-   Public YouTube videos from the sheikh's own channel, shown as a list of buttons. No lock, no storage, no API calls. */
+   Public YouTube videos from the sheikh's own channel, shown as click-to-play thumbnails. No lock, storage, or channel API calls. */
 (function () {
   'use strict';
   var EPISODES = [
@@ -52,22 +52,24 @@
   function previewFlag() {
     try { return new URLSearchParams(location.search).get('greats') === 'preview'; } catch (e) { return false; }
   }
-  function button(item) {
-    var a = document.createElement('a');
-    a.className = 'outline-action greats-btn';
-    a.href = 'https://www.youtube.com/watch?v=' + item.id;
-    a.target = '_blank'; a.rel = 'noopener noreferrer';
-    a.textContent = item.title + ' \u2197';
-    return a;
+  function card(item) {
+    var player = window.HaressYouTubePlayer;
+    var el = document.createElement('article');
+    el.className = 'yt-card';
+    var title = document.createElement('h4');
+    title.className = 'yt-title';
+    title.textContent = item.title;
+    el.append(player.thumbnail(item.id, item.title), title, player.sourceLink(item.id));
+    return el;
   }
   function init() {
     if (!enabled()) return;
     var nav = document.getElementById('t11'), sec = document.getElementById('greats'), grid = document.getElementById('greatsItems');
     if (!nav || !sec || !grid) return;
     nav.hidden = false;
-    EPISODES.forEach(function (e) { grid.appendChild(button(e)); });
+    EPISODES.forEach(function (e) { grid.appendChild(card(e)); });
     var countNode = document.getElementById('greatsCount');
-    if (countNode) countNode.textContent = arDigits(EPISODES.length);
+    if (countNode) countNode.textContent = EPISODES.length.toLocaleString('ar-EG');
     var open = function () { nav.click(); };
     if (previewFlag()) { if (document.readyState === 'complete') open(); else window.addEventListener('load', open); }
   }

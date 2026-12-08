@@ -44,9 +44,25 @@ describe('/api/youtube-archive', () => {
     const body = await res.json();
     assert.equal(body.ok, true);
     assert.equal(body.total, 2);
+    assert.equal(body.complete, true);
     assert.equal(body.series[0].id, 'muslim');
     assert.equal(calls.length, 2);
     assert.ok(!JSON.stringify(body).includes('key='));
+  });
+  it('continues across a page without public entries', async () => {
+    const f = async (u) => u.includes('pageToken=T2') ? page(['bbbbbbbbbbb']) : page([], 'T2');
+    const res = await handleRequest(new Request('https://x.test/api/youtube-archive'), { YOUTUBE_API_KEY: 'k' }, f);
+    const body = await res.json();
+    assert.equal(body.complete, true);
+    assert.equal(body.total, 1);
+  });
+  it('does not cache a partial archive if a later page fails', async () => {
+    const f = async (u) => u.includes('pageToken=T2') ? new Response(null, { status: 503 }) : page(['aaaaaaaaaaa'], 'T2');
+    const res = await handleRequest(new Request('https://x.test/api/youtube-archive'), { YOUTUBE_API_KEY: 'k' }, f);
+    assert.equal(res.headers.get('Cache-Control'), 'no-store');
+    const body = await res.json();
+    assert.equal(body.complete, false);
+    assert.equal(body.total, 1);
   });
   it('says so plainly without a key and returns no videos', async () => {
     const res = await handleRequest(new Request('https://x.test/api/youtube-archive'), {}, async () => { throw new Error('no network'); });
