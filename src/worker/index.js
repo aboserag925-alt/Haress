@@ -974,6 +974,7 @@ export default {
         event: 'agent_health_probe',
         cron: typeof event?.cron === 'string' ? event.cron : null,
         probed: result.probed.length,
+        rejected: result.rejected.length,
         unconfigured: result.unconfigured.length,
         watched: result.watched.length
       }));

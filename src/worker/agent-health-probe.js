@@ -103,7 +103,7 @@ async function probeOne(agent, url, fetchImpl) {
 }
 
 export async function runHealthProbe(env, fetchImpl = globalThis.fetch, now = Date.now()) {
-  if (!env?.AGENT_HEARTBEAT) return { probed: [], unconfigured: [] };
+  if (!env?.AGENT_HEARTBEAT) return { probed: [], rejected: [], unconfigured: [], watched: [] };
   const targets = await effectiveTargets(env);
   const agents = Object.keys(PROBE_TARGETS);
   const watched = agents.filter(a => targets[a]);
@@ -119,14 +119,30 @@ export async function runHealthProbe(env, fetchImpl = globalThis.fetch, now = Da
     return row;
   }));
   const stub = env.AGENT_HEARTBEAT.get(env.AGENT_HEARTBEAT.idFromName('hermes'));
-  const probed = [], unconfigured = [];
+  const probed = [], rejected = [], unconfigured = [];
   for (const row of rows) {
-    if (!validateHeartbeat(row, now, { allowUnconfigured: true })) continue;
+    if (!validateHeartbeat(row, now, { allowUnconfigured: true })) {
+      rejected.push({ agent: typeof row?.agent === 'string' ? row.agent : null, reason: 'invalid_snapshot' });
+      continue;
+    }
+    let accepted = false, status = 0;
     try {
-      await stub.fetch('https://heartbeat/ingest', { method: 'POST', body: JSON.stringify(row) });
-      if (row.state === 'not_configured') unconfigured.push(row.agent);
-      else probed.push({ agent: row.agent, state: row.state });
-    } catch { /* the snapshot stays stale, which is the honest reading */ }
+      const res = await stub.fetch('https://heartbeat/ingest', { method: 'POST', body: JSON.stringify(row) });
+      status = res ? res.status : 0;
+      if (res && res.ok) {
+        // The store answers 200 only when it kept the row; 409 means a newer snapshot already won.
+        try { accepted = (await res.json())?.accepted === true; } catch { accepted = false; }
+      }
+    } catch {
+      rejected.push({ agent: row.agent, reason: 'ingest_failed' });
+      continue;
+    }
+    if (!accepted) {
+      rejected.push({ agent: row.agent, reason: status === 409 ? 'stale_snapshot' : 'ingest_refused' });
+      continue;
+    }
+    if (row.state === 'not_configured') unconfigured.push(row.agent);
+    else probed.push({ agent: row.agent, state: row.state });
   }
-  return { probed, unconfigured, watched };
+  return { probed, rejected, unconfigured, watched };
 }
