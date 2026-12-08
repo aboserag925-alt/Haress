@@ -13,6 +13,7 @@
     "build:dashboard": "vite build --config dashboard/vite.config.mjs"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.3.14",
     "@tailwindcss/cli": "^4.1.0",
     "esbuild": "^0.28.2",
     "tailwindcss": "^4.1.0",
