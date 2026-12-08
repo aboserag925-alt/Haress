@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>المراجعة والتحقق العلمي | استراحة أهل الأثر</title>
+<meta name="description" content="منهج المراجعة والتحقق العلمي في منتدى استراحة أهل الأثر: من يراجع، وعلى أي أساس، وما الذي يتحقق منه، وقائمة بما تم التحقق منه.">
+<link rel="canonical" href="https://horrass96.com/v3/forum-verification.html">
+<meta name="theme-color" content="#08251A">
+<link rel="icon" href="/favicon.ico?v=20261203" sizes="48x48 32x32 16x16">
+<style>html{background:#faf7f0}</style>
+<link rel="stylesheet" href="/v3/site.css?v=20261207-rec1">
+<link rel="stylesheet" href="/v3/forum.css?v=20261208-forum3">
+<script defer src="/v3/app-mode.js"></script>
+<script defer src="/supabase-config.js"></script>
+<script defer src="/runtime-config.js"></script>
+<script defer src="/auth-client.js"></script>
+<script defer src="/v3/forum.js?v=20261208-forum3"></script>
+</head>
+<body class="forum-page" data-forum-page="verification">
+<a class="skip-link" href="#main">تجاوز إلى المحتوى</a>
+<div class="frame">
+  <header class="masthead editorial-masthead">
+    <a class="wordmark" href="/v3/" aria-label="الرئيسية — استراحة أهل الأثر">
+      <span class="shield brand-portrait"><img src="/v3/yawmi-logo.webp" width="54" height="54" alt="" decoding="async"></span>
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span><b>أهل الأثر</b><small>مجلس العلم والذكر</small></span>
+    </a>
+    <nav class="primary-links" aria-label="التنقل الرئيسي">
+      <a href="/v3/library">الدروس والمكتبة</a>
+      <a href="/v3/questions">السؤال والمشاركة</a>
+      <a href="/v3/forum.html">منتدى الحوار</a>
+      <a href="/v3/council" class="is-current">عن المجلس</a>
+      <a href="/v3/account">حسابي</a>
+    </nav>
+    <div class="masthead-meta">
+      <button class="forum-menu-btn" type="button" id="forumMenuButton" aria-expanded="false" aria-controls="forumAside">القائمة</button>
+    </div>
+    <div class="forum-scrim" id="forumScrim" hidden></div>
+  </header>
+
+  <main id="main" class="forum-main">
+  <div class="forum-layout">
+    <aside class="forum-aside" id="forumAside" aria-label="قائمة المنتدى"></aside>
+    <div class="forum-content">
+      <section class="forum-hero">
+        <p class="forum-crumbs"><a href="/v3/council">عن المجلس</a> › المراجعة والتحقق العلمي</p>
+        <p class="forum-eyebrow">عن المجلس</p>
+        <h1>المراجعة والتحقق العلمي</h1>
+        <p class="forum-hero-lede">كل ما يُنشر في المنتدى يمر بمراجعة تحريرية، وما يتعلق بالنقول والأحاديث والترجمات يمر بتحقق علمي مستقل يُسجَّل باسم من تحقّق منه وتاريخه.</p>
+        <p class="forum-supervision">بإشراف الشيخ الدكتور خالد الحارس</p>
+        <p class="forum-viewer" id="forumViewer"></p>
+      </section>
+
+      <p class="forum-notice" id="forumStatus" hidden></p>
+
+      <div class="forum-method">
+        <article class="forum-method-card">
+          <h2>من يراجع</h2>
+          <ul>
+            <li>الإشراف العام للشيخ الدكتور خالد الحارس.</li>
+            <li>مشرفون معتمدون يراجعون المشاركات قبل النشر: الأدب، وسلامة النقل، ومنع السب والطعن.</li>
+            <li>التحقق العلمي يوقّعه من زكّاه المشرف من المحاورين وطلاب العلم المعروفين بعلمهم في الباب.</li>
+          </ul>
+        </article>
+        <article class="forum-method-card">
+          <h2>على أي أساس نراجع</h2>
+          <ul>
+            <li>الكتاب والسنة بفهم سلف الأمة، وأصول أهل الحديث في التثبت من النقول.</li>
+            <li>عزو كل قول لصاحبه، والتفريق بين الثابت والمشهور والضعيف.</li>
+            <li>الحوار بالحسنى: الرد على القول لا على القائل، وترك ما لا علم لنا به.</li>
+          </ul>
+        </article>
+        <article class="forum-method-card">
+          <h2>ما الذي يتحقق منه</h2>
+          <ul>
+            <li>صحة نسبة النقل إلى قائله وكتابه.</li>
+            <li>درجة الحديث وحكمه إذا كان في المشاركة حديث.</li>
+            <li>دقة الترجمة من اللغة الأصلية، وعدم تحريف المعنى.</li>
+            <li>مطابقة الرد للمنهج، وسلامة الاستدلال والترتيب.</li>
+          </ul>
+        </article>
+        <article class="forum-method-card">
+          <h2>الفرق بين المراجعة التحريرية والتحقق العلمي</h2>
+          <p><b>المراجعة التحريرية:</b> قرار نشر (اعتماد أو رفض أو إخفاء) يتخذه مشرف المنتدى على كل موضوع أو رد، وتظهر حالته «قيد المراجعة» حتى يُعتمد.</p>
+          <p><b>التحقق العلمي:</b> سجل مستقل بعد النشر، يخص مادة بعينها (حديث، نقل، ترجمة، مسألة عقيدة، رد على شبهة)، ويُكتب فيه اسم المحقّق وتاريخه وخلاصة التحقق، ويظهر في القائمة أدناه.</p>
+        </article>
+      </div>
+
+      <h2 class="forum-section-title">ما تم التحقق منه</h2>
+      <div class="forum-verify-list" id="verificationList">
+        <p class="forum-loading">جارٍ تحميل سجل التحقق…</p>
+      </div>
+      <p class="forum-hint">السجل يُحدَّث من لوحة مراجعة المنتدى (تبويب «التحقق العلمي») ولا يستطيع أحد تغييره من خارجها.</p>
+    </div>
+  </div>
+  </main>
+
+  <footer class="colophon">
+    <span>استراحة أهل الأثر — مجلس العلم والذكر</span>
+    <nav class="footer-legal">
+      <a href="/v3/forum.html">منتدى الحوار</a>
+      <a href="/v3/contact.html">اتصل بنا</a>
+      <a href="/v3/privacy.html">الخصوصية</a>
+    </nav>
+  </footer>
+</div>
+<nav class="forum-bottomnav" aria-label="تنقل سريع">
+  <a href="/v3/">الرئيسية</a>
+  <a href="/v3/library">المكتبة</a>
+  <a href="/v3/questions">السؤال</a>
+  <a href="/v3/forum.html">المنتدى</a>
+  <a href="/v3/account">حسابي</a>
+</nav>
+</body>
+</html>
