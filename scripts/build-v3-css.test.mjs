@@ -21,5 +21,5 @@ test('every self-hosted font and hero image the page references exists', () => {
 test('the page no longer depends on Google Fonts or blocking head scripts', () => {
   const html = readFileSync(join(v3, 'index.html'), 'utf8');
   assert.doesNotMatch(html, /fonts\.(googleapis|gstatic)\.com/);
-  assert.doesNotMatch(html, /<script src=/);
+  assert.doesNotMatch(html.replace('<script src="/v3/app-mode.js"></script>', ''), /<script src=/);
 });

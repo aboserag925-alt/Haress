@@ -1,9 +1,10 @@
 'use strict';
 var CACHE_NAMESPACE = 'haress-v3-cache-';
-var CACHE_NAME = CACHE_NAMESPACE + 'library-v4-20261208-twa1';
+var CACHE_NAME = CACHE_NAMESPACE + 'library-v4-20261208-twa2';
 var SHELL = [
   '/v3/',
   '/v3/index.html',
+  '/v3/app-mode.js',
   '/v3/site.css?v=20261207-rec1',
   '/v3/nudge-v4.css?v=20261204-nav1',
   '/v3/nudge-media.js?v=20261203-v4b',

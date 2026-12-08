@@ -10,7 +10,7 @@ test('five legal pages exist, are Arabic RTL, and have no external scripts, imag
     const h = read(p);
     assert.match(h, /<html lang="ar" dir="rtl">/);
     assert.match(h, /<h1>.+<\/h1>/);
-    assert.doesNotMatch(h, /<script|<img|<link[^>]+href="https?:/i);
+    assert.doesNotMatch(h.replace('<script src="/v3/app-mode.js"></script>', ''), /<script|<img|<link[^>]+href="https?:/i);
   });
 });
 test('contact page has the temporary Telegram handle and the official email as a mailto link', () => {
