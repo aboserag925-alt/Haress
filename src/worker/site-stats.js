@@ -27,6 +27,7 @@ export const TRACKED_PAGES = new Set([
   '/v3/',
   '/v3/index.html',
   '/v3/about.html',
+  '/v3/offline.html',
   '/v3/contact.html',
   '/v3/privacy.html',
   '/v3/refund.html',
