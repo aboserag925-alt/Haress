@@ -240,3 +240,4 @@ details.forum-composer form{margin-top:10px}
 }
 
 .forum-aside .forum-btn-quiet{background:#fff;border-color:var(--f-line);color:var(--f-green);min-height:46px}
+.forum-bottomnav a[href="/v3/forum-verification.html"]{display:none}
