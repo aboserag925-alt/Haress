@@ -688,29 +688,26 @@
   }
   /* تسجيلات السلسلة: كل رابط منها مأخوذ من ملفات الموقع نفسها (app/v3/lecture-recordings.js).
      المحاضرة التي لا يُعرف لها تسجيل تبقى معروضة مع تنبيهها الأصلي، فلا تُحجب محاضرة عن الزائر. */
-  /* النص يقول «تسجيل السلسلة» لا «تسجيل هذه المحاضرة»: لا يوحي أبدًا أن الرابط هو تسجيل المحاضرة. */
-  function recordingLabel(recording) {
-    return (Number(recording.total) === 1 ? 'تسجيل السلسلة' : 'تسجيلات السلسلة') + ': ' + recording.series + ' (' + recording.total + ')';
+  function recordingDisplayTitle(title) {
+    var shortTitle = title.replace(/\s*·\s*استراحة أهل الأثر\s*$/, '').trim();
+    return shortTitle.replace(/^مجلس صحيح مسلم رقم\s+([0-9٠-٩۰-۹]+)$/, 'المجلس $1');
   }
   function recordingBlock(recording) {
     var box = document.createElement('div'); box.className = 'lecture-recordings';
-    var label = recordingLabel(recording);
-    box.setAttribute('role', 'group');
-    box.setAttribute('aria-label', label + '، وليست تسجيل هذه المحاضرة');
-    var head = document.createElement('p'); head.className = 'lecture-recordings-title';
-    head.textContent = label;
-    box.appendChild(head);
     var note = document.createElement('p'); note.className = 'lecture-recordings-note';
     note.textContent = 'تسجيلات من السلسلة نفسها، وليست تسجيل هذه المحاضرة.';
     box.appendChild(note);
     var list = document.createElement('ul'); list.className = 'lecture-recordings-list';
     recording.episodes.forEach(function (episode) {
       var row = document.createElement('li'); row.className = 'lecture-recording';
-      var name = document.createElement('span'); name.className = 'lecture-recording-title'; name.textContent = episode.title;
+      var name = document.createElement('span'); name.className = 'lecture-recording-title';
+      name.textContent = recordingDisplayTitle(episode.title);
+      name.title = episode.title;
       row.appendChild(name);
       if (episode.kind === 'audio') {
         var play = document.createElement('button'); play.type = 'button'; play.className = 'outline-action lecture-recording-action';
-        play.textContent = 'تشغيل'; play.setAttribute('aria-label', 'تشغيل تسجيل من السلسلة: ' + episode.title);
+        var actionLabel = name.textContent.startsWith('المجلس ') ? 'تشغيل ' + name.textContent : 'تشغيل تسجيل من السلسلة: ' + episode.title;
+        play.setAttribute('aria-label', actionLabel);
         play.addEventListener('click', function () { openMediaPlayer({ id: episode.url, title: episode.title, mimeType: 'audio/mpeg' }, episode.url, 'audio'); });
         row.appendChild(play);
       } else {
@@ -724,7 +721,7 @@
     box.appendChild(list);
     if (recording.more > 0) {
       var more = document.createElement('a'); more.className = 'lecture-recordings-more'; more.href = '/v3/library';
-      more.textContent = 'و ' + recording.more + ' تسجيلًا آخر من السلسلة في المكتبة';
+      more.textContent = recording.more + ' تسجيلًا آخر';
       box.appendChild(more);
     }
     return box;
@@ -757,21 +754,27 @@
     /* كل محاضرة تبقى معروضة: الربط بالسلسلة يضيف تسجيلات، ولا يحجب محاضرة بلا تسجيل. */
     status('lecturesStatus', 'عدد المحاضرات: ' + arDigits(items.length));
     items.forEach(function (item) {
-      var entry = { item: item, recording: state.recordingIndex && recordings ? recordings.resolve(item, state.recordingIndex) : null };
       var article = document.createElement('article'); article.className = 'v3-library-entry';
       var cardItem = item;
       var sessionDay = titleCounts[String(item.title || '').trim()] > 1 ? lectureWhen(item) : '';
       if (sessionDay) {
         cardItem = Object.assign({}, item, { title: String(item.title).trim() + ' — ' + sessionDay, starts_at: null, startsAt: null, date: null });
       }
+      var mediaUrl = item.recording_url || item.stream_url || '';
+      var series = !mediaUrl && state.recordingIndex && recordings ? recordings.resolve(item, state.recordingIndex) : null;
       var title = titledHeading('h3', '', cardItem, 'محاضرة علمية');
+      if (series) {
+        article.classList.add('lecture-series');
+        var titleText = title.firstElementChild || title;
+        var seriesTitle = series.seriesId === 'muslim' ? 'شرح صحيح مسلم' : titleText.textContent;
+        titleText.textContent = seriesTitle + ' · ' + series.total + ' تسجيلًا';
+      }
       var typeKnown = item.content_type || item.kind || item.mime_type || item.mimeType || item.recording_url || item.stream_url;
       var type = typeKnown ? H.mediaType({ kind: item.content_type || item.kind, mimeType: item.mime_type || item.mimeType, url: item.recording_url || item.stream_url }) : 'unknown';
-      var details = cardDetails(cardItem, type);
+      var details = cardDetails(series?.seriesId === 'muslim' ? item : cardItem, type);
       article.appendChild(title);
       if (details) { var meta = document.createElement('p'); meta.className = 'library-card-meta'; meta.textContent = details; article.appendChild(meta); }
       if (item.description) { var description = document.createElement('p'); description.textContent = item.description; article.appendChild(description); }
-      var mediaUrl = item.recording_url || item.stream_url || '';
       if (mediaUrl && isDirectMediaUrl(mediaUrl, type, item.mime_type || item.mimeType)) {
         var play = document.createElement('button'); play.type = 'button'; play.className = 'gold-action library-play-action';
         play.textContent = type === 'audio' ? 'تشغيل المحاضرة الصوتية' : 'تشغيل المحاضرة المرئية';
@@ -782,8 +785,8 @@
         link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = item.recording_url ? 'فتح التسجيل' : 'فتح البث';
         if (!link.href || link.href === 'about:blank') { link.removeAttribute('href'); link.textContent = 'رابط المحتوى غير صالح'; }
         article.appendChild(link);
-      } else if (entry.recording) {
-        article.appendChild(recordingBlock(entry.recording));
+      } else if (series) {
+        article.appendChild(recordingBlock(series));
       } else {
         var unavailable = document.createElement('p'); unavailable.className = 'status'; unavailable.textContent = 'لم يُرفق تسجيل أو رابط بث لهذه المحاضرة.'; article.appendChild(unavailable);
       }

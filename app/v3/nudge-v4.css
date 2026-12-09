@@ -162,3 +162,71 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--bronze-soft)!import
  [data-theme=light] .live-trial{color:#63491a!important;border-color:#a17a35!important}
  .yawmi-live-portrait{display:block;flex:none;width:34px;height:34px;border-radius:50%;object-fit:cover;border:1px solid #a48c51}
 }
+
+@media(max-width:680px){
+  html:has(#media:not([hidden])){
+    scroll-padding-block-end:calc(80px + env(safe-area-inset-bottom));
+  }
+  #lectureItems .lecture-series{
+    padding:0;
+    background:transparent!important;
+    border:0!important;
+    box-shadow:none;
+  }
+  #lectureItems .lecture-series h3{
+    margin:0;
+  }
+  #lectureItems .lecture-recordings-note{
+    font-size:11px;
+  }
+  #lectureItems .lecture-recordings{
+    margin-block-start:8px;
+    padding:0;
+    border:0;
+  }
+  #lectureItems .lecture-recording{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    gap:8px;
+    padding:3px 8px;
+    border:1px solid var(--line-soft);
+    border-radius:12px;
+  }
+  #lectureItems .lecture-recording-title{
+    line-height:1.5;
+    overflow-wrap:anywhere;
+  }
+  #lectureItems .lecture-recording-action{
+    margin:0;
+    min-width:44px;
+    min-height:44px;
+    padding:0 10px;
+    font-size:13px;
+    white-space:nowrap;
+  }
+  #lectureItems button.lecture-recording-action{
+    width:44px;
+    padding:0;
+  }
+  #lectureItems .lecture-recordings-more{
+    display:grid;
+    place-items:center;
+    min-height:44px;
+    padding:4px 8px;
+    border:1px solid var(--line);
+    border-radius:12px;
+    background:var(--forest-soft);
+    color:var(--forest);
+    font-weight:700;
+    text-align:center;
+    text-decoration:none;
+  }
+}
+
+button.lecture-recording-action::before{
+  content:"";
+  width:12px;
+  height:14px;
+  background:currentColor;
+  clip-path:polygon(0 0,100% 50%,0 100%);
+}
