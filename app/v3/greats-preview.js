@@ -2,6 +2,8 @@
    Public YouTube videos from the sheikh's own channel, shown as a list of buttons. No lock, no storage, no API calls. */
 (function () {
   'use strict';
+  /* عدّاد الحلقات يُكتب بالأرقام العربية مثل بقية الصفحة؛ الدالة محلية هنا حتى لا تعتمد على نطاق وحدة أخرى. */
+  function arDigits(value) { return String(value).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; }); }
   var EPISODES = [
   {
     "id": "lCNSMeE23Eo",
