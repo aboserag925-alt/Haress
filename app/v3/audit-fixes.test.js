@@ -77,8 +77,8 @@ test('audio list: a failed or empty answer can be retried on the next open', asy
   assert.equal(fetched, 3, 'empty answer is not final either');
 });
 
-test('audio list URL asks for at most 10 pages', () => {
-  assert.match(AP.AUDIO_URL, /pages=10$/);
+test('audio list reads the site’s own audio index, not Telegram', () => {
+  assert.equal(AP.AUDIO_URL, '/v3/archive-audio.json');
 });
 
 test('OneSignal: concurrent calls add one script, and a failed script is removed before the retry', async () => {
