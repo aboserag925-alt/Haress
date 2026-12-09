@@ -1,12 +1,12 @@
 'use strict';
 var CACHE_NAMESPACE = 'haress-v3-cache-';
-var CACHE_NAME = CACHE_NAMESPACE + 'library-v7-20261208-series1';
+var CACHE_NAME = CACHE_NAMESPACE + 'library-v8-20261209-mobile1';
 var SHELL = [
   '/v3/',
   '/v3/index.html',
   '/v3/app-mode.js',
   '/v3/site.css?v=20261208-search1',
-  '/v3/nudge-v4.css?v=20261208-yawmi-brand1',
+  '/v3/nudge-v4.css?v=20261209-mobile1',
   '/v3/nudge-media.js?v=20261203-v4b',
   '/v3/hero-featured-400.webp',
   '/v3/council.jpg?v=20261128',
@@ -17,7 +17,7 @@ var SHELL = [
   '/v3/yawmi-portrait.webp',
   '/v3/lecture-recordings.js?v=20261207-rec1',
   '/v3/user-data-sync.js?v=20261208-sync1',
-  '/v3/v3-runtime.js?v=20261208-series1',
+  '/v3/v3-runtime.js?v=20261209-mobile1',
   '/v3/v3-books.js?v=20261208-search1',
   '/v3/library-search.js?v=20261208-search1',
   '/v3/library-media.js?v=20261208-search1',

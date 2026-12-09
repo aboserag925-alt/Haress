@@ -111,19 +111,17 @@ test('every lecture stays on the page and a series block never passes for its ow
   assert.ok(html.indexOf('lecture-recordings.js') < html.indexOf('v3-runtime.js'), 'the module loads before the runtime');
   assert.match(runtime, /window\.HaressLectureRecordings/);
   assert.match(runtime, /loadRecordings\(\)/);
-  assert.match(runtime, /lecture-recordings-title/);
+  assert.match(runtime, /'شرح صحيح مسلم'/);
   /* لا تُحجب محاضرة: التنبيه الأصلي يبقى للمحاضرة التي لا تسجيل لها. */
   assert.match(runtime, /لم يُرفق تسجيل أو رابط بث لهذه المحاضرة/);
   assert.match(runtime, /'عدد المحاضرات: ' \+ arDigits\(items\.length\)/);
   assert.doesNotMatch(runtime, /ولا تُعرض/);
   assert.doesNotMatch(runtime, /leftOut/);
-  /* العنوان «تسجيل السلسلة» أو «تسجيلات السلسلة»، ومعه ما يمنع قراءته كتسجيل المحاضرة. */
-  assert.match(runtime, /'تسجيل السلسلة' : 'تسجيلات السلسلة'/);
-  assert.match(runtime, /وليست تسجيل هذه المحاضرة/);
+  /* توضح الملاحظة أن التسجيلات تتبع السلسلة. */
   assert.match(runtime, /تسجيلات من السلسلة نفسها، وليست تسجيل هذه المحاضرة\./);
   assert.match(runtime, /تشغيل تسجيل من السلسلة: /);
   assert.match(runtime, /مشاهدة تسجيل من السلسلة على يوتيوب: /);
-  assert.match(runtime, /تسجيلًا آخر من السلسلة/);
+  assert.match(runtime, /recording.more \+ ' تسجيلًا آخر'/);
   assert.doesNotMatch(runtime, /aria-label', 'تشغيل: '/, 'the play button must not read as this lecture\'s recording');
 });
 

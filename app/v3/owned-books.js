@@ -4,6 +4,7 @@
   if (!panel) return;
   const status = document.getElementById('ownedBooksStatus');
   const list = document.getElementById('ownedBookItems');
+  const signInButton = document.getElementById('ownedBooksSignIn');
   const refreshButton = document.getElementById('refreshOwnedBooks');
   const blobs = new Set();
   let revision = 0;
@@ -89,6 +90,8 @@
     const nextId = typeof user?.id === 'string' ? user.id : null;
     if (nextId === ownerId) return;
     ownerId = nextId;
+    signInButton.hidden = Boolean(ownerId);
+    refreshButton.hidden = !ownerId;
     refresh();
   }};
 })();
