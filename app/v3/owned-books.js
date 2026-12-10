@@ -1,10 +1,16 @@
-﻿(function () {
+(function () {
   'use strict';
   const panel = document.getElementById('ownedBooksPanel');
   if (!panel) return;
   const status = document.getElementById('ownedBooksStatus');
   const list = document.getElementById('ownedBookItems');
   const refreshButton = document.getElementById('refreshOwnedBooks');
+  /* «كتبي» قسم قائمة، لا بوابة تحقق. الحالة الفاضية تُعرض كقائمة فاضية برسالة واضحة،
+     والخطأ يبقى للعطل الحقيقي وحده. */
+  const SIGNED_OUT = 'سجّل الدخول لعرض كتب حسابك.';
+  const EMPTY = 'لا توجد كتب مفتوحة لحسابك حتى الآن.';
+  const UNAVAILABLE = 'قسم كتبي غير متاح على هذا الموقع حاليًا.';
+  const RETRY = 'تعذّر تحميل كتبك الآن. جرّب «تحديث كتبي» بعد قليل.';
   const blobs = new Set();
   let revision = 0;
   let ownerId = null;
@@ -49,21 +55,26 @@
   async function refresh() {
     clear();
     const current = revision;
-    if (!ownerId) { status.textContent = 'سجّل الدخول لعرض كتب حسابك.'; return; }
+    if (!ownerId) { status.textContent = SIGNED_OUT; return; }
     status.textContent = 'جارٍ التحقق من الكتب المتاحة لحسابك…';
     try {
       const token = await accessToken();
       if (current !== revision) return;
-      if (!token) { status.textContent = 'سجّل الدخول لعرض كتب حسابك.'; return; }
+      if (!token) { status.textContent = SIGNED_OUT; return; }
       const response = await fetch('/api/member/books', {headers:{Authorization:'Bearer ' + token},
         credentials:'omit',cache:'no-store',redirect:'error'});
-      if (!response.ok) throw new Error('تعذّر التحقق من كتب حسابك.');
+      if (current !== revision) return;
+      /* جلسة منتهية أو زائر: دعوة لتسجيل الدخول، لا خطأ. */
+      if (response.status === 401) { status.textContent = SIGNED_OUT; return; }
+      /* الخدمة مغلقة أو غير منشورة على هذا المضيف: قسم فاضٍ، لا حساب معطوب. */
+      if (response.status === 503 || response.status === 404) { status.textContent = UNAVAILABLE; return; }
+      if (!response.ok) throw new Error(RETRY);
       const data = await response.json();
       if (current !== revision) return;
-      if (!Array.isArray(data.items)) throw new Error('تعذّر التحقق من كتب حسابك.');
-      status.textContent = data.items.length ? '' : 'لا توجد كتب مفتوحة لهذا الحساب.';
+      if (!Array.isArray(data?.items)) throw new Error(RETRY);
+      let shown = 0;
       for (const book of data.items) {
-        if (typeof book.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(book.id) || typeof book.title !== 'string') continue;
+        if (typeof book?.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(book.id) || typeof book?.title !== 'string') continue;
         const card = document.createElement('li');
         const title = document.createElement('strong');
         title.textContent = book.title;
@@ -78,17 +89,19 @@
         button.addEventListener('click', () => pdf(book, button, link, current));
         card.append(title, document.createTextNode(' '), button, document.createTextNode(' '), link);
         list.append(card);
+        shown += 1;
       }
+      status.textContent = shown ? '' : EMPTY;
     } catch (error) {
-      if (current === revision) status.textContent = error.message || 'تعذّر التحقق من كتب حسابك.';
+      if (current === revision) status.textContent = RETRY;
     }
   }
   refreshButton.addEventListener('click', refresh);
   window.addEventListener('pagehide', clear);
   window.HaressOwnedBooks = { onAuth(user) {
     const nextId = typeof user?.id === 'string' ? user.id : null;
-    if (nextId === ownerId) return;
+    if (nextId === ownerId) return Promise.resolve();
     ownerId = nextId;
-    refresh();
+    return refresh();
   }};
 })();
