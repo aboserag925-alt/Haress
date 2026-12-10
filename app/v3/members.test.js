@@ -16,8 +16,8 @@ test('the page carries a subscriber badge, the members section and its own addre
   for (const id of ['memberChip', 'accountMemberBadge', 'members', 'membersStatus', 'membersWelcome', 'membersPreview', 'membersLibrary', 'memberLessons', 'memberArchive', 'memberEarly', 'membersSignedOut']) {
     assert.ok(html.includes('id="' + id + '"'), 'missing element: ' + id);
   }
-  assert.match(html, /<script defer src="\/v3\/members\.js\?v=[\w-]+"><\/script>/);
-  assert.match(html, /<link rel="stylesheet" href="\/v3\/members\.css\?v=[\w-]+">/);
+  assert.match(html, /<script data-haress-web-only defer src="\/v3\/members\.js\?v=[\w-]+"><\/script>/);
+  assert.match(html, /<link data-haress-web-only rel="stylesheet" href="\/v3\/members\.css\?v=[\w-]+">/);
   assert.match(html, /data-v3-target="members"/);
   assert.match(routes, /\['members', '\/v3\/members'/);
 });
