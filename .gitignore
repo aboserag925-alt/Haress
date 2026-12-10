@@ -30,3 +30,6 @@ app/v3/texts/
 
 # Full command-center job results are local data.
 /scripts/artifacts/
+
+# Python bytecode
+__pycache__/
