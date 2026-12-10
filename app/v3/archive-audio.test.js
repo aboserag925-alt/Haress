@@ -29,20 +29,21 @@ test('coverage lists present and missing numbers; groups follow groupOrder', () 
   assert.deepEqual(g.map((x) => x.name), ['ت', 'ب', 'أ']);
   assert.deepEqual(g[0].items.map((i) => i.number), [1, 2]);
 });
-test('real index: published, 190 unique release files plus a video row, five sections', () => {
+test('real index: published, 194 unique release files plus a video row, five sections', () => {
   assert.equal(real.published, true);
-  assert.equal(real.items.filter((i) => i.file).length, 190);
-  assert.equal(new Set(real.items.map((i) => i.file).filter(Boolean)).size, 190);
+  assert.equal(real.items.filter((i) => i.file).length, 194);
+  assert.equal(new Set(real.items.map((i) => i.file).filter(Boolean)).size, 194);
   const groups = new Set(real.items.map((i) => i.group));
   assert.equal(groups.size, 5);
-  assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, 191);
+  assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, 195);
 });
 
 test('real index: the Minshawi archive is its own section, played in place', () => {
   const groups = media.groupItems(media.archiveAudioItems(real));
-  // The draft bucket stays in the data file but is hidden from the public page.
-  assert.deepEqual(groups.map((g) => g.id), ['bukhari', 'muslim', 'minshawi', 'manarat']);
-  assert.deepEqual(groups.map((g) => g.name), ['صحيح البخاري', 'صحيح مسلم', 'أرشيف الشيخ المنشاوي', 'منارات المحدثين في علم مصطلح الحديث']);
+  // No section is hidden any more: the loose recordings have their own public section
+  // (user approved publishing them on Dec 10 2026).
+  assert.deepEqual(groups.map((g) => g.id), ['bukhari', 'muslim', 'minshawi', 'manarat', 'misc']);
+  assert.deepEqual(groups.map((g) => g.name), ['صحيح البخاري', 'صحيح مسلم', 'أرشيف الشيخ المنشاوي', 'منارات المحدثين في علم مصطلح الحديث', 'مجالس ومقاطع متفرقة']);
   const minshawi = groups[2];
   assert.equal(minshawi.items.length, 1);
   assert.equal(minshawi.items[0].url, '/audio/majlis-006.mp3');
@@ -54,11 +55,12 @@ test('real index: every release file is a plain audio file the site can serve', 
     assert.match(i.file, /^[^/\\]+\.(mp3|m4a)$/i, 'file name must be a bare audio name: ' + i.file);
   });
 });
-test('real index: titles are in one format, or are the Minshawi archive, or listed draft titles', () => {
-  const draft = real.items.filter((i) => i.groupOrder === 9);
+test('real index: titles are in one format, or are the Minshawi archive, or listed loose titles', () => {
+  const loose = real.items.filter((i) => i.groupOrder === 5);
   real.items.filter((i) => i.groupOrder === 1 || i.groupOrder === 2).forEach((i) => assert.match(i.title, /^مجلس صحيح (مسلم|البخاري) رقم \d+( \(جزء \d+\))? · استراحة أهل الأثر$/));
   assert.equal(real.items.filter((i) => i.groupOrder === 3).length, 1);
-  assert.equal(draft.length, 3);
+  assert.equal(loose.length, 7);
+  loose.forEach((i) => assert.equal(i.collection, 'misc'));
 });
 
 test('collections are data: order, titles and a video entry all come from the file', () => {
