@@ -680,11 +680,17 @@ export async function bookPdfRoute(request, env) {
 }
 
 // Audio is streamed from the release assets through the Worker, not linked directly, so the
-// response is real audio/mpeg with range support and no attachment disposition. Safari on iOS
+// response is real audio with range support and no attachment disposition. Safari on iOS
 // refuses to play a release asset inline (octet-stream + Content-Disposition: attachment), and
 // the asset host sends no CORS header, so a direct link only plays in Chrome.
 const AUDIO_STREAM_PATH = /^\/audio\/((?:majlis-[0-9]{3,4}|estraha-[0-9]{3,6}|academy-[0-9]{3,6}|recrdings-[0-9]{1,6})\.(?:mp3|m4a))$/;
 const AUDIO_RELEASE_BASE = 'https://github.com/aboserag925-alt/haress-audio/releases/download/majalis/';
+
+// The type follows the file, never a single constant: an .m4a served as audio/mpeg makes the
+// browser pick the MP3 demuxer, so the recording never reaches metadata and the player sits at 0:00.
+export function audioContentType(name) {
+  return /\.m4a$/i.test(String(name)) ? 'audio/mp4' : 'audio/mpeg';
+}
 
 export async function audioStreamRoute(request, env, fetchImpl = globalThis.fetch) {
   const url = new URL(request.url);
@@ -711,7 +717,7 @@ export async function audioStreamRoute(request, env, fetchImpl = globalThis.fetc
   }
   const headers = new Headers();
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
-  headers.set('Content-Type', 'audio/mpeg');
+  headers.set('Content-Type', audioContentType(match[1]));
   headers.set('Accept-Ranges', 'bytes');
   headers.set('Access-Control-Allow-Origin', '*');
   headers.set('Cache-Control', 'public, max-age=86400');

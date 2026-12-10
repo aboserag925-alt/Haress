@@ -1,6 +1,6 @@
 'use strict';
 var CACHE_NAMESPACE = 'haress-v3-cache-';
-var CACHE_NAME = CACHE_NAMESPACE + 'library-v7-20261208-series1';
+var CACHE_NAME = CACHE_NAMESPACE + 'library-v8-20261209-audio1';
 var SHELL = [
   '/v3/',
   '/v3/index.html',

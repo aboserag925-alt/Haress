@@ -3,30 +3,21 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const media = require('./library-media.js');
-const inline = require('./audio-inline.js');
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const runtime = fs.readFileSync(path.join(__dirname, 'v3-runtime.js'), 'utf8');
 const yt = fs.readFileSync(path.join(__dirname, 'library-youtube.js'), 'utf8');
 const real = JSON.parse(fs.readFileSync(path.join(__dirname, 'archive-audio.json'), 'utf8'));
 const entry = { release: true, file: 'majlis-003.mp3', title: 'مجلس 3', telegramId: 3 };
-test('unpublished index gives no in-site player', () => {
-  assert.deepEqual(inline.indexByPost({ published: false, items: [entry] }, media), {});
+test('no item carries a Telegram source link; playback stays in the site', () => {
+  const items = media.archiveAudioItems({ published: true, items: [entry] });
+  assert.equal(items[0].url, '/audio/majlis-003.mp3');
+  assert.equal(items[0].sourceUrl, undefined);
+  assert.doesNotMatch(runtime, /library-source-link|v3-row-src|المصدر على تيليجرام/);
+  assert.doesNotMatch(media.__src || '', /t\.me/);
 });
-test('published index maps telegram post id to a fixed release URL', () => {
-  const m = inline.indexByPost({ published: true, items: [entry, { release: true, file: '../x.mp3', title: 'bad', telegramId: 9 }, { release: true, file: 'majlis-004.mp3', title: 'no id' }] }, media);
-  assert.deepEqual(Object.keys(m), ['3']);
-  assert.equal(m[3].url, '/audio/majlis-003.mp3');
-  assert.equal(m[3].sourceUrl, 'https://t.me/horaseosona/3');
-});
-test('library item carries a telegram source link only with a valid id', () => {
-  const [a, b] = media.archiveAudioItems({ published: true, items: [entry, { release: true, file: 'majlis-004.mp3', title: 'x', telegramId: '1/../2' }] });
-  assert.equal(a.sourceUrl, 'https://t.me/horaseosona/3');
-  assert.equal(b.sourceUrl, '');
-});
-test('wiring: scripts, source links, youtube source link', () => {
-  assert.match(html, /audio-inline\.js\?v=/);
-  assert.ok(html.indexOf('audio-inline.js') < html.indexOf('audio-preview.js'));
-  assert.match(runtime, /library-source-link/);
+test('wiring: the in-site player is loaded, the youtube source link is untouched', () => {
+  assert.match(html, /audio-preview\.js\?v=/);
+  assert.doesNotMatch(html, /audio-inline\.js/);
   assert.match(yt, /yt-source/);
   assert.match(yt, /youtube-nocookie\.com\/embed/);
 });
@@ -47,30 +38,21 @@ test('real index: published, 190 unique release files plus a video row, five sec
   assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, 191);
 });
 
-test('real index: the Minshawi archive is its own section with play and Telegram source', () => {
+test('real index: the Minshawi archive is its own section, played in place', () => {
   const groups = media.groupItems(media.archiveAudioItems(real));
   // The draft bucket stays in the data file but is hidden from the public page.
   assert.deepEqual(groups.map((g) => g.id), ['bukhari', 'muslim', 'minshawi', 'manarat']);
   assert.deepEqual(groups.map((g) => g.name), ['صحيح البخاري', 'صحيح مسلم', 'أرشيف الشيخ المنشاوي', 'منارات المحدثين في علم مصطلح الحديث']);
   const minshawi = groups[2];
   assert.equal(minshawi.items.length, 1);
-  assert.equal(minshawi.items[0].sourceUrl, 'https://t.me/horaseosona/6');
   assert.equal(minshawi.items[0].url, '/audio/majlis-006.mp3');
   assert.equal(minshawi.items[0].sheikh, 'الشيخ محمد صديق المنشاوي');
   assert.equal(minshawi.items[0].number, 0);
-  const byPost = inline.indexByPost(real, media);
-  assert.equal(byPost[6].url, minshawi.items[0].url);
 });
-test('duplicate posts map to the canonical file', () => {
-  const m = inline.indexByPost({ published: true, items: [Object.assign({}, entry, { alsoTelegramIds: [103, 104] })] }, media);
-  assert.deepEqual(Object.keys(m).sort(), ['103', '104', '3']);
-  assert.equal(m[103].url, m[3].url);
-});
-test('real index: every listed Telegram post is covered, and the two removed lectures are not', () => {
-  const m = inline.indexByPost(real, media);
-  assert.equal(Object.keys(m).length, 214);
-  assert.equal(m[9], undefined);
-  assert.equal(m[10], undefined);
+test('real index: every release file is a plain audio file the site can serve', () => {
+  real.items.filter((i) => i.release === true).forEach((i) => {
+    assert.match(i.file, /^[^/\\]+\.(mp3|m4a)$/i, 'file name must be a bare audio name: ' + i.file);
+  });
 });
 test('real index: titles are in one format, or are the Minshawi archive, or listed draft titles', () => {
   const draft = real.items.filter((i) => i.groupOrder === 9);
