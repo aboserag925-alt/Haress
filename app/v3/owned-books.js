@@ -9,11 +9,15 @@
      والخطأ يبقى للعطل الحقيقي وحده. */
   const SIGNED_OUT = 'سجّل الدخول لعرض كتب حسابك.';
   const EMPTY = 'لا توجد كتب مفتوحة لحسابك حتى الآن.';
-  const UNAVAILABLE = 'قسم كتبي غير متاح على هذا الموقع حاليًا.';
   const RETRY = 'تعذّر تحميل كتبك الآن. جرّب «تحديث كتبي» بعد قليل.';
   const blobs = new Set();
   let revision = 0;
   let ownerId = null;
+  /* القسم كله (العنوان والحالة وزر التحديث) يختفي حين تكون خدمة الكتب مقفولة على هذا المضيف
+     (503/404)، ويظهر مع أول رد حقيقي من الخدمة: 200 أو 401 أو عطل خادم. */
+  let available = null;
+  function reveal() { if (available !== false) panel.hidden = false; }
+  function conceal() { clear(); status.textContent = ''; panel.hidden = true; }
   function clear() {
     revision++;
     for (const url of blobs) URL.revokeObjectURL(url);
@@ -55,23 +59,26 @@
   async function refresh() {
     clear();
     const current = revision;
-    if (!ownerId) { status.textContent = SIGNED_OUT; return; }
+    if (!ownerId) { status.textContent = SIGNED_OUT; reveal(); return; }
     status.textContent = 'جارٍ التحقق من الكتب المتاحة لحسابك…';
     try {
       const token = await accessToken();
       if (current !== revision) return;
-      if (!token) { status.textContent = SIGNED_OUT; return; }
+      if (!token) { status.textContent = SIGNED_OUT; reveal(); return; }
       const response = await fetch('/api/member/books', {headers:{Authorization:'Bearer ' + token},
         credentials:'omit',cache:'no-store',redirect:'error'});
       if (current !== revision) return;
       /* جلسة منتهية أو زائر: دعوة لتسجيل الدخول، لا خطأ. */
-      if (response.status === 401) { status.textContent = SIGNED_OUT; return; }
-      /* الخدمة مغلقة أو غير منشورة على هذا المضيف: قسم فاضٍ، لا حساب معطوب. */
-      if (response.status === 503 || response.status === 404) { status.textContent = UNAVAILABLE; return; }
+      if (response.status === 401) { available = true; status.textContent = SIGNED_OUT; reveal(); return; }
+      /* الخدمة مغلقة أو غير منشورة على هذا المضيف: نخفي القسم كله بدل عرض رسالة،
+         فليس فيه ما يُقرأ ولا ما يُحدَّث. */
+      if (response.status === 503 || response.status === 404) { available = false; conceal(); return; }
       if (!response.ok) throw new Error(RETRY);
       const data = await response.json();
       if (current !== revision) return;
       if (!Array.isArray(data?.items)) throw new Error(RETRY);
+      available = true;
+      reveal();
       let shown = 0;
       for (const book of data.items) {
         if (typeof book?.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(book.id) || typeof book?.title !== 'string') continue;
@@ -93,7 +100,10 @@
       }
       status.textContent = shown ? '' : EMPTY;
     } catch (error) {
-      if (current === revision) status.textContent = RETRY;
+      if (current !== revision) return;
+      available = true;
+      reveal();
+      status.textContent = RETRY;
     }
   }
   refreshButton.addEventListener('click', refresh);

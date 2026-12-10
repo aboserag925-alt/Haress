@@ -1,6 +1,7 @@
 'use strict';
-// «كتبي» قائمة كتب، لا بوابة تحقق. الحساب الجديد بلا كتب، والزائر، والمضيف الذي لا يقدّم
-// خدمة الكتب: كلها حالة فاضية برسالة واضحة، لا رسالة خطأ. الخطأ يبقى للعطل الحقيقي وحده.
+// «كتبي» قائمة كتب، لا بوابة تحقق. الحساب الجديد بلا كتب، والزائر: حالة فاضية برسالة واضحة.
+// المضيف الذي لا يقدّم خدمة الكتب (503/404): القسم كله يختفي، فلا رسالة ولا زر تحديث.
+// الخطأ يبقى للعطل الحقيقي وحده.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -12,7 +13,6 @@ const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 
 const EMPTY = 'لا توجد كتب مفتوحة لحسابك حتى الآن.';
 const SIGNED_OUT = 'سجّل الدخول لعرض كتب حسابك.';
-const UNAVAILABLE = 'قسم كتبي غير متاح على هذا الموقع حاليًا.';
 const book = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 function element(tag) {
@@ -27,7 +27,7 @@ function element(tag) {
   };
 }
 
-function boot(answer) {
+function boot(...answers) {
   const els = new Map();
   const get = id => { if (!els.has(id)) els.set(id, element(id)); return els.get(id); };
   const document = {
@@ -38,7 +38,11 @@ function boot(answer) {
   };
   const window = { addEventListener() {}, ahlAuth: { getAccessToken: async () => 'session-token' } };
   const calls = [];
-  const fetch = async (url, init) => { calls.push({ url, init }); return answer(); };
+  const queue = answers.length ? answers.slice() : [reply(200, { items: [] })];
+  const fetch = async (url, init) => {
+    calls.push({ url, init });
+    return (queue.length > 1 ? queue.shift() : queue[0])();
+  };
   vm.runInNewContext(source, { document, window, fetch, URL, Set, console });
   return { els, window, calls };
 }
@@ -58,35 +62,59 @@ test('an account with no granted books sees an empty list with a clear message, 
   const app = boot(reply(200, { items: [] }));
   await app.window.HaressOwnedBooks.onAuth({ id: 'user-without-books' });
   assert.equal(app.els.get('ownedBooksStatus').textContent, EMPTY);
+  assert.equal(app.els.get('ownedBooksPanel').hidden, false);
   assert.deepEqual(app.els.get('ownedBookItems').children, []);
   assert.equal(app.calls.length, 1);
   assert.equal(app.calls[0].url, '/api/member/books');
   assert.equal(app.calls[0].init.headers.Authorization, 'Bearer session-token');
 });
 
-test('a host where the books service is off reads as an empty section, not a broken account', async () => {
+test('a host where the books service is off hides the whole section instead of explaining it', async () => {
   for (const status of [503, 404]) {
     const app = boot(reply(status, { error: 'الكتب المحمية غير متاحة حاليًا.' }));
     await app.window.HaressOwnedBooks.onAuth({ id: 'user-without-books' });
-    assert.equal(app.els.get('ownedBooksStatus').textContent, UNAVAILABLE);
+    const panel = app.els.get('ownedBooksPanel');
+    assert.equal(panel.hidden, true, 'section should be hidden on ' + status);
+    assert.equal(app.els.get('ownedBooksStatus').textContent, '');
     assert.deepEqual(app.els.get('ownedBookItems').children, []);
-    assert.doesNotMatch(app.els.get('ownedBooksStatus').textContent, /تعذّر|خطأ/);
+    assert.doesNotMatch(source, /تعذّر التحقق من كتب حسابك/);
   }
+});
+
+test('once hidden, signing out does not flash the section back', async () => {
+  const app = boot(reply(503, {}));
+  await app.window.HaressOwnedBooks.onAuth({ id: 'user-without-books' });
+  const panel = app.els.get('ownedBooksPanel');
+  assert.equal(panel.hidden, true);
+  await app.window.HaressOwnedBooks.onAuth(null);
+  assert.equal(panel.hidden, true);
+});
+
+test('the section comes back as soon as the books service answers', async () => {
+  const app = boot(reply(503, {}), reply(200, { items: [{ id: book, title: 'كتاب تجريبي' }] }));
+  const panel = app.els.get('ownedBooksPanel');
+  await app.window.HaressOwnedBooks.onAuth({ id: 'member' });
+  assert.equal(panel.hidden, true);
+  await app.window.HaressOwnedBooks.onAuth({ id: 'another-member' });
+  assert.equal(panel.hidden, false);
+  assert.equal(app.els.get('ownedBookItems').children.length, 1);
 });
 
 test('an expired session asks for sign-in instead of blaming the account', async () => {
   const app = boot(reply(401, { error: 'سجّل الدخول لعرض كتبك.' }));
   await app.window.HaressOwnedBooks.onAuth({ id: 'user-without-books' });
   assert.equal(app.els.get('ownedBooksStatus').textContent, SIGNED_OUT);
+  assert.equal(app.els.get('ownedBooksPanel').hidden, false);
   assert.doesNotMatch(app.els.get('ownedBooksStatus').textContent, /تعذّر/);
 });
 
 test('a signed-out visitor asks for sign-in and never calls the books endpoint', async () => {
-  const app = boot(reply(503, {}));
+  const app = boot(reply(200, { items: [] }));
   await app.window.HaressOwnedBooks.onAuth({ id: 'user-without-books' });
   const afterSignIn = app.calls.length;
   await app.window.HaressOwnedBooks.onAuth(null);
   assert.equal(app.els.get('ownedBooksStatus').textContent, SIGNED_OUT);
+  assert.equal(app.els.get('ownedBooksPanel').hidden, false);
   assert.equal(app.calls.length, afterSignIn);
 });
 
@@ -108,5 +136,5 @@ test('only a real upstream failure asks the reader to retry', async () => {
   const message = app.els.get('ownedBooksStatus').textContent;
   assert.match(message, /تعذّر تحميل كتبك/);
   assert.match(message, /تحديث كتبي/);
-  assert.doesNotMatch(source, /تعذّر التحقق من كتب حسابك/);
+  assert.equal(app.els.get('ownedBooksPanel').hidden, false);
 });
