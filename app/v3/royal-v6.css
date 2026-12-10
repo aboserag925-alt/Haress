@@ -139,7 +139,11 @@ h1,h2,h3,h4,.scene-heading h2,.section-title{font-family:var(--font-display);fon
 .discovery-card small{color:var(--gold-soft)}
 .discovery-card b{color:var(--cream)}
 .discovery-card:hover b{color:var(--gold-pale)}
-.signal-row{background:var(--panel);border-color:var(--line-soft)}
+.signal-row{background:var(--panel);border-color:var(--line-soft);color:var(--cream)}
+/* The panel is dark now; the navy text set for the old gold ribbon was unreadable on it. */
+.signal-label{color:var(--id-gold-soft)}
+.signal-copy b{color:var(--cream)}
+.signal-count{color:var(--id-gold-pale)}
 /* One anchor in the top bar: the current page is the only solid gold element, the rest are outline. */
 .primary-links button:first-child,.primary-links button[aria-current="page"],.primary-links button.is-active{background:var(--gold-grad);color:#0A2418;border-color:transparent;font-weight:700}
 .primary-links button:hover{background:rgba(201,162,75,.10);color:var(--gold-pale)}
