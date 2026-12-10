@@ -88,22 +88,40 @@
     el.appendChild(play); el.appendChild(info);
     return el;
   }
+  /* One player at a time: starting a recording stops the one that was already playing, so two
+     majalis never play over each other. */
+  var active = null;
+  function stopActive(except) {
+    if (!active || active.audio === except) return;
+    var audio = active.audio;
+    try { audio.pause(); } catch (e) {}
+    if (audio.parentNode) audio.parentNode.removeChild(audio);
+    if (active.btn) { active.btn.textContent = '\u25B6'; active.btn.title = 'تشغيل داخل الموقع'; }
+    if (active.el) active.el.style.flexWrap = '';
+    active = null;
+  }
   function toggle(el, item, btn) {
     var existing = el.querySelector('audio');
     if (existing) {
-      if (existing.paused) existing.play().catch(function () {});
-      else existing.pause();
+      if (existing.paused) {
+        stopActive(existing);
+        active = { el: el, audio: existing, btn: btn };
+        existing.play().catch(function () {});
+      } else existing.pause();
       return;
     }
+    stopActive(null);
     var audio = document.createElement('audio');
     audio.controls = true; audio.preload = 'metadata'; audio.src = item.url;
     audio.setAttribute('aria-label', item.title);
     audio.style.cssText = 'width:100%;flex-basis:100%;margin-top:8px';
     audio.addEventListener('play', function () { btn.textContent = '\u275A\u275A'; });
     audio.addEventListener('pause', function () { btn.textContent = '\u25B6'; });
+    audio.addEventListener('ended', function () { btn.textContent = '\u25B6'; });
     audio.addEventListener('error', function () { btn.textContent = '!'; btn.title = 'تعذّر التشغيل الآن'; });
     el.style.flexWrap = 'wrap';
     el.appendChild(audio);
+    active = { el: el, audio: audio, btn: btn };
     audio.play().catch(function () {});
   }
   /* One request per page view. Starts on the first call, retries only after an empty or failed answer. */

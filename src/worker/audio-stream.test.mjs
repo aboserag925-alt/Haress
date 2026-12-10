@@ -1,12 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { audioStreamRoute, handleRequest } from './index.js';
+import { audioStreamRoute, audioContentType, handleRequest } from './index.js';
 
 const BYTES = new Uint8Array(4096).map((_, i) => i % 251);
 function fakeFetch(calls) {
   return async function (url, init) {
     calls.push({ url: String(url), range: init && init.headers ? init.headers.get('range') : null });
-    if (!String(url).endsWith('.mp3')) return new Response('nf', { status: 404 });
+    if (!/\.(mp3|m4a)$/.test(String(url))) return new Response('nf', { status: 404 });
     const range = init && init.headers ? init.headers.get('range') : null;
     if (range === 'bytes=0-') {
       return new Response(BYTES, { status: 206, headers: {
@@ -34,6 +34,14 @@ describe('audioStreamRoute', () => {
     assert.equal(calls.length, 1);
     assert.match(calls[0].url, /^https:\/\/github\.com\/aboserag925-alt\/haress-audio\/releases\/download\/majalis\/majlis-008\.mp3$/);
     assert.equal(calls[0].range, 'bytes=0-');
+  });
+
+  it('types an .m4a as audio/mp4, so the browser does not pick the MP3 demuxer', async () => {
+    const r = await audioStreamRoute(new Request('https://site.example/audio/majlis-066.m4a', { headers: { Range: 'bytes=0-' } }), {}, fakeFetch([]));
+    assert.equal(r.status, 206);
+    assert.equal(r.headers.get('content-type'), 'audio/mp4');
+    assert.equal(audioContentType('estraha-18799.m4a'), 'audio/mp4');
+    assert.equal(audioContentType('majlis-105.mp3'), 'audio/mpeg');
   });
 
   it('passes a plain GET through as 200 audio/mpeg', async () => {
