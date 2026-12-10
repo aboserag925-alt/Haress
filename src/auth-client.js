@@ -112,7 +112,8 @@ window.ahlAuth = {
     });
   },
   signOut: function () {
-    return requireClient().auth.signOut();
+    // This device only: the library default also ends the sessions on every other device.
+    return requireClient().auth.signOut({ scope: 'local' });
   },
   loadUserData: async function (userId) {
     const result = await requireClient()
