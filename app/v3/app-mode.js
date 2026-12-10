@@ -50,7 +50,7 @@
     var links = document.querySelectorAll('a[href]');
     for (var j = 0; j < links.length; j++) carry(links[j]);
     if (neutral) {
-      document.title = 'حارس';
+      document.title = 'استراحة أهل الأثر';
       var holder = document.querySelector('main') || document.body;
       while (holder.firstChild) holder.removeChild(holder.firstChild);
       var p = document.createElement('p');

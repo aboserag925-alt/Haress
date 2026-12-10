@@ -20,7 +20,7 @@ function appFile(url) {
 test('v3 manifest describes an installable app rooted at /v3/', function () {
   assert.equal(manifest.id, '/v3/');
   assert.equal(manifest.name, 'استراحة أهل الأثر');
-  assert.equal(manifest.short_name, 'حارس');
+  assert.equal(manifest.short_name, 'استراحة أهل الأثر');
   assert.equal(manifest.start_url, '/v3/');
   assert.equal(manifest.scope, '/v3/');
   assert.equal(manifest.display, 'standalone');
@@ -46,7 +46,7 @@ test('v3 page carries the install and iOS home-screen metadata', function () {
   assert.equal((html.match(/name="theme-color"/g) || []).length, 1, 'one theme-color only');
   assert.match(html, /name="mobile-web-app-capable" content="yes"/);
   assert.match(html, /name="apple-mobile-web-app-capable" content="yes"/);
-  assert.match(html, /name="apple-mobile-web-app-title" content="حارس"/);
+  assert.match(html, /name="apple-mobile-web-app-title" content="استراحة أهل الأثر"/);
   assert.match(html, /rel="apple-touch-icon" sizes="180x180"/);
 });
 

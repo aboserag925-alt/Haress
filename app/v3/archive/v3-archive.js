@@ -49,7 +49,7 @@
     var source = window.HaressSourceLinks && window.HaressSourceLinks.parse(resource.url);
     var yt = source && window.HaressYouTube.parse(resource.url);
     if (resource.type === 'video' && yt && yt.video && window.HaressIntegratedVideo) {
-      var play = el('button', 'outline-action', '▶ مشاهدة داخل حارس'); play.type = 'button';
+      var play = el('button', 'outline-action', '▶ مشاهدة داخل استراحة أهل الأثر'); play.type = 'button';
       play.addEventListener('click', function(){ window.HaressIntegratedVideo.open({id:yt.video,title:resource.title || 'فيديو'}); });
       row.appendChild(play);
     } else if (source) {
