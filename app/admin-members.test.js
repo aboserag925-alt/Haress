@@ -5,8 +5,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { readPage } = require('./page-source');
 
-const page = fs.readFileSync(path.join(__dirname, 'admin.html'), 'utf8');
+const page = readPage(path.join(__dirname, 'admin.html'));
 
 test('the panel has a members tab with its own panel and hide rule', () => {
   assert.match(page, /data-tab="members"/);

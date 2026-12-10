@@ -16,6 +16,7 @@
       { "name": "MEDIA_BOT_QUEUE", "class_name": "MediaBotQueue" },
       { "name": "SITE_STATS", "class_name": "SiteStats" },
       { "name": "ADMIN_DIRECTORY", "class_name": "AdminDirectory" },
+      { "name": "ADMIN_LOGIN_LIMITER", "class_name": "AdminLoginLimiter" },
       { "name": "AGENT_HEARTBEAT", "class_name": "AgentHeartbeat" },
       { "name": "AGENT_CHAT", "class_name": "AgentChat" }
     ]
@@ -24,6 +25,7 @@
     { "tag": "media-bot-queue-v1", "new_sqlite_classes": ["MediaBotQueue"] },
     { "tag": "site-stats-v1", "new_sqlite_classes": ["SiteStats"] },
     { "tag": "admin-directory-v1", "new_sqlite_classes": ["AdminDirectory"] },
+    { "tag": "admin-login-limiter-v1", "new_sqlite_classes": ["AdminLoginLimiter"] },
     { "tag": "agent-heartbeat-v1", "new_sqlite_classes": ["AgentHeartbeat"] },
     { "tag": "agent-chat-v1", "new_sqlite_classes": ["AgentChat"] }
   ],

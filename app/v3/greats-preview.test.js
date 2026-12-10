@@ -1,8 +1,9 @@
+const { readPage } = require('../page-source.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+const html = readPage(path.join(__dirname, 'index.html'));
 const src = fs.readFileSync(path.join(__dirname, 'greats-preview.js'), 'utf8');
 const runtime = fs.readFileSync(path.join(__dirname, 'v3-runtime.js'), 'utf8');
 const G = require('./greats-preview.js');
@@ -25,7 +26,7 @@ test('no network, storage, lock or payment code', () => {
 test('episodes are plain buttons that open the video, not thumbnail cards', () => {
   assert.match(src, /greats-btn/);
   assert.doesNotMatch(src, /iframe|ytimg|yt-card|yt-stage/);
-  assert.match(html, /id="greatsItems" class="greats-list"/);
+  assert.match(html, /id="greatsItems" class="greats-list(?: [^"]*)?"/);
 });
 test('the episode counter is written in Arabic digits, with no ReferenceError', () => {
   const vm = require('node:vm');

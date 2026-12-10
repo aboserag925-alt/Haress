@@ -163,3 +163,55 @@ test('a Turnstile token from the form is passed on to Supabase Auth', async () =
   assert.equal(res.status, 200);
   assert.equal(sent.gotrue_meta_security.captcha_token, 'ts-token');
 });
+
+// The shared counter: every isolate asks the same Durable Object, so the window is per address and
+// not per isolate. The fake below stands in for that object and keeps the count in one place.
+function sharedLimiter() {
+  const counts = new Map();
+  const seen = [];
+  return {
+    seen,
+    namespace: {
+      idFromName: (name) => 'id:' + name,
+      get: () => ({
+        fetch: async (url, init) => {
+          if (new URL(String(url)).pathname !== '/consume') return new Response('{}', { status: 404 });
+          const body = JSON.parse(String(init && init.body));
+          seen.push(body.address);
+          const now = Date.now();
+          const entry = counts.get(body.address) || { count: 0, resetAt: now + 600000 };
+          if (entry.resetAt <= now) { entry.count = 0; entry.resetAt = now + 600000; }
+          entry.count += 1;
+          counts.set(body.address, entry);
+          return new Response(JSON.stringify({ allowed: entry.count <= 10, count: entry.count, retry_after_ms: entry.resetAt - now }), {
+            status: 200, headers: { 'Content-Type': 'application/json' }
+          });
+        }
+      })
+    }
+  };
+}
+
+test('the shared counter holds the limit even when the isolate memory is empty', async () => {
+  const shared = sharedLimiter();
+  const e = env({ ADMIN_LOGIN_LIMITER: shared.namespace });
+  const headers = { 'cf-connecting-ip': '198.51.100.7' };
+  let last;
+  for (let i = 0; i < 11; i += 1) {
+    // Clearing the module map each round stands in for a request that landed on a fresh isolate.
+    resetLoginRateLimit();
+    last = await post('/api/admin/login', { username: 'admin', password: 'wrong' }, e, fakeSupabase(), headers);
+  }
+  assert.equal(last.status, 429);
+  assert.equal(shared.seen.length, 11);
+  const other = await post('/api/admin/login', { username: 'admin', password: 'right' }, e, fakeSupabase(), { 'cf-connecting-ip': '198.51.100.8' });
+  assert.equal(other.status, 200);
+});
+
+test('a counter that cannot answer fails closed instead of letting the attempt through', async () => {
+  resetLoginRateLimit();
+  const broken = { idFromName: (name) => 'id:' + name, get: () => ({ fetch: async () => new Response('{}', { status: 500 }) }) };
+  const res = await post('/api/admin/login', { username: 'admin', password: 'right' }, env({ ADMIN_LOGIN_LIMITER: broken }), fakeSupabase(), { 'cf-connecting-ip': '198.51.100.9' });
+  assert.equal(res.status, 503);
+  assert.equal(res.body.access_token, undefined);
+});
