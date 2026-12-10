@@ -100,12 +100,15 @@ test('release-hosted audio: URL is built from the file name, never taken from th
   assert.equal(media.archiveAudioItems({ published: true, items: [{ release: true, file: 'majlis-012.m4a', title: 't' }] })[0].mimeType, 'audio/mp4');
 });
 
-test('shipped archive index is published (user approved Dec 3 2026) and the draft bucket stays off the page', () => {
+test('shipped archive index is published (user approved Dec 3 2026) and every listed item reaches the page', () => {
   const data = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'archive-audio.json'), 'utf8'));
   assert.equal(data.published, true);
-  const draftEntries = data.items.filter((i) => i.collection === 'draft');
-  assert.equal(draftEntries.length, 3, 'the remaining draft entries stay in the data file');
-  assert.equal(media.archiveAudioItems(data).length, data.items.length - draftEntries.length);
+  assert.equal(data.collections.filter((c) => c.hidden === true).length, 0, 'no section stays hidden: the loose recordings were approved for publishing on Dec 10 2026');
+  assert.equal(media.archiveAudioItems(data).length, data.items.length);
+  const misc = data.collections.filter((c) => c.id === 'misc')[0];
+  assert.equal(misc.title, 'مجالس ومقاطع متفرقة');
+  const groups = media.groupItems(media.archiveAudioItems(data));
+  assert.equal(groups.filter((g) => g.id === 'misc')[0].items.length, 7);
 });
 
 test('a numbered series keeps every number in order and marks the missing ones', () => {

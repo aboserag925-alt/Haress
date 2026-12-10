@@ -26,11 +26,10 @@
       "kind": "audio"
     },
     {
-      "id": "draft",
-      "title": "مسودة: عنوان غير واضح أو خارج المجالس",
-      "order": 99,
-      "kind": "audio",
-      "hidden": true
+      "id": "misc",
+      "title": "مجالس ومقاطع متفرقة",
+      "order": 5,
+      "kind": "audio"
     }
   ],
   "items": [
@@ -1015,21 +1014,21 @@
       "file": "majlis-007.mp3",
       "title": "المجلس 52",
       "sheikh": "الدكتور خالد الحارس",
-      "group": "مسودة: عنوان غير واضح أو خارج المجالس",
-      "groupOrder": 9,
+      "group": "مجالس ومقاطع متفرقة",
+      "groupOrder": 5,
       "number": 0,
       "durationSeconds": 1120,
       "date": "2026-12-01",
       "telegramId": 7,
-      "collection": "draft"
+      "collection": "misc"
     },
     {
       "release": true,
       "file": "majlis-015.mp3",
       "title": "مجلس قراءة صحيح مسلم",
       "sheikh": "الدكتور خالد الحارس",
-      "group": "مسودة: عنوان غير واضح أو خارج المجالس",
-      "groupOrder": 9,
+      "group": "مجالس ومقاطع متفرقة",
+      "groupOrder": 5,
       "number": 0,
       "durationSeconds": 2519,
       "date": "2026-12-01",
@@ -1037,7 +1036,7 @@
       "alsoTelegramIds": [
         16
       ],
-      "collection": "draft"
+      "collection": "misc"
     },
     {
       "release": true,
@@ -1055,10 +1054,10 @@
     {
       "release": true,
       "file": "majlis-059.mp3",
-      "title": "مجلس 41",
+      "title": "مجلس صحيح مسلم رقم 41 (تسجيل آخر)",
       "sheikh": "الدكتور خالد الحارس",
-      "group": "مسودة: عنوان غير واضح أو خارج المجالس",
-      "groupOrder": 9,
+      "group": "مجالس ومقاطع متفرقة",
+      "groupOrder": 5,
       "number": 0,
       "durationSeconds": 1745,
       "date": "2026-12-01",
@@ -1066,7 +1065,7 @@
       "alsoTelegramIds": [
         61
       ],
-      "collection": "draft"
+      "collection": "misc"
     },
     {
       "release": false,
@@ -2593,6 +2592,54 @@
       "date": "2026-12-02",
       "telegramId": 18799,
       "collection": "muslim"
+    },
+    {
+      "release": true,
+      "file": "majlis-010.mp3",
+      "title": "حوار في الاستغاثة و التوسل",
+      "sheikh": "الدكتور خالد الحارس",
+      "group": "مجالس ومقاطع متفرقة",
+      "groupOrder": 5,
+      "number": 0,
+      "durationSeconds": 3312,
+      "date": "2026-12-01",
+      "telegramId": 10,
+      "collection": "misc"
+    },
+    {
+      "release": true,
+      "file": "majlis-009.mp3",
+      "title": "تسلسل الحوادث بن تيمية",
+      "sheikh": "الدكتور خالد الحارس",
+      "group": "مجالس ومقاطع متفرقة",
+      "groupOrder": 5,
+      "number": 0,
+      "durationSeconds": 319,
+      "date": "2026-12-01",
+      "telegramId": 9,
+      "collection": "misc"
+    },
+    {
+      "release": true,
+      "file": "estraha-783.m4a",
+      "title": "براق اضحية",
+      "group": "مجالس ومقاطع متفرقة",
+      "groupOrder": 5,
+      "number": 0,
+      "durationSeconds": 2705,
+      "date": "2025-06-06",
+      "collection": "misc"
+    },
+    {
+      "release": true,
+      "file": "estraha-8645.mp3",
+      "title": "مقطع صوتي من إستراحة أهل الأثر",
+      "group": "مجالس ومقاطع متفرقة",
+      "groupOrder": 5,
+      "number": 0,
+      "durationSeconds": 614,
+      "date": "2025-11-27",
+      "collection": "misc"
     }
   ]
 }
