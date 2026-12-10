@@ -73,3 +73,10 @@ test('duration reads h:mm:ss past an hour, so it matches the player', () => {
   assert.equal(A.durationText({ durationSeconds: 0 }), '');
   assert.equal(A.durationText({}), '');
 });
+
+test('one player at a time: starting a recording stops the one already playing', () => {
+  assert.match(src, /function stopActive/);
+  assert.match(src, /stopActive\(null\);/);
+  assert.match(src, /audio\.parentNode\.removeChild\(audio\)/);
+  assert.match(src, /audio\.addEventListener\('ended'/);
+});
