@@ -37,7 +37,7 @@
   if (!id) { fail('لم يُحدد كتاب.'); return; }
   get('/v3/texts/' + id + '/meta.json').then(function (m) {
     meta = m;
-    document.title = m.title + ' · حارس';
+    document.title = m.title + ' · استراحة أهل الأثر';
     $('trTitle').textContent = m.title;
     $('trMeta').textContent = m.author + (m.edition ? ' — ' + m.edition : '');
     var sel = $('trJump');
