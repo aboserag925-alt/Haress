@@ -162,3 +162,16 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--bronze-soft)!import
  [data-theme=light] .live-trial{color:#63491a!important;border-color:#a17a35!important}
  .yawmi-live-portrait{display:block;flex:none;width:34px;height:34px;border-radius:50%;object-fit:cover;border:1px solid #a48c51}
 }
+
+/* Readable text in both themes. royal-v6 gives every theme the dark values, so the light theme sets
+   its own text colours here, and the panels that stay dark in it keep the light ones. */
+:root[data-theme=light] { --cream:#183a2a;--muted:#4a5f52;--line-soft:#dbe5d8;--paper-white:#fffdf8;--id-ink:#142d23;--id-muted:#4a5f52;--id-cream:#183a2a;--id-gold-pale:#6b501b;--id-gold-soft:#6b501b }
+[data-theme=light] :is(.opening-copy,.opening-aside) { --cream:#F7F2E4;--muted:#B9C7BC;--ink:#EFE8D6;--forest:#a9dfc0;--id-gold-pale:#F2E2B8;--id-gold-soft:#E4C983;color:#EFE8D6 }
+[data-theme=dark] :is(.eyebrow,.next-label,.index-caption,.side-nav-caption,.v3-timeline-slots time) { color:#E4C983 }
+[data-theme=light] :is(.opening-copy,.opening-aside,.v3-subject-head,.art-caption) { --cream:#F7F2E4;--muted:#B9C7BC;--ink:#EFE8D6;--forest:#a9dfc0;--panel:#0C3122;--id-gold-pale:#F2E2B8;--id-gold-soft:#E4C983 }
+[data-theme=light] .art-caption { color:#F2E2B8!important }
+[data-theme=light] .v3-subject { background:var(--panel) }
+:root[data-theme=light] { color-scheme:light }
+[data-theme=light] :is(.v3-counter,#ownedBooksPanel button) { background:var(--forest-soft);color:var(--ink);border:1px solid var(--line) }
+.v3-badge.v3-badge-unknown { background:var(--surface);color:var(--ink) }
+.primary-links button:is(:first-child,[aria-current="page"],.is-active) { color:#0A2418!important }
