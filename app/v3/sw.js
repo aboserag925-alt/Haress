@@ -1,9 +1,11 @@
 'use strict';
 var CACHE_NAMESPACE = 'haress-v3-cache-';
-var CACHE_NAME = CACHE_NAMESPACE + 'library-v8-20261209-audio1';
+var CACHE_NAME = CACHE_NAMESPACE + 'opening-20261211';
 var SHELL = [
   '/v3/',
   '/v3/index.html',
+  '/v3/opening.css?v=1',
+  '/v3/opening.webp',
   '/v3/app-mode.js',
   '/v3/site.css?v=20261210-signal1',
   '/v3/nudge-v4.css?v=20261210-contrast1',
@@ -22,7 +24,7 @@ var SHELL = [
   '/v3/library-search.js?v=20261208-search1',
   '/v3/library-media.js?v=20261208-search1',
   '/v3/v3-adapter.js?v=20261128',
-  '/v3/manifest.json?v=20261205-pwa1',
+  '/v3/manifest.json?v=20261211-opening1',
   '/v3/offline.html',
   '/icons/icon-192.png'
 ];
