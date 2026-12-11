@@ -11,7 +11,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseOpenITI, chunkBlocks, buildToc } from './openiti-parse.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const manifestPath = join(root, 'content', 'openiti-books.json');
 const outDir = join(root, 'app', 'v3', 'texts');
 const pin = process.argv.includes('--pin');

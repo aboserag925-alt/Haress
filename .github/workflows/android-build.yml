@@ -1,16 +1,8 @@
 name: Android app build
 
 on:
+  # بناء APK يدوي فقط: الفرع اللي كان بيشغّله تلقائيًا (feat/android-capacitor-app) اتشال في تنظيف الفروع.
   workflow_dispatch:
-  push:
-    branches:
-      - feat/android-capacitor-app
-    paths:
-      - 'app/**'
-      - 'capacitor.config.json'
-      - 'package.json'
-      - 'package-lock.json'
-      - '.github/workflows/android-build.yml'
 
 permissions:
   contents: read

@@ -11,4 +11,4 @@ After=network-online.target
 [Service]
 Type=oneshot
 EnvironmentFile=%h/.config/haress/heartbeat.env
-ExecStart=/usr/bin/env python3 %h/haress/scripts/hermes-heartbeat.py --send --agent %i
+ExecStart=/usr/bin/env python3 %h/haress/scripts/ops/hermes-heartbeat.py --send --agent %i

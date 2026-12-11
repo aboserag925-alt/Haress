@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const appDirectory = resolve(root, 'app');
 const vendorDirectory = resolve(appDirectory, 'vendor');
 const localConfig = resolve(appDirectory, 'supabase-config.js');

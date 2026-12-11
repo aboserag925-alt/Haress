@@ -14,9 +14,9 @@ remain in force.
     scratch=$(mktemp -d)
     export HERMES_DB="$scratch/jobs.sqlite3" HERMES_ARTIFACTS="$scratch/artifacts"
     printf '%s\n' '{"tests":["passed","failed","skipped","passed"]}' |
-      python3 scripts/center-worker.py submit report-summary
-    python3 scripts/center-worker.py run-capability
-    python3 scripts/center-worker.py status
+      python3 scripts/ops/center-worker.py submit report-summary
+    python3 scripts/ops/center-worker.py run-capability
+    python3 scripts/ops/center-worker.py status
 
 Relative filenames are not accepted in the job JSON. The submitter sends a bounded
 JSON object containing the test statuses. The worker mounts a private,
@@ -57,7 +57,7 @@ start a live service as part of review.
 
     [Service]
     Type=simple
-    ExecStart=/usr/bin/python3 /path/to/review/scripts/center-worker.py serve-capabilities
+    ExecStart=/usr/bin/python3 /path/to/review/scripts/ops/center-worker.py serve-capabilities
     Restart=on-failure
     RestartSec=5
     RestartPreventExitStatus=78

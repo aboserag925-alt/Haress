@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const prep = require('./archive-audio-prepare.js');
-const lib = require('../app/v3/library-media.js');
+const lib = require('../../app/v3/library-media.js');
 
 const exportData = { messages: [
   { id: 5, date: '2026-02-02T10:00:00', media_type: 'audio_file', file: 'audio_files/b.mp3', title: 'المجلس الثاني', duration_seconds: 7000 },

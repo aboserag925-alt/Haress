@@ -3,7 +3,7 @@ Run: python3 scripts/prepare-pdf-books.py. Requires PyMuPDF and pikepdf. No uplo
 """
 import io,json,pathlib,hashlib,fitz,pikepdf,shutil,urllib.request
 cache=pathlib.Path('/tmp/haress-pdf-originals');cache.mkdir(exist_ok=True)
-root=pathlib.Path(__file__).resolve().parents[1];m=json.load(open(root/'content/pdf-source-manifest.json')); out=root/'app/books';out.mkdir(exist_ok=True)
+root=pathlib.Path(__file__).resolve().parents[2];m=json.load(open(root/'content/pdf-source-manifest.json')); out=root/'app/books';out.mkdir(exist_ok=True)
 titles={'columbia_aco001785':('منهاج السنة النبوية','المجلدان ١–٢ فقط حسب فهرس النسخة، وليست نسخة كاملة'), 'columbia_aco003751':('صحيح مسلم، الجزء الأول','الجزء الأول، مصر: عيسى البابي الحلبي وشركاه، ١٣٤٩هـ / ١٩٣١م'), 'columbia_aco003752':('صحيح مسلم، الجزء الثاني','الجزء الثاني، مصر: عيسى البابي الحلبي، ١٣٤٩هـ / ١٩٣١م'), 'columbia_aco003165':('صحيح البخاري مع حاشية السندي','المجلدان ١–٢ فقط حسب فهرس النسخة، وليست نسخة كاملة')}
 def pack(data):
  # Put page dictionaries into compressed object streams so they sit together at the end of the file.

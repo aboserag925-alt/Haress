@@ -11,6 +11,6 @@
 
 اختبار العزل المحلي (من دون نشر):
     npx wrangler@4 dev --local --ip 127.0.0.1 --port 18768 --var PLAY_READER_HOST:127.0.0.1 --var PROXY_SHARED_SECRET:local-fixture-no-secret
-    node scripts/play-reader-local-smoke.mjs
+    node scripts/ops/play-reader-local-smoke.mjs
 
 اختبار HTTP يستخدم نفس عملية Worker بمضيفين محليين مختلفين، ويتحقق من منع الشراء على القارئ ووجوده على الويب العادي.
