@@ -1,6 +1,17 @@
 (function (root) {
   'use strict';
+  /* محرّك البحث الموحّد (library-search.js) يُستخدم حين يكون محمّلًا: تطبيع واحد لكل أقسام
+     المكتبة وترتيب بالصلة. بلا المحرّك تبقى المطابقة البسيطة أدناه خطة بديلة. */
+  function engine() {
+    if (root && root.HaressLibrarySearch) return root.HaressLibrarySearch;
+    if (typeof require === 'function') {
+      try { return require('./library-search.js'); } catch (error) { return null; }
+    }
+    return null;
+  }
   function text(value) {
+    var shared = engine();
+    if (shared) return shared.normalize(value);
     return String(value == null ? '' : value).normalize('NFKD')
       .replace(/[\u064B-\u065F\u0670]/g, '').replace(/\u0640/g, '')
       .toLocaleLowerCase('ar').trim();
@@ -14,6 +25,8 @@
     });
   }
   function search(items, query) {
+    var shared = engine();
+    if (shared) return shared.search(items, query);
     var needle = text(query);
     if (!needle) return items.slice();
     return items.filter(function (item) {
@@ -32,8 +45,15 @@
         text(sheikh) === text(filters.sheikh);
       return categoryOk && sheikhOk;
     });
+    var shared = engine();
+    var ranked = Boolean(shared) && shared.tokenize(filters.query || '').length > 0;
+    if (filters.sort === 'name') {
+      result.sort(function (a, b) { return text(a.title).localeCompare(text(b.title), 'ar'); });
+      return result;
+    }
+    /* مع وجود بحث يبقى ترتيب الصلة هو المعتمد؛ والتاريخ للفرز وحده حين لا بحث. */
+    if (ranked) return result;
     result.sort(function (a, b) {
-      if (filters.sort === 'name') return text(a.title).localeCompare(text(b.title), 'ar');
       var aDate = Date.parse(a.uploadedAt || a.created_at || a.starts_at || '') || 0;
       var bDate = Date.parse(b.uploadedAt || b.created_at || b.starts_at || '') || 0;
       return bDate - aDate;
@@ -72,7 +92,7 @@
   // Streamed through the Worker at /audio/, not linked to the release host: iOS Safari will not
   // play an asset sent as application/octet-stream with Content-Disposition: attachment.
   var RELEASE_BASE = '/audio/';
-  var RELEASE_FILE = /^majlis-\d{3,4}\.(mp3|m4a)$/;
+  var RELEASE_FILE = /^(?:majlis-\d{3,4}|estraha-\d{3,6}|academy-\d{3,6}|recrdings-\d{1,6})\.(mp3|m4a)$/;
   // Collections are data, not code: each entry names one, and the file declares its title and order.
   // A new collection (another book, a lecture series, a video series) is a data change only.
   function collectionMeta(data) {
@@ -131,7 +151,6 @@
         kind: video ? 'video' : 'audio',
         mimeType: /\.m4a$/i.test(file) ? 'audio/mp4' : 'audio/mpeg',
         url: video ? '' : (onRelease ? RELEASE_BASE + file : 'https://archive.org/download/' + identifier + '/' + encodeURIComponent(file)),
-        sourceUrl: Number.isInteger(Number(entry.telegramId)) && Number(entry.telegramId) > 0 ? 'https://t.me/horaseosona/' + Number(entry.telegramId) : '',
         detailsUrl: onRelease ? 'https://github.com/aboserag925-alt/haress-audio/releases/tag/majalis' : 'https://archive.org/details/' + identifier,
         durationSeconds: Number.isFinite(duration) && duration > 0 ? duration : 0,
         uploadedAt: entry.date || ''
@@ -165,6 +184,32 @@
     for (var n = 1; n <= max; n++) if (!seen[n]) missing.push(n);
     return { present: present, missing: missing, max: max };
   }
+  /* A numbered series in reading order: every majlis row where the number exists, and a
+     placeholder where a number is missing, so the numbers never jump without a trace.
+     Items without a number keep their place at the end of the series. */
+  function sequence(items) {
+    var list = (items || []).slice();
+    var byNumber = new Map(), rest = [];
+    list.forEach(function (item) {
+      var n = Number(item && item.number) || 0;
+      if (n <= 0) { rest.push(item); return; }
+      if (!byNumber.has(n)) byNumber.set(n, []);
+      byNumber.get(n).push(item);
+    });
+    var out = [];
+    if (byNumber.size) {
+      var max = Math.max.apply(null, Array.from(byNumber.keys()));
+      for (var n = 1; n <= max; n++) {
+        var found = byNumber.get(n);
+        if (!found) { out.push({ gap: true, number: n }); continue; }
+        found.slice().sort(function (a, b) {
+          return (Number(a.part) || 0) - (Number(b.part) || 0) || String(a.title).localeCompare(String(b.title), 'ar');
+        }).forEach(function (item) { out.push({ gap: false, number: n, item: item }); });
+      }
+    }
+    rest.forEach(function (item) { out.push({ gap: false, number: 0, item: item }); });
+    return out;
+  }
   function progressKey(id) { return 'haress-media-progress-v1:' + String(id || ''); }
   function safeUrl(value) {
     try {
@@ -173,7 +218,7 @@
     } catch (error) { return ''; }
   }
   var api = { text: text, unique: unique, search: search, filterSort: filterSort,
-    mediaType: mediaType, durationLabel: durationLabel, archiveAudioItems: archiveAudioItems, collectionMeta: collectionMeta, groupItems: groupItems, coverage: coverage, progressKey: progressKey, safeUrl: safeUrl, fetchList: fetchList };
+    mediaType: mediaType, durationLabel: durationLabel, archiveAudioItems: archiveAudioItems, collectionMeta: collectionMeta, groupItems: groupItems, coverage: coverage, sequence: sequence, progressKey: progressKey, safeUrl: safeUrl, fetchList: fetchList };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.HaressLibraryMedia = api;
 })(typeof window !== 'undefined' ? window : globalThis);

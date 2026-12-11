@@ -5,53 +5,34 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffffff">
 <title>إدارة المحاضرات | استراحة أهل الأثر</title>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Aref+Ruqaa:wght@700&display=swap" rel="stylesheet">
-<style>
-:root{color-scheme:dark;--bg:#0b0e0d;--panel:#151c18;--panel2:#1b241f;--gold:#d5ab64;--gold2:#f2d9a4;--text:#f4f0e7;--muted:#a9ada2;--line:rgba(213,171,100,.2);--red:#e59a8d}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 90% 0,rgba(213,171,100,.12),transparent 34%),var(--bg);color:var(--text);font-family:Cairo,system-ui,sans-serif}.wrap{width:min(1100px,calc(100% - 32px));margin:auto;padding:32px 0 70px}header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:28px}h1{font:700 clamp(26px,4vw,38px) 'Aref Ruqaa',serif;color:var(--gold2);margin:0}header p{color:var(--muted);margin:4px 0}.panel{border:1px solid var(--line);border-radius:22px;background:linear-gradient(145deg,rgba(27,36,31,.96),rgba(18,23,21,.98));padding:clamp(18px,3vw,28px);box-shadow:0 20px 60px #0005;margin-bottom:18px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.field{display:grid;gap:6px}.field.full{grid-column:1/-1}label{color:var(--gold2);font-size:13px;font-weight:700}input,textarea,select{width:100%;padding:12px 14px;border:1px solid #3b463e;border-radius:12px;background:#0e1310;color:var(--text);font:inherit;outline:none}input:focus,textarea:focus,select:focus{border-color:var(--gold)}textarea{min-height:90px;resize:vertical}.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}button,.link{border:1px solid var(--line);border-radius:12px;padding:10px 16px;background:#202a23;color:var(--gold2);font:700 14px Cairo;cursor:pointer;text-decoration:none}button.primary{background:linear-gradient(135deg,#e2bd7e,#b98b48);color:#17140e;border:0}button.danger{color:#ffc0b5}button:disabled{opacity:.5;cursor:not-allowed}.status{color:var(--muted);min-height:26px;margin:12px 0 0}.status.error{color:var(--red)}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}.stat{padding:14px;border:1px solid var(--line);border-radius:14px;background:#101612}.stat strong{display:block;color:var(--gold2);font-size:25px}.stat span{color:var(--muted);font-size:12px}.filters{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:10px;margin:14px 0}.items{display:grid;gap:10px}.item{padding:16px;border:1px solid var(--line);border-radius:15px;background:#111713;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}.item h3{margin:0;color:var(--gold2);font-size:17px}.item p{margin:5px 0 0;color:var(--muted);font-size:13px}.pill{font-size:11px;color:var(--gold2);border:1px solid var(--line);border-radius:99px;padding:4px 9px}.muted{color:var(--muted)}@media(max-width:650px){.stats{grid-template-columns:1fr 1fr}.filters{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.item{grid-template-columns:1fr}.wrap{padding-top:22px}header{align-items:flex-start;flex-direction:column}}
-
-/* Light editorial identity — admin */
-:root{color-scheme:light;--bg:#fff;--surface:#fff;--surface-raised:#f8f7f2;--gold:#b18a43;--gold2:#173f35;--text:#303833;--muted:#68736d}
-html,body{background:#fff!important;color:#303833!important}
-header,h1,h2,h3,label,strong{color:#173f35}
-.card,.panel,.section,.admin-card{background:#f8f7f2!important;border-color:#e5e8e2!important;color:#303833!important}
-input,textarea,select{background:#fff!important;color:#303833!important;border-color:#dfe5df!important}
-button.primary,.primary-button{background:#173f35!important;color:#fff!important}
-
-
-/* Premium motion identity — administration */
-.stat,.item{background:#fff!important;border-color:#e5e8e2!important}
-button,.link{background:#f5f1e8!important;color:#173f35!important;border-color:#e5dcc7!important}
-button.danger{color:#b3412f!important}
-.panel{box-shadow:0 10px 28px rgba(23,63,53,.06)!important}
-:root{--focus-ring:rgba(197,162,83,.35)}
-body{background-image:radial-gradient(ellipse at 90% 0,rgba(197,162,83,.09),transparent 35%),radial-gradient(ellipse at 5% 35%,rgba(23,63,53,.045),transparent 38%)}
-.panel{border-radius:22px;transition:box-shadow .3s,border-color .3s}
-.stat{border-radius:16px;transition:transform .25s,box-shadow .25s}
-.stat:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(23,63,53,.07)}
-input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible,.link:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
-button,.link{transition:transform .2s,background .2s,border-color .2s,box-shadow .2s}
-button:hover,.link:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(23,63,53,.08)}
-@media(prefers-reduced-motion:reduce){.panel,.stat,button,.link{transition:none!important}}
-
-
-/* Animated, accessible SVG controls for the admin workspace */
-.admin-title{display:flex;align-items:center;gap:12px}
-.admin-mark{width:44px;height:44px;flex:0 0 44px;fill:none;stroke:#b18a43;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 4px 10px rgba(177,138,67,.16));animation:admin-mark-drift 7s ease-in-out infinite}
-.ui-icon{width:17px;height:17px;flex:0 0 17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;transition:transform .28s cubic-bezier(.2,.7,.2,1)}
-button,.link{display:inline-flex;align-items:center;justify-content:center;gap:8px}
-button:hover .ui-icon,.link:hover .ui-icon{transform:translateX(-3px) scale(1.08)}
-button.primary:hover .ui-icon{transform:rotate(-7deg) scale(1.12)}
-button.danger:hover .ui-icon{transform:rotate(-8deg) scale(1.08)}
-@keyframes admin-mark-drift{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-3px) rotate(3deg)}}
-@media(prefers-reduced-motion:reduce){.admin-mark{animation:none!important}.ui-icon{transition:none!important}}
-</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Aref+Ruqaa:wght@700&display=swap">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Aref+Ruqaa:wght@700&display=swap" rel="stylesheet"></noscript>
+<link rel="stylesheet" href="admin.css">
 </head>
 <body><main class="wrap">
-<header><div><h1 class="admin-title"><svg class="admin-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 42 13.5v21L24 45 6 34.5v-21L24 3Z"/><path d="m24 10 12 7v14l-12 7-12-7V17l12-7Z"/><path d="M24 16v16M16 24h16"/></svg>لوحة إدارة أهل الأثر</h1><p>إدارة المحاضرات ومواعيد البث والتسجيلات</p></div><a class="link" href="./"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6M9 12h12M3 4v16"/></svg>العودة للتطبيق</a></header>
-<section class="panel" id="loginPanel"><h2>دخول المشرف</h2><p class="muted">يلزم حساب أُضيف مسبقًا إلى قائمة المشرفين في Supabase.</p><form id="loginForm" class="grid"><div class="field"><label for="email">البريد الإلكتروني</label><input id="email" type="email" autocomplete="username" required></div><div class="field"><label for="password">كلمة المرور</label><input id="password" type="password" autocomplete="current-password" required></div><div class="field full"><button class="primary" type="submit"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M21 3v18"/></svg>تسجيل الدخول</button></div></form><p class="status" id="loginStatus" role="status"></p></section>
-<section class="panel" id="adminPanel" hidden>
-<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2 id="formTitle">إضافة محاضرة جديدة</h2><button id="logoutBtn" type="button"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M21 3v18"/></svg>تسجيل الخروج</button></div>
+<header><div><h1 class="admin-title"><svg class="admin-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 42 13.5v21L24 45 6 34.5v-21L24 3Z"/><path d="m24 10 12 7v14l-12 7-12-7V17l12-7Z"/><path d="M24 16v16M16 24h16"/></svg>لوحة إدارة أهل الأثر</h1><p>إدارة المحاضرات ومواعيد البث والتسجيلات</p></div><a class="link" href="./"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6M9 12h12M3 4v16"/></svg>العودة للتطبيق</a><a class="link" href="/dashboard">لوحة المشرف</a></header>
+<section class="panel" id="loginPanel"><h2>دخول المشرف</h2><p class="muted">يلزم حساب أُضيف مسبقًا إلى قائمة المشرفين في Supabase.</p><form id="loginForm" class="grid"><div class="field"><label for="email">اسم المستخدم أو البريد الإلكتروني</label><input id="email" type="text" autocomplete="username" required placeholder="Admin"></div><div class="field"><label for="password">كلمة المرور</label><input id="password" type="password" autocomplete="current-password" required></div><div class="field full"><div id="adminTurnstile" aria-label="التحقق الأمني"></div></div><div class="field full"><button class="primary" type="submit"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M21 3v18"/></svg>تسجيل الدخول</button></div></form><p class="auth-reset-line"><button id="adminResetBtn" type="button" class="link-action">نسيت كلمة المرور؟</button></p><div id="adminResetPanel" class="notice recovery-panel" hidden><p><b>تعيين كلمة مرور جديدة</b></p><p class="recovery-hint" id="adminRecoveryHint">فتحت رابط الاستعادة من بريدك. اكتب كلمة المرور الجديدة مرتين ثم احفظها.</p><label class="field" for="adminNewPassword">كلمة المرور الجديدة<input id="adminNewPassword" type="password" autocomplete="new-password" minlength="8" placeholder="ثمانية أحرف على الأقل"></label><label class="field" for="adminNewPassword2">تأكيد كلمة المرور<input id="adminNewPassword2" type="password" autocomplete="new-password" minlength="8" placeholder="أعد كتابتها"></label><button id="adminUpdatePasswordBtn" class="primary" type="button">حفظ كلمة المرور الجديدة</button><button id="adminRecoveryRetryBtn" type="button" hidden>اطلب رابطًا جديدًا</button></div><p class="status" id="loginStatus" role="status"></p></section>
+<nav class="admin-tabs" id="adminTabs" role="tablist" aria-label="أقسام لوحة الإدارة" hidden><button type="button" role="tab" data-tab="home">الرئيسية</button><button type="button" role="tab" data-tab="lectures">المحاضرات</button><button type="button" role="tab" data-tab="add">إضافة محاضرة</button><button type="button" role="tab" data-tab="supervisors">المشرفون</button><button type="button" role="tab" data-tab="members">المشتركون</button><button type="button" role="tab" data-tab="audit">سجل الإجراءات</button><button type="button" role="tab" data-tab="stats">الزيارات</button><button type="button" class="tab-exit" id="tabExitBtn">تسجيل الخروج</button></nav>
+<section class="panel home" id="homePanel" data-tabpanel="home" hidden>
+<div class="hm-top"><div class="hm-hello">السلام عليكم<small id="hmWho">لوحة اليوم</small></div><div class="hm-date" id="hmDate">—</div></div>
+<div class="hm-pill" id="hmPill"><i></i><span><b id="hmPillLec">٠</b> محاضرة • <b id="hmPillSup">٠</b> مشرف</span></div>
+<div class="hm-card hm-brief"><h3>ملخص اليوم</h3><p class="line" id="hmBrief">جارٍ تجهيز الملخص…</p></div>
+<div class="hm-need" id="hmNeed" aria-label="يحتاج انتباهك"></div>
+<div class="hm-card"><div class="row-between"><span class="hm-chip c-lime">مباشر</span><span class="hm-delta" id="hmDelta" hidden></span></div><h3 class="mt-10">زيارات اليوم</h3><div class="hm-big"><span id="hmVisits">٠</span><small>زيارة</small></div><p class="hm-sub" id="hmVisitsSub">تتحدّث كل ١٠ ثوانٍ</p><div class="bars chart-120" id="hmVisitBars"></div></div>
+<div class="hm-grid" id="hmTiles"></div>
+<div class="hm-two">
+<div class="hm-card"><div class="hm-head"><h3>نشاط الإدارة</h3><div class="seg" id="hmRange" role="group" aria-label="الفترة"><button type="button" data-r="1" aria-pressed="false">اليوم</button><button type="button" data-r="7" aria-pressed="true">٧ أيام</button><button type="button" data-r="30" aria-pressed="false">٣٠ يومًا</button></div></div><div class="bars" id="hmAct"></div><p class="hm-sub mt-8" id="hmActSub"></p></div>
+<div class="hm-card"><h3>حالة المحاضرات</h3><div class="donut-wrap"><svg viewBox="0 0 120 120" id="hmDonut" role="img" aria-label="توزيع المحاضرات حسب الحالة"></svg><div class="legend" id="hmLegend"></div></div><h3 class="mt-18">نوع المحتوى</h3><div class="hbar" id="hmTypes"></div></div>
+</div>
+<div class="hm-two">
+<div class="hm-card"><h3>أكثر الصفحات فتحًا</h3><p class="hm-sub">آخر ٧ أيام</p><div class="hbar mt-10" id="hmPages"></div><p class="hm-empty" id="hmPagesEmpty" hidden>لا زيارات مسجلة بعد.</p></div>
+<div class="hm-card"><h3>أحدث الحسابات</h3><ul class="hm-list" id="hmAcc"></ul><h3 class="mt-16">آخر الإجراءات</h3><ul class="hm-list" id="hmAudit"></ul></div>
+</div>
+</section>
+<section class="panel" id="adminPanel" data-tabpanel="add" hidden>
+<div class="row-between-wrap"><h2 id="formTitle">إضافة محاضرة جديدة</h2><button id="logoutBtn" type="button"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M21 3v18"/></svg>تسجيل الخروج</button></div>
 <form id="lectureForm">
 <input id="lectureId" type="hidden">
 <div class="grid">
@@ -68,22 +49,94 @@ button.danger:hover .ui-icon{transform:rotate(-8deg) scale(1.08)}
 </div><div class="actions"><button class="primary" type="submit" id="saveBtn"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2ZM7 3v6h10V3M7 21v-8h10v8"/></svg><span>حفظ المحاضرة</span></button><button type="button" id="resetBtn"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg>تفريغ النموذج</button></div>
 </form><p class="status" id="adminStatus" role="status"></p>
 </section>
-<section class="panel" id="listPanel" hidden><h2>مكتبة المحاضرات</h2><div class="stats" aria-label="ملخص المحاضرات"><div class="stat"><strong id="totalCount">0</strong><span>إجمالي المحاضرات</span></div><div class="stat"><strong id="publishedCount">0</strong><span>منشورة</span></div><div class="stat"><strong id="draftCount">0</strong><span>مسودات</span></div></div><div class="filters"><input id="lectureSearch" type="search" placeholder="ابحث بعنوان المحاضرة أو تصنيفها" aria-label="البحث في المحاضرات"><select id="statusFilter" aria-label="تصفية حسب حالة النشر"><option value="all">كل الحالات</option><option value="published">منشورة</option><option value="draft">مسودة</option><option value="archived">أرشيف</option></select></div><div class="items" id="lectureList"><p class="muted">جارٍ التحميل…</p></div></section>
+<section class="panel" id="listPanel" data-tabpanel="lectures" hidden><h2>مكتبة المحاضرات</h2><div class="stats" aria-label="ملخص المحاضرات"><div class="stat"><strong id="totalCount">0</strong><span>إجمالي المحاضرات</span></div><div class="stat"><strong id="publishedCount">0</strong><span>منشورة</span></div><div class="stat"><strong id="draftCount">0</strong><span>مسودات</span></div></div><div class="filters"><input id="lectureSearch" type="search" placeholder="ابحث بعنوان المحاضرة أو تصنيفها" aria-label="البحث في المحاضرات"><select id="statusFilter" aria-label="تصفية حسب حالة النشر"><option value="all">كل الحالات</option><option value="published">منشورة</option><option value="draft">مسودة</option><option value="archived">أرشيف</option></select></div><div class="items" id="lectureList"><p class="muted">جارٍ التحميل…</p></div></section>
+<section class="panel" id="supervisorPanel" data-tabpanel="supervisors" hidden>
+<h2>المشرفون</h2>
+<p class="muted">المشرف يستطيع الدخول إلى هذه اللوحة وإدارة المحاضرات والمكتبة. أضف بريد الحساب بعد أن ينشئه صاحبه من صفحة الموقع.</p>
+<p id="supervisorNote" class="muted" hidden>القائمة للعرض فقط. إضافة المشرفين وإزالتهم من حساب صاحب الموقع وحده.</p>
+<form id="supervisorForm">
+<div class="grid"><div class="field full"><label for="supervisorEmail">بريد المشرف الإلكتروني</label><input id="supervisorEmail" type="email" autocomplete="off" required placeholder="name@example.com"></div></div>
+<div class="actions"><button class="primary" type="submit" id="addSupervisorBtn"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>إضافة مشرف</span></button></div>
+</form>
+<p class="status" id="supervisorStatus" role="status"></p>
+<ul class="supervisor-list" id="supervisorList"></ul>
+<p id="usernamesNote" class="muted" hidden>أسماء الدخول يديرها صاحب الحساب وحده. لكل مشرف اسمه الخاص المرتبط بحسابه.</p>
+<div id="usernamesPanel">
+<h3>أسماء الدخول</h3>
+<p class="muted">اسم قصير يسجّل به المشرف الدخول بدل كتابة بريده. مرتبط بحسابه الحقيقي في Supabase، وكلمة المرور لا تُحفظ هنا أبدًا.</p>
+<form id="usernameForm"><div class="grid"><div class="field"><label for="usernameName">اسم الدخول</label><input id="usernameName" type="text" autocomplete="off" placeholder="khaled" maxlength="24" required></div><div class="field"><label for="usernameEmail">بريد الحساب</label><input id="usernameEmail" type="email" autocomplete="off" placeholder="name@example.com" required></div></div><div class="actions"><button class="primary" type="submit" id="saveUsernameBtn"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2ZM7 3v6h10V3M7 21v-8h10v8"/></svg><span>حفظ اسم الدخول</span></button></div></form>
+<p class="status" id="usernameStatus" role="status"></p>
+<ul class="supervisor-list" id="usernameList"></ul>
+</div>
+</section>
+<section class="panel" id="membersPanel" data-tabpanel="members" hidden>
+<details>
+  <summary>طلبات حذف الحساب (للمالك)</summary>
+  <p>هذه القائمة للمتابعة اليدوية فقط، ولا تحذف حسابًا أو بيانات تلقائيًا.</p>
+  <button type="button" id="loadDeletionRequests">عرض الطلبات</button>
+  <p id="deletionInboxStatus" role="status"></p>
+  <ul id="deletionRequestsList"></ul>
+</details>
+<dialog id="bookGrantDialog" aria-labelledby="bookGrantTitle">
+  <form method="dialog">
+    <h3 id="bookGrantTitle">افتح كتابًا لهذا الحساب</h3>
+    <p id="bookGrantUser" dir="auto"></p>
+    <label for="bookGrantSelect">الكتاب</label>
+    <select id="bookGrantSelect" required></select>
+    <p>أكّد فقط بعد التحقق من التحويل اليدوي. هذا لا يغيّر اشتراك الحساب.</p>
+    <p id="bookGrantStatus" role="status"></p>
+    <button value="cancel" formnovalidate>إلغاء</button>
+    <button value="grant">تأكيد منح الكتاب</button>
+  </form>
+</dialog>
+<h2>المشتركون</h2>
+<p class="muted">الاشتراك يُفعّل يدويًا الآن: ابحث ببريد العضو ثم فعّل اشتراكه، ويُفتح له قسم المشتركين على حسابه مباشرة. البوابة حين تعمل ستكتب الحالة نفسها، فلا يتغير شيء في هذا القسم ولا في القسم الذي يراه العضو.</p>
+<form id="memberForm"><div class="grid"><div class="field"><label for="memberEmail">بريد العضو</label><input id="memberEmail" type="email" autocomplete="off" placeholder="name@example.com" required></div><div class="field"><label for="memberDays">المدة بالأيام</label><input id="memberDays" type="number" min="1" max="366" value="30"></div></div><div class="actions"><button class="primary" type="submit" id="activateMemberBtn"><span>تفعيل الاشتراك</span></button></div></form>
+<p class="status" id="memberStatus" role="status"></p>
+<input id="memberSearch" type="search" placeholder="ابحث ببريد العضو أو بحالة اشتراكه" aria-label="البحث في الأعضاء">
+<ul class="supervisor-list" id="memberList"></ul>
+<h3>الوصول المبكر</h3>
+<p class="muted">مواد تُعرض للمشتركين قبل نشرها للعامة، وتظهر في ترحيب المشترك عند أول تفعيل. اترك موعد النشر فارغًا إن كانت مفتوحة للمشتركين الآن.</p>
+<form id="earlyForm"><div class="grid"><div class="field full"><label for="earlyTitle">العنوان</label><input id="earlyTitle" type="text" maxlength="180" required></div><div class="field full"><label for="earlyUrl">الرابط (HTTPS)</label><input id="earlyUrl" type="url" placeholder="https://"></div><div class="field"><label for="earlyKind">النوع</label><select id="earlyKind"><option value="lecture">درس</option><option value="audio">صوت</option><option value="video">فيديو</option><option value="book">كتاب</option></select></div><div class="field"><label for="earlyWhen">موعد النشر العام</label><input id="earlyWhen" type="datetime-local"></div></div><div class="actions"><button class="primary" type="submit" id="earlySaveBtn"><span>إضافة مادة</span></button></div></form>
+<p class="status" id="earlyStatus" role="status"></p>
+<ul class="supervisor-list" id="earlyList"></ul>
+</section>
+<section class="panel" id="auditPanel" data-tabpanel="audit" hidden>
+<h2>سجل الإجراءات</h2>
+<p class="muted">كل إجراء إداري مسجل باسم صاحبه ووقته: من أضاف مشرفًا أو أزاله، ومن عدّل محاضرة أو اسم دخول.</p>
+<ul class="audit-list" id="auditList"></ul>
+<p class="status" id="auditStatus" role="status"></p>
+</section>
+<section class="panel" id="statsPanel" data-tabpanel="stats" hidden>
+<h2>الزيارات</h2>
+<p class="stats-stamp" id="statsUpdated">آخر تحديث —</p>
+<p class="muted">أرقام خاصة لا تظهر للزائر: عدد فتحات الموقع وصفحاته، وأي عناصر المكتبة تُفتح. تُحسب بأيام القاهرة.</p>
+<div class="stats" aria-label="ملخص الزيارات">
+<div class="stat"><strong id="statToday">0</strong><span>اليوم</span></div>
+<div class="stat"><strong id="statYesterday">0</strong><span>أمس</span></div>
+<div class="stat"><strong id="statWeek">0</strong><span>آخر ٧ أيام</span></div>
+<div class="stat"><strong id="statTotal">0</strong><span>الإجمالي</span></div>
+</div>
+<div class="stats-columns">
+<div><h3>أكثر الصفحات فتحًا (٧ أيام)</h3><ul class="stats-rank" id="statsTopPages"></ul><p class="stats-empty" id="statsPagesEmpty" hidden>لا زيارات مسجلة بعد.</p></div>
+<div><h3>أكثر عناصر المكتبة فتحًا (٧ أيام)</h3><ul class="stats-rank" id="statsTopItems"></ul><p class="stats-empty" id="statsItemsEmpty" hidden>لا عناصر مسجلة بعد.</p></div>
+</div>
+<div class="stats-sub">
+<h3>الحسابات المسجلة</h3>
+<p class="stats-note" id="statsAccountsNote">تُقرأ من خدمة الحسابات، وتُحدَّث كل عشر دقائق.</p>
+<div class="stats" aria-label="ملخص الحسابات">
+<div class="stat"><strong id="accTotal">0</strong><span>إجمالي الحسابات</span></div>
+<div class="stat"><strong id="accToday">0</strong><span>حسابات اليوم</span></div>
+<div class="stat"><strong id="accWeek">0</strong><span>آخر ٧ أيام</span></div>
+</div>
+<h3 class="mt-16">أحدث الحسابات</h3>
+<ul class="account-list" id="accNewest"></ul>
+<p class="stats-empty" id="accEmpty" hidden>لا حسابات مسجلة بعد.</p>
+</div>
+<p class="status" id="statsStatus" role="status"></p>
+</section>
 </main>
-<script src="runtime-config.js"></script><script src="supabase-config.js"></script><script src="auth-client.js"></script>
-<script>
-const $=id=>document.getElementById(id);
-let apiBase=window.AHL_API_BASE_URL||'';while(apiBase.endsWith('/'))apiBase=apiBase.slice(0,-1);const api=apiBase+'/api/lectures';let items=[];
-function status(id,message,error){$(id).textContent=message;$(id).classList.toggle('error',!!error)}
-async function token(){const value=await window.ahlAuth.getAccessToken();if(!value)throw Error('انتهت جلسة الدخول. سجّل الدخول مجددًا.');return value}
-async function request(url,options={}){const access=await token();const headers={...options.headers,'Content-Type':'application/json','Authorization':'Bearer '+access};if(window.AHL_SUPABASE_CONFIG&&window.AHL_SUPABASE_CONFIG.anonKey)headers.apikey=window.AHL_SUPABASE_CONFIG.anonKey;const response=await fetch(url,{...options,headers});const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.error||'تعذر تنفيذ الطلب');return data}
-function resetForm(){$('lectureForm').reset();$('lectureId').value='';$('category').value='محاضرة';$('lectureSheikh').value='';$('lectureDuration').value='';$('lectureContentType').value='video';$('status').value='draft';$('formTitle').textContent='إضافة محاضرة جديدة';$('saveBtn').querySelector('span').textContent='حفظ المحاضرة'}
-function fillForm(item){$('lectureId').value=item.id;$('title').value=item.title;$('category').value=item.category||'';$('lectureSheikh').value=item.sheikh||'';$('lectureDuration').value=item.duration_seconds==null?'':item.duration_seconds;$('lectureContentType').value=item.content_type||'video';$('description').value=item.description||'';$('streamUrl').value=item.stream_url||'';$('recordingUrl').value=item.recording_url||'';$('status').value=item.status;const startDate=item.starts_at?new Date(item.starts_at):null;$('startsAt').value=startDate&&Number.isFinite(startDate.getTime())?new Date(startDate.getTime()-startDate.getTimezoneOffset()*60000).toISOString().slice(0,16):'';$('formTitle').textContent='تعديل المحاضرة';$('saveBtn').querySelector('span').textContent='حفظ التعديلات';window.scrollTo({top:0,behavior:'smooth'})}
-function render(){const list=$('lectureList');list.textContent='';$('totalCount').textContent=items.length;$('publishedCount').textContent=items.filter(item=>item.status==='published').length;$('draftCount').textContent=items.filter(item=>item.status==='draft').length;const query=$('lectureSearch').value.trim().toLocaleLowerCase('ar');const state=$('statusFilter').value;const visible=items.filter(item=>(state==='all'||item.status===state)&&(!query||[item.title,item.category,item.sheikh,item.description].some(value=>String(value||'').toLocaleLowerCase('ar').includes(query))));if(!visible.length){list.textContent=items.length?'لا توجد نتائج مطابقة للبحث أو التصفية.':'لا توجد محاضرات بعد. أضف أول محاضرة من النموذج أعلاه.';return}visible.forEach(item=>{const article=document.createElement('article');article.className='item';const content=document.createElement('div');const title=document.createElement('h3');title.textContent=item.title;const meta=document.createElement('p');meta.textContent=(item.starts_at?new Date(item.starts_at).toLocaleString('ar-EG')+' · ':'')+(item.category||'محاضرة')+' · '+(item.sheikh||'الشيخ غير محدد')+' · '+(item.duration_seconds==null?'المدة غير محددة':Math.floor(item.duration_seconds/60)+':'+String(item.duration_seconds%60).padStart(2,'0'))+' · '+({audio:'صوت',video:'فيديو',document:'مكتوب'}[item.content_type]||'غير محدد')+' · '+({published:'منشورة',draft:'مسودة',archived:'أرشيف'}[item.status]||item.status);content.append(title,meta);const actions=document.createElement('div');actions.className='actions';const edit=document.createElement('button');edit.type='button';edit.innerHTML='<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20Z"/></svg>تعديل';edit.onclick=()=>fillForm(item);const remove=document.createElement('button');remove.type='button';remove.innerHTML='<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg>حذف';remove.className='danger';remove.onclick=async()=>{if(!confirm('هل تريد حذف هذه المحاضرة؟'))return;try{await request(api+'/'+item.id,{method:'DELETE'});await load()}catch(e){status('adminStatus',e.message,true)}};actions.append(edit,remove);article.append(content,actions);list.append(article)})}
-async function load(){const result=await request(api.replace('/api/lectures','/api/admin/lectures'));items=result.items||[];render()}
-$('loginForm').addEventListener('submit',async event=>{event.preventDefault();try{const result=await window.ahlAuth.signIn($('email').value.trim(),$('password').value);if(result.error)throw result.error;await showAdmin()}catch(error){status('loginStatus',error.message,true)}});
-async function showAdmin(){try{await request(apiBase+'/api/admin/session');await load();$('loginPanel').hidden=true;$('adminPanel').hidden=false;$('listPanel').hidden=false;status('adminStatus','تم التحقق من صلاحيات المشرف.')}catch(error){status('loginStatus',error.message,true);await window.ahlAuth.signOut()}}
-$('lectureForm').addEventListener('submit',async event=>{event.preventDefault();const id=$('lectureId').value;const starts=$('startsAt').value;const payload={title:$('title').value.trim(),category:$('category').value.trim(),description:$('description').value,starts_at:starts?new Date(starts).toISOString():null,stream_url:$('streamUrl').value.trim()||null,recording_url:$('recordingUrl').value.trim()||null,sheikh:$('lectureSheikh').value.trim(),duration_seconds:$('lectureDuration').value===''?null:Number($('lectureDuration').value),content_type:$('lectureContentType').value,status:$('status').value};$('saveBtn').disabled=true;try{await request(id?api+'/'+id:api,{method:id?'PATCH':'POST',body:JSON.stringify(payload)});status('adminStatus','تم حفظ المحاضرة.');resetForm();await load()}catch(error){status('adminStatus',error.message,true)}finally{$('saveBtn').disabled=false}});
-$('lectureSearch').addEventListener('input',render);$('statusFilter').addEventListener('change',render);$('resetBtn').onclick=resetForm;$('logoutBtn').onclick=async()=>{await window.ahlAuth.signOut();location.reload()};
-if(!window.ahlAuth||!window.ahlAuth.configured){status('loginStatus','إعداد Supabase غير مكتمل. أضف الرابط والمفتاح العام إلى app/supabase-config.js.',true)}else{window.ahlAuth.init(state=>{if(state.user)showAdmin()})}
-</script></body></html>
+<div id="asstBar" hidden><div class="in"><button type="button" class="open" id="asstOpen">اسأل أو اطلب شيئًا…</button><button type="button" class="sendc" id="asstOpen2" aria-label="فتح المساعد"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></div>
+<div id="asstSheet" hidden role="dialog" aria-modal="true" aria-label="مساعد اللوحة"><div class="sheet"><div class="sh"><div class="hm-pill"><i></i><span>مساعد اللوحة • يقرأ بياناتك الحية</span></div><button type="button" class="x" id="asstClose" aria-label="إغلاق">✕</button></div><div id="asstLog" aria-live="polite"></div><div class="sugg" id="asstSugg"></div><form id="asstForm" autocomplete="off"><input id="asstInput" type="text" placeholder="مثال: كم زيارة اليوم؟" aria-label="اكتب سؤالك"><button class="sendc" type="submit" aria-label="إرسال"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form></div></div>
+<script src="runtime-config.js"></script><script src="supabase-config.js"></script><script src="turnstile-config.js"></script><script src="auth-client.js?v=20261204-captcha1"></script>
+<script src="admin-app.js"></script></body></html>

@@ -1,0 +1,16 @@
+# Review template: do not enable against a production queue.
+[Unit]
+Description=Hermes isolated capability worker
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.config/hermes/capability-worker.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=%h/haress-capability-review
+ExecStart=/usr/bin/python3 scripts/center-worker.py serve-capabilities
+UMask=0077
+Restart=on-failure
+RestartSec=5s
+RestartPreventExitStatus=78

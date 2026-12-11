@@ -1,21 +1,32 @@
 'use strict';
 var CACHE_NAMESPACE = 'haress-v3-cache-';
-var CACHE_NAME = CACHE_NAMESPACE + 'opening-20261203';
+var CACHE_NAME = CACHE_NAMESPACE + 'opening-20261211';
 var SHELL = [
   '/v3/',
   '/v3/index.html',
   '/v3/opening.css?v=1',
   '/v3/opening.webp',
-  '/v3/site.css?v=20261203-identity8',
+  '/v3/app-mode.js',
+  '/v3/site.css?v=20261210-signal1',
+  '/v3/nudge-v4.css?v=20261210-contrast1',
+  '/v3/nudge-media.js?v=20261203-v4b',
   '/v3/hero-featured-400.webp',
   '/v3/council.jpg?v=20261128',
-  '/v3/v3.js?v=20261128',
-  '/v3/v3-runtime.js?v=20261203-bundle20',
-  '/v3/v3-books.js?v=20261128-library2',
-  '/v3/library-media.js?v=20261203-library5',
-  '/v3/royal-v4.css?v=20261128-library2',
+  '/v3/v3.js?v=20261208-daily1',
+  '/v3/drawer.js?v=20261204-drawer2',
+  '/v3/routes.js?v=20261204-routes1',
+  '/v3/yawmi-logo.webp',
+  '/v3/yawmi-portrait.webp',
+  '/v3/lecture-recordings.js?v=20261207-rec1',
+  '/v3/user-data-sync.js?v=20261208-sync1',
+  '/v3/v3-runtime.js?v=20261208-series1',
+  '/v3/v3-books.js?v=20261208-search1',
+  '/v3/library-search.js?v=20261208-search1',
+  '/v3/library-media.js?v=20261208-search1',
   '/v3/v3-adapter.js?v=20261128',
-  '/v3/manifest.json?v=2026120302'
+  '/v3/manifest.json?v=20261211-opening1',
+  '/v3/offline.html',
+  '/icons/icon-192.png'
 ];
 // Files the page loads from outside /v3/. adhan is required for prayer times offline.
 var EXTERNAL = ['/vendor/adhan.umd.min.js?v=20261128', '/supabase-config.js', '/runtime-config.js', '/turnstile-config.js', '/onesignal-config.js'];
@@ -57,12 +68,15 @@ self.addEventListener('fetch', function (event) {
         return fresh;
       } catch (error) {
         var cache = await caches.open(CACHE_NAME);
-        return (await cache.match('/v3/index.html')) || new Response('لا يوجد اتصال بالإنترنت.', { status:503 });
+        return (await cache.match(request)) || (await cache.match('/v3/index.html')) ||
+          (await cache.match('/v3/offline.html')) ||
+          new Response('لا يوجد اتصال بالإنترنت.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
       }
     })());
     return;
   }
-  if (/\.(?:css|js|json|jpg)$/i.test(url.pathname)) {
+  // Styles, scripts, fonts and images: fresh copy when online, cached copy when offline.
+  if (/\.(?:css|js|json|jpe?g|png|webp|avif|svg|ico|woff2?)$/i.test(url.pathname)) {
     event.respondWith((async function () {
       var cache = await caches.open(CACHE_NAME);
       try {

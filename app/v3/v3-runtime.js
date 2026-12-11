@@ -7,9 +7,19 @@
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   var state = { location: null, prayerTimes: null, compass: null, period: 'morning',
-    media: [], lectures: [], lectureLoadError: false, libraryLoadError: false, libraryFilters: { query: '', category: 'all', sheikh: 'all', sort: 'newest' }, mediaCategory: 'all', libraryPromise: null, lecturePromise: null, activePlayer: null, archivePromise: null, prayerAudioLoaded: false, turnstileId: null, suggestionTurnstileId: null, signupTurnstileId: null, turnstilePromise: null,
-    installPrompt: null, account: null, syncTimer: null, nextPrayer: null,
-    nextPrayerName: '', radioTimer: null, radioMuted: false };
+    media: [], lectures: [], lectureLoadError: false, libraryLoadError: false, libraryFilters: { query: '', category: 'all', sheikh: 'all', sort: 'newest' }, mediaCategory: 'all', libraryPromise: null, lecturePromise: null, activePlayer: null, archivePromise: null, prayerAudioLoaded: false, turnstileId: null, suggestionTurnstileId: null, signupTurnstileId: null, recoveryTurnstileId: null, turnstilePromise: null,
+    installPrompt: null, account: null, recovery: false, syncTimer: null, nextPrayer: null,
+    nextPrayerName: '', radioTimer: null, radioMuted: false, recordingIndex: null, recordingPromise: null };
+
+  // عدّاد الزيارات الخاص: يُرسل مرة واحدة عند فتح الصفحة وعند فتح عنصر من المكتبة،
+  // ولا ينتظر ردًّا ولا يضع أي كوكيز ولا يعطّل الصفحة إن فشل.
+  function track(kind, name) {
+    try {
+      var body = JSON.stringify({ kind: kind, name: String(name || '').slice(0, 120) });
+      if (navigator.sendBeacon && navigator.sendBeacon(api('/api/track'), body)) return;
+      fetch(api('/api/track'), { method: 'POST', body: body, keepalive: true, credentials: 'omit' }).catch(function () {});
+    } catch (e) { /* العدّاد لا يوقف الصفحة أبدًا */ }
+  }
 
   function status(id, message, error) {
     var el = $(id); if (!el) return;
@@ -78,7 +88,8 @@
     try {
       state.lectures = await window.HaressLibraryMedia.fetchList(window.fetch.bind(window), api('/api/lectures'));
       renderLibraryFilters();
-      renderLectures();
+      applyLibrarySearch();
+      loadRecordings();
     } catch (error) {
       state.lectures = []; state.lectureLoadError = true;
       if (host) host.replaceChildren();
@@ -135,10 +146,20 @@
     return state.archivePromise;
   }
   function navigate(id) {
-    var ids = ['sched','prayers','qibla','adhkar','media','archive','q','about','account','suggestions','mybooks','subscribe','greats','tgaudio'];
-    if (ids.indexOf(id) < 0) return;
-    ids.forEach(function (key) { var el = $(key); if (el) el.hidden = key !== id; });
+    var ids = ['sched','prayers','qibla','adhkar','media','archive','q','about','account','members','suggestions','sponsors','mybooks','subscribe','greats','tgaudio'];
+    // صفحة الدرس عرض مثل بقية العروض: تُفتح من مسارها وتُغلق حين يُفتح غيره.
+    var views = ids.concat(['lesson']);
+    if (views.indexOf(id) < 0) return;
+    views.forEach(function (key) { var el = $(key); if (el) el.hidden = key !== id; });
     var scheduleView = id === 'sched';
+    var dailyHome = $('dailyHome');
+    if (dailyHome) dailyHome.hidden = !scheduleView;
+    document.querySelectorAll('.v4-mobile-nav a, .v4-mobile-nav button').forEach(function (item) {
+      var key = item.getAttribute('data-v3-target');
+      var current = key ? key !== 'sched' && key === id : scheduleView;
+      if (current) item.setAttribute('aria-current','page');
+      else item.removeAttribute('aria-current');
+    });
     document.querySelectorAll('.side-nav .nav-item[data-v3-target]').forEach(function (button) {
       var active = button.getAttribute('data-v3-target') === id;
       button.classList.toggle('is-active', active); button.setAttribute('aria-pressed', String(active));
@@ -149,6 +170,9 @@
     if (heading) heading.hidden = !scheduleView;
     if (next) next.hidden = !scheduleView;
     var target = $(id);
+    if (id === 'media' && location.hash === '#booksHeading' && /^\/v3\/library\/?$/.test(location.pathname)) {
+      target = $('booksHeading') || target;
+    }
     if (target) {
       target.setAttribute('tabindex','-1');
       target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
@@ -158,6 +182,7 @@
     if (id === 'prayers') loadPrayerAudio();
     if (id === 'archive') loadArchiveAssets();
     if (id === 'account' && typeof startAuth === 'function') startAuth();
+    if (id === 'members') { if (typeof startAuth === 'function') startAuth(); if (window.HaressMembers) window.HaressMembers.open(); }
     if (id === 'adhkar') renderAdhkar();
     if (id === 'qibla') updateQibla();
   }
@@ -166,12 +191,14 @@
   /* Quran radio */
   function initRadio() {
     var button = $('quranRadioButton'), panel = $('quranRadioPanel'), audio = $('quranRadioAudio');
+    var dailyButton = $('dailyQuranRadio');
     var station = $('quranRadioStation'), open = $('quranRadioOpen'), mute = $('quranRadioMute');
     if (!button || !panel || !audio || !station) return;
     var cairoStream = 'https://stream.radiojar.com/8s5u5tpdtwzuv';
     function stop() { clearTimeout(state.radioTimer); audio.pause(); audio.removeAttribute('src'); audio.load(); }
     function sync() {
       button.setAttribute('aria-expanded', String(!panel.hidden));
+      if (dailyButton) dailyButton.setAttribute('aria-expanded', String(!panel.hidden));
       mute.textContent = audio.muted ? 'إلغاء الكتم' : 'كتم الإذاعة';
       mute.setAttribute('aria-pressed', String(audio.muted));
     }
@@ -188,6 +215,14 @@
     button.addEventListener('click', function () {
       panel.hidden = !panel.hidden; sync();
       if (!panel.hidden && station.value === 'cairo' && audio.paused) playCairo();
+    });
+    if (dailyButton) dailyButton.addEventListener('click', function () {
+      button.click();
+      if (!panel.hidden) {
+        panel.setAttribute('tabindex','-1');
+        panel.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+        panel.focus({ preventScroll:true });
+      }
     });
     station.addEventListener('change', function () {
       if (station.value === 'saudi') {
@@ -232,44 +267,134 @@
   function updateLocationStatus(message) {
     status('locationStatus', state.location ? (message || 'الموقع محفوظ محليًا') + ' · ' +
       state.location.latitude.toFixed(4) + ', ' + state.location.longitude.toFixed(4) :
-      'لم يُحدَّد الموقع بعد. احفظ موقعًا يدويًا أو اسمح بتحديده تلقائيًا.');
+      'أدخل موقعك يدويًا (خط العرض وخط الطول) ثم احفظه، أو اسمح بتحديده تلقائيًا.');
   }
   function computePrayerTimes(date) {
     return new window.adhan.PrayerTimes(new window.adhan.Coordinates(state.location.latitude, state.location.longitude), date, prayerParams());
   }
+  var prayerTimeFormat = new Intl.DateTimeFormat('ar-EG',{hour:'numeric',minute:'2-digit',timeZone:tz});
   function formatPrayerTime(date) {
-    return new Intl.DateTimeFormat('ar-EG',{hour:'numeric',minute:'2-digit',timeZone:tz}).format(date);
+    return prayerTimeFormat.format(date);
+  }
+  var prayerDay = 0;
+  function setPrayerDay(day) {
+    prayerDay = day;
+    $('prayerToday').setAttribute('aria-pressed', String(day === 0));
+    $('prayerTomorrow').setAttribute('aria-pressed', String(day === 1));
+    updatePrayerTimes();
   }
   function updatePrayerTimes() {
-    if ($('timezoneLabel')) $('timezoneLabel').textContent = tz;
-    if (!state.location || !window.adhan) { status('prayerDate','حدد موقعك لحساب المواقيت.'); return; }
+    var nextCard = $('prayerNextCard'), days = $('prayerDays'), table = $('prayerList');
+    var details = $('dailyPrayerDetails'), hint = $('dailyPrayerHint');
+    var timezoneLabel = $('timezoneLabel');
+    if (timezoneLabel && timezoneLabel.textContent !== tz) timezoneLabel.textContent = tz;
+    if (!state.location || !window.adhan) {
+      state.nextPrayer = null;
+      if (days) days.hidden = true;
+      if (table) table.hidden = true;
+      if (nextCard) nextCard.hidden = true;
+      if (details) details.hidden = true;
+      if (hint) {
+        hint.hidden = false;
+        hint.textContent = state.location ? 'تعذر تحميل المواقيت حاليًا.' : 'اضبط موقعك في صفحة المواقيت لعرض الصلاة التالية.';
+      }
+      status('prayerDate','حدد موقعك لحساب المواقيت.');
+      return;
+    }
     try {
       var now = new Date(), times = computePrayerTimes(now);
-      $('prayerDate').textContent = new Intl.DateTimeFormat('ar-EG',{dateStyle:'full',timeZone:tz}).format(now) + ' · ' + tz;
+      var date = new Date(now);
+      date.setDate(date.getDate()+prayerDay);
+      var shownTimes = prayerDay ? computePrayerTimes(date) : times;
+      var dateLabel = new Intl.DateTimeFormat('ar-EG',{dateStyle:'full',timeZone:tz}).format(date) + ' · ' + tz;
+      var dateOutput = $('prayerDate');
+      if (dateOutput.textContent !== dateLabel) dateOutput.textContent = dateLabel;
       prayerKeys.forEach(function (key) {
-        var time = times.timeForPrayer(window.adhan.Prayer[key.charAt(0).toUpperCase()+key.slice(1)]);
+        var prayer = window.adhan.Prayer[key.charAt(0).toUpperCase()+key.slice(1)];
+        var time = times.timeForPrayer(prayer);
+        var shownTime = prayerDay ? shownTimes.timeForPrayer(prayer) : time;
         var output = $('time-'+key);
-        if (output) output.textContent = time ? formatPrayerTime(time) : 'غير متاح';
-        var cell = $('prayer-'+key); if (cell) cell.classList.remove('next-prayer');
+        if (output) {
+          output.textContent = shownTime ? formatPrayerTime(shownTime) : 'غير متاح';
+          if (shownTime) output.dateTime = shownTime.toISOString();
+          else output.removeAttribute('datetime');
+        }
+        var cell = $('prayer-'+key);
+        if (cell) {
+          cell.classList.remove('next-prayer');
+          cell.removeAttribute('aria-current');
+        }
+        var dailyCell = $('dailyPrayer-'+key);
+        if (dailyCell) {
+          dailyCell.removeAttribute('aria-current');
+          var dailyTime = dailyCell.querySelector('time');
+          dailyTime.textContent = time ? formatPrayerTime(time) : '—';
+          if (time) dailyTime.dateTime = time.toISOString();
+          else dailyTime.removeAttribute('datetime');
+        }
       });
       state.nextPrayer = null;
       salatKeys.some(function (key) {
         var candidate = times.timeForPrayer(window.adhan.Prayer[key.charAt(0).toUpperCase()+key.slice(1)]);
-        if (candidate && candidate > now) { state.nextPrayer = candidate; state.nextPrayerName = prayerNames[key]; $('prayer-'+key).classList.add('next-prayer'); return true; }
+        if (candidate && candidate > now) {
+          state.nextPrayer = candidate; state.nextPrayerName = prayerNames[key];
+          if (!prayerDay) {
+            var current = $('prayer-'+key);
+            if (current) {
+              current.classList.add('next-prayer');
+              current.setAttribute('aria-current','true');
+            }
+          }
+          var dailyCell = $('dailyPrayer-'+key);
+          if (dailyCell) dailyCell.setAttribute('aria-current','true');
+          return true;
+        }
         return false;
       });
-      if (!state.nextPrayer) { var tomorrow = new Date(now); tomorrow.setDate(tomorrow.getDate()+1); state.nextPrayer = computePrayerTimes(tomorrow).fajr; state.nextPrayerName = 'الفجر'; }
+      if (!state.nextPrayer) {
+        var tomorrow = new Date(now);
+        tomorrow.setDate(tomorrow.getDate()+1);
+        state.nextPrayer = (prayerDay ? shownTimes : computePrayerTimes(tomorrow)).fajr;
+        state.nextPrayerName = 'الفجر';
+      }
+      if (days) days.hidden = false;
+      if (table) table.hidden = false;
+      if (nextCard) nextCard.hidden = !state.nextPrayer;
+      if (details && hint) {
+        details.hidden = !state.nextPrayer;
+        hint.hidden = Boolean(state.nextPrayer);
+        if (state.nextPrayer) {
+          $('dailyPrayerName').textContent = state.nextPrayerName;
+          var nextTime = $('dailyPrayerNextTime');
+          nextTime.textContent = formatPrayerTime(state.nextPrayer);
+          nextTime.dateTime = state.nextPrayer.toISOString();
+        } else hint.textContent = 'المواقيت غير متاحة حاليًا.';
+      }
       updatePrayerCountdown();
-    } catch (e) { status('locationStatus','تعذر حساب المواقيت. تحقق من الإحداثيات وطريقة الحساب.',true); }
+    } catch (e) {
+      state.nextPrayer = null;
+      if (days) days.hidden = true;
+      if (table) table.hidden = true;
+      if (nextCard) nextCard.hidden = true;
+      status('prayerDate','تعذر حساب المواقيت.');
+      if (details) details.hidden = true;
+      if (hint) { hint.hidden = false; hint.textContent = 'تعذر حساب المواقيت. راجع إعدادات الموقع وطريقة الحساب.'; }
+      status('locationStatus','تعذر حساب المواقيت. تحقق من الإحداثيات وطريقة الحساب.',true);
+    }
   }
   function updatePrayerCountdown() {
     if (!state.nextPrayer) return;
     var remaining = Math.max(0,Math.floor((state.nextPrayer-Date.now())/60000));
-    status('nextPrayerLabel','الصلاة التالية: '+state.nextPrayerName+' بعد '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0'));
-    $('nextPrayerLabel').hidden = false;
+    var duration = arDigits(Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0'));
+    var text = 'متبقّي '+duration+' (ساعة:دقيقة)';
+    var next = $('nextPrayerLabel');
+    var nextText = state.nextPrayerName+' · '+formatPrayerTime(state.nextPrayer)+' · '+text;
+    if (next && next.textContent !== nextText) next.textContent = nextText;
+    var daily = $('dailyPrayerCountdown');
+    if (daily && daily.textContent !== text) daily.textContent = text;
   }
   function saveLocation() {
-    var lat = Number($('latitude').value), lon = Number($('longitude').value);
+    var lat = $('latitude').valueAsNumber, lon = $('longitude').valueAsNumber;
     if (!Number.isFinite(lat) || Math.abs(lat)>90 || !Number.isFinite(lon) || Math.abs(lon)>180) {
       status('locationStatus','أدخل خط عرض بين -90 و90 وخط طول بين -180 و180.',true); return;
     }
@@ -312,7 +437,7 @@
       }).catch(function () { status('compassStatus','تعذر تشغيل مستشعر الاتجاه أو لم يُسمح به.',true); });
   }
 
-  /* Daily adhkar: counts are device-local and synced through the same user_data row. */
+  /* Daily adhkar: the counts are device-local; only the prayer-time settings sync. */
   var adhkar = {
     morning:[
       {id:'kursi',text:'آية الكرسي — الله لا إله إلا هو الحي القيوم، تُقرأ كاملة.',count:1,ref:'البقرة: 255'},
@@ -343,7 +468,7 @@
       var ref = document.createElement('span'); ref.textContent = entry.ref;
       var button = document.createElement('button'); button.type = 'button'; button.className = 'v3-counter';
       function paint() { button.textContent = count+' / '+entry.count; button.disabled = count>=entry.count; button.setAttribute('aria-label','تسجيل الذكر '+count+' من '+entry.count); }
-      button.addEventListener('click',function () { count=Math.min(entry.count,count+1); if(store(key,String(count))) { paint(); scheduleSync(); } });
+      button.addEventListener('click',function () { count=Math.min(entry.count,count+1); if(store(key,String(count))) { paint(); } });
       paint(); footer.append(ref,button); article.append(text,footer); host.appendChild(article);
     });
   }
@@ -388,12 +513,171 @@
     if ($('librarySearchClear')) $('librarySearchClear').disabled = !currentLibraryFilters().query;
     if (typeof window.HaressBooksRender === 'function') window.HaressBooksRender(currentLibraryFilters());
   }
+  /* بحث المكتبة: مدخل واحد يصفّي كل الأقسام معًا — المحاضرات والمواد وكتب PDF والكتب النصية ورف يوتيوب.
+     التطبيع والترتيب في محرّك واحد (library-search.js)، والرسم هنا بعد مهلة قصيرة حتى لا يتجمد الهاتف.
+     لا شيء هنا يخرج إلى الخادم: البيانات محمّلة في الصفحة أصلًا، فالبحث فوري وبلا تكلفة. */
+  var librarySearchTimer = null;
+  var LIBRARY_SECTIONS = [
+    { host: 'lectureItems', card: '.v3-library-entry', label: 'محاضرات' },
+    { host: 'mediaItems', card: '.v3-library-entry', label: 'مواد' },
+    { host: 'bookItems', card: '.v3-library-entry', label: 'كتب PDF' },
+    { host: 'textBookItems', card: '.v3-library-entry', label: 'كتب نصية' },
+    { host: 'documentItems', card: '.doc-card', label: 'وثائق' },
+    { host: 'ytItems', card: '.yt-card', label: 'فيديو' }
+  ];
+  function librarySearchQuery() { return String(currentLibraryFilters().query || '').trim(); }
+  function librarySectionCounts() {
+    var counts = [];
+    LIBRARY_SECTIONS.forEach(function (entry) {
+      var host = $(entry.host); if (!host) return;
+      var found = entry.host === 'mediaItems' ? Number(host.dataset.matches || 0) : host.querySelectorAll(entry.card).length;
+      if (found) counts.push({ label: entry.label, count: found });
+    });
+    return counts;
+  }
+  function renderLibrarySearchSummary() {
+    var summary = $('librarySearchSummary'); if (!summary) return;
+    var query = librarySearchQuery();
+    if (!query) { summary.hidden = true; summary.textContent = ''; return; }
+    var parts = librarySectionCounts();
+    var total = parts.reduce(function (sum, part) { return sum + part.count; }, 0);
+    summary.hidden = false;
+    if (!total) { summary.textContent = 'لا نتائج لـ«' + query + '» في المكتبة.'; return; }
+    summary.textContent = 'نتائج «' + query + '»: ' + arDigits(total) + ' في ' + arDigits(parts.length) +
+      (parts.length === 1 ? ' قسم' : ' أقسام') + ' · ' +
+      parts.map(function (part) { return part.label + ' ' + arDigits(part.count); }).join(' · ');
+  }
+  /* إبراز الكلمات المطابقة داخل العناوين وسطور البيانات، من غير المساس بالروابط داخلها. */
+  function highlightLibrarySection(host, query) {
+    var shared = window.HaressLibrarySearch;
+    if (!host || !shared || !query) return;
+    Array.prototype.forEach.call(host.querySelectorAll('h3, h4, .yt-title'), function (node) {
+      var walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, null);
+      var texts = [];
+      while (walker.nextNode()) texts.push(walker.currentNode);
+      texts.forEach(function (textNode) {
+        if (!textNode.nodeValue) return;
+        if (textNode.parentNode && textNode.parentNode.nodeName === 'MARK') return;
+        var parts = shared.segments(textNode.nodeValue, query);
+        if (!parts.some(function (part) { return part.hit; })) return;
+        var fragment = document.createDocumentFragment();
+        parts.forEach(function (part) {
+          if (!part.hit) { fragment.appendChild(document.createTextNode(part.text)); return; }
+          var mark = document.createElement('mark'); mark.className = 'library-hit'; mark.textContent = part.text; fragment.appendChild(mark);
+        });
+        if (textNode.parentNode) textNode.parentNode.replaceChild(fragment, textNode);
+      });
+    });
+  }
+  function refreshLibrarySearchView() {
+    var query = librarySearchQuery();
+    if (!query) { renderLibrarySearchSummary(); return; }
+    LIBRARY_SECTIONS.forEach(function (entry) { highlightLibrarySection($(entry.host), query); });
+    renderLibrarySearchSummary();
+  }
+  function applyLibrarySearch() {
+    renderLectures();
+    renderLibrary();
+    if (typeof window.HaressBooksRender === 'function') window.HaressBooksRender(currentLibraryFilters());
+    if (typeof window.HaressTextBooksApply === 'function') window.HaressTextBooksApply(currentLibraryFilters());
+    if (typeof window.HaressYoutubeApply === 'function') window.HaressYoutubeApply(currentLibraryFilters().query);
+    if (typeof window.HaressDocumentsApply === 'function') window.HaressDocumentsApply(currentLibraryFilters().query);
+    refreshLibrarySearchView();
+  }
+  function scheduleLibrarySearch() {
+    if (librarySearchTimer) clearTimeout(librarySearchTimer);
+    librarySearchTimer = setTimeout(function () { librarySearchTimer = null; applyLibrarySearch(); }, 140);
+  }
+  /* البحث يُحفظ في الرابط (?q=) فيصلح للمشاركة وللرجوع إليه بعد إعادة التحميل. */
+  function syncLibrarySearchUrl() {
+    try {
+      var url = new URL(window.location.href);
+      var query = librarySearchQuery();
+      if (query) url.searchParams.set('q', query); else url.searchParams.delete('q');
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    } catch (error) { /* بلا تعديل رابط: البحث يعمل على أي حال */ }
+  }
+  /* رابط مباشر إلى مكتبة بعينها: /v3/library#shia أو #documents أو #books … يفتح مشهد المكتبة
+     وينزل إلى القسم المطلوب، فيصلح للمشاركة وللمداخل من المنتدى. */
+  var LIBRARY_HASH_TARGETS = {
+    shia: 'shiaBooksSection', 'shia-books': 'shiaBooksSection', shiaBooks: 'shiaBooksSection',
+    documents: 'documentsSection', docs: 'documentsSection', manuscripts: 'documentsSection',
+    books: 'bookItems', pdf: 'bookItems',
+    texts: 'textBooksSection', 'text-books': 'textBooksSection',
+    lectures: 'lectureItems', materials: 'mediaItems', youtube: 'ytSection'
+  };
+  function openLibraryFromHash() {
+    var raw = '';
+    try { raw = String(window.location.hash || '').replace(/^#/, '').trim(); } catch (error) { return false; }
+    if (!raw) return false;
+    if (raw === 'media') { navigate('media'); return true; }
+    var id = LIBRARY_HASH_TARGETS[raw] || '';
+    if (!id) {
+      var direct = $(raw);
+      if (!direct || !direct.closest || !direct.closest('#media')) return false;
+      id = raw;
+    }
+    navigate('media');
+    var target = $(id);
+    if (!target) return false;
+    setTimeout(function () {
+      try { target.scrollIntoView({ block: 'start' }); } catch (error) { /* متصفح قديم: يبقى القسم مفتوحًا بلا تمرير */ }
+    }, 80);
+    return true;
+  }
+  function restoreLibrarySearch() {
+    var query = '';
+    try { query = new URL(window.location.href).searchParams.get('q') || ''; } catch (error) { query = ''; }
+    var field = $('librarySearch');
+    if (!query || !field) return false;
+    field.value = query;
+    if ($('librarySearchClear')) $('librarySearchClear').disabled = false;
+    var fold = field.closest ? field.closest('details') : null;
+    if (fold) fold.open = true;
+    applyLibrarySearch();
+    return true;
+  }
+  /* لكل درس عنوانه: الرابط يُبنى من هوية المادة نفسها (app/v3/lesson-model.js)، ويبقى التشغيل
+     داخل الصفحة كما هو. البطاقة والعنوان يقودان إلى صفحة الدرس. */
+  function lessonHref(item) {
+    return window.HaressLessonModel ? window.HaressLessonModel.lessonPath(item) : '';
+  }
+  function titledHeading(tag, className, item, fallback) {
+    var heading = document.createElement(tag);
+    if (className) heading.className = className;
+    var href = lessonHref(item);
+    if (!href) { heading.textContent = item.title || fallback; return heading; }
+    var anchor = document.createElement('a');
+    anchor.className = 'v3-lesson-link';
+    anchor.href = href;
+    anchor.textContent = item.title || fallback;
+    heading.appendChild(anchor);
+    return heading;
+  }
+
+  // Only what the record actually carries. A lecture with no sheikh, no duration and no file
+  // used to print «غير محدد» three times; an unknown field is now simply absent.
+  function arDigits(value) { return String(value).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; }); }
+  function lectureWhen(item) {
+    var raw = item.starts_at || item.startsAt || item.date;
+    if (!raw) return '';
+    var when = new Date(raw);
+    if (isNaN(when.getTime())) return '';
+    try { return when.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }); }
+    catch (error) { return when.toISOString().slice(0, 10); }
+  }
   function cardDetails(item, type) {
-    var sheikh = item.sheikh || item.lecturer || item.author || 'غير محدد';
-    var category = item.categoryName || item.category || 'غير محدد';
-    var duration = window.HaressLibraryMedia.durationLabel(item);
-    var kind = type === 'audio' ? 'صوتي' : type === 'video' ? 'مرئي' : type === 'document' ? 'مادة مكتوبة' : 'غير محدد';
-    return 'الشيخ: ' + sheikh + ' · التصنيف: ' + category + ' · المدة: ' + duration + ' · النوع: ' + kind;
+    var parts = [];
+    var sheikh = item.sheikh || item.lecturer || item.author;
+    if (sheikh) parts.push('الشيخ: ' + sheikh);
+    var category = item.categoryName || item.category;
+    if (category) parts.push('التصنيف: ' + category);
+    var when = lectureWhen(item);
+    if (when) parts.push(when);
+    if (Number(item.durationSeconds) > 0) parts.push('المدة: ' + window.HaressLibraryMedia.durationLabel(item));
+    var kind = type === 'audio' ? 'صوتي' : type === 'video' ? 'مرئي' : type === 'document' ? 'مادة مكتوبة' : '';
+    if (kind) parts.push('النوع: ' + kind);
+    return parts.join(' · ');
   }
   function isDirectMediaUrl(value, type, mimeType) {
     if (mimeType && new RegExp('^' + type + '/').test(String(mimeType).toLowerCase())) return true;
@@ -401,6 +685,61 @@
       var url = new URL(value, window.location.origin);
       return /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|mp4|m4v|webm|m3u8|mpd)(?:$|[?#])/i.test(url.pathname + url.search);
     } catch (error) { return false; }
+  }
+  /* تسجيلات السلسلة: كل رابط منها مأخوذ من ملفات الموقع نفسها (app/v3/lecture-recordings.js).
+     المحاضرة التي لا يُعرف لها تسجيل تبقى معروضة مع تنبيهها الأصلي، فلا تُحجب محاضرة عن الزائر. */
+  /* النص يقول «تسجيل السلسلة» لا «تسجيل هذه المحاضرة»: لا يوحي أبدًا أن الرابط هو تسجيل المحاضرة. */
+  function recordingLabel(recording) {
+    return (Number(recording.total) === 1 ? 'تسجيل السلسلة' : 'تسجيلات السلسلة') + ': ' + recording.series + ' (' + recording.total + ')';
+  }
+  function recordingBlock(recording) {
+    var box = document.createElement('div'); box.className = 'lecture-recordings';
+    var label = recordingLabel(recording);
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', label + '، وليست تسجيل هذه المحاضرة');
+    var head = document.createElement('p'); head.className = 'lecture-recordings-title';
+    head.textContent = label;
+    box.appendChild(head);
+    var note = document.createElement('p'); note.className = 'lecture-recordings-note';
+    note.textContent = 'تسجيلات من السلسلة نفسها، وليست تسجيل هذه المحاضرة.';
+    box.appendChild(note);
+    var list = document.createElement('ul'); list.className = 'lecture-recordings-list';
+    recording.episodes.forEach(function (episode) {
+      var row = document.createElement('li'); row.className = 'lecture-recording';
+      var name = document.createElement('span'); name.className = 'lecture-recording-title'; name.textContent = episode.title;
+      row.appendChild(name);
+      if (episode.kind === 'audio') {
+        var play = document.createElement('button'); play.type = 'button'; play.className = 'outline-action lecture-recording-action';
+        play.textContent = 'تشغيل'; play.setAttribute('aria-label', 'تشغيل تسجيل من السلسلة: ' + episode.title);
+        play.addEventListener('click', function () { openMediaPlayer({ id: episode.url, title: episode.title, mimeType: 'audio/mpeg' }, episode.url, 'audio'); });
+        row.appendChild(play);
+      } else {
+        var watch = document.createElement('a'); watch.className = 'outline-action lecture-recording-action';
+        watch.href = episode.url; watch.target = '_blank'; watch.rel = 'noopener noreferrer';
+        watch.textContent = 'يوتيوب ↗'; watch.setAttribute('aria-label', 'مشاهدة تسجيل من السلسلة على يوتيوب: ' + episode.title);
+        row.appendChild(watch);
+      }
+      list.appendChild(row);
+    });
+    box.appendChild(list);
+    if (recording.more > 0) {
+      var more = document.createElement('a'); more.className = 'lecture-recordings-more'; more.href = '/v3/library';
+      more.textContent = 'و ' + recording.more + ' تسجيلًا آخر من السلسلة في المكتبة';
+      box.appendChild(more);
+    }
+    return box;
+  }
+  function loadRecordings() {
+    if (state.recordingPromise) return state.recordingPromise;
+    var module = window.HaressLectureRecordings;
+    if (!module || typeof module.load !== 'function') return Promise.resolve(null);
+    state.recordingPromise = module.load(window.fetch.bind(window)).then(function (index) {
+      state.recordingIndex = index || null;
+      renderLectures();
+      refreshLibrarySearchView();
+      return index;
+    }).catch(function () { state.recordingIndex = null; return null; });
+    return state.recordingPromise;
   }
   function renderLectures() {
     var host = $('lectureItems'); if (!host) return;
@@ -410,14 +749,27 @@
     if (state.lectureLoadError) { status('lecturesStatus', 'تعذر تحميل المحاضرات الآن. تحقق من الاتصال ثم أعد المحاولة.', true); return; }
     if (!state.lectures.length) { status('lecturesStatus', 'لا توجد محاضرات منشورة حاليًا.'); return; }
     if (!items.length) { status('lecturesStatus', 'لا توجد نتائج مطابقة لبحثك أو عوامل التصفية.'); return; }
-    status('lecturesStatus', 'عدد المحاضرات: ' + items.length);
+    var recordings = window.HaressLectureRecordings;
+    /* عنوان يتكرر يعني محاضرة من دورة في يوم آخر: يُضاف تاريخ الجلسة إلى العنوان
+       حتى يفرّق الزائر بين البطاقات، ويُزال التاريخ من سطر البيانات كيلا يتكرر. */
+    var titleCounts = {};
+    items.forEach(function (i) { var t = String(i.title || '').trim(); if (t) titleCounts[t] = (titleCounts[t] || 0) + 1; });
+    /* كل محاضرة تبقى معروضة: الربط بالسلسلة يضيف تسجيلات، ولا يحجب محاضرة بلا تسجيل. */
+    status('lecturesStatus', 'عدد المحاضرات: ' + arDigits(items.length));
     items.forEach(function (item) {
+      var entry = { item: item, recording: state.recordingIndex && recordings ? recordings.resolve(item, state.recordingIndex) : null };
       var article = document.createElement('article'); article.className = 'v3-library-entry';
-      var title = document.createElement('h3'); title.textContent = item.title || 'محاضرة علمية';
+      var cardItem = item;
+      var sessionDay = titleCounts[String(item.title || '').trim()] > 1 ? lectureWhen(item) : '';
+      if (sessionDay) {
+        cardItem = Object.assign({}, item, { title: String(item.title).trim() + ' — ' + sessionDay, starts_at: null, startsAt: null, date: null });
+      }
+      var title = titledHeading('h3', '', cardItem, 'محاضرة علمية');
       var typeKnown = item.content_type || item.kind || item.mime_type || item.mimeType || item.recording_url || item.stream_url;
       var type = typeKnown ? H.mediaType({ kind: item.content_type || item.kind, mimeType: item.mime_type || item.mimeType, url: item.recording_url || item.stream_url }) : 'unknown';
-      var meta = document.createElement('p'); meta.className = 'library-card-meta'; meta.textContent = cardDetails(item, type);
-      article.append(title, meta);
+      var details = cardDetails(cardItem, type);
+      article.appendChild(title);
+      if (details) { var meta = document.createElement('p'); meta.className = 'library-card-meta'; meta.textContent = details; article.appendChild(meta); }
       if (item.description) { var description = document.createElement('p'); description.textContent = item.description; article.appendChild(description); }
       var mediaUrl = item.recording_url || item.stream_url || '';
       if (mediaUrl && isDirectMediaUrl(mediaUrl, type, item.mime_type || item.mimeType)) {
@@ -430,6 +782,8 @@
         link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = item.recording_url ? 'فتح التسجيل' : 'فتح البث';
         if (!link.href || link.href === 'about:blank') { link.removeAttribute('href'); link.textContent = 'رابط المحتوى غير صالح'; }
         article.appendChild(link);
+      } else if (entry.recording) {
+        article.appendChild(recordingBlock(entry.recording));
       } else {
         var unavailable = document.createElement('p'); unavailable.className = 'status'; unavailable.textContent = 'لم يُرفق تسجيل أو رابط بث لهذه المحاضرة.'; article.appendChild(unavailable);
       }
@@ -449,7 +803,7 @@
             state.media = state.media.concat(window.HaressLibraryMedia.archiveAudioItems(await archiveResponse.json()));
           }
         } catch (archiveError) { /* the archive index is optional */ }
-        renderLibraryFilters(); renderLibrary();
+        renderLibraryFilters(); applyLibrarySearch();
       } catch (error) {
         state.media = []; state.libraryLoadError = true;
         if ($('mediaItems')) $('mediaItems').replaceChildren();
@@ -469,23 +823,21 @@
     if (!state.media.length) { status('mediaStatus', 'لا توجد مواد منشورة في المكتبة حتى الآن.'); return; }
     if (!items.length) { status('mediaStatus', 'لا توجد نتائج مطابقة لبحثك أو عوامل التصفية.'); return; }
     status('mediaStatus', 'عدد مواد المكتبة: ' + items.length);
+    /* المواد تُعرض مجموعاتٍ قابلة للفتح، فعدد المطابقات يُحفظ على الحاوية لسطر الملخص. */
+    host.dataset.matches = String(items.length);
     function buildCard(item) {
       var article = document.createElement('article'); article.className = 'v3-library-entry';
-      var title = document.createElement('h3'); title.textContent = item.title || 'مادة علمية';
+      var title = titledHeading('h3', '', item, 'مادة علمية');
       var type = H.mediaType(item);
-      var meta = document.createElement('p'); meta.className = 'library-card-meta'; meta.textContent = cardDetails(item, type);
-      article.append(title, meta);
+      var details = cardDetails(item, type);
+      article.appendChild(title);
+      if (details) { var meta = document.createElement('p'); meta.className = 'library-card-meta'; meta.textContent = details; article.appendChild(meta); }
       if (item.description) { var description = document.createElement('p'); description.textContent = item.description; article.appendChild(description); }
       if (type === 'audio' || type === 'video') {
         var play = document.createElement('button'); play.type = 'button'; play.className = 'gold-action library-play-action';
         play.textContent = type === 'audio' ? 'تشغيل الصوت' : 'تشغيل الفيديو';
         play.addEventListener('click', function () { openMediaPlayer(item, /^https:\/\//.test(item.url) ? item.url : api(item.url), type); });
         article.appendChild(play);
-        if (/^https:\/\/t\.me\/[A-Za-z0-9_]+\/\d+$/.test(item.sourceUrl || '')) {
-          var src = document.createElement('a'); src.className = 'outline-action library-source-link'; src.href = item.sourceUrl;
-          src.textContent = 'المصدر على تيليجرام ↗'; src.target = '_blank'; src.rel = 'noopener noreferrer';
-          article.appendChild(src);
-        }
       } else {
         var link = document.createElement('a'); link.className = 'outline-action'; link.href = H.safeUrl(/^https:\/\//.test(item.url) ? item.url : api(item.url));
         link.textContent = 'فتح / تحميل المادة'; link.target = '_blank'; link.rel = 'noopener noreferrer';
@@ -515,7 +867,16 @@
     toggle.type = 'button'; toggle.className = 'v3-collection-toggle';
     toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-controls', bodyId);
     var label = document.createElement('span'); label.className = 'v3-collection-label'; label.textContent = group.name;
-    var count = document.createElement('span'); count.className = 'v3-collection-count'; count.textContent = group.items.length + ' مادة';
+    var count = document.createElement('span'); count.className = 'v3-collection-count'; count.textContent = arDigits(group.items.length) + ' مادة';
+    var seriesCov = window.HaressLibraryMedia ? window.HaressLibraryMedia.coverage(group.items) : null;
+    if (seriesCov && seriesCov.max > 0) {
+      count.textContent = arDigits(group.items.length) + ' مادة · ' + (seriesCov.missing.length
+        ? arDigits(seriesCov.missing.length) + ' غير متاح'
+        : 'الترقيم كامل حتى ' + arDigits(seriesCov.max));
+      count.title = seriesCov.missing.length
+        ? 'أرقام غير موجودة في الأرشيف: ' + seriesCov.missing.map(arDigits).join('، ')
+        : 'كل الأرقام من ١ إلى ' + arDigits(seriesCov.max) + ' موجودة';
+    }
     var chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     chevron.setAttribute('viewBox', '0 0 24 24'); chevron.setAttribute('aria-hidden', 'true'); chevron.setAttribute('class', 'v3-collection-chevron');
     var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -539,8 +900,24 @@
   function renderCollectionBody(body, group) {
     var H = window.HaressLibraryMedia;
     var list = document.createElement('ol'); list.className = 'v3-rows';
-    group.items.forEach(function (item) { list.appendChild(buildRow(item)); });
+    var rows = H && typeof H.sequence === 'function' ? H.sequence(group.items) : group.items.map(function (item) { return { gap: false, item: item }; });
+    rows.forEach(function (entry) {
+      list.appendChild(entry.gap ? buildGapRow(entry.number) : buildRow(entry.item));
+    });
     body.appendChild(list);
+  }
+
+  /* A number with no recording behind it. It keeps the series readable instead of letting
+     the numbering jump, and it says plainly that the archive does not have it. */
+  function buildGapRow(number) {
+    var li = document.createElement('li'); li.className = 'v3-row is-missing';
+    var num = document.createElement('span'); num.className = 'v3-row-number'; num.textContent = arDigits(number);
+    var main = document.createElement('div'); main.className = 'v3-row-main';
+    var title = document.createElement('span'); title.className = 'v3-row-title';
+    title.textContent = 'المجلس ' + arDigits(number) + ' — غير متاح في الأرشيف';
+    main.appendChild(title);
+    li.append(num, main);
+    return li;
   }
 
   /* Clips: an item can have a video as well as its audio. The map is built from the channel's own
@@ -568,7 +945,7 @@
     var num = document.createElement('span'); num.className = 'v3-row-number';
     num.textContent = item.number > 0 ? String(item.number) : '•';
     var main = document.createElement('div'); main.className = 'v3-row-main';
-    var title = document.createElement('span'); title.className = 'v3-row-title'; title.textContent = item.title || 'مادة علمية';
+    var title = titledHeading('span', 'v3-row-title', item, 'مادة علمية');
     var meta = document.createElement('span'); meta.className = 'v3-row-meta';
     var bits = [];
     if (item.part > 0) bits.push('جزء ' + item.part);
@@ -607,11 +984,6 @@
       controls.appendChild(watch);
     }
     li.appendChild(controls);
-    if (/^https:\/\/t\.me\/[A-Za-z0-9_]+\/\d+$/.test(item.sourceUrl || '')) {
-      var src = document.createElement('a'); src.className = 'v3-row-src'; src.href = item.sourceUrl;
-      src.textContent = 'المصدر ↗'; src.target = '_blank'; src.rel = 'noopener noreferrer';
-      li.appendChild(src);
-    }
     return li;
   }
 
@@ -694,21 +1066,50 @@
     audio.play().catch(function () { label(false); });
   }
 
-  /* Video entries are shown, not hosted: an embedded YouTube player opens inside the row on demand. */
+  /* Video entries are shown, not hosted: a modal over the same page opens an autoplay youtube-nocookie
+     embed (16:9) with a close button and a share button. Audio keeps the in-row site player. */
   function openVideoRow(li, item, play) {
-    var existing = li.querySelector('.v3-row-video');
-    if (existing) { existing.remove(); play.classList.remove('is-playing'); return; }
-    var frame = document.createElement('div'); frame.className = 'v3-row-video';
+    closeVideoModal();
+    var id = String(item.youtubeId || '');
+    var watchUrl = 'https://www.youtube.com/watch?v=' + encodeURIComponent(id);
+    var overlay = document.createElement('div'); overlay.className = 'v3-video-modal'; overlay.id = 'v3VideoModal';
+    overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', item.title || 'فيديو');
+    var box = document.createElement('div'); box.className = 'v3-video-box';
+    var bar = document.createElement('div'); bar.className = 'v3-video-bar';
+    var title = document.createElement('span'); title.className = 'v3-video-title'; title.textContent = item.title || 'فيديو';
+    var share = document.createElement('button'); share.type = 'button'; share.className = 'v3-video-btn v3-video-share';
+    share.textContent = 'مشاركة'; share.setAttribute('aria-label', 'مشاركة الفيديو');
+    var close = document.createElement('button'); close.type = 'button'; close.className = 'v3-video-btn v3-video-close';
+    close.textContent = '\u00d7'; close.setAttribute('aria-label', 'إغلاق الفيديو');
+    bar.append(title, share, close);
+    var frame = document.createElement('div'); frame.className = 'v3-video-frame';
     var iframe = document.createElement('iframe');
-    iframe.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(item.youtubeId) + '?autoplay=1&rel=0';
+    iframe.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) + '?autoplay=1&rel=0';
     iframe.title = item.title || 'فيديو';
-    iframe.setAttribute('loading', 'lazy');
     iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture');
     iframe.setAttribute('allowfullscreen', '');
-    frame.appendChild(iframe); li.appendChild(frame); play.classList.add('is-playing');
+    frame.appendChild(iframe);
+    box.append(bar, frame); overlay.appendChild(box);
+    var note = document.createElement('span'); note.className = 'v3-video-note'; note.setAttribute('role', 'status'); bar.after(note);
+    share.addEventListener('click', async function () {
+      try {
+        if (navigator.share) await navigator.share({ title: item.title || 'فيديو', url: watchUrl });
+        else { await navigator.clipboard.writeText(watchUrl); note.textContent = 'تم نسخ رابط الفيديو.'; }
+      } catch (e) { if (e.name !== 'AbortError') note.textContent = 'تعذرت المشاركة.'; }
+    });
+    close.addEventListener('click', closeVideoModal);
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) closeVideoModal(); });
+    overlay._opener = play || null;
+    document.body.appendChild(overlay); document.body.classList.add('v3-video-open');
+    close.focus();
   }
-
-
+  function closeVideoModal() {
+    var m = document.getElementById('v3VideoModal'); if (!m) return;
+    var opener = m._opener; m.remove(); document.body.classList.remove('v3-video-open');
+    if (opener && opener.focus) { try { opener.focus({ preventScroll: true }); } catch (e) {} }
+  }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeVideoModal(); });
 
   function closeMediaPlayer() {
     var panel = $('libraryPlayer'), host = $('libraryPlayerMedia');
@@ -727,6 +1128,7 @@
     if (!url || !isDirectMediaUrl(url, type, item.mimeType || item.mime_type)) {
       status('libraryPlayerStatus', 'رابط الوسائط غير مباشر أو غير مدعوم داخل المشغل.', true); return;
     }
+    track('item', item.id || item.number || item.title);
     closeMediaPlayer();
     var panel = $('libraryPlayer'), host = $('libraryPlayerMedia');
     if (!panel || !host) return;
@@ -790,13 +1192,32 @@
     try{
       await loadTurnstile();
       if(state.signupTurnstileId===null)state.signupTurnstileId=window.turnstile.render($('signupTurnstile'),{
-        sitekey:siteKey(),theme:'light',language:'ar',
+        sitekey:siteKey(),action:'auth',theme:'light',language:'ar',
         callback:function(){status('signupTurnstileStatus','اكتمل التحقق الأمني.');},
         'expired-callback':function(){status('signupTurnstileStatus','انتهت صلاحية التحقق. أعد التحقق.');},
         'error-callback':function(){status('signupTurnstileStatus','تعذر إكمال التحقق الأمني.',true);}
       });
       return true;
     }catch(e){status('signupTurnstileStatus','تعذر تحميل التحقق الأمني. حاول مجددًا.',true);return false;}
+  }
+  async function prepareRecoveryTurnstile() {
+    if (!siteKey()) return true;
+    $('recoveryTurnstile').hidden=false;
+    try {
+      await loadTurnstile();
+      if(state.recoveryTurnstileId===null)state.recoveryTurnstileId=window.turnstile.render($('recoveryTurnstile'),{
+        sitekey:siteKey(),action:'auth',theme:'light',language:'ar'
+      });
+      return true;
+    }catch(e){status('authMessage','تعذر تحميل التحقق الأمني. حاول مجددًا.',true);return false;}
+  }
+  async function authRecoveryToken(retry) {
+    if (!siteKey()) return '';
+    if(!(retry ? await prepareRecoveryTurnstile() : await prepareSignupTurnstile()))return null;
+    var id=retry ? state.recoveryTurnstileId : state.signupTurnstileId;
+    var token=window.turnstile.getResponse(id)||'';
+    if(!token){status('authMessage','أكمل التحقق الأمني أولًا.',true);return null;}
+    return token;
   }
   async function prepareTurnstile() {
     if (!siteKey()) return false;
@@ -882,43 +1303,99 @@
   }
 
   /* Supabase client contract is provided by the generated authentication bundle. */
-  function collectDhikr() {
-    var data={}, prefix='ahl-athar-dhikr-'+dateKey(new Date())+'-';
-    try { var storage = safeStorage(); if (storage) for(var i=0;i<storage.length;i++){var key=storage.key(i);if(key&&key.indexOf(prefix)===0)data[key.slice('ahl-athar-dhikr-'.length)]=Number(readStore(key))||0;} } catch(e){}
-    return data;
-  }
+  /* The account row carries the two prayer-time preferences and nothing else;
+     the dhikr counters are device-local (see app/v3/user-data-sync.js). */
   async function syncAccount(user,merge) {
     if(!user||!window.ahlAuth||!window.ahlAuth.configured)return;
-    status('syncStatus','جارٍ مزامنة الأذكار وطريقة الحساب…');
+    if(!window.ahlUserData||typeof window.ahlUserData.payload!=='function')return;
+    status('syncStatus','جارٍ مزامنة طريقة حساب المواقيت…');
     try {
-      var remote=await window.ahlAuth.loadUserData(user.id), data=remote&&remote.data&&typeof remote.data==='object'?remote.data:{};
-      if(merge&&['auto','egypt','umm','mwl'].indexOf(data.calculationMethod)>=0){$('calcMethod').value=data.calculationMethod;store('ahl-athar-calculation-method',data.calculationMethod);}
-      if(merge&&['shafi','hanafi'].indexOf(data.asrMadhab)>=0){$('asrMadhab').value=data.asrMadhab;store('ahl-athar-asr-madhab',data.asrMadhab);}
-      var local=collectDhikr(), remoteDhikr=data.dhikr&&typeof data.dhikr==='object'&&!Array.isArray(data.dhikr)?data.dhikr:{};
-      var today=dateKey(new Date())+'-';
-      Object.keys(remoteDhikr).forEach(function(key){if(key.indexOf(today)!==0)return;var n=Number(remoteDhikr[key]);if(Number.isFinite(n)&&n>=0){var merged=Math.max(Number(local[key])||0,n);local[key]=merged;store('ahl-athar-dhikr-'+key,String(merged));}});
-      await window.ahlAuth.saveUserData(user.id,{version:1,calculationMethod:$('calcMethod').value,asrMadhab:$('asrMadhab').value,dhikr:collectDhikr()});
-      renderAdhkar();updatePrayerTimes();status('syncStatus','تمت المزامنة. الموقع الدقيق محفوظ على هذا الجهاز فقط.');
+      var settings=merge?window.ahlUserData.settingsFrom(await window.ahlAuth.loadUserData(user.id)):{};
+      if(merge&&settings.calculationMethod){$('calcMethod').value=settings.calculationMethod;store('ahl-athar-calculation-method',settings.calculationMethod);}
+      if(merge&&settings.asrMadhab){$('asrMadhab').value=settings.asrMadhab;store('ahl-athar-asr-madhab',settings.asrMadhab);}
+      if(!merge) await window.ahlAuth.saveUserData(user.id,window.ahlUserData.payload($('calcMethod').value,$('asrMadhab').value));
+      renderAdhkar();updatePrayerTimes();status('syncStatus','تمت المزامنة. عدّادات الأذكار والموقع الدقيق محفوظان على هذا الجهاز فقط.');
     } catch(e) { status('syncStatus','تعذرت المزامنة: '+e.message,true); }
   }
   function scheduleSync() {
     if(!state.account||!window.ahlAuth||!window.ahlAuth.configured)return;
     clearTimeout(state.syncTimer);state.syncTimer=setTimeout(function(){syncAccount(state.account,false);},600);
   }
+  /* A recovery link lands as /v3/#access_token=...&type=recovery. The panel must open from the
+     URL itself, not only from the auth client's event, so it still appears if the client is slow,
+     fails to load, or the link has expired. */
+  function recoveryFromUrl() {
+    // The hash and the query are checked separately: joining them can put one in the middle of
+    // the other and hide the marker.
+    return /(?:^|[#&?])type=recovery(?:$|[&#?])/.test(location.hash) ||
+      /(?:^|[#&?])type=recovery(?:$|[&#?])/.test(location.search);
+  }
+  function recoveryErrorFromUrl() {
+    var raw = location.hash || location.search;
+    var match = raw.match(/error_description=([^&]+)/);
+    return match ? decodeURIComponent(match[1].replace(/\+/g, ' ')) : '';
+  }
+  function clearRecoveryUrl() {
+    try {
+      if (!/(?:^|[#&?])type=recovery/.test(location.hash + location.search)) return;
+      var search = location.search.replace(/([?&])(type|error|error_code|error_description)=[^&]*/g, '$1').replace(/[?&]$/, '');
+      if (search === '?') search = '';
+      history.replaceState(null, '', location.pathname + search);
+    } catch (e) { /* the address bar is cosmetic; the panel already works */ }
+  }
+  function showRecoveryPanel(message) {
+    state.recovery = true;
+    var form = $('authForm'), signed = $('accountSignedIn');
+    if (form) form.hidden = true;
+    if (signed) signed.hidden = true;
+    var panel = $('passwordResetPanel');
+    if (panel) panel.hidden = false;
+    if (message) status('authMessage', message);
+    navigate('account');
+    var focusTarget = $('newAuthPassword');
+    if (focusTarget) try { focusTarget.focus(); } catch (e) { /* focus is a courtesy */ }
+  }
+
+  /* A supervisor who signs in here should not have to sign in again on /admin. The only thing
+     that decides this is the server: /api/admin/session answers 200 for a supervisor and 403 for
+     everyone else, so the entry can never be shown to the wrong person. The admin page shares the
+     same saved session, so the link opens it already signed in. */
+  var adminEntryChecked = null;
+  async function refreshAdminEntry(user) {
+    var entry = $('adminEntry');
+    if (!entry) return;
+    if (!user) { entry.hidden = true; adminEntryChecked = null; return; }
+    if (adminEntryChecked === user.id) return;
+    try {
+      var token = window.ahlAuth && window.ahlAuth.getAccessToken ? await window.ahlAuth.getAccessToken() : null;
+      if (!token) return;
+      var response = await fetch(api('/api/admin/session'), { headers: { Authorization: 'Bearer ' + token }, credentials: 'omit' });
+      if (!response.ok) { entry.hidden = true; return; }
+      var data = await response.json().catch(function () { return null; });
+      if (!data || !data.user || data.user.id !== user.id) { entry.hidden = true; return; }
+      adminEntryChecked = user.id;
+      entry.hidden = false;
+    } catch (e) { entry.hidden = true; }
+  }
+
   function accountState(info) {
     var form=$('authForm'), signed=$('accountSignedIn');
-    if(!info.configured){state.account=null;$('authConfigMissing').hidden=false;form.hidden=true;signed.hidden=true;status('authMessage','أضف إعدادات Supabase لتفعيل الحسابات.');return;}
+    if(!info.configured){state.account=null;$('authConfigMissing').hidden=false;form.hidden=true;signed.hidden=true;refreshAdminEntry(null);status('authMessage','أضف إعدادات Supabase لتفعيل الحسابات.');return;}
     $('authConfigMissing').hidden=true;state.account=info.user;
-    if(info.event==='PASSWORD_RECOVERY'){$('passwordResetPanel').hidden=false;form.hidden=true;signed.hidden=true;status('authMessage','أدخل كلمة المرور الجديدة لإكمال الاستعادة.');return;}
+    if(info.event==='PASSWORD_RECOVERY'){state.recovery=true;showRecoveryPanel('أدخل كلمة المرور الجديدة لإكمال الاستعادة.');return;}
+    if(state.recovery){$('passwordResetPanel').hidden=false;form.hidden=true;signed.hidden=true;refreshAdminEntry(null);return;}
     $('passwordResetPanel').hidden=true;
-    if(!info.user){form.hidden=false;signed.hidden=true;status('authMessage','سجّل الدخول أو أنشئ حسابًا بالبريد الإلكتروني.');return;}
+    if(!info.user){form.hidden=false;signed.hidden=true;refreshAdminEntry(null);if(window.HaressMembers)window.HaressMembers.onAuth(null);if(window.HaressOwnedBooks)window.HaressOwnedBooks.onAuth(null);status('authMessage','سجّل الدخول أو أنشئ حسابًا بالبريد الإلكتروني.');return;}
     form.hidden=true;signed.hidden=false;$('accountEmail').textContent=info.user.email||'';
     status('authMessage','تسجيل الدخول محفوظ تلقائيًا على هذا الجهاز.');
+    refreshAdminEntry(info.user);
+    if(window.HaressMembers)window.HaressMembers.onAuth(info.user);
+    if(window.HaressOwnedBooks)window.HaressOwnedBooks.onAuth(info.user);
     syncAccount(info.user,true);
   }
   /* The auth bundle (~224 KB) is loaded only when needed: a saved session, an auth link
      (recovery / confirmation) or the visitor opening the account tab. */
-  var AUTH_SRC='/auth-client.js?v=20261128';
+  var AUTH_SRC='/auth-client.js?v=20261204-captcha1';
   function loadAuthClient() {
     if(window.ahlAuth)return Promise.resolve(window.ahlAuth);
     if(state.authLoad)return state.authLoad;
@@ -944,7 +1421,10 @@
     return /(?:^|[#&?])(?:access_token|refresh_token|code|error_code|type)=/.test(location.hash+location.search);
   }
   function initAuth() {
-    window.addEventListener('haress-v3:navigate',function(event){if(event.detail==='account')startAuth();});
+    renderAuthProviders();
+    if(recoveryFromUrl()){startAuth();showRecoveryPanel('فتحت رابط الاستعادة.');}
+    else if(recoveryErrorFromUrl()){showRecoveryPanel('انتهت صلاحية رابط الاستعادة أو استُخدم من قبل. اطلب رابطًا جديدًا.');$('recoveryRetryBtn').hidden=false;if(siteKey())prepareRecoveryTurnstile();}
+    window.addEventListener('haress-v3:navigate',function(event){if(event.detail==='account'){renderAuthProviders();startAuth();}});
     document.addEventListener('click',function(event){
       var t=event.target.closest&&event.target.closest('[data-v3-target="account"]');if(t)startAuth();
     });
@@ -952,12 +1432,68 @@
       if(/(?:^|[#&?])(?:access_token|refresh_token|code|error_code|type)=/.test(location.hash+location.search))startAuth();
       else if(window.requestIdleCallback)requestIdleCallback(startAuth,{timeout:2500});else setTimeout(startAuth,1500);
     }
+    // Sign-in options. Four cards are always visible, and each one tells the truth about itself.
+    // The truth comes from the project's own public settings endpoint (/auth/v1/settings), which
+    // lists exactly which providers are enabled, so a card can never drift out of sync with the
+    // dashboard. A card is clickable only when its provider is on there.
+    var providerHost = $('authOptions');
+    var PROVIDER_COPY = {
+      google: { label: 'الدخول بحساب Google', off: 'غير مفعّل بعد' },
+      phone: { label: 'الدخول برقم الهاتف', off: 'قريبًا' },
+      facebook: { label: 'الدخول بحساب Facebook', off: 'غير مفعّل بعد' },
+      twitter: { label: 'الدخول بحساب X', off: 'بانتظار اعتماد بيانات X' }
+    };
+    function paintProvider(card, on, note) {
+      card.setAttribute('data-state', on ? 'on' : 'off');
+      card.setAttribute('aria-disabled', on ? 'false' : 'true');
+      var text = card.querySelector('.auth-option-note');
+      if (text) text.textContent = on ? 'متاح الآن' : (note || 'غير متاح');
+      card.onclick = on ? function () {
+        if (!window.ahlAuth || !window.ahlAuth.signInWithProvider) { status('authMessage', 'تسجيل الدخول بهذه الطريقة غير متاح الآن.', true); return; }
+        var name = card.getAttribute('data-provider');
+        status('authMessage', 'جارٍ التحويل إلى ' + ((PROVIDER_COPY[name] || {}).label || name) + '…');
+        try { window.ahlAuth.signInWithProvider(name, location.origin + '/v3/'); }
+        catch (error) { status('authMessage', 'تعذر بدء تسجيل الدخول: ' + error.message, true); }
+      } : null;
+    }
+    function renderAuthProviders() {
+      if (!providerHost) return;
+      var cards = providerHost.querySelectorAll('[data-provider]');
+      cards.forEach(function (card) {
+        var copy = PROVIDER_COPY[card.getAttribute('data-provider')] || {};
+        var label = card.querySelector('b');
+        if (label && copy.label) label.textContent = copy.label;
+      });
+      var override = Array.isArray(window.AHL_AUTH_PROVIDERS) ? window.AHL_AUTH_PROVIDERS : null;
+      if (override) { cards.forEach(function (card) { paintProvider(card, override.indexOf(card.getAttribute('data-provider')) >= 0); }); return; }
+      var cfg = window.AHL_SUPABASE_CONFIG || {};
+      if (!cfg.url || !cfg.anonKey) return;
+      fetch(String(cfg.url).replace(/\/+$/, '') + '/auth/v1/settings', { headers: { apikey: cfg.anonKey }, credentials: 'omit' })
+        .then(function (response) { return response.ok ? response.json() : null; })
+        .then(function (data) {
+          var external = (data && data.external) || {};
+          cards.forEach(function (card) {
+            var name = card.getAttribute('data-provider');
+            var on = name === 'phone' ? data && data.phone === true : external[name] === true;
+            paintProvider(card, on, (PROVIDER_COPY[name] || {}).off);
+          });
+        })
+        .catch(function () {
+          cards.forEach(function (card) { paintProvider(card, false, 'تعذر التحقق الآن'); });
+        });
+    }
     $('authForm').addEventListener('submit',async function(event){
       event.preventDefault();if(!$('authForm').reportValidity())return;
+      var loginToken='';
+      if(siteKey()){
+        if(!await prepareSignupTurnstile())return;
+        loginToken=window.turnstile.getResponse(state.signupTurnstileId)||'';
+        if(!loginToken){status('authMessage','أكمل التحقق الأمني أولًا.',true);return;}
+      }
       $('signInBtn').disabled=true;$('signUpBtn').disabled=true;status('authMessage','جارٍ تسجيل الدخول…');
-      try{var result=await window.ahlAuth.signIn($('authEmail').value.trim(),$('authPassword').value);if(result.error)throw result.error;status('authMessage','تم تسجيل الدخول.');}
+      try{var result=siteKey()?await window.ahlAuth.signInGated($('authEmail').value.trim(),$('authPassword').value,loginToken):await window.ahlAuth.signIn($('authEmail').value.trim(),$('authPassword').value);if(result.error)throw result.error;status('authMessage','تم تسجيل الدخول.');}
       catch(e){status('authMessage','تعذر تسجيل الدخول: '+e.message,true);}
-      finally{$('signInBtn').disabled=false;$('signUpBtn').disabled=false;}
+      finally{$('signInBtn').disabled=false;$('signUpBtn').disabled=false;if(window.turnstile&&state.signupTurnstileId!==null)window.turnstile.reset(state.signupTurnstileId);}
     });
     $('signUpBtn').addEventListener('click',async function(){
       if(!$('authForm').reportValidity())return;
@@ -969,30 +1505,54 @@
         if(!captcha){status('authMessage','أكمل التحقق الأمني أولًا.',true);return;}
       }
       $('signInBtn').disabled=true;$('signUpBtn').disabled=true;status('authMessage','جارٍ إنشاء الحساب…');
-      try{var result=await window.ahlAuth.signUp($('authEmail').value.trim(),$('authPassword').value,captcha);if(result.error)throw result.error;
-        status('authMessage',result.data.session?'تم إنشاء الحساب وتسجيل الدخول.':'تم إنشاء الحساب. افتح رسالة البريد لتأكيد العنوان ثم سجّل الدخول.');}
+      try{var result=siteKey()?await window.ahlAuth.signUpGated($('authEmail').value.trim(),$('authPassword').value,captcha):await window.ahlAuth.signUp($('authEmail').value.trim(),$('authPassword').value,captcha);if(result.error)throw result.error;
+        status('authMessage',(result.data&&result.data.session)?'تم إنشاء الحساب وتسجيل الدخول.':'تم إنشاء الحساب. افتح رسالة البريد لتأكيد العنوان ثم سجّل الدخول.');}
       catch(e){status('authMessage','تعذر إنشاء الحساب: '+e.message,true);}
       finally{$('signInBtn').disabled=false;$('signUpBtn').disabled=false;if(window.turnstile&&state.signupTurnstileId!==null)window.turnstile.reset(state.signupTurnstileId);}
     });
     $('signupConsent').addEventListener('change',function(){if(this.checked&&siteKey())prepareSignupTurnstile();});
+    $('authForm').addEventListener('focusin',function(){if(siteKey()&&state.signupTurnstileId===null)prepareSignupTurnstile();});
     $('resetPasswordBtn').addEventListener('click',async function(){
       var email=$('authEmail').value.trim();
       if(!email||!$('authEmail').checkValidity()){status('authMessage','أدخل بريدك الإلكتروني الصحيح أولًا.',true);$('authEmail').focus();return;}
+      var captcha=await authRecoveryToken(false);if(captcha===null)return;
       $('resetPasswordBtn').disabled=true;
-      try{var result=await window.ahlAuth.requestPasswordReset(email);if(result.error)throw result.error;status('authMessage','إذا كان البريد مسجلًا، فستصلك رسالة استعادة كلمة المرور.');}
+      try{var result=await window.ahlAuth.requestPasswordReset(email,captcha);if(result.error)throw result.error;status('authMessage','إذا كان البريد مسجلًا، فستصلك رسالة استعادة كلمة المرور.');}
       catch(e){status('authMessage','تعذر إرسال رابط الاستعادة: '+e.message,true);}
-      finally{$('resetPasswordBtn').disabled=false;}
+      finally{$('resetPasswordBtn').disabled=false;if(window.turnstile&&state.signupTurnstileId!==null)window.turnstile.reset(state.signupTurnstileId); }
     });
     $('updatePasswordBtn').addEventListener('click',async function(){
-      var password=$('newAuthPassword').value;
+      var password=$('newAuthPassword').value, again=$('newAuthPassword2').value;
       if(password.length<8){status('authMessage','كلمة المرور يجب ألا تقل عن 8 أحرف.',true);$('newAuthPassword').focus();return;}
-      $('updatePasswordBtn').disabled=true;
-      try{var result=await window.ahlAuth.updatePassword(password);if(result.error)throw result.error;$('passwordResetPanel').hidden=true;$('newAuthPassword').value='';status('authMessage','تم تحديث كلمة المرور بنجاح.');}
-      catch(e){status('authMessage','تعذر تحديث كلمة المرور: '+e.message,true);}
+      if(password!==again){status('authMessage','الكلمتان غير متطابقتين. أعد كتابة التأكيد.',true);$('newAuthPassword2').focus();return;}
+      $('updatePasswordBtn').disabled=true;status('authMessage','جارٍ حفظ كلمة المرور…');
+      try{
+        var result=await window.ahlAuth.updatePassword(password);
+        if(result.error)throw result.error;
+        state.recovery=false;clearRecoveryUrl();
+        $('passwordResetPanel').hidden=true;$('newAuthPassword').value='';$('newAuthPassword2').value='';$('recoveryRetryBtn').hidden=true;
+        var user=(result.data&&result.data.user)||state.account;
+        if(user){$('accountSignedIn').hidden=false;$('authForm').hidden=true;$('accountEmail').textContent=user.email||'';state.account=user;refreshAdminEntry(user);syncAccount(user,true);}
+        else{$('authForm').hidden=false;}
+        status('authMessage','تم تحديث كلمة المرور. يمكنك الدخول بها الآن.');
+      }catch(e){
+        $('recoveryRetryBtn').hidden=false;
+        if(siteKey())prepareRecoveryTurnstile();
+        status('authMessage','تعذر تحديث كلمة المرور: '+e.message+' — إن انتهت صلاحية الرابط فاطلب رابطًا جديدًا.',true);
+      }
       finally{$('updatePasswordBtn').disabled=false;}
     });
+    $('recoveryRetryBtn').addEventListener('click',async function(){
+      var email=(state.account&&state.account.email)||$('authEmail').value.trim();
+      if(!email){status('authMessage','اكتب بريدك الإلكتروني في حقل البريد أولًا.',true);$('authForm').hidden=false;$('authEmail').focus();return;}
+      var captcha=await authRecoveryToken(true);if(captcha===null)return;
+      $('recoveryRetryBtn').disabled=true;
+      try{var result=await window.ahlAuth.requestPasswordReset(email,captcha);if(result.error)throw result.error;status('authMessage','إذا كان البريد مسجلًا، فستصلك رسالة استعادة جديدة.');}
+      catch(e){status('authMessage','تعذر إرسال رابط الاستعادة: '+e.message,true);}
+      finally{$('recoveryRetryBtn').disabled=false;if(window.turnstile&&state.recoveryTurnstileId!==null)window.turnstile.reset(state.recoveryTurnstileId); }
+    });
     $('signOutBtn').addEventListener('click',async function(){
-      status('authMessage','جارٍ تسجيل الخروج…');try{var result=await window.ahlAuth.signOut();if(result.error)throw result.error;status('authMessage','تم تسجيل الخروج.');}
+      refreshAdminEntry(null);status('authMessage','جارٍ تسجيل الخروج…');try{var result=await window.ahlAuth.signOut();if(result.error)throw result.error;status('authMessage','تم تسجيل الخروج.');}
       catch(e){status('authMessage','تعذر تسجيل الخروج: '+e.message,true);}
     });
   }
@@ -1004,6 +1564,14 @@
     try{await navigator.clipboard.writeText(number);if(feedback)feedback.textContent='تم نسخ رقم إنستا باي.';}
     catch(e){if(feedback)feedback.textContent='تعذر النسخ. يمكنك نسخ الرقم يدويًا.';}
   };
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest && event.target.closest('[data-scroll-to]'); if (!link) return;
+    var el = document.getElementById(link.getAttribute('data-scroll-to')); if (!el) return;
+    event.preventDefault();
+    el.setAttribute('tabindex', '-1');
+    el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+    if (event.detail === 0) el.focus({ preventScroll: true });
+  });
   document.addEventListener('click', function (event) {
     var btn = event.target.closest && event.target.closest('[data-reveal-number]'); if (!btn) return;
     var scope = btn.parentElement, target = scope.querySelector('.reveal-target');
@@ -1038,11 +1606,33 @@
     if(state.location){$('latitude').value=state.location.latitude;$('longitude').value=state.location.longitude;updateLocationStatus();}
     $('calcMethod').addEventListener('change',function(){store('ahl-athar-calculation-method',this.value);updatePrayerTimes();scheduleSync();});
     $('asrMadhab').addEventListener('change',function(){store('ahl-athar-asr-madhab',this.value);updatePrayerTimes();scheduleSync();});
+    if ($('prayerToday') && $('prayerTomorrow')) {
+      $('prayerToday').addEventListener('click',function(){setPrayerDay(0);});
+      $('prayerTomorrow').addEventListener('click',function(){setPrayerDay(1);});
+    }
     $('saveLocation').addEventListener('click',saveLocation);$('locateBtn').addEventListener('click',locate);$('qiblaLocateBtn').addEventListener('click',locate);$('compassBtn').addEventListener('click',startCompass);
     $('morningBtn').addEventListener('click',function(){selectPeriod('morning');});$('eveningBtn').addEventListener('click',function(){selectPeriod('evening');});
-    $('librarySearch').addEventListener('input',function(){ $('librarySearchClear').disabled=!this.value; renderLectures(); renderLibrary(); if (typeof window.HaressBooksRender === 'function') window.HaressBooksRender(currentLibraryFilters()); });
-    $('librarySearchClear').addEventListener('click',function(){ $('librarySearch').value=''; this.disabled=true; renderLectures(); renderLibrary(); if (typeof window.HaressBooksRender === 'function') window.HaressBooksRender(currentLibraryFilters()); $('librarySearch').focus(); });
-    ['libraryCategoryFilter','librarySheikhFilter','librarySort'].forEach(function(id){ $(id).addEventListener('change',function(){renderLectures();renderLibrary();}); });
+    $('librarySearch').addEventListener('input',function(){ $('librarySearchClear').disabled=!this.value; scheduleLibrarySearch(); syncLibrarySearchUrl(); });
+    $('librarySearchClear').addEventListener('click',function(){ $('librarySearch').value=''; this.disabled=true; applyLibrarySearch(); syncLibrarySearchUrl(); $('librarySearch').focus(); });
+    ['libraryCategoryFilter','librarySheikhFilter','librarySort'].forEach(function(id){ $(id).addEventListener('change',function(){applyLibrarySearch();}); });
+    /* «/» يفتح البحث من أي مكان في الصفحة، و«Esc» داخل الحقل يمسحه. */
+    document.addEventListener('keydown',function(event){
+      var target=event.target,tag=target&&target.tagName?String(target.tagName).toLowerCase():'';
+      if(event.key!=='/'||event.ctrlKey||event.metaKey||event.altKey)return;
+      if(tag==='input'||tag==='textarea'||tag==='select'||(target&&target.isContentEditable))return;
+      var field=$('librarySearch');if(!field)return;
+      event.preventDefault();
+      var fold=field.closest?field.closest('details'):null;if(fold)fold.open=true;
+      field.focus();
+    });
+    $('librarySearch').addEventListener('keydown',function(event){
+      if(event.key!=='Escape'||!this.value)return;
+      this.value='';if($('librarySearchClear'))$('librarySearchClear').disabled=true;
+      applyLibrarySearch();syncLibrarySearchUrl();
+    });
+    restoreLibrarySearch();
+    openLibraryFromHash();
+    window.addEventListener('hashchange', openLibraryFromHash);
     initLibraryPlayer();
     window.addEventListener('pagehide', closeMediaPlayer);
     $('questionConsent').addEventListener('change',function(){ $('sendQuestionBtn').disabled=!this.checked;if(this.checked&&siteKey())prepareTurnstile();if(!this.checked&&window.turnstile&&state.turnstileId!==null)window.turnstile.reset(state.turnstileId);});
@@ -1058,11 +1648,12 @@
     $('adhanAudio').addEventListener('play',function(){status('audioStatus','يُشغّل التسجيل الآن.');});
     renderAdhkar(); updatePrayerTimes(); updateQibla(); initRadio(); initAuth();
     setInterval(updateScheduleClock,1000);setInterval(updatePrayerCountdown,1000);setInterval(updatePrayerTimes,60000);
-    if('serviceWorker' in navigator) navigator.serviceWorker.register('/v3/sw.js',{scope:'/v3/'}).catch(function(){});
+    if(document.documentElement.getAttribute('data-haress-reader')!=='true' && 'serviceWorker' in navigator) navigator.serviceWorker.register('/v3/sw.js',{scope:'/v3/'}).catch(function(){});
+    track('page', location.pathname || '/v3/');
     document.body.classList.add('v3-ready');
     var opening=document.querySelector('.opening');if(opening&&!reduced)opening.classList.add('is-revealed');
     window.dispatchEvent(new CustomEvent('haress-v3:ready'));
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
-  window.HaressV3Runtime={navigate:navigate,loadLibrary:loadLibrary,renderAdhkar:renderAdhkar};
+  window.HaressV3Runtime={navigate:navigate,loadLibrary:loadLibrary,renderAdhkar:renderAdhkar,refreshLibrarySearch:refreshLibrarySearchView};
 })();

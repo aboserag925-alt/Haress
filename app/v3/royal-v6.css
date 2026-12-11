@@ -7,7 +7,7 @@
   --id-cream:#F7F2E4; --id-ink:#EFE8D6; --id-muted:#B9C7BC;
   --id-line:rgba(201,162,75,.34); --id-line-soft:rgba(201,162,75,.16);
   --id-space-1:8px; --id-space-2:14px; --id-space-3:22px; --id-space-4:34px; --id-space-5:52px;
-  --font-display:'Aref Ruqaa','Noto Naskh Arabic',serif;
+  --font-display:'Noto Naskh Arabic','Amiri','Aref Ruqaa',serif;
 }
 #media.scene{
   position:relative; margin-block:var(--id-space-4); padding:clamp(22px,4vw,var(--id-space-5));
@@ -139,7 +139,11 @@ h1,h2,h3,h4,.scene-heading h2,.section-title{font-family:var(--font-display);fon
 .discovery-card small{color:var(--gold-soft)}
 .discovery-card b{color:var(--cream)}
 .discovery-card:hover b{color:var(--gold-pale)}
-.signal-row{background:var(--panel);border-color:var(--line-soft)}
+.signal-row{background:var(--panel);border-color:var(--line-soft);color:var(--cream)}
+/* The panel is dark now; the navy text set for the old gold ribbon was unreadable on it. */
+.signal-label{color:var(--id-gold-soft)}
+.signal-copy b{color:var(--cream)}
+.signal-count{color:var(--id-gold-pale)}
 /* One anchor in the top bar: the current page is the only solid gold element, the rest are outline. */
 .primary-links button:first-child,.primary-links button[aria-current="page"],.primary-links button.is-active{background:var(--gold-grad);color:#0A2418;border-color:transparent;font-weight:700}
 .primary-links button:hover{background:rgba(201,162,75,.10);color:var(--gold-pale)}
@@ -196,3 +200,179 @@ h1,h2,h3,h4,.scene-heading h2,.section-title{font-family:var(--font-display);fon
 .art-caption{background:linear-gradient(135deg,#0C3122,#08251A);color:var(--gold-pale);border:1px solid var(--line)}
 
 .art-caption{background:linear-gradient(135deg,#0C3122,#08251A)!important;color:var(--gold-pale)!important;border:1px solid var(--line)!important}
+
+/* Lecture cards and the YouTube shelf were the last light-on-green blocks in the library.
+   Same treatment as the section rows: deep panel, gold hairline, gold heading. */
+.v3-library-entry{background:linear-gradient(180deg,rgba(13,52,36,.92) 0%,rgba(8,37,26,.94) 100%);border:1px solid var(--line-soft);border-top:2px solid var(--line)}
+.v3-library-entry h3{color:var(--gold-pale);font-family:var(--font-display);font-weight:700}
+.v3-library-entry .library-card-meta{color:var(--muted)}
+.v3-library-entry p:not(.library-card-meta):not(.status){color:var(--muted)}
+.yt-library .v3-library-entry,.yt-library .scene-card,.library-results .scene-card{background:linear-gradient(180deg,rgba(13,52,36,.92) 0%,rgba(8,37,26,.94) 100%);border:1px solid var(--line-soft);border-top:2px solid var(--line);color:var(--ink)}
+.yt-library h3,.yt-library .scene-card h3{color:var(--gold-pale)}
+.yt-library a,.yt-library .outline-action{color:var(--gold-pale);border-color:var(--line)}
+.yt-library p,.yt-library small{color:var(--muted)}
+
+/* Display headings: a calm Naskh, not the decorative Ruqaa face. Arabic joins, so letter
+   spacing stays 0 - spacing would break the joins - and the calm comes from weight and
+   line-height instead. Aref Ruqaa stays for the small flourishes that were approved. */
+h1,h2,h3,h4,.scene-heading h2,.section-title,.discovery-heading h2,.opening h1{
+  font-family:'Noto Naskh Arabic','Amiri',serif; font-weight:600; letter-spacing:0; line-height:1.75;
+}
+.opening h1{line-height:1.6}
+.about-manifesto p,.account-monogram,.wordmark b{font-family:'Aref Ruqaa','Noto Naskh Arabic',serif}
+
+/* The YouTube shelf: cream cards with navy titles were the last light block in the library. */
+.yt-card{background:linear-gradient(180deg,#0C3122 0%,#08251A 100%);border:1px solid var(--line);border-radius:14px}
+.yt-title,.yt-card .yt-title{color:var(--gold-pale);font-weight:600}
+.yt-card .yt-source,.yt-source{color:var(--muted)}
+.yt-library h3{color:var(--gold-pale)}
+
+/* Sign-in options: plain rows that belong to the page - same panel, hairline, radius and
+   type as the fields and list rows around them. Only the state changes, never the shape. */
+.auth-options{display:flex;flex-direction:column;gap:8px;margin:6px 0 14px}
+.auth-option{display:flex;flex-direction:row;align-items:center;gap:10px;padding:11px 14px;min-height:46px;border-radius:12px;border:1px solid var(--line-soft);background:var(--panel);color:var(--ink);text-align:right;font:inherit;cursor:pointer;transition:border-color .2s}
+.auth-option b{flex:1;font-size:13px;font-weight:500;color:var(--ink);line-height:1.5}
+.auth-option small{font-size:11px;color:var(--muted);line-height:1.3;text-align:left;max-width:46%}
+.auth-mark{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;border:1px solid var(--line-soft);color:var(--muted)}
+.auth-option[data-state="on"]{border-color:var(--line)}
+.auth-option[data-state="on"]:hover{border-color:var(--gold)}
+.auth-option[data-state="on"] .auth-mark,.auth-option[data-state="on"] small{color:var(--gold-pale)}
+.auth-option[data-state="off"]{cursor:not-allowed}
+.auth-option[data-state="off"] b,.auth-option[data-state="off"] small{color:var(--muted)}
+.auth-divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:11px;margin:6px 0 2px}
+.auth-divider:before,.auth-divider:after{content:"";flex:1;height:1px;background:var(--line-soft)}
+
+/* Password recovery: one quiet line under the sign-in buttons, and a panel that reads like the
+   notice cards around it. Same hairline, radius and type as the rest of the account scene. */
+.auth-reset-line{margin:10px 0 0;text-align:center}
+.link-action{background:none;border:0;padding:6px 8px;font:inherit;font-size:12px;color:var(--gold-pale);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.link-action:hover{color:var(--gold)}
+.recovery-panel{display:grid;gap:10px}
+.recovery-panel p{margin:0}
+.recovery-panel b{color:var(--gold-pale);font-weight:600}
+.recovery-hint{color:var(--muted);font-size:12px;line-height:1.6}
+.recovery-panel .gold-action,.recovery-panel .outline-action{width:100%}
+
+
+@media(max-width:680px){.primary-links{grid-template-columns:repeat(4,1fr)}.primary-links button{font-size:12.5px;padding-inline:2px}}
+.sponsors{max-width:960px;margin:28px auto 28px;padding:0 16px;text-align:center;color:var(--muted)}
+.sponsors[hidden]{display:none}.sponsors:focus{outline:none}.sponsors:focus-visible{outline:2px solid var(--gold-soft);outline-offset:8px}
+.sponsors h2{margin:0 0 22px;font-family:var(--font-display);font-size:clamp(24px,4vw,30px);font-weight:700;color:var(--gold-pale)}
+.sponsors-invite{margin:34px 0 4px;font-size:13px}
+.sponsors-links{display:flex;gap:22px;justify-content:center;margin:0;font-size:14px}
+.sponsors-links a{color:var(--gold-pale);text-decoration:underline;text-underline-offset:4px}
+.sponsors-links a:hover{color:var(--gold-soft)}
+.sponsor-tile{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;padding:3px;background:#fff;border:1px solid rgba(255,255,255,.65);border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.28)}
+.sponsor-tile img{display:block;max-width:100%;height:100%;width:auto;object-fit:contain}
+.sponsor-grid{--gap:18px;--cols:4;display:flex;flex-wrap:wrap;justify-content:center;gap:var(--gap);list-style:none;margin:0;padding:0}
+.sponsor-tile{flex:0 0 calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols))}
+@media(max-width:900px){.sponsor-grid{--cols:3}}
+@media(max-width:680px){.sponsors{margin:20px auto 20px}.sponsor-grid{--cols:2;--gap:12px}.sponsor-tile{padding:3px}}
+
+.v3-video-open{overflow:hidden}
+.v3-video-modal{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(4,12,8,.86);backdrop-filter:blur(3px)}
+.v3-video-box{width:min(960px,100%);max-height:100%;display:flex;flex-direction:column;gap:10px}
+.v3-video-bar{display:flex;align-items:center;gap:10px}
+.v3-video-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--gold-pale);font-weight:700}
+.v3-video-btn{min-height:40px;min-width:40px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font:inherit;cursor:pointer}
+.v3-video-close{font-size:26px;line-height:1;padding:0 12px}
+.v3-video-btn:hover{background:rgba(255,255,255,.16)}
+.v3-video-btn:focus-visible{outline:2px solid var(--gold-soft);outline-offset:2px}
+.v3-video-note{min-height:0;font-size:13px;color:var(--gold-pale)}
+.v3-video-note:empty{display:none}
+.v3-video-frame{width:100%;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.v3-video-frame iframe{width:100%;height:100%;border:0;display:block}
+
+/* mobile side drawer */
+.drawer-open{display:none}
+.site-drawer[hidden]{display:none}
+@media(max-width:680px){
+.drawer-open{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:rgba(201,162,75,.08);color:var(--gold-pale);cursor:pointer;flex:none}
+.drawer-open svg{width:22px;height:22px}
+.drawer-open:focus-visible{outline:2px solid var(--gold-soft);outline-offset:2px}
+}
+@media(min-width:681px){.site-drawer{display:none!important}}
+.site-drawer{position:fixed;inset:0;z-index:900}
+.drawer-backdrop{position:absolute;inset:0;background:rgba(4,12,8,.72);opacity:0;transition:opacity .22s}
+.drawer-panel{position:absolute;top:0;bottom:0;inset-inline-start:0;width:min(86vw,340px);display:flex;flex-direction:column;gap:18px;padding:18px 16px 24px;overflow-y:auto;background:linear-gradient(180deg,#0B2D20,#071E15);border-inline-end:1px solid var(--line);box-shadow:0 0 40px rgba(0,0,0,.5);transform:translateX(100%);transition:transform .22s ease;color:var(--ink)}
+.site-drawer.is-open .drawer-backdrop{opacity:1}
+.site-drawer.is-open .drawer-panel{transform:none}
+.drawer-head{display:flex;align-items:center;justify-content:space-between}
+.drawer-head strong{font-family:var(--font-display);font-size:20px;color:var(--gold-pale)}
+.drawer-close{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:26px;line-height:1;cursor:pointer}
+.drawer-top{display:grid;gap:10px}
+.drawer-ask{min-height:50px;border:0;border-radius:14px;background:var(--gold-grad);color:#0A2418;font:inherit;font-weight:800;font-size:17px;cursor:pointer;box-shadow:0 8px 20px rgba(0,0,0,.3)}
+.drawer-theme{min-height:42px;border-radius:12px;border:1px solid var(--line-soft);background:rgba(255,255,255,.04);color:var(--ink);font:inherit;cursor:pointer}
+.drawer-links{display:flex;flex-direction:column;gap:2px;border-top:1px solid var(--line-soft);padding-top:12px}
+.drawer-link{display:block;width:100%;text-align:start;min-height:46px;padding:0 14px;border:0;border-radius:12px;background:transparent;color:var(--ink);font:inherit;font-size:16px;cursor:pointer}
+.drawer-link:hover{background:rgba(201,162,75,.10);color:var(--gold-pale)}
+.drawer-link.is-current{background:rgba(201,162,75,.16);color:var(--gold-pale);font-weight:800;box-shadow:inset 3px 0 0 var(--gold-soft)}
+.drawer-link:focus-visible,.drawer-ask:focus-visible,.drawer-theme:focus-visible,.drawer-close:focus-visible{outline:2px solid var(--gold-soft);outline-offset:2px}
+body.drawer-is-open{overflow:hidden}
+
+/* Compact lesson rows on phones: one-line title (ellipsis), time under it, 44px tap target */
+@media(max-width:680px){
+.v3-row{grid-template-columns:26px minmax(0,1fr) auto;gap:8px;padding:4px 10px;min-height:52px}
+.v3-row-main{gap:0}
+.v3-row-title{font-size:13.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v3-row-meta{font-size:11.5px;line-height:1.4}
+.v3-row-play{width:44px;height:44px}
+.v3-row-play svg{width:17px;height:17px}
+.v3-row-watch{min-height:44px}
+.v3-row-number{font-size:12px}
+}
+
+/* the sheikh's portrait: header brand mark and top of the about view */
+.shield.brand-portrait{width:54px;height:54px;filter:none;border-radius:50%;box-shadow:0 2px 10px rgba(0,0,0,.4),0 0 0 1px rgba(201,162,75,.45)}
+.brand-portrait img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}
+@media(max-width:680px){.shield.brand-portrait{width:46px;height:46px}}
+.about-portrait{display:block;width:168px;height:168px;margin:6px auto 18px;border-radius:50%;object-fit:cover;box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 0 2px rgba(201,162,75,.4)}
+@media(max-width:680px){.about-portrait{width:140px;height:140px}}
+
+/* Khaled identity: the hero shows the whole circular portrait, not a cropped poster */
+.council-art img{object-fit:contain!important;object-position:50% 50%!important;-webkit-mask-image:none!important;mask-image:none!important}
+.opening-aside,.council-art{background:transparent!important}
+.council-art picture{display:flex;width:100%;height:100%;justify-content:center;align-items:center}
+.council-art img{width:auto!important;max-width:100%;height:100%!important;max-height:100%;aspect-ratio:1200/1280}
+@media(min-width:861px){.opening-aside{left:0!important;width:50%!important}}
+.council-art{width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important}
+.council-art img{background:transparent!important;border-radius:24px}
+.fb-follow{margin-top:22px;padding:22px;border:1px solid var(--gold-2,#d4a43c);border-radius:14px;background:color-mix(in srgb,var(--panel) 78%,transparent);display:grid;gap:10px;justify-items:start}
+.fb-follow h3{margin:0;font-size:18px;font-weight:500;color:var(--forest)}
+.fb-follow p{margin:0;font-size:13px;color:var(--muted)}
+
+/* تسجيلات المحاضرات: قائمة روابط حقيقية من ملفات الموقع بدل مشغل فارغ */
+.lecture-recordings{margin-top:10px;padding:10px 12px;border:1px solid var(--line-soft,#2b4a3a);border-radius:12px;text-align:start}
+.lecture-recordings-title{margin:0 0 4px;font-size:13px;font-weight:700;color:var(--gold-pale,#f2d9a4);text-align:start}
+.lecture-recordings-note{margin:0 0 8px;font-size:12px;line-height:1.7;color:var(--muted);text-align:start}
+.lecture-recordings-list{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.lecture-recording{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-start}
+.lecture-recording-title{flex:1 1 200px;min-width:0;font-size:13.5px;line-height:1.8;text-align:start}
+.lecture-recording-action{flex:none;min-height:38px;padding:0 14px;font-size:13px;text-decoration:none}
+.lecture-recordings-more{display:block;margin-top:8px;font-size:12.5px;color:var(--gold-pale,#f2d9a4);text-decoration:underline;text-align:start}
+
+/* بحث المكتبة الموحّد: سطر نتيجة واحد فوق الأقسام، وإبراز الكلمات المطابقة داخل البطاقات. */
+.library-search-summary{margin:10px 0 2px;font-size:13px;line-height:1.7;color:var(--gold-pale,#f2d9a4)}
+.library-search-summary[hidden]{display:none}
+mark.library-hit{background:rgba(198,160,86,.22);color:inherit;border-radius:4px;padding:0 2px}
+
+/* مكتبات متعددة: لكل قسم بحثه بالكلمات، وفوقها البحث الشامل. */
+.section-search{margin:6px 0 2px}
+.doc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:12px}
+.doc-card{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--line-soft,#2b4a3a);border-radius:14px;background:rgba(255,255,255,.02)}
+.doc-preview{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;overflow:hidden;border-radius:10px;background:rgba(0,0,0,.25)}
+.doc-preview img{width:100%;height:100%;object-fit:cover;display:block}
+.doc-badge{font-weight:700;letter-spacing:.08em;color:var(--gold-pale,#f2d9a4)}
+.doc-card h4{margin:0;font-size:15px;line-height:1.5}
+.doc-meta{margin:0;font-size:12px;color:var(--muted,#a9b7ae)}
+.doc-desc{margin:0;font-size:13px;line-height:1.6}
+.shia-chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.shia-chip[aria-pressed="true"]{border-color:var(--gold-pale,#f2d9a4);color:var(--gold-pale,#f2d9a4)}
+.shia-classification{display:inline-block;margin:4px 0 0;padding:2px 10px;border:1px solid var(--gold-pale,#f2d9a4);border-radius:999px;font-size:12px;color:var(--gold-pale,#f2d9a4)}
+.shia-classification.is-unclassified{border-color:var(--line-soft,#2b4a3a);color:var(--muted,#a9b7ae)}
+@media (max-width:520px){.doc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.doc-card{padding:8px}}
+/* A majlis number the archive does not have: kept in series order, clearly not available. */
+.v3-row.is-missing{opacity:.55}
+.v3-row.is-missing .v3-row-number,.v3-row.is-missing .v3-row-title{color:var(--muted,#a9b7ae)}
+#media .v3-row.is-missing .v3-row-number,#media .v3-row.is-missing .v3-row-title{color:var(--id-muted)}
+.v3-row.is-missing .v3-row-title{font-weight:500}

@@ -52,8 +52,7 @@ function apiUrl(path) {
 function saveValue(key, value, statusElement) {
   try {
     localStorage.setItem(key, value);
-    if (key === 'ahl-athar-calculation-method' || key === 'ahl-athar-asr-madhab' ||
-        key.indexOf('ahl-athar-dhikr-') === 0) {
+    if (key === 'ahl-athar-calculation-method' || key === 'ahl-athar-asr-madhab') {
       scheduleAccountSync();
     }
     return true;
@@ -689,9 +688,9 @@ function scheduleAccountSync() {
 async function syncAccountData(user, mergeRemote) {
   if (!user || !window.ahlAuth.configured) return;
   var status = document.getElementById('syncStatus');
-  setStatus(status, 'جاري مزامنة الأذكار وطريقة الحساب…');
+  setStatus(status, 'جاري مزامنة طريقة الحساب…');
   try {
-    var remote = await window.ahlAuth.loadUserData(user.id);
+    var remote = mergeRemote ? await window.ahlAuth.loadUserData(user.id) : null;
     var remoteData = remote && remote.data && typeof remote.data === 'object'
       ? remote.data
       : {};
@@ -709,30 +708,13 @@ async function syncAccountData(user, mergeRemote) {
       updatePrayerTimes(true);
     }
 
-    var localDhikr = currentDhikrData();
-    var remoteDhikr = remoteData.dhikr &&
-      typeof remoteData.dhikr === 'object' && !Array.isArray(remoteData.dhikr)
-      ? remoteData.dhikr
-      : {};
-    var todayPrefix = localDateKey(new Date()) + '-';
-    Object.keys(remoteDhikr).forEach(function (key) {
-      if (key.indexOf(todayPrefix) !== 0) return;
-      var remoteCount = Number(remoteDhikr[key]);
-      var localCount = Number(localDhikr[key]) || 0;
-      if (!Number.isFinite(remoteCount) || remoteCount < 0) return;
-      var mergedCount = Math.max(localCount, remoteCount);
-      localDhikr[key] = mergedCount;
-      localStorage.setItem('ahl-athar-dhikr-' + key, String(mergedCount));
-    });
-
-    await window.ahlAuth.saveUserData(user.id, {
+    if (!mergeRemote) await window.ahlAuth.saveUserData(user.id, {
       version: 1,
       calculationMethod: document.getElementById('calcMethod').value,
-      asrMadhab: document.getElementById('asrMadhab').value,
-      dhikr: currentDhikrData()
+      asrMadhab: document.getElementById('asrMadhab').value
     });
     renderAdhkar();
-    setStatus(status, 'تمت المزامنة. الموقع الدقيق محفوظ على هذا الجهاز فقط.');
+    setStatus(status, 'تمت المزامنة. عدّادات الأذكار والموقع الدقيق محفوظان على هذا الجهاز فقط.');
   } catch (error) {
     setStatus(status, 'تعذرت المزامنة: ' + error.message, true);
   }

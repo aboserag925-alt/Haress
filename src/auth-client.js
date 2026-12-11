@@ -57,27 +57,63 @@ window.ahlAuth = {
       onStateChange({ configured: false, user: null, event: 'CONFIG_ERROR' });
     });
   },
-  signIn: function (email, password) {
-    return requireClient().auth.signInWithPassword({ email: email, password: password });
+  signIn: function (email, password, captchaToken) {
+    const options = captchaToken ? { captchaToken: captchaToken } : undefined;
+    return requireClient().auth.signInWithPassword({ email: email, password: password, options: options });
+  },
+  // A session minted by the Worker's admin sign-in route: the username is resolved and the password
+  // checked on the server, and the browser receives only the session, never the account's email.
+  setSession: function (accessToken, refreshToken) {
+    return requireClient().auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
   },
   signUp: function (email, password, captchaToken) {
     const options = captchaToken ? { captchaToken: captchaToken } : undefined;
     return requireClient().auth.signUp({ email: email, password: password, options: options });
+  },
+  // Compatibility aliases for callers migrated from the Worker gate.
+  // The Auth server, rather than the public Worker route, validates CAPTCHA.
+  signInGated: function (email, password, captchaToken) {
+    return this.signIn(email, password, captchaToken);
+  },
+  signUpGated: function (email, password, captchaToken) {
+    return this.signUp(email, password, captchaToken);
   },
   getAccessToken: async function () {
     const result = await requireClient().auth.getSession();
     if (result.error) throw result.error;
     return result.data.session ? result.data.session.access_token : null;
   },
-  requestPasswordReset: function (email) {
+  requestDeletionVerification: function (email, captchaToken) {
+    if (!captchaToken) throw new Error('Verification token required');
+    const emailRedirectTo = new URL('/v3/delete-account', window.location.origin).toString();
+    return requireClient().auth.signInWithOtp({
+      email, options: { shouldCreateUser: false, emailRedirectTo, captchaToken }
+    });
+  },
+  verifyDeletionEmailCode: function (email, token) {
+    return requireClient().auth.verifyOtp({ email, token, type: 'email' });
+  },
+  requestPasswordReset: function (email, captchaToken) {
     const redirectTo = new URL(window.location.pathname, window.location.origin).toString();
-    return requireClient().auth.resetPasswordForEmail(email, { redirectTo: redirectTo });
+    return requireClient().auth.resetPasswordForEmail(email, { redirectTo: redirectTo, ...(captchaToken ? { captchaToken: captchaToken } : {}) });
   },
   updatePassword: function (password) {
     return requireClient().auth.updateUser({ password: password });
   },
+  // Sign in with a Supabase auth provider (X/Twitter today). The provider itself is enabled in
+  // the Supabase dashboard, so a button is only shown when the site is told it exists; the call
+  // stays harmless otherwise. Supabase sends the browser back to redirectTo with the session in
+  // the URL, and init() above already picks that up.
+  signInWithProvider: function (provider, redirectTo) {
+    var target = redirectTo || new URL('/v3/', window.location.origin).toString();
+    return requireClient().auth.signInWithOAuth({
+      provider: provider,
+      options: { redirectTo: target }
+    });
+  },
   signOut: function () {
-    return requireClient().auth.signOut();
+    // This device only: the library default also ends the sessions on every other device.
+    return requireClient().auth.signOut({ scope: 'local' });
   },
   loadUserData: async function (userId) {
     const result = await requireClient()

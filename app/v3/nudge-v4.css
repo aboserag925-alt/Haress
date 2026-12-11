@@ -1,0 +1,177 @@
+/* Haress V4 Nudge — presentation only */
+:root{--paper:#f7f8f4;--panel:#fff;--surface:#edf5ef;--ink:#1f2a2e;--forest:#0f4c3a;--forest-2:#1e7a5a;--forest-soft:#e5f3eb;--bronze:#9b752b;--bronze-soft:#c9a24b;--muted:#52645b;--line:#dce7df;--line-soft:#e4ece6;--paper-white:#fff;--paper-deep:#f7f1e3}
+:root[data-theme=dark]{--paper:#101b16;--panel:#192820;--surface:#22382b;--ink:#eef5ef;--forest:#a9dfc0;--forest-2:#86cba8;--forest-soft:#294536;--bronze:#e3c77e;--bronze-soft:#c9a24b;--muted:#b9c9bf;--line:#365244;--line-soft:#30483b;--paper-white:#10251a;--paper-deep:#24362b}
+body{font-family:'IBM Plex Sans Arabic',sans-serif!important;background:var(--paper)!important;color:var(--ink)!important}
+body:before{display:none}
+.frame{width:min(1180px,calc(100% - 40px))}
+.masthead{background:var(--panel)!important;border:1px solid var(--line)!important;border-radius:24px!important;box-shadow:0 8px 28px #0f4c3a0a!important}
+.opening{gap:32px!important;padding:32px!important;border-radius:32px!important;background:var(--panel)!important;border:1px solid var(--line)!important;margin-block:24px!important}
+.opening h1,.scene-heading h2,.discovery-heading h2{font-family:'IBM Plex Sans Arabic',sans-serif!important;font-weight:700!important;color:var(--forest)!important}
+.opening-aside{border-radius:24px!important;overflow:hidden;box-shadow:none!important}
+.discovery-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:14px!important}
+.discovery-card{background:var(--panel)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:24px!important;min-height:145px;box-shadow:0 6px 20px #0f4c3a09!important;transition:transform .18s ease,box-shadow .18s ease!important}
+.discovery-card[data-v3-target=media]{grid-column:span 2;background:var(--forest-soft)!important}
+.discovery-card[data-v3-target=greats]{background:var(--paper-deep)!important;border-color:var(--bronze-soft)!important}
+.discovery-card b{color:var(--forest)!important;font-weight:700!important}
+.discovery-card p{color:var(--muted)!important}
+.discovery-icon{background:var(--forest-soft)!important;color:var(--forest)!important;border-radius:16px!important}
+.gold-action,.nav-item.is-active{background:#1e7a5a!important;color:white!important;border-color:#1e7a5a!important}
+.outline-action,.radio-launch{background:var(--panel)!important;color:var(--forest)!important;border:1px solid var(--line)!important}
+.gold-action,.outline-action,.radio-launch,.nav-item{min-height:44px;border-radius:16px!important}
+.scene-card,.v3-library-entry,.v3-timeline-entry,.library-player{background:var(--panel)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:22px!important}
+button:focus-visible,a:focus-visible{outline:3px solid var(--bronze-soft)!important;outline-offset:3px}
+@media(hover:hover){.discovery-card:hover{transform:translateY(-3px);box-shadow:0 12px 28px #0f4c3a15!important}}
+.discovery-card:active,.gold-action:active,.outline-action:active{transform:scale(.98)}
+@media(max-width:680px){.frame{width:calc(100% - 24px)}.opening{grid-template-columns:1fr!important;padding:20px!important;gap:18px!important}.opening h1{font-size:clamp(28px,8vw,42px)!important}.opening-aside{max-width:100%!important;width:100%}.council-art{aspect-ratio:16/9!important}.discovery-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}.discovery-card{min-height:130px;padding:14px!important}.discovery-card[data-v3-target=media]{grid-column:span 2}.side-nav{gap:8px!important}.nav-item{min-height:44px!important}.opening-actions>*{min-height:44px!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+.v4-mobile-nav{display:none}@media(max-width:680px){body{padding-bottom:calc(80px + env(safe-area-inset-bottom))!important}.v4-mobile-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;inset:auto 8px 0;z-index:40;background:var(--panel);border:1px solid var(--line);border-radius:20px 20px 0 0;padding:8px 4px calc(8px + env(safe-area-inset-bottom));gap:4px;box-shadow:0 -6px 24px #0002}.v4-mobile-nav button{min-height:48px;padding-inline:2px;border:0;border-radius:12px;background:var(--forest-soft);color:var(--forest);font:inherit;font-size:13px;font-weight:700}.v4-mobile-nav button:active{background:#1e7a5a;color:white}}
+
+.masthead [data-v3-theme-toggle]{display:inline-flex!important;align-items:center;justify-content:center;min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--forest);flex-shrink:0}
+.v4-audio-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--forest-soft)}.v4-audio-tools label{display:flex;flex-direction:column;gap:7px;font-weight:700;color:var(--forest)}.v4-audio-tools select,.v4-audio-tools input{width:100%;min-height:42px;accent-color:#1e7a5a}.v4-audio-tools p{grid-column:1/-1;margin:0;color:var(--muted);font-size:13px}@media(max-width:680px){.v4-audio-tools{grid-template-columns:1fr}}
+
+.daily-home{display:none}
+
+@media(max-width:680px){
+  html{scroll-padding-block-end:calc(82px + env(safe-area-inset-bottom))}
+  body:has(.daily-home:not([hidden])) .masthead .primary-links,
+  body:has(.daily-home:not([hidden])) .masthead #quranRadioButton{display:none!important}
+  .daily-home{display:grid;gap:18px;margin-block:16px 22px}
+  .daily-home h2{margin:0;font-size:20px;line-height:1.4}
+  .daily-prayer{
+    padding:16px;
+    border:1px solid #638876;
+    border-radius:20px;
+    background:radial-gradient(ellipse at 4% 8%,#415139,transparent 56%),linear-gradient(131deg,#13382a,#16543e 76%,#184348);
+    color:#fff9e9;
+  }
+  .daily-prayer-label,.daily-prayer-note{margin:0;font-size:14px}
+  .daily-prayer-label{margin-block-end:4px;color:#f4d697;font-weight:700}
+  .daily-prayer-note{margin-block:7px 12px;color:#d7e7d8;line-height:1.55}
+  .daily-prayer-next{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-block-start:4px}
+  .daily-prayer-next strong{font-size:28px;line-height:1.35}
+  .daily-prayer-next time{font-size:23px;color:#f4d697;font-weight:700}
+  .daily-prayer-times{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:0 0 12px}
+  .daily-prayer-times div{min-width:0;padding:5px 2px;border-radius:8px;background:#123d2e;text-align:center}
+  .daily-prayer-times div[aria-current]{background:#225b42;box-shadow:inset 0 -2px #f4d697}
+  .daily-prayer-times dt{font-size:12px;color:#d7e7d8}
+  .daily-prayer-times dd{margin:0;font-size:12px;line-height:1.6}
+  .daily-prayer-action{display:inline-flex;align-items:center;min-height:44px;padding:6px 14px;border-radius:12px;background:#f4d697;color:#241b0d;font-weight:700;text-decoration:none}
+  .daily-prayer-action:focus-visible{outline-color:#fff9e9!important}
+  .daily-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-block-start:8px}
+  .daily-links > :is(a,button){
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+    min-height:70px;min-width:0;padding:4px;border:1px solid var(--line);border-radius:14px;
+    background:var(--panel);color:var(--ink);font:inherit;font-size:14px;text-align:center;text-decoration:none;
+  }
+  .daily-links > :is(a,button):nth-child(3n+1){background:var(--surface)}
+  .daily-links > :is(a,button):nth-child(3n+2){background:var(--paper-deep)}
+  .daily-links span{display:grid;place-items:center;width:29px;height:29px;border-radius:9px;background:var(--forest-soft);color:var(--forest);font-size:18px;line-height:1}
+  .v4-mobile-nav a{
+    display:flex;align-items:center;justify-content:center;min-height:48px;padding-inline:2px;border-radius:12px;
+    background:var(--forest-soft);color:var(--forest);font-size:13px;font-weight:700;text-decoration:none;
+  }
+  .v4-mobile-nav [aria-current=page]{box-shadow:inset 0 -2px var(--bronze);color:var(--ink)}
+}
+
+/* Prayer times share the Daily home palette and keep the settings at the point of use. */
+.prayer-location h3,.prayer-schedule h3,.prayer-up-next h3{margin:0 0 6px;font-size:19px}
+.prayer-location .status{margin-block:4px 12px}
+.prayer-settings{margin-block-start:10px;border-top:1px solid var(--line)}
+.prayer-settings summary{display:list-item;cursor:pointer;min-height:44px;padding-block:10px;font-weight:600}
+.prayer-settings summary:focus-visible{outline:3px solid var(--bronze-soft);outline-offset:3px}
+.prayer-up-next{
+  margin-block:0 16px;padding:16px;border:1px solid #638876;border-radius:18px;color:#fff9e9;
+  background:radial-gradient(ellipse at 4% 8%,#415139,transparent 56%),linear-gradient(131deg,#13382a,#16543e 76%,#184348);
+}
+.prayer-up-next h3{color:#f4d697}
+.prayer-next-text{margin:0;line-height:1.6}
+.prayer-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:8px}
+.prayer-days button{min-height:44px;padding:5px 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink)}
+.prayer-days [aria-pressed=true]{background:var(--forest-soft);font-weight:700;box-shadow:inset 0 -2px var(--bronze)}
+#prayers .prayer-schedule{background:var(--surface)!important}
+#prayers .prayer-cell{min-width:0}
+#prayers .prayer-cell[aria-current]{border-color:var(--forest-2);background:var(--forest-soft)}
+.prayer-qibla-link{margin-block:0 16px;text-decoration:none}
+@media(max-width:680px){
+  #prayers .prayer-location,#prayers .prayer-schedule{padding:13px}
+  #prayers .prayer-grid{grid-template-columns:minmax(0,1fr);gap:0;margin:0;border:0}
+  #prayers .prayer-cell{
+    display:flex;justify-content:space-between;align-items:center;gap:8px;
+    min-height:44px;padding:5px 9px;border:0;border-block-end:1px solid var(--line);
+    border-radius:0;background:transparent;
+  }
+  #prayers .prayer-cell:last-child{border-block-end:0}
+  #prayers .prayer-cell[aria-current]{border-color:var(--line);border-radius:8px}
+  #prayers .prayer-cell time{font-size:16px}
+  #prayers .prayer-settings .settings-grid{grid-template-columns:minmax(0,1fr)}
+}
+
+/* Daily mobile identity: readable colors and icons beside their labels. */
+.yawmi-icon{vertical-align:middle}
+.yawmi-live-portrait{display:none}
+.masthead .shield.brand-portrait:has(img[src$="yawmi-logo.webp"]){border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px #a98a45;background:#0d291e}
+.masthead .brand-portrait img[src$="yawmi-logo.webp"]{width:100%;height:100%;object-fit:cover;border-radius:0;transform:scale(1.06)}
+@media(max-width:680px){
+ :root[data-theme=light]{--paper:#faf8f1;--panel:#fffdf8;--surface:#eef5ee;--ink:#142d23;--forest:#154c37;--forest-soft:#e2f0e6;--line:#cfddd0;--paper-deep:#f5eddb;--bronze:#72541d;--bronze-soft:#a17a35}
+ :root[data-theme=dark]{--paper:#101c17;--panel:#182a21;--surface:#23372b;--ink:#f6f2e6;--forest:#b5e0c2;--forest-soft:#274235;--line:#3b5948;--paper-deep:#2b3427;--bronze:#f0d08a}
+ [data-theme=light] .masthead::before{background:#fffdf8!important;border-color:#dedfd0!important}
+ [data-theme=light] .editorial-masthead{background:#fffdf8!important;color:var(--ink)!important;border-color:#d9dfd2!important}
+ [data-theme=light] .masthead .wordmark b,[data-theme=light] .masthead .wordmark small,[data-theme=light] .masthead .drawer-open{color:#164632!important}
+ [data-theme=light] .masthead .drawer-open{background:#edf3ea!important;border-color:#cfddd0!important}
+ .masthead .shield.brand-portrait:has(img[src$="yawmi-logo.webp"]){width:45px;height:45px}
+ .daily-home{gap:14px;margin-block:12px 16px}
+ .daily-prayer,.prayer-up-next{padding:13px 14px;border-radius:22px}
+ [data-theme=light] .daily-prayer,[data-theme=light] .prayer-up-next{background:linear-gradient(135deg,#f4f8ed,#e2efe5 62%,#f4efdc);color:#132d22;border:1px solid #bacfbd}
+ [data-theme=dark] .daily-prayer,[data-theme=dark] .prayer-up-next{background:linear-gradient(135deg,#22372b,#154332 60%,#203d36);border-color:#557e64}
+ [data-theme=light] .daily-prayer-label,[data-theme=light] .prayer-up-next h3{color:#6b501b}
+ #dailyPrayerHeading{font-size:17px}
+ [data-theme=light] #dailyPrayerHeading{color:#244d39}
+ .daily-prayer-next{margin-block-start:1px}
+ .daily-prayer-next strong{font-size:27px}
+ [data-theme=light] .daily-prayer-next time{color:#19513a}
+ .daily-prayer-note{margin-block:3px 8px}
+ [data-theme=light] .daily-prayer-note{color:#3e5548}
+ .daily-prayer-times{margin-block-end:8px}
+ .daily-prayer-times div{padding:4px 1px}
+ [data-theme=light] .daily-prayer-times div{background:#f8fbf5;border:1px solid #d0dfd0}
+ [data-theme=light] .daily-prayer-times div[aria-current]{background:#d4e8d8;box-shadow:inset 0 -2px #836329}
+ [data-theme=light] .daily-prayer-times dt{color:#3a5043}
+ [data-theme=dark] .daily-prayer-times div{background:#17382b;border:1px solid #426652}
+ [data-theme=dark] .daily-prayer-times div[aria-current]{background:#2a5140;box-shadow:inset 0 -2px #f0d08a}
+ [data-theme=light] .daily-prayer-action{background:#1c654a;color:#fff}
+ [data-theme=light] .daily-prayer-action:focus-visible{outline-color:#76561f!important}
+ .yawmi-with-icon{display:flex;align-items:center;gap:7px}
+ .daily-links > :is(a,button){flex-direction:row;gap:5px;min-height:57px;text-align:start;font-weight:650}
+ [data-theme=light] .daily-links > :is(a,button){background:#fffdf8;color:#183a2a}
+ [data-theme=light] .daily-links > :is(a,button):nth-child(3n+1){background:#edf5ea}
+ [data-theme=light] .daily-links > :is(a,button):nth-child(3n+2){background:#f6eddb}
+ .daily-links .yawmi-icon-tile{width:27px;height:27px;flex:0 0 27px;border-radius:8px}
+ .daily-links .yawmi-icon-label{display:inline;width:auto;height:auto;min-width:0;background:none;color:inherit;font-size:13px;line-height:1.24;text-wrap:balance}
+ .daily-links .yawmi-icon,.v4-mobile-nav .yawmi-icon{width:17px;height:17px;flex:none}
+ .v4-mobile-nav :is(a,button){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.12;font-size:11px}
+ .prayer-qibla-link .yawmi-icon{margin-inline-end:6px;flex:none}
+ #prayers .scene-heading{padding:9px 12px}
+ [data-theme=light] #prayers .scene-heading{background:#fffdf8!important;color:var(--ink)!important}
+ [data-theme=light] #prayers .status,[data-theme=light] #prayers .notice{color:#435b4c!important}
+ [data-theme=dark] #prayers .status,[data-theme=dark] #prayers .notice{color:#c1d3c5!important}
+ #prayers{scroll-margin-top:12px}
+ .live-now{padding:13px!important;box-shadow:0 6px 18px #0003!important}
+ [data-theme=light] .live-now{background:#fffdf8!important;color:#183a2a!important;border-color:#ded3b6!important;box-shadow:0 6px 18px #253e2310!important}
+ [data-theme=light] .live-now h2,[data-theme=light] .live-now p,[data-theme=light] #liveNowBody{color:#294535!important}
+ [data-theme=light] .live-trial{color:#63491a!important;border-color:#a17a35!important}
+ .yawmi-live-portrait{display:block;flex:none;width:34px;height:34px;border-radius:50%;object-fit:cover;border:1px solid #a48c51}
+}
+
+/* Readable text in both themes. royal-v6 gives every theme the dark values, so the light theme sets
+   its own text colours here, and the panels that stay dark in it keep the light ones. */
+:root[data-theme=light] { --cream:#183a2a;--muted:#4a5f52;--line-soft:#dbe5d8;--paper-white:#fffdf8;--id-ink:#142d23;--id-muted:#4a5f52;--id-cream:#183a2a;--id-gold-pale:#6b501b;--id-gold-soft:#6b501b }
+[data-theme=light] :is(.opening-copy,.opening-aside) { --cream:#F7F2E4;--muted:#B9C7BC;--ink:#EFE8D6;--forest:#a9dfc0;--id-gold-pale:#F2E2B8;--id-gold-soft:#E4C983;color:#EFE8D6 }
+[data-theme=dark] :is(.eyebrow,.next-label,.index-caption,.side-nav-caption,.v3-timeline-slots time) { color:#E4C983 }
+[data-theme=light] :is(.opening-copy,.opening-aside,.v3-subject-head,.art-caption) { --cream:#F7F2E4;--muted:#B9C7BC;--ink:#EFE8D6;--forest:#a9dfc0;--panel:#0C3122;--id-gold-pale:#F2E2B8;--id-gold-soft:#E4C983 }
+[data-theme=light] .art-caption { color:#F2E2B8!important }
+[data-theme=light] .v3-subject { background:var(--panel) }
+:root[data-theme=light] { color-scheme:light }
+[data-theme=light] :is(.v3-counter,#ownedBooksPanel button) { background:var(--forest-soft);color:var(--ink);border:1px solid var(--line) }
+.v3-badge.v3-badge-unknown { background:var(--surface);color:var(--ink) }
+.primary-links button:is(:first-child,[aria-current="page"],.is-active) { color:#0A2418!important }

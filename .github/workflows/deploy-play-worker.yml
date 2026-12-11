@@ -1,0 +1,230 @@
+name: Deploy Play Reader Worker
+
+# Publishes the Worker behind https://play.horrass96.com (wrangler.play.jsonc, hares-play-reader).
+# Manual only (workflow_dispatch). Same repository secrets as the production Worker deploy; no new key.
+#
+# Three groups of output, kept apart on purpose:
+#   1. INFRASTRUCTURE  token, read access, domain binding, deployed version and rollback id, write permission
+#   2. BUILD           npm test and a wrangler dry run (and, only when deploy=true, the build and deploy)
+#   3. PUBLISHED CONTENT  what play.horrass96.com serves right now. Report-only in check mode, because
+#      stale published content before a deploy is not an infrastructure failure. Strict after a deploy.
+# deploy=false (default) never deploys. Read permission is not deploy permission: the deploy step needs
+# deploy=true and a passing infrastructure job.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_play:
+        description: "Confirm this run on the play.horrass96.com Worker"
+        required: true
+        type: boolean
+        default: false
+      deploy:
+        description: "Really deploy. Leave off for a check-only run."
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-play-worker
+  cancel-in-progress: false
+
+jobs:
+  infrastructure:
+    name: "1. INFRASTRUCTURE checks"
+    if: inputs.confirm_play == true && github.ref == 'refs/heads/main'
+    environment:
+      name: Main
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      rollback_version: ${{ steps.version.outputs.rollback_version }}
+    steps:
+      - name: Token is active and read access to hares-play-reader
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "FAIL missing Cloudflare secrets"; exit 1; }
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          api=https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID
+          # A user-scoped token verifies at /user/tokens/verify, an account-owned token at /accounts/<id>/tokens/verify.
+          status=$(curl -s -H "$auth" https://api.cloudflare.com/client/v4/user/tokens/verify | jq -r '.result.status // empty')
+          kind=user
+          if [ "$status" != "active" ]; then
+            status=$(curl -s -H "$auth" $api/tokens/verify | jq -r '.result.status // "unknown"')
+            kind=account
+          fi
+          echo "token status: $status (verified as a $kind-scoped token)"
+          test "$status" = "active" || { echo "FAIL token is not active (checked user and account verify endpoints)"; exit 1; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "$auth" $api/workers/scripts/hares-play-reader/settings)
+          echo "READ  hares-play-reader script settings: HTTP $code"
+          test "$code" = "200" || { echo "FAIL token cannot read the hares-play-reader Worker"; exit 1; }
+          echo "PASS read access (this does not prove deploy access)"
+
+      - name: Domain binding of play.horrass96.com
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          api=https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID
+          curl -s -H "$auth" $api/workers/domains > /tmp/domains.json
+          echo "Worker custom domains on horrass96.com (record, nothing changed):"
+          jq -r '.result[]? | select(.hostname|test("horrass96.com")) | "  \(.hostname) -> service=\(.service) environment=\(.environment) zone=\(.zone_name)"' /tmp/domains.json
+          svc=$(jq -r '.result[]? | select(.hostname=="play.horrass96.com") | .service' /tmp/domains.json | head -1)
+          echo "play.horrass96.com is bound to: ${svc:-NOT FOUND}"
+          test "$svc" = "hares-play-reader" || { echo "FAIL play.horrass96.com is not bound to hares-play-reader as a Worker custom domain (it may be a zone route: not verified here)"; exit 1; }
+          echo "PASS binding"
+
+      - name: Deployed version and rollback id
+        id: version
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          api=https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID
+          curl -s -H "$auth" $api/workers/scripts/hares-play-reader/deployments > /tmp/deployments.json
+          jq -r '.result.deployments[:3][]? | "  \(.created_on) deployment=\(.id) versions=\([.versions[]|"\(.version_id)@\(.percentage)%"]|join(","))"' /tmp/deployments.json
+          cur=$(jq -r '.result.deployments[0].versions | if length==1 then .[0].version_id else "" end' /tmp/deployments.json)
+          test -n "$cur" && [ "$cur" != "null" ] || { echo "FAIL cannot identify a single currently deployed version"; exit 1; }
+          echo "CURRENT version (rollback target): $cur"
+          echo "ROLLBACK: npx wrangler@4 rollback $cur --config wrangler.play.jsonc"
+          echo "rollback_version=$cur" >> "$GITHUB_OUTPUT"
+          echo "PASS version recorded"
+
+      - name: Write permission (stated separately from read)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          id=$(curl -s -H "$auth" https://api.cloudflare.com/client/v4/user/tokens/verify | jq -r '.result.id // empty')
+          [ -n "$id" ] || id=$(curl -s -H "$auth" https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify | jq -r '.result.id // empty')
+          perms=""
+          if [ -n "$id" ]; then
+            perms=$(curl -s -H "$auth" https://api.cloudflare.com/client/v4/user/tokens/$id | jq -r '[.result.policies[]?.permission_groups[]?.name]|join(", ")')
+            [ -n "$perms" ] || perms=$(curl -s -H "$auth" https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/$id | jq -r '[.result.policies[]?.permission_groups[]?.name]|join(", ")')
+          fi
+          if [ -z "$perms" ]; then
+            echo "WRITE permission: UNVERIFIED. The token cannot list its own permission groups, and a write cannot be tested without deploying."
+          else
+            echo "Permission groups: $perms"
+            echo "$perms" | grep -qi 'Workers Scripts Write' && echo "WRITE permission: present (Workers Scripts Write)" || echo "WRITE permission: NOT listed (Workers Scripts Write absent): a deploy would fail"
+          fi
+          echo "Informational only. The deploy path stays gated by deploy=true."
+
+  build:
+    name: "2. BUILD (tests, dry run, optional deploy)"
+    needs: infrastructure
+    environment:
+      name: Main
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Validate Worker configuration (dry run only)
+        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.play.jsonc
+
+      - name: Run test suite
+        run: npm test
+
+      - name: Build application assets (deploy only)
+        if: inputs.deploy == true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          test -n "$SUPABASE_URL" && test -n "$SUPABASE_PUBLISHABLE_KEY" || { echo "Missing Supabase build inputs"; exit 1; }
+          test "$SUPABASE_URL" = "https://uzepglfimareggswjzlf.supabase.co" || { echo "Unexpected Supabase project"; exit 1; }
+          npm run build:app
+
+      - name: Set up Python for library assets (deploy only)
+        if: inputs.deploy == true
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build library assets (deploy only)
+        if: inputs.deploy == true
+        run: |
+          bash ./scripts/vendor-pdfjs.sh
+          python -m pip install PyMuPDF==1.26.7 pikepdf==9.5.2
+          cp app/books.json /tmp/books.committed.json
+          python scripts/prepare-pdf-books.py
+          cp /tmp/books.committed.json app/books.json
+          test "$(find app/books -name '*.pdf' | wc -l)" = "35"
+          test -z "$(find app/books -name '*.pdf' -size +20M)"
+
+      - name: Restore readable text books (deploy only)
+        if: inputs.deploy == true
+        id: texts-cache
+        uses: actions/cache@v4
+        with:
+          path: app/v3/texts
+          key: openiti-texts-${{ hashFiles('content/openiti-books.json') }}
+
+      - name: Build readable text books (deploy only)
+        if: inputs.deploy == true && steps.texts-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: node scripts/prepare-openiti-books.mjs
+
+      - name: Deploy play Worker with Wrangler (deploy only)
+        if: inputs.deploy == true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          echo "Rollback id if this fails: ${{ needs.infrastructure.outputs.rollback_version }}"
+          npx --yes wrangler@4 deploy --config wrangler.play.jsonc --keep-vars
+
+  content:
+    name: "3. PUBLISHED CONTENT on play.horrass96.com"
+    needs: [infrastructure, build]
+    if: always() && inputs.confirm_play == true && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Live HTTP checks
+        run: |
+          [ "${{ inputs.deploy }}" = "true" ] && sleep 10
+          base=https://play.horrass96.com
+          fail=0
+          check() { # label want path
+            code=$(curl -s -o /tmp/body -w '%{http_code}' "$base$3")
+            if [ "$code" = "$2" ]; then r=PASS; else r=FAIL; fail=1; fi
+            echo "$r  $1: $3 -> $code (want $2)"
+          }
+          has() { # label needle path
+            if curl -s "$base$3" | grep -q -- "$2"; then r=PASS; else r=FAIL; fail=1; fi
+            echo "$r  $1"
+          }
+          check "privacy page" 200 /v3/privacy
+          check "app-mode script" 200 /v3/app-mode.js
+          check "home" 200 /v3/
+          check "sign-in client" 200 /auth-client.js
+          check "account deletion page" 200 /v3/delete-account
+          for p in /v3/subscription.html /v3/terms.html /v3/refund.html /api/payments /api/checkout /api/pay; do
+            check "blocked payment path" 404 $p
+          done
+          has "privacy has the YouTube paragraph" 'youtube-nocookie' /v3/privacy
+          has "privacy has the third-party exception" 'we do not control that processing' /v3/privacy
+          if [ "$fail" = 1 ]; then
+            if [ "${{ inputs.deploy }}" = "true" ]; then echo "Content check failed after deploy: roll back with the id printed in the infrastructure job."; exit 1; fi
+            echo "NOTE: some published content differs from main. This is the published site, not an infrastructure failure. Check-only mode reports it and does not fail."
+          fi

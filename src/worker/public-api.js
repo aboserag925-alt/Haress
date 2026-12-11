@@ -8,8 +8,8 @@
  *   GET  /api/library/files/:id   بايتات ملف معتمد مع دعم Range (كائن Supabase Storage)
  *   POST /api/questions           سؤال زائر -> Telegram مع Turnstile وحد يومي مشترك
  *
- * كل دالة مسار ترجع null عندما لا تنطبق، فيكمل index.js إلى وكيل Railway الحالي
- * حتى تُضبط أسرار العامل الجديدة. لا تُطبع أي أسرار ولا تُعاد في أي استجابة.
+ * كل دالة مسار ترجع null عندما لا تنطبق، فينتهي الطلب في index.js بـ 404 عربي؛
+ * لا يوجد وكيل خارجي. لا تُطبع أي أسرار ولا تُعاد في أي استجابة.
  */
 
 const SUPABASE_BUCKET = 'haress-media';
@@ -146,6 +146,27 @@ export function publicLibraryItems(manifest) {
         url: '/api/library/files/' + item.id
       };
     });
+}
+
+// عنصر واحد من المكتبة العامة بمعرّفه: تستخدمه صفحة الدرس لكتابة بطاقة المشاركة.
+// يعيد null عندما لا يوجد، ويرفع الخطأ عندما يتعذر قراءة المانيفست (ليفرّق المتصل بين
+// «غير موجود» و«تعذر التحقق»).
+export async function publicLibraryItem(request, env, fetchImpl, id) {
+  if (!UUID_ONLY.test(String(id || ''))) return null;
+  const config = storageConfig(env);
+  if (!config) throw new Error('library storage is not configured');
+  const manifest = await readManifest(request, config, fetchImpl);
+  const items = publicLibraryItems(manifest);
+  return items.find(function (item) { return item.id === String(id).toLowerCase(); }) || null;
+}
+
+// القائمة العامة كاملة (نفس ما يعيده /api/library) لمن يحتاجها داخل العامل.
+// null يعني أن الإعداد غير مكتمل، والخطأ يعني أن المانيفست تعذرت قراءته.
+export async function publicLibraryCatalog(request, env, fetchImpl) {
+  const config = storageConfig(env);
+  if (!config) return null;
+  const manifest = await readManifest(request, config, fetchImpl);
+  return publicLibraryItems(manifest);
 }
 
 function objectUrl(config, key) {
@@ -510,7 +531,7 @@ async function questionsRoute(request, env, fetchImpl) {
 
 /**
  * توجيه المسارات العامة الثلاثة. يرجع null للمسار غير المعني أو عندما لا تكتمل
- * إعدادات العامل، فيكمل الطلب إلى وكيل Railway الحالي.
+ * إعدادات العامل، فينتهي الطلب بـ 404 عربي في index.js.
  */
 export async function publicApiRoute(request, env, fetchImpl) {
   if (!env || env.DEPLOYMENT_ENV !== 'production') return null;
