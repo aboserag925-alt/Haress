@@ -3,9 +3,10 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
+const { readPage } = require('../page-source.js');
 const list = fs.readFileSync(path.join(__dirname, 'text-books.js'), 'utf8');
 const reader = fs.readFileSync(path.join(__dirname, 'text-reader.js'), 'utf8');
-const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+const html = readPage(path.join(__dirname, 'index.html'));
 
 test('the text-books list only shows what the build produced and stays hidden otherwise', () => {
   assert.match(list, /\/v3\/texts\/index\.json/);

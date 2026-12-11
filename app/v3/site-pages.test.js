@@ -2,9 +2,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const { readPage } = require('../page-source');
 const dir = __dirname;
 const pages = ['about.html', 'contact.html', 'terms.html', 'privacy.html', 'refund.html', 'subscription.html'];
-const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+const read = (f) => readPage(path.join(dir, f));
 test('five legal pages exist, are Arabic RTL, and have no external scripts, images or CDN', () => {
   pages.forEach((p) => {
     const h = read(p);
@@ -76,7 +77,7 @@ test('sponsors link is in the top nav, the side index and the drawer, and opens 
 });
 test('mobile drawer: hamburger, ask button, real sections incl. sponsors, close controls', () => {
   const fs2 = require('fs'), path2 = require('path');
-  const html = fs2.readFileSync(path2.join(__dirname, 'index.html'), 'utf8');
+  const html = readPage(path.join(__dirname, 'index.html'));
   const js = fs2.readFileSync(path2.join(__dirname, 'drawer.js'), 'utf8');
   assert.match(html, /id="drawerOpen"[^>]*aria-controls="siteDrawer"/);
   const d = html.slice(html.indexOf('id="siteDrawer"'));

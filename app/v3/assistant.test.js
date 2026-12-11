@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const A = require('./assistant.js');
+const { readPage } = require('../page-source.js');
 const archive = JSON.parse(fs.readFileSync(path.join(__dirname, 'archive/archive-data.json'), 'utf8'));
 const books = JSON.parse(fs.readFileSync(path.join(__dirname, '../books.json'), 'utf8'));
 const idx = A.buildIndex({ archive, books, youtube: { items: [{ title: 'مجلس قراءة وشرح صحيح مسلم 70', url: 'https://www.youtube.com/watch?v=aHzqBHCyrUo' }] } });
@@ -52,7 +53,7 @@ test('free allowance is 3 questions per browser', () => {
   A.consume(); assert.equal(A.remaining(), 0);
 });
 test('page wires the assistant script and form, and the module has no AI or secret endpoints', () => {
-  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const html = readPage(path.join(__dirname, 'index.html'));
   assert.match(html, /assistant\.js\?v=/);
   assert.match(html, /id="assistForm"/);
   const src = fs.readFileSync(path.join(__dirname, 'assistant.js'), 'utf8');

@@ -7,9 +7,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { readPage } = require('../page-source.js');
 
 const source = fs.readFileSync(path.join(__dirname, 'owned-books.js'), 'utf8');
-const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+const html = readPage(path.join(__dirname, 'index.html'));
 
 const EMPTY = 'لا توجد كتب مفتوحة لحسابك حتى الآن.';
 const SIGNED_OUT = 'سجّل الدخول لعرض كتب حسابك.';

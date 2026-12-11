@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const A = require('./assistant.js');
 const AP = require('./audio-preview.js');
+const { readPage } = require('../page-source');
 
 test('live button points at the recordings channel', () => {
   const s = fs.readFileSync(path.join(__dirname, 'live-now.js'), 'utf8');
@@ -111,7 +112,7 @@ test('OneSignal: concurrent calls add one script, and a failed script is removed
 });
 
 test('Search Console verification tag is in the head of /v3/ only, not in the legal pages', () => {
-  const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
+  const read = (f) => readPage(path.join(__dirname, f));
   const tag = '<meta name="google-site-verification" content="3WmdEXww4fvFgJbJudDQi6TNPHqFNrZ0HfjLHl3Ob8U" />';
   const idx = read('index.html');
   const head = idx.slice(idx.indexOf('<head>'), idx.indexOf('</head>'));

@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { readPage } = require('../page-source.js');
 
 global.window = {};
 require('./user-data-sync.js');
@@ -60,7 +61,7 @@ test('syncAccount uploads only that row and reads back only settings', () => {
 test('dhikr counters still persist locally, and the page loads the sync module', () => {
   assert.match(runtime, /store\(key,String\(count\)\)/, 'the counter must still be written to device storage');
   assert.match(runtime, /readStore\(key\)/, 'the counter must still be read from device storage');
-  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const html = readPage(path.join(__dirname, 'index.html'));
   const moduleTag = html.indexOf('/v3/user-data-sync.js');
   const runtimeTag = html.indexOf('/v3/v3-runtime.js');
   assert.ok(moduleTag > 0 && moduleTag < runtimeTag, 'user-data-sync.js must load before the runtime');

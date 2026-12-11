@@ -17,10 +17,12 @@ import { jsonResponse, readJsonBody, supabaseAccess } from './admin-api.js';
  * to whoever is spraying stolen passwords that the password works on a member account, so the
  * answer must not change once the password check passes.
  *
- * Rate limit: ten attempts per address per ten minutes, counted in the isolate's memory. Like the
- * question form's limiter this is best effort across isolates; it is enough to make a spray
- * expensive. When the admin form has solved the Turnstile challenge, the token is passed to Supabase
- * Auth with the password grant, so Supabase's CAPTCHA protection still applies to this path.
+ * Rate limit: ten attempts per address per ten minutes, counted in the ADMIN_LOGIN_LIMITER Durable
+ * Object so the window holds across isolates (a Map in isolate memory let a spray spread over many
+ * isolates take ten attempts per isolate). The in-memory counter is only a fallback for a
+ * deployment that has no binding, such as `npm start` and the unit tests. When the admin form has
+ * solved the Turnstile challenge, the token is passed to Supabase Auth with the password grant, so
+ * Supabase's CAPTCHA protection still applies to this path.
  */
 
 const USERNAME = /^[a-z0-9][a-z0-9._-]{2,23}$/;
@@ -36,7 +38,7 @@ const METHOD_NOT_SUPPORTED = 'طريقة الطلب غير مدعومة.';
 
 const attempts = new Map();
 
-/** Test seam: the limiter is module state, so tests start from a clean window. */
+/** Test seam: the fallback limiter is module state, so tests start from a clean window. */
 export function resetLoginRateLimit() {
   attempts.clear();
 }
@@ -46,7 +48,11 @@ function clientAddress(request) {
   return (forwarded && forwarded.trim()) || 'unknown';
 }
 
-function withinRateLimit(address, now) {
+/**
+ * Fallback counter for a deployment without the ADMIN_LOGIN_LIMITER binding (local `npm start` and
+ * the unit tests). It lives in the isolate's memory, so it is never the only limiter in production.
+ */
+function withinLocalRateLimit(address, now) {
   if (attempts.size > 10000) {
     for (const [key, entry] of attempts) {
       if (entry.resetAt <= now) attempts.delete(key);
@@ -60,6 +66,25 @@ function withinRateLimit(address, now) {
   if (entry.count >= RATE_ATTEMPTS) return false;
   entry.count += 1;
   return true;
+}
+
+/**
+ * Asks the shared counter that every isolate sees. Throws when the object cannot answer, so the
+ * route fails closed instead of letting the attempt through.
+ */
+async function withinRateLimit(address, now, env) {
+  const namespace = env && env.ADMIN_LOGIN_LIMITER;
+  if (!namespace || typeof namespace.idFromName !== 'function') return withinLocalRateLimit(address, now);
+  const stub = namespace.get(namespace.idFromName('admin-login'));
+  const answer = await stub.fetch('https://admin-login-limiter/consume', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ address })
+  });
+  if (!answer.ok) throw new Error('limiter-unavailable');
+  const result = await answer.json().catch(() => null);
+  if (!result || typeof result.allowed !== 'boolean') throw new Error('limiter-unavailable');
+  return result.allowed;
 }
 
 async function resolveEmail(identifier, directory, fetchImpl) {
@@ -97,7 +122,13 @@ export async function adminLoginRoute(request, env, fetchImpl) {
   const directory = env && env.ADMIN_DIRECTORY;
   if (!access || !directory) return jsonResponse(503, { error: UNAVAILABLE });
 
-  if (!withinRateLimit(clientAddress(request), Date.now())) {
+  let allowed = true;
+  try {
+    allowed = await withinRateLimit(clientAddress(request), Date.now(), env);
+  } catch {
+    return jsonResponse(503, { error: UNAVAILABLE });
+  }
+  if (!allowed) {
     return jsonResponse(429, { error: TOO_MANY }, { 'Retry-After': String(RATE_WINDOW_MS / 1000) });
   }
 

@@ -3,9 +3,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { readPage } = require('../page-source');
 
 const runtime = fs.readFileSync(path.join(__dirname, 'v3-runtime.js'), 'utf8');
-const admin = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
+const admin = readPage(path.join(__dirname, '..', 'admin.html'));
 const client = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'auth-client.js'), 'utf8');
 
 test('v3 login and signup pass the Turnstile token to native Supabase Auth', () => {
@@ -22,7 +23,7 @@ test('v3 password reset and retry supply CAPTCHA without consuming it locally', 
   assert.match(runtime, /authRecoveryToken\(true\)/);
   assert.match(runtime, /requestPasswordReset\(email,captcha\)/);
   assert.match(client, /resetPasswordForEmail\(email, \{ redirectTo: redirectTo, .*captchaToken/);
-  const page = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const page = readPage(path.join(__dirname, 'index.html'));
   assert.match(page, /id="recoveryTurnstile"/);
 });
 

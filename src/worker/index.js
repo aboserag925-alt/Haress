@@ -42,11 +42,12 @@ const SHARED_ROOT_SCRIPTS = new Set(['/auth-client.js', '/runtime-config.js', '/
 const STATIC_IMAGE_PATH = /\.(?:avif|webp|jpe?g|png|gif|svg|ico)$/i;
 
 // Keep this policy identical to server/security-headers.js (a parity test enforces it).
-// 'unsafe-inline' for scripts is a temporary concession: app/index.html, index.html and
-// app/admin.html still use inline <script> blocks and onclick="" handlers. Remove it after
-// moving them to external files, then switch script-src to 'self' only.
+// Neither scripts nor styles allow 'unsafe-inline': the pages carry no inline <script>, no inline
+// <style> and no onclick="" handler. Inline code lives in the page's own .js/.css file, and clicks
+// go through data-csp-* attributes handled by app/csp-actions.js. A new inline script or style
+// attribute will be blocked by the browser, so add it as a file instead.
 export const SECURITY_HEADERS = {
-  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://www.youtube.com https://static.cloudflareinsights.com https://cdn.onesignal.com https://api.onesignal.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' https:; connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com https://cloudflareinsights.com https://onesignal.com https://api.onesignal.com; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://www.youtube.com https://static.cloudflareinsights.com https://cdn.onesignal.com https://api.onesignal.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' https:; connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com https://cloudflareinsights.com https://onesignal.com https://api.onesignal.com; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -583,6 +584,7 @@ import { lessonsApiRoute, sitemapRoute } from './lessons-api.js';
 export { MediaBotQueue } from './media-bot.js';
 export { SiteStats } from './site-stats.js';
 export { AdminDirectory } from './admin-directory.js';
+export { AdminLoginLimiter } from './admin-login-limiter.js';
 export { AgentChat } from './agent-chat.js';
 export { AgentHeartbeat } from './agent-heartbeat.js';
 import { heartbeatRoute } from './agent-heartbeat.js';
@@ -943,7 +945,7 @@ async function routeRequest(request, env, fetchImpl, ctx) {
 function pageNotFound() {
   const html = `<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>الصفحة غير موجودة | استراحة أهل الأثر</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6eedd;color:#1c2a3a;font-family:system-ui,"Noto Naskh Arabic",sans-serif;line-height:2;text-align:center}main{max-width:560px;padding:32px 20px}h1{color:#0b1f5e;font-size:24px}p{color:#3b4a5e}a{display:inline-block;margin:8px 6px 0;padding:11px 22px;border-radius:12px;background:#0b1f5e;color:#fff;text-decoration:none;font-weight:700}a.alt{background:transparent;color:#0b1f5e;border:1px solid #0b1f5e}</style></head>
+<link rel="stylesheet" href="/not-found.css"></head>
 <body><main><h1>الصفحة غير موجودة</h1><p>الرابط الذي فتحته غير متاح. يمكنك العودة إلى الرئيسية أو إلى المكتبة.</p><p><a href="/v3/">العودة إلى الرئيسية</a><a class="alt" href="/v3/library">المكتبة</a></p></main></body></html>`;
   return new Response(html, {
     status: 404,

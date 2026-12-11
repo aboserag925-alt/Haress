@@ -56,7 +56,7 @@
 <script defer src="/v3/documents.js?v=20261208-search1"></script>
 <script defer src="/v3/v3-adapter.js?v=20261128"></script>
 
-<style>.footer-legal{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px}.footer-legal a{text-decoration:underline}.text-books-group{margin:26px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line-soft,#2b4a3a);font-size:15px;font-weight:700;color:var(--gold-pale,#f2d9a4)}.text-books-note{font-size:12px;color:var(--muted,#a9b7ae)}.yt-debates{margin:14px 0 4px;padding:12px 14px;border:1px solid var(--line-soft,#2b4a3a);border-radius:14px}.yt-debates-heading{margin:0 0 4px;font-size:15px;font-weight:700;color:var(--gold-pale,#f2d9a4)}.yt-debates-note{margin:0 0 8px;font-size:12px}</style>
+<link rel="stylesheet" href="home.css">
 <link rel="stylesheet" href="/v3/nudge-v4.css?v=20261210-contrast1">
 <link data-haress-web-only rel="stylesheet" href="/v3/members.css?v=20261205-members1">
 <link rel="stylesheet" href="/v3/lesson.css?v=20261205-lesson1">
@@ -70,13 +70,13 @@
       <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       <span><b>أهل الأثر</b><small>مجلس العلم والذكر</small></span>
     </a>
-    <nav class="primary-links" aria-label="التنقل الرئيسي"><button type="button" data-v3-target="sched">الرئيسية</button><button type="button" data-v3-target="media">المكتبة</button><button type="button" data-v3-target="archive">الأقسام</button><button type="button" data-v3-target="about">عن المنصة</button><button type="button" data-v3-target="q">السؤال</button><button type="button" data-v3-target="suggestions">اقتراحات</button><button type="button" onclick="location.href='/v3/contact.html'">اتصل بنا</button><button type="button" data-haress-web-only onclick="location.href='/v3/subscription.html'">الاشتراك</button><button type="button" data-v3-target="sponsors">الرعاة</button></nav><div class="masthead-meta">
+    <nav class="primary-links" aria-label="التنقل الرئيسي"><button type="button" data-v3-target="sched">الرئيسية</button><button type="button" data-v3-target="media">المكتبة</button><button type="button" data-v3-target="archive">الأقسام</button><button type="button" data-v3-target="about">عن المنصة</button><button type="button" data-v3-target="q">السؤال</button><button type="button" data-v3-target="suggestions">اقتراحات</button><button type="button" data-csp-href="/v3/contact.html">اتصل بنا</button><button type="button" data-haress-web-only data-csp-href="/v3/subscription.html">الاشتراك</button><button type="button" data-v3-target="sponsors">الرعاة</button></nav><div class="masthead-meta">
       <span class="edition">القرآن والسنة بفهم أهل السنة</span>
       <button class="member-chip" id="memberChip" type="button" data-v3-target="members" aria-label="قسم المشتركين" hidden><span class="member-star" aria-hidden="true">✦</span> مشترك</button>
       <button class="radio-launch" id="quranRadioButton" type="button" aria-expanded="false" aria-controls="quranRadioPanel">استمع إلى القرآن <span aria-hidden="true">◖</span></button>
       <button class="icon-button" type="button" data-v3-theme-toggle aria-label="تبديل المظهر">◐</button>
-      <button class="text-button" type="button" onclick="share()">مشاركة <span aria-hidden="true">↗</span></button>
-      <button data-haress-web-only class="text-button" type="button" onclick="document.getElementById('supportDialog').showModal()">دعم المجلس <span aria-hidden="true">↗</span></button>
+      <button class="text-button" type="button" data-csp-action="share">مشاركة <span aria-hidden="true">↗</span></button>
+      <button data-haress-web-only class="text-button" type="button" data-csp-action="support-dialog">دعم المجلس <span aria-hidden="true">↗</span></button>
     </div>
   </header>
 
@@ -123,7 +123,7 @@
         <p class="eyebrow"><span class="live-dot"></span> بسم الله الرحمن الرحيم</p>
         <p class="opening-kicker">القرآن والسنة بفهم أهل السنة</p>
         <h1 id="welcomeTitle">المجلس العلمي<br><em>لأهل الأثر</em></h1>
-        <blockquote class="hero-quote"><p>أشرف الأعمال قاطبةً أن تموت خادمًا لهذا الدين</p><span style="display:block;font-size:13px;opacity:.75;margin-top:2px">شعار المجلس</span></blockquote>
+        <blockquote class="hero-quote"><p>أشرف الأعمال قاطبةً أن تموت خادمًا لهذا الدين</p><span class="note-13">شعار المجلس</span></blockquote>
         <p class="opening-lede">دروس ومحاضرات، مكتبة علمية، وأبواب للذكر والسؤال. نجتمع على العلم النافع وحسن العمل.</p>
         <p class="supervision">بإشراف الدكتور خالد الحارس</p>
         <div class="opening-actions">
@@ -312,7 +312,7 @@
           <div class="scene-card"><label class="field" for="qt">موضوع الاستشارة<textarea id="qt" maxlength="1600" placeholder="اكتب سؤالك أو ملاحظتك هنا…" rows="6"></textarea></label>
             <div id="questionTurnstile" class="question-turnstile" hidden aria-label="التحقق الأمني"></div><p id="questionTurnstileStatus" class="status" role="status" aria-live="polite" hidden></p>
             <label class="question-consent"><input id="questionConsent" type="checkbox"><span>أوافق على إرسال سؤالي كما كتبته إلى الشيخ عبر Telegram.</span></label>
-            <div class="question-actions"><button class="gold-action" id="sendQuestionBtn" type="button" disabled>إرسال للمراجعة <span>←</span></button><button class="outline-action" type="button" onclick="copyQ()">نسخ السؤال</button></div>
+            <div class="question-actions"><button class="gold-action" id="sendQuestionBtn" type="button" disabled>إرسال للمراجعة <span>←</span></button><button class="outline-action" type="button" data-csp-action="copy-question">نسخ السؤال</button></div>
             <p class="status" id="qm" role="status" aria-live="polite">لن يُرسل السؤال قبل موافقتك.</p>
           </div>
         </section>
@@ -357,7 +357,7 @@
               </button>
               <p class="auth-divider"><span>أو بالبريد الإلكتروني</span></p>
             </div>
-            <form id="authForm" class="auth-form" hidden><label class="field" for="authEmail">البريد الإلكتروني<input id="authEmail" type="email" autocomplete="email" inputmode="email" required placeholder="name@example.com"></label><label class="field" for="authPassword">كلمة المرور<input id="authPassword" type="password" autocomplete="current-password" minlength="8" required placeholder="ثمانية أحرف على الأقل"></label><label class="question-consent" for="signupConsent"><input id="signupConsent" type="checkbox"><span>أوافق على <a href="/v3/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية والشروط</a><small style="display:block;font-size:12px;opacity:.75">يُطلب عند إنشاء حساب جديد</small></span></label><div id="signupTurnstile" class="question-turnstile" hidden aria-label="التحقق الأمني"></div><p id="signupTurnstileStatus" class="status" role="status" aria-live="polite" hidden></p><div class="auth-actions"><button id="signInBtn" class="gold-action" type="submit">تسجيل الدخول</button><button id="signUpBtn" class="outline-action" type="button">إنشاء حساب</button></div><p class="auth-reset-line"><button id="resetPasswordBtn" class="link-action" type="button">نسيت كلمة المرور؟</button></p></form>
+            <form id="authForm" class="auth-form" hidden><label class="field" for="authEmail">البريد الإلكتروني<input id="authEmail" type="email" autocomplete="email" inputmode="email" required placeholder="name@example.com"></label><label class="field" for="authPassword">كلمة المرور<input id="authPassword" type="password" autocomplete="current-password" minlength="8" required placeholder="ثمانية أحرف على الأقل"></label><label class="question-consent" for="signupConsent"><input id="signupConsent" type="checkbox"><span>أوافق على <a href="/v3/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية والشروط</a><small class="note-12">يُطلب عند إنشاء حساب جديد</small></span></label><div id="signupTurnstile" class="question-turnstile" hidden aria-label="التحقق الأمني"></div><p id="signupTurnstileStatus" class="status" role="status" aria-live="polite" hidden></p><div class="auth-actions"><button id="signInBtn" class="gold-action" type="submit">تسجيل الدخول</button><button id="signUpBtn" class="outline-action" type="button">إنشاء حساب</button></div><p class="auth-reset-line"><button id="resetPasswordBtn" class="link-action" type="button">نسيت كلمة المرور؟</button></p></form>
             <div id="passwordResetPanel" class="notice recovery-panel" hidden>
               <p><b>تعيين كلمة مرور جديدة</b></p>
               <p id="recoveryHint" class="recovery-hint">فتحت رابط الاستعادة من بريدك. اكتب كلمة المرور الجديدة مرتين ثم احفظها.</p>
@@ -421,13 +421,13 @@
         <section id="greats" hidden tabindex="-1" class="scene" aria-labelledby="greatsTitle">
           <header class="scene-heading"><p class="eyebrow">سلسلة مرئية</p><h2 id="greatsTitle">عظماء الإسلام</h2><p>حلقات الشيخ العامة من قناته على يوتيوب.</p></header>
           <div class="scene-card"><p class="notice" role="note">الحلقات المعروضة <b id="greatsCount">١١</b> حلقة، وهي ما ظهر من قناة الشيخ، والقائمة قد لا تكون كاملة. الفيديوهات عامة على يوتيوب ولا قفل عليها.</p>
-            <div id="greatsItems" class="greats-list" style="display:grid;gap:10px;margin:14px 0"></div>
+            <div id="greatsItems" class="greats-list grid-gap-10"></div>
             <a class="outline-action yt-all" href="https://www.youtube.com/@Khaled_Najm/search?query=%D8%B9%D8%B8%D9%85%D8%A7%D8%A1+%D8%A7%D9%84%D8%A5%D8%B3%D9%84%D8%A7%D9%85" target="_blank" rel="noopener noreferrer">كل حلقات السلسلة على يوتيوب ↗</a></div>
         </section>
         <section id="tgaudio" hidden tabindex="-1" class="scene" aria-labelledby="tgaudioTitle">
           <header class="scene-heading"><p class="eyebrow">مجالس صوتية</p><h2 id="tgaudioTitle">التسجيلات الصوتية</h2><p>كل التسجيلات تُشغَّل داخل الموقع مباشرة من ملفاتنا، دون مغادرته.</p></header>
-          <div class="scene-card"><details id="tgaudioBox" open><summary style="cursor:pointer;font-weight:700">قائمة التسجيلات (<b id="tgaudioCount">0</b>)</summary>
-            <div id="tgaudioItems" style="margin:8px 0"></div></details></div>
+          <div class="scene-card"><details id="tgaudioBox" open><summary class="summary-bold">قائمة التسجيلات (<b id="tgaudioCount">0</b>)</summary>
+            <div id="tgaudioItems" class="my-8"></div></details></div>
         </section>
         <section id="about" hidden tabindex="-1" class="scene">
           <img class="about-portrait" src="/v3/sheikh-portrait.webp" width="168" height="168" alt="الدكتور خالد الحارس" loading="lazy" decoding="async">
@@ -436,7 +436,7 @@
           <div class="about-meta"><span>السبت — الخميس</span><span>٧:٠٠ و١٠:٠٠ مساءً</span><span>الجمعة — لا دروس</span></div>
           <div class="social-links"><a href="https://www.youtube.com/@Khaled_Najm" target="_blank" rel="noopener noreferrer">يوتيوب ↗</a><a href="https://www.tiktok.com/@d.khaled.4" target="_blank" rel="noopener noreferrer">تيك توك ↗</a><a href="https://www.facebook.com/khttab.negmeldeen" target="_blank" rel="noopener noreferrer">فيسبوك ↗</a></div>
           <aside class="fb-follow" id="fbFollow" aria-labelledby="fbFollowTitle"><h3 id="fbFollowTitle">تابعنا على فيسبوك</h3><p>أحدث المنشورات والإعلانات على صفحة الشيخ في فيسبوك.</p><a class="outline-action fb-follow-btn" href="https://www.facebook.com/khttab.negmeldeen" target="_blank" rel="noopener noreferrer">متابعة الصفحة على فيسبوك ↗</a></aside>
-          <button class="outline-action" type="button" onclick="share()">مشاركة رابط المجلس ↗</button>
+          <button class="outline-action" type="button" data-csp-action="share">مشاركة رابط المجلس ↗</button>
         </section>
         <section id="sponsors" hidden tabindex="-1" class="sponsors" aria-labelledby="sponsorsTitle">
     <h2 id="sponsorsTitle">الرعاة</h2>
@@ -473,13 +473,13 @@
 
 
 
-  <footer class="colophon"><span>استراحة أهل الأثر</span><nav class="footer-legal" aria-label="صفحات الموقع"><a href="/v3/about.html">عن المنصة</a><a href="/v3/contact.html">اتصل بنا</a><a href="/v3/terms.html">الشروط والأحكام</a><a href="/v3/privacy.html">سياسة الخصوصية</a><a href="https://www.facebook.com/khttab.negmeldeen" target="_blank" rel="noopener noreferrer">فيسبوك</a><a href="/v3/subscription.html">الاشتراك والسعر</a><a href="/v3/refund.html">الاسترجاع والإلغاء</a></nav><span>القرآن والسنة بفهم أهل السنة</span><span>تصميم محمد سراج</span><div class="footer-actions"><button id="pushBtn" class="text-button" type="button" hidden>تنبيهات الدروس والبث<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-inline-start:6px"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button><button class="text-button" type="button" onclick="share()">مشاركة المجلس ↗</button><button data-haress-web-only class="text-button" type="button" onclick="document.getElementById('supportDialog').showModal()">دعم المجلس ↗</button><button id="inst" class="install-fab" type="button" onclick="install()" hidden>تثبيت التطبيق</button></div></footer>
+  <footer class="colophon"><span>استراحة أهل الأثر</span><nav class="footer-legal" aria-label="صفحات الموقع"><a href="/v3/about.html">عن المنصة</a><a href="/v3/contact.html">اتصل بنا</a><a href="/v3/terms.html">الشروط والأحكام</a><a href="/v3/privacy.html">سياسة الخصوصية</a><a href="https://www.facebook.com/khttab.negmeldeen" target="_blank" rel="noopener noreferrer">فيسبوك</a><a href="/v3/subscription.html">الاشتراك والسعر</a><a href="/v3/refund.html">الاسترجاع والإلغاء</a></nav><span>القرآن والسنة بفهم أهل السنة</span><span>تصميم محمد سراج</span><div class="footer-actions"><button id="pushBtn" class="text-button" type="button" hidden>تنبيهات الدروس والبث<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon-inline-shift"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button><button class="text-button" type="button" data-csp-action="share">مشاركة المجلس ↗</button><button data-haress-web-only class="text-button" type="button" data-csp-action="support-dialog">دعم المجلس ↗</button><button id="inst" class="install-fab" type="button" data-csp-action="install" hidden>تثبيت التطبيق</button></div></footer>
 </div>
 
-<button data-haress-web-only class="mobile-support" type="button" onclick="document.getElementById('supportDialog').showModal()">دعم المجلس <span>↗</span></button>
+<button data-haress-web-only class="mobile-support" type="button" data-csp-action="support-dialog">دعم المجلس <span>↗</span></button>
 <dialog data-haress-web-only class="support-dialog" id="supportDialog" aria-labelledby="supportDialogTitle">
   <div class="dialog-ornament" aria-hidden="true">✳</div><h2 id="supportDialogTitle">ساهم في استمرار نشر العلم</h2><p>يمكنك دعم استراحة أهل الأثر عبر إنستا باي الدكتور خالد الحارس. جزاك الله خيرًا على مساهمتك.</p>
-  <div class="wallet-detail"><strong>إنستا باي · د. خالد الحارس</strong><div class="wallet-number"><button class="outline-action" type="button" data-reveal-number="01001965665" aria-expanded="false">إظهار رقم إنستا باي</button><b dir="ltr" class="reveal-target" hidden></b><button class="outline-action" type="button" data-support-number="01001965665" onclick="copySupportNumber(this)" hidden>نسخ الرقم</button></div><p>حوّل المبلغ إلى الرقم عبر إنستا باي، ثم احتفظ بإيصال التحويل.</p><span class="copy-feedback" role="status" aria-live="polite"></span></div>
+  <div class="wallet-detail"><strong>إنستا باي · د. خالد الحارس</strong><div class="wallet-number"><button class="outline-action" type="button" data-reveal-number="01001965665" aria-expanded="false">إظهار رقم إنستا باي</button><b dir="ltr" class="reveal-target" hidden></b><button class="outline-action" type="button" data-support-number="01001965665" data-csp-action="copy-support" hidden>نسخ الرقم</button></div><p>حوّل المبلغ إلى الرقم عبر إنستا باي، ثم احتفظ بإيصال التحويل.</p><span class="copy-feedback" role="status" aria-live="polite"></span></div>
   <form method="dialog"><button class="gold-action" type="submit">إغلاق</button></form>
 </dialog>
 <div id="deploy-probe" hidden></div>
@@ -496,5 +496,6 @@
 </div>
 <script defer src="/v3/drawer.js?v=20261204-drawer2"></script>
 <script defer src="/v3/routes.js?v=20261204-routes1"></script>
+<script defer src="../csp-actions.js"></script>
 </body>
 </html>

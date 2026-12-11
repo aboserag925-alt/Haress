@@ -1,8 +1,9 @@
+const { readPage } = require('../page-source.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+const html = readPage(path.join(__dirname, 'index.html'));
 const src = fs.readFileSync(path.join(__dirname, 'audio-preview.js'), 'utf8');
 const runtime = fs.readFileSync(path.join(__dirname, 'v3-runtime.js'), 'utf8');
 const A = require('./audio-preview.js');

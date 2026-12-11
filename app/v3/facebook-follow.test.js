@@ -2,7 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+const { readPage } = require('../page-source.js');
+const html = readPage(path.join(__dirname, 'index.html'));
 const FB = 'https://www.facebook.com/khttab.negmeldeen';
 test('Facebook follow section exists with the canonical page link, opening safely in a new tab', () => {
   const m = html.match(/<aside class="fb-follow"[\s\S]*?<\/aside>/);
@@ -17,7 +18,7 @@ test('footer links to Facebook and no Facebook script or iframe loads', () => {
   assert.doesNotMatch(html, /connect\.facebook\.net|<iframe[^>]+facebook/i);
 });
 test('contact page and app home link to the same Facebook account safely', () => {
-  const c = fs.readFileSync(path.join(__dirname, 'contact.html'), 'utf8');
+  const c = readPage(path.join(__dirname, 'contact.html'));
   assert.match(c, /href="https:\/\/www\.facebook\.com\/khttab\.negmeldeen" target="_blank" rel="noopener noreferrer"/);
   assert.doesNotMatch(c.replace('<script src="/v3/app-mode.js"></script>', ''), /<script|<iframe/i);
   const a = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');

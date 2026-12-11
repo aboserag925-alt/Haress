@@ -3,8 +3,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
+const { readPage } = require('./page-source');
 
-const page = fs.readFileSync(path.join(__dirname, 'admin.html'), 'utf8');
+const page = readPage(path.join(__dirname, 'admin.html'));
 
 test('the admin page splits its sections into tabs, one visible at a time', () => {
   assert.match(page, /id="adminTabs"/);

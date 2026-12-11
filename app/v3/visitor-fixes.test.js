@@ -3,8 +3,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { readPage } = require('../page-source');
 const app = path.join(__dirname, '..');
-const read = (p) => fs.readFileSync(path.join(app, p), 'utf8');
+const read = (p) => readPage(path.join(app, p));
 
 test('qibla bearing is only the number; the page markup already says "من الشمال"', () => {
   const runtime = read('v3/v3-runtime.js');
