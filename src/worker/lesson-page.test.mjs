@@ -118,7 +118,7 @@ describe('رأس الصفحة وبطاقة المشاركة', () => {
     assert.equal((html.match(/name="twitter:card"/g) || []).length, 1);
     assert.doesNotMatch(html, /workers\.dev/);
     assert.ok(html.includes('مجلس صحيح البخاري رقم 52'));
-    assert.ok(html.includes('<body>الصفحة</body>'));
+    assert.ok(html.includes('<body>الصفحة'));
   });
 
   it('علامات الاقتباس في العنوان لا تكسر الوسم', () => {
@@ -135,13 +135,13 @@ describe('مسار صفحة الدرس', () => {
     assert.match(response.headers.get('cache-control'), /max-age=300/);
     const html = await response.text();
     assert.ok(html.includes('مجلس صحيح البخاري رقم 52'));
-    assert.ok(html.includes('<body>الصفحة</body>'));
+    assert.ok(html.includes('<body>الصفحة'));
   });
 
   it('درس غير موجود = 404 بصفحة الموقع', async () => {
     const response = await lessonPageRoute(new Request('https://horrass96.com/v3/lesson/nope-1'), env, async () => new Response('x', { status: 500 }));
     assert.equal(response.status, 404);
-    assert.ok((await response.text()).includes('<body>الصفحة</body>'));
+    assert.ok((await response.text()).includes('<body>الصفحة'));
   });
 
   it('الطرق غير GET/HEAD مرفوضة، وغير مسار الدرس لا يُلمس', async () => {
@@ -179,7 +179,7 @@ describe('مسار صفحة الدرس', () => {
     };
     const response = await lessonPageRoute(new Request('https://horrass96.com/v3/lesson/majlis-008'), broken, async () => new Response('x'));
     assert.equal(response.status, 200);
-    assert.ok((await response.text()).includes('<body>الصفحة</body>'));
+    assert.ok((await response.text()).includes('<body>الصفحة'));
   });
 });
 

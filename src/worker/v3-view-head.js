@@ -11,7 +11,7 @@
  * العنوان القانوني والصورة دائمًا على horrass96.com، لا على نطاق العامل.
  */
 
-import { SITE_ORIGIN, SITE_NAME } from './lesson-page.js';
+import { SITE_ORIGIN, SITE_NAME, LESSON_INDEX_STYLES, injectLessonIndexNav } from './lesson-page.js';
 
 const DEFAULT_IMAGE = SITE_ORIGIN + '/v3/hero-featured.jpg';
 
@@ -97,7 +97,7 @@ export function injectViewHead(html, meta) {
     .replace(/<meta\s+name="twitter:[^"]*"[^>]*>\s*/gi, '')
     .replace(/<link\s+rel="canonical"[^>]*>\s*/gi, '');
   if (!/<\/head>/i.test(stripped)) return stripped;
-  return stripped.replace(/<\/head>/i, tags + '\n</head>');
+  return stripped.replace(/<\/head>/i, tags + '\n' + LESSON_INDEX_STYLES + '\n</head>');
 }
 
 /* GET /v3/library (وما معها): الصفحة نفسها برأسها الخاص. */
@@ -114,7 +114,8 @@ export async function v3ViewHeadRoute(request, env, options) {
   if (!env || !env.ASSETS || typeof env.ASSETS.fetch !== 'function') return null;
   const asset = await env.ASSETS.fetch(new Request(new URL('/v3/', url.origin).href, { method: 'GET' }));
   if (!asset || !asset.ok) return asset || null;
-  const body = injectViewHead(await asset.text(), meta);
+  /* رابط فهرس الدروس: كل عرض من عروض /v3 يقود الزاحف إلى فهرس كل صفحة درس. */
+  const body = injectLessonIndexNav(injectViewHead(await asset.text(), meta));
   const headers = {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'public, max-age=60',

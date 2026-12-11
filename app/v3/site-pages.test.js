@@ -6,12 +6,32 @@ const { readPage } = require('../page-source');
 const dir = __dirname;
 const pages = ['about.html', 'contact.html', 'terms.html', 'privacy.html', 'refund.html', 'subscription.html'];
 const read = (f) => readPage(path.join(dir, f));
+test('each legal page carries its own canonical URL on the official domain', () => {
+  const expected = {
+    'about.html': '/v3/about',
+    'contact.html': '/v3/contact',
+    'terms.html': '/v3/terms',
+    'privacy.html': '/v3/privacy',
+    'refund.html': '/v3/refund',
+    'subscription.html': '/v3/subscription'
+  };
+  pages.forEach((p) => {
+    const h = read(p);
+    const found = h.match(/<link rel="canonical" href="([^"]+)">/);
+    assert.ok(found, p + ' has a canonical link');
+    assert.equal(found[1], 'https://horrass96.com' + expected[p]);
+  });
+});
 test('five legal pages exist, are Arabic RTL, and have no external scripts, images or CDN', () => {
   pages.forEach((p) => {
     const h = read(p);
     assert.match(h, /<html lang="ar" dir="rtl">/);
     assert.match(h, /<h1>.+<\/h1>/);
-    assert.doesNotMatch(h.replace('<script src="/v3/app-mode.js"></script>', ''), /<script|<img|<link[^>]+href="https?:/i);
+    /* رابط canonical الوحيد المسموح: يشير إلى الصفحة نفسها على النطاق الرسمي، وليس موردًا خارجيًا. */
+    assert.doesNotMatch(
+      h.replace('<script src="/v3/app-mode.js"></script>', '').replace(/<link rel="canonical"[^>]*>/, ''),
+      /<script|<img|<link[^>]+href="https?:/i
+    );
   });
 });
 test('contact page has the temporary Telegram handle and the official email as a mailto link', () => {

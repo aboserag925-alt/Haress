@@ -21,6 +21,7 @@ import {
   SITE_NAME
 } from './lesson-page.js';
 import { publicLibraryCatalog } from './public-api.js';
+import { hasPlayableMedia, lessonIndexSitemapEntries } from './lesson-index.js';
 
 const LESSON_API_PATH = /^\/api\/lesson\/([A-Za-z0-9][A-Za-z0-9._-]{0,119})\/?$/;
 const SEARCH_PATH = '/api/lessons/search';
@@ -74,26 +75,25 @@ function sourceResult(source, state, detail, extra) {
   return { state: SOURCE_STATES.includes(state) ? state : 'error', detail: detail || '', ...(extra || {}) };
 }
 
+/*
+ * صفحات ثابتة لها عنوانها ورابطها القانوني الخاص، لا التي تعيد التوجيه ولا التي يشير
+ * رابطها القانوني إلى الرئيسية: كل رابط في الخريطة يجب أن يفتح صفحة قائمة بذاتها.
+ * أُخرجت /v3/worship و/v3/questions و/v3/council و/v3/suggestions و/v3/sponsors
+ * و/v3/members (رابطها القانوني هو الرئيسية)، وأُبدلت مسارات *.html بالمسارات النظيفة
+ * التي تُخدم فعلًا (/v3/about لا /v3/about.html).
+ */
 const SITE_PAGES = [
   ['/v3/', 'daily', '1.0'],
   ['/v3/library', 'weekly', '0.9'],
   ['/v3/sections', 'weekly', '0.7'],
   ['/v3/lectures', 'weekly', '0.6'],
   ['/v3/greats', 'weekly', '0.6'],
-  ['/v3/worship', 'monthly', '0.5'],
-  ['/v3/worship/qibla', 'monthly', '0.4'],
-  ['/v3/worship/adhkar', 'monthly', '0.5'],
-  ['/v3/questions', 'monthly', '0.5'],
-  ['/v3/council', 'monthly', '0.5'],
-  ['/v3/suggestions', 'monthly', '0.3'],
-  ['/v3/sponsors', 'monthly', '0.3'],
-  ['/v3/members', 'monthly', '0.4'],
-  ['/v3/about.html', 'monthly', '0.4'],
-  ['/v3/contact.html', 'monthly', '0.3'],
-  ['/v3/terms.html', 'yearly', '0.2'],
-  ['/v3/privacy.html', 'yearly', '0.2'],
-  ['/v3/refund.html', 'yearly', '0.2'],
-  ['/v3/subscription.html', 'monthly', '0.4']
+  ['/v3/about', 'monthly', '0.4'],
+  ['/v3/contact', 'monthly', '0.3'],
+  ['/v3/terms', 'yearly', '0.2'],
+  ['/v3/privacy', 'yearly', '0.2'],
+  ['/v3/refund', 'yearly', '0.2'],
+  ['/v3/subscription', 'monthly', '0.4']
 ];
 
 function json(status, payload, cacheSeconds) {
@@ -503,13 +503,8 @@ function isoDate(value) {
   return new Date(raw).toISOString().slice(0, 10);
 }
 
-/*
- * الدرس يدخل الخريطة فقط إذا كانت له وسائط تُشغَّل فعلًا: يوتيوب أو ملف صوتي/فيديو.
- * رابط صفحة بلا وسائط يجيب للزائر صفحة فارغة، فلا يُدرج في sitemap.
- */
-export function hasPlayableMedia(item) {
-  return Boolean(item && (item.youtubeId || item.audioUrl));
-}
+/* قاعدة الوسائط واحدة للفهرس وخريطة الموقع، وتعريفها في lesson-index.js. */
+export { hasPlayableMedia };
 
 /* خريطة الموقع: الصفحات الثابتة ثم كل درس له صفحة ووسائط. تُبنى من نفس البيانات التي تُبنى منها الصفحات. */
 export async function sitemapRoute(request, env, fetchImpl, options) {
@@ -523,6 +518,10 @@ export async function sitemapRoute(request, env, fetchImpl, options) {
   } catch { lessons = []; }
   const lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'];
   SITE_PAGES.forEach(function (page) {
+    lines.push('  <url><loc>' + escapeXml(SITE_ORIGIN + page[0]) + '</loc><changefreq>' + page[1] + '</changefreq><priority>' + page[2] + '</priority></url>');
+  });
+  /* صفحات فهرس الدروس: كل صفحة درس تُزحف من رابط داخلي، والخريطة تعلن صفحات الفهرس نفسها. */
+  lessonIndexSitemapEntries(lessons.filter(hasPlayableMedia).length).forEach(function (page) {
     lines.push('  <url><loc>' + escapeXml(SITE_ORIGIN + page[0]) + '</loc><changefreq>' + page[1] + '</changefreq><priority>' + page[2] + '</priority></url>');
   });
   const seen = {};

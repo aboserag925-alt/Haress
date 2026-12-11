@@ -230,10 +230,33 @@ export function lessonHeadTags(meta) {
   return lines.join('\n');
 }
 
+/*
+ * رابط فهرس الدروس وملف أنماطه: يُضاف إلى جسم صفحة الدرس وإلى عروض /v3، فتصبح كل
+ * صفحة درس على بعد نقرة واحدة من صفحة فهرس مفهرسة، لا من خريطة الموقع وحدها.
+ */
+export const LESSON_INDEX_STYLES = '<link rel="stylesheet" href="/v3/lessons.css">';
+
+export function lessonIndexNavHtml() {
+  return '<nav class="lesson-index-nav" aria-label="فهرس الدروس">' +
+    '<a href="/v3/lessons">فهرس كل الدروس</a>' +
+    '<a href="/v3/library">المكتبة</a>' +
+    '<a href="/v3/">الرئيسية</a>' +
+    '</nav>';
+}
+
+/* يضيف رابط الفهرس قبل نهاية الجسم، ومرة واحدة فقط. */
+export function injectLessonIndexNav(html) {
+  const source = String(html || '');
+  if (!source || source.indexOf('lesson-index-nav') >= 0) return source;
+  if (/<\/body>/i.test(source)) return source.replace(/<\/body>/i, lessonIndexNavHtml() + '\n</body>');
+  return source + lessonIndexNavHtml();
+}
+
 /* The page's own head is replaced, not extended: a crawler must never see two og:title tags. */
-export function injectLessonHead(html, meta) {
+export function injectLessonHead(html, meta, extra) {
   const tags = lessonHeadTags(meta);
   if (!tags) return String(html || '');
+  const robots = extra && extra.noindex ? '<meta name="robots" content="noindex,follow">' : '';
   const stripped = String(html || '')
     .replace(/<title>[\s\S]*?<\/title>\s*/i, '')
     .replace(/<meta\s+name="description"[^>]*>\s*/i, '')
@@ -241,7 +264,8 @@ export function injectLessonHead(html, meta) {
     .replace(/<meta\s+name="twitter:[^"]*"[^>]*>\s*/gi, '')
     .replace(/<link\s+rel="canonical"[^>]*>\s*/gi, '');
   if (!/<\/head>/i.test(stripped)) return stripped;
-  return stripped.replace(/<\/head>/i, tags + '\n</head>');
+  const extraTags = [robots, LESSON_INDEX_STYLES].filter(Boolean).join('\n');
+  return stripped.replace(/<\/head>/i, tags + (extraTags ? '\n' + extraTags : '') + '\n</head>');
 }
 
 async function readArchive(env, origin) {
@@ -421,7 +445,14 @@ export async function lessonPageRoute(request, env, fetchImpl, options) {
   try {
     result = await resolveLesson(slug, { request, env, fetchImpl, channelId: options && options.channelId });
   } catch { /* a broken source must not take the page down */ }
-  const body = result.meta ? injectLessonHead(html, result.meta) : html;
+  /*
+   * درس بلا وسائط (صفحة دورة أو محاضرة لم تُسجَّل بعد) لا شيء فيه يُفهرس: يُعلَّم
+   * noindex,follow حتى يبقى رابطه نافعًا ولا يزاحم صفحات الدروس التي فيها مادة.
+   * وحين يتعذّر حلّ الدرس لا نُعلّم شيئًا، فلا تُستبعد صفحة سليمة بسبب انقطاع مصدر.
+   */
+  const mediaLess = Boolean(result.meta) && !result.meta.youtubeId && !result.meta.audioUrl;
+  const withHead = result.meta ? injectLessonHead(html, result.meta, { noindex: mediaLess }) : html;
+  const body = injectLessonIndexNav(withHead);
   const headers = pageHeaders();
   for (const [name, value] of Object.entries((options && options.securityHeaders) || {})) headers[name] = value;
   if (result.state === 'missing') headers['Cache-Control'] = 'public, max-age=60';
