@@ -1,6 +1,7 @@
 /* المكتبة الشيعية: كتب كاملة في قسمها، ببحث مستقل وتصفية بالتصنيف والمصدر.
    البيانات من فهرس النصوص نفسه (/v3/texts/index.json، قسم shia)، وأي تصنيف أو مصدر
-   يأتي من ملف التغطية /v3/shia-library.json من غير أن يتغير الكود. */
+   أو رابط نسخة مطبوعة يأتي من ملف التغطية /v3/shia-library.json أو من فهرس النصوص
+   من غير أن يتغير الكود. */
 (function (root, factory) {
   'use strict';
   var api = factory();
@@ -44,7 +45,8 @@
         classification: UNCLASSIFIED,
         source: String(book.author || 'مصدر غير محدد'),
         note: '',
-        href: '/v3/text-reader.html?book=' + encodeURIComponent(book.id)
+        href: '/v3/text-reader.html?book=' + encodeURIComponent(book.id),
+        official_url: safeHref(book.official_url)
       };
     });
   }
@@ -80,7 +82,8 @@
         classification: CLASSIFICATIONS.indexOf(classification) >= 0 ? classification : UNCLASSIFIED,
         source: source || 'مصدر غير محدد',
         note: note,
-        href: href
+        href: href,
+        official_url: ''
       });
     });
     return out;
@@ -151,8 +154,19 @@
       badge.textContent = item.classification;
       article.append(title, meta, badge);
       if (item.note) { var note = document.createElement('p'); note.textContent = item.note; article.appendChild(note); }
-      var action = document.createElement('a'); action.className = 'gold-action'; action.href = item.href; action.textContent = 'اقرأ الكتاب';
-      article.appendChild(action);
+      var actions = document.createElement('div'); actions.className = 'library-card-actions';
+      var external = /^https:\/\//i.test(String(item.href || ''));
+      var action = document.createElement('a'); action.className = 'gold-action'; action.href = item.href;
+      action.textContent = external ? 'اقرأ الكتاب على المصدر ↗' : 'اقرأ الكتاب';
+      if (external) { action.target = '_blank'; action.rel = 'noopener noreferrer'; }
+      actions.appendChild(action);
+      /* كتاب عندنا نصه الكامل، وله كمان نسخة مطبوعة على الشبكة نرجّع القرّاء إليها. */
+      if (item.official_url && item.official_url !== item.href) {
+        var printed = document.createElement('a'); printed.className = 'outline-action'; printed.href = item.official_url;
+        printed.target = '_blank'; printed.rel = 'noopener noreferrer'; printed.textContent = 'النسخة المطبوعة ↗';
+        actions.appendChild(printed);
+      }
+      article.appendChild(actions);
       return article;
     }
 

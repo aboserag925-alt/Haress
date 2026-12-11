@@ -376,74 +376,80 @@
     {
       "id": "al-kafi",
       "title_ar": "الكافي",
-      "author_ar": "الشيخ الكليني",
+      "author_ar": "أبو جعفر محمد بن يعقوب الكليني",
       "died_ah": 329,
       "subject": "الحديث",
       "section": "shia",
       "repo": "0350AH",
       "commit": "3f52b87dc367365000b32f815a3d0077451c46f4",
       "path": "data/0329IbnYacqubKulayni/0329IbnYacqubKulayni.Kafi/0329IbnYacqubKulayni.Kafi.Shia001122Vols-ara1.mARkdown",
-      "sha256": "7cd0df733916b9a32e4d6785d4d3f8f443905d988eaf1e4b2a5012902032fdd9"
+      "sha256": "7cd0df733916b9a32e4d6785d4d3f8f443905d988eaf1e4b2a5012902032fdd9",
+      "official_url": "https://alfeker.net/b/1443/"
     },
     {
       "id": "bihar-anwar",
-      "title_ar": "بحار الأنوار",
-      "author_ar": "العلامة المجلسي",
+      "title_ar": "بحار الأنوار الجامعة لدرر أخبار الأئمة الأطهار",
+      "author_ar": "العلامة محمد باقر المجلسي",
       "died_ah": 1111,
       "subject": "الحديث",
       "section": "shia",
       "repo": "1125AH",
       "commit": "fd85c92138663f09924b9a0323f674614394e4c1",
       "path": "data/1111Majlisi/1111Majlisi.BiharAnwar/1111Majlisi.BiharAnwar.Shia001432Vols-ara1",
-      "sha256": "8431b249d618a95e435c779ab9fc6c4f8c9abc57614e93ba5058aeefc00587ee"
+      "sha256": "8431b249d618a95e435c779ab9fc6c4f8c9abc57614e93ba5058aeefc00587ee",
+      "official_url": "https://alfeker.net/b/4027/"
     },
     {
       "id": "nahj-balagha",
       "title_ar": "نهج البلاغة",
-      "author_ar": "الشريف الرضي",
+      "author_ar": "الشريف الرضي (جامع الكتاب)",
       "died_ah": 406,
       "subject": "الأدب والخطابة",
       "section": "shia",
       "repo": "0425AH",
       "commit": "3a3c829e55a1e4fb614aa857e0d85f51d6a9f0ee",
       "path": "data/0406SharifRadi/0406SharifRadi.NahjBalagha/0406SharifRadi.NahjBalagha.Shia20200618-ara1.mARkdown",
-      "sha256": "eae1127a8e95f90f85892086a29b5030196817be1ccce86164f118f0f1f3409f"
+      "sha256": "eae1127a8e95f90f85892086a29b5030196817be1ccce86164f118f0f1f3409f",
+      "official_url": "https://alfeker.net/b/4910/"
     },
     {
       "id": "man-la-yahduruhu-faqih",
       "title_ar": "من لا يحضره الفقيه",
-      "author_ar": "الشيخ الصدوق",
+      "author_ar": "الشيخ الصدوق أبو جعفر محمد بن علي بن بابويه القمي",
       "died_ah": 381,
       "subject": "الفقه والحديث",
       "section": "shia",
       "repo": "0400AH",
       "commit": "5bb6966d8df2ed22b1bff5cdbe29bb9c24f3ca29",
       "path": "data/0381IbnBabawayhSaduq/0381IbnBabawayhSaduq.ManLaYahduruhuFaqih/0381IbnBabawayhSaduq.ManLaYahduruhuFaqih.Shia001149Vols-ara1.mARkdown",
-      "sha256": "e9a5bd43b7414f01fd7abb47788c606dca6d1a254191fdc9ef06f3e73622f141"
+      "sha256": "e9a5bd43b7414f01fd7abb47788c606dca6d1a254191fdc9ef06f3e73622f141",
+      "official_url": "https://alfeker.net/b/3810/"
     },
     {
       "id": "tahdhib-ahkam",
-      "title_ar": "تهذيب الأحكام",
-      "author_ar": "الشيخ الطوسي",
+      "title_ar": "تهذيب الأحكام في شرح المقنعة",
+      "author_ar": "شيخ الطائفة أبو جعفر محمد بن الحسن الطوسي",
       "died_ah": 460,
       "subject": "الفقه والحديث",
       "section": "shia",
       "repo": "0475AH",
       "commit": "cc9beb0d9645e8cdce892556423b9926a127054f",
       "path": "data/0460ShaykhTusi/0460ShaykhTusi.TahdhibAhkam/0460ShaykhTusi.TahdhibAhkam.Shia001161Vols-ara1.completed",
-      "sha256": "e51e93ac927d37a404361b5fa9006ec59b1745b5a04299c39aac27e780e587ad"
+      "sha256": "e51e93ac927d37a404361b5fa9006ec59b1745b5a04299c39aac27e780e587ad",
+      "official_url": "https://alfeker.net/b/3731/"
     },
     {
       "id": "istibsar",
       "title_ar": "الاستبصار فيما اختلف من الأخبار",
-      "author_ar": "الشيخ الطوسي",
+      "author_ar": "شيخ الطائفة أبو جعفر محمد بن الحسن الطوسي",
       "died_ah": 460,
       "subject": "الفقه والحديث",
       "section": "shia",
       "repo": "0475AH",
       "commit": "cc9beb0d9645e8cdce892556423b9926a127054f",
       "path": "data/0460ShaykhTusi/0460ShaykhTusi.Istibsar/0460ShaykhTusi.Istibsar.Shia001157Vols-ara1.completed",
-      "sha256": "17d7fee567770f6d9a380ecaf7805806cb1d6f1268622ee39cf6e352fea8772f"
+      "sha256": "17d7fee567770f6d9a380ecaf7805806cb1d6f1268622ee39cf6e352fea8772f",
+      "official_url": "https://alfeker.net/b/2010/"
     }
   ]
 }
