@@ -11,6 +11,16 @@ const distDir = join(root, 'dist');
 // ملفات الإعداد وقت التشغيل التي لا يُسمح لسكريبت البناء بتعديلها.
 const PROTECTED_APP_FILES = new Set(['runtime-config.js', 'supabase-config.js']);
 
+// ملفات المصدر اللي مبتنشرش: اختبارات وماركداون. dist/ هو اللي بيوصل للمتصفح،
+// فمن غير الفلتر ده بتتنشر ملفات الاختبار على الموقع الحي (كان بيحصل فعلًا).
+export function isPublishable(name) {
+  if (name.endsWith('.test.js') || name.endsWith('.test.mjs')) return false;
+  if (name.endsWith('.md')) return false;
+  return true;
+}
+
+const skipped = [];
+
 async function copyRecursive(src, dest) {
   const entries = await readdir(src, { withFileTypes: true });
   await mkdir(dest, { recursive: true });
@@ -19,15 +29,17 @@ async function copyRecursive(src, dest) {
     const destPath = join(dest, entry.name);
     if (entry.isDirectory()) {
       await copyRecursive(srcPath, destPath);
-    } else {
+    } else if (isPublishable(entry.name)) {
       await copyFile(srcPath, destPath);
+    } else {
+      skipped.push(srcPath);
     }
   }
 }
 
 /**
  * تجهيز dist/ كمخرج بناء لـ Cloudflare Worker.
- * - ينسخ محتويات app/ إلى dist/ دون تعديل أي ملف مصدر.
+ * - ينسخ محتويات app/ إلى dist/ دون تعديل أي ملف مصدر، ويستبعد ملفات الاختبار والماركداون.
  * - ينسخ مدخل Worker src/worker/index.js إلى dist/ للمرحلة.
  * - لا يمس أي ملف في app/ أو src/ أو الجذر، ولا يُحذف تعديل محلي.
  * - لا يكتب runtime-config.js أو supabase-config.js بقيم جديدة.
@@ -45,6 +57,7 @@ export async function buildCloudflare(options = {}) {
   }
 
   // إعادة إنشاء dist/ كمخرج بناء فقط. الملفات المصدر في app/ و src/ remain intact.
+  skipped.length = 0;
   if (cleanDist) {
     await rm(distDir, { recursive: true, force: true });
   }
@@ -73,6 +86,7 @@ export async function buildCloudflare(options = {}) {
 
   return {
     distDir,
+    skipped,
     message: 'تم تجهيز dist/ للبناء Cloudflare Worker دون فقدان أي ملف مصدر.'
   };
 }

@@ -11,6 +11,9 @@ opencode.json
 skills-lock.json
 .agents/
 
+# Build output for the Cloudflare Worker (npm run build:dist)
+dist/
+
 # Local automation artifacts
 .wrangler/
 wrangler-dry-run.log
