@@ -7,23 +7,16 @@
 - `index.html`: الصفحة التعريفية.
 - `app/`: تطبيق الويب التقدمي.
 - `screens/`: نماذج الشاشات الرئيسية والجدول والأرشيف وصفحة القسم.
-- `assets/logo.jpg`: شعار المجلس.
+- `app/v3/council.jpg`: شعار المجلس (النسخة اللي الموقع بيستخدمها).
 
-## النشر على GitHub Pages
+## النشر
 
-يُنشر الموقع والتطبيق الثابتان تلقائيًا عبر `.github/workflows/pages.yml` عند الدفع إلى فرع `main` أو يدويًا من تبويب Actions. من إعدادات المستودع، اختر **Settings → Pages → Build and deployment → Source → GitHub Actions**. بعد نجاح سير العمل سيكون الموقع على `https://aboserag925-alt.github.io/Haress/`.
-
-ينشئ سير العمل صفحة `404.html` من الصفحة الرئيسية، ويبني موارد التطبيق ويتحقق من وجود الملفات المطلوبة قبل رفعها إلى Pages. عند غياب `AHL_API_BASE_URL` تبقى الصفحات الثابتة متاحة دون إرسال طلبات إلى API غير مهيأ.
-
-GitHub Pages لا يشغّل خادم Node.js؛ لذلك تحتاج الأسئلة ومكتبة ملفات Telegram إلى خادم HTTPS عام مستقل. بعد نشر الخادم أضف متغير المستودع `AHL_API_BASE_URL` من **Settings → Secrets and variables → Actions → Variables**، بقيمة أصل الخادم فقط مثل `https://api.example.com`، ثم أعد تشغيل سير عمل Pages. لتمكين المصادقة ولوحة الإدارة أضف أيضًا متغيري `SUPABASE_URL` و`SUPABASE_ANON_KEY` العامين في المكان نفسه؛ يحقن سير العمل المفتاح العام فقط في ملفات التطبيق. اضبط `ALLOWED_ORIGINS` في الخادم ليشمل أصل GitHub Pages `https://aboserag925-alt.github.io` (وأي نطاق مخصص تستخدمه). تبقى مفاتيح Gemini وTelegram وملفات المكتبة على الخادم ولا تُرفع إلى Pages.
-
-إن لم تضبط `AHL_API_BASE_URL` فستُنشر الواجهة وحدها، وستبقى ميزات API غير متاحة حتى ربط الخادم. لن يتم نشر ملف `.env` أو مجلد `storage/`.
+النشر بقى على Cloudflare Worker بس. مسار GitHub Pages القديم (`pages.yml`) اتشال من المستودع، ومبقاش في المستودع أي workflow بينشر الواجهة القديمة. الـdeployment القديم على `https://aboserag925-alt.github.io/Haress/` بيفضل متاح من إعدادات GitHub Pages لحد ما يتوقف من **Settings → Pages**.
 
 ## مسارات النشر (حالة معمارية)
 
-- **GitHub Pages:** `.github/workflows/pages.yml` ينشر الواجهة الثابتة عند الدفع إلى `main` (يتطلب إعداد Source = GitHub Actions ومتغيرات البناء العامة عند الحاجة).
 - **Cloudflare Workers (أصول ثابتة):** الإعداد الموثوق في المستودع هو `wrangler.jsonc` فقط (`assets.directory = ./dist`، و`dist/` بيتولد من `app/` بأمر `npm run build:dist` اللي بيستبعد ملفات الاختبار والماركداون). يوجد مساران محتملان للنشر: تكامل **Cloudflare Workers Builds/Git** (إن كان مفعّلًا في حساب Cloudflare)، ومسار **GitHub Actions** عبر `.github/workflows/cloudflare-worker.yml` الذي ينشر عند الدفع إلى `main` بعد الاختبارات ويتطلب أسرار GitHub صالحة (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`) بصلاحيات نشر العامل `hares`. يعتمد المسار الفعّال على إعدادات Cloudflare/GitHub الخارجية.
-- **خادم Node.js/API:** `server/index.js` وواجهات `/api/*` (الأسئلة، المكتبة، الإدارة، الاقتراحات، إلخ) تعمل كخادم Node منفصل؛ نشر الأصول الثابتة وحده لا يشغّل هذه الواجهات. جاهزية الواجهة الأمامية لا تعني جاهزية الخلفية للإنتاج دون استضافة/تهيئة خلفية موثوقة.
+- **الـAPI:** كل `/api/*` (الأسئلة، المكتبة، الإدارة، الاقتراحات، إلخ) بقت جوّه الـWorker نفسه. خادم Node القديم (`server/index.js`) متوقف — Railway أُوقف في 7 ديسمبر 2026 — ومحتواه باقٍ لاختبارات التطابق فقط، ومش بيُنشر.
 
 ## تطوير CSS
 
