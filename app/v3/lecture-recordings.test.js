@@ -47,6 +47,7 @@ test('every episode is a real link that the site already publishes', () => {
   });
   audio.items.forEach((item) => {
     if (item.release === true && item.file) known.add('/audio/' + item.file);
+    else if (item.identifier && item.file) known.add('https://archive.org/download/' + item.identifier + '/' + encodeURIComponent(item.file));
     if (item.kind === 'video' && item.youtubeId) known.add('https://www.youtube.com/watch?v=' + item.youtubeId);
   });
   GREAT.forEach((episode) => known.add('https://www.youtube.com/watch?v=' + episode.id));

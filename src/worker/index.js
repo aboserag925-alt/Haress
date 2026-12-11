@@ -694,6 +694,22 @@ export function audioContentType(name) {
   return /\.m4a$/i.test(String(name)) ? 'audio/mp4' : 'audio/mpeg';
 }
 
+// GitHub's release CDN answers a suffix range (bytes=-N) with 501, and that is exactly the request
+// a browser sends to read the tail of an MP4 whose moov atom sits at the end: without it the player
+// never reaches metadata and the recording sits at 0:00. The suffix is turned into an explicit
+// range from the asset's real length, so the same file streams like any other.
+const SUFFIX_RANGE = /^bytes=-(\d+)$/;
+
+async function releaseLength(name, fetchImpl) {
+  try {
+    const head = await fetchImpl(AUDIO_RELEASE_BASE + name, { method: 'HEAD', redirect: 'follow' });
+    const length = Number(head.headers.get('content-length'));
+    return Number.isFinite(length) && length > 0 ? Math.floor(length) : 0;
+  } catch (error) {
+    return 0;
+  }
+}
+
 export async function audioStreamRoute(request, env, fetchImpl = globalThis.fetch) {
   const url = new URL(request.url);
   const match = AUDIO_STREAM_PATH.exec(url.pathname);
@@ -703,7 +719,13 @@ export async function audioStreamRoute(request, env, fetchImpl = globalThis.fetc
   }
   // Only a name from the fixed release, never an arbitrary destination.
   const upstreamHeaders = new Headers();
-  const range = request.headers.get('range');
+  let range = request.headers.get('range');
+  const suffix = range ? SUFFIX_RANGE.exec(range.trim()) : null;
+  if (suffix) {
+    const size = await releaseLength(match[1], fetchImpl);
+    const wanted = Math.min(Number(suffix[1]), size);
+    range = size > 0 && wanted > 0 ? 'bytes=' + (size - wanted) + '-' + (size - 1) : null;
+  }
   if (range) upstreamHeaders.set('range', range);
   upstreamHeaders.set('accept', '*/*');
   upstreamHeaders.set('accept-encoding', 'identity');

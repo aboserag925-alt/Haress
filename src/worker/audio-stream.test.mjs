@@ -44,6 +44,41 @@ describe('audioStreamRoute', () => {
     assert.equal(audioContentType('majlis-105.mp3'), 'audio/mpeg');
   });
 
+  it('turns a suffix range into an explicit one, because the release CDN refuses bytes=-N', async () => {
+    const calls = [];
+    const fetchImpl = async (url, init) => {
+      const method = (init && init.method) || 'GET';
+      const range = init && init.headers ? init.headers.get('range') : null;
+      calls.push({ url: String(url), method, range });
+      if (method === 'HEAD') return new Response(null, { status: 200, headers: { 'content-length': String(BYTES.length) } });
+      const m = /^bytes=(\d+)-(\d+)$/.exec(String(range || ''));
+      const body = BYTES.slice(Number(m[1]), Number(m[2]) + 1);
+      return new Response(body, { status: 206, headers: {
+        'content-length': String(body.length),
+        'content-range': 'bytes ' + m[1] + '-' + m[2] + '/' + BYTES.length
+      } });
+    };
+    const r = await audioStreamRoute(new Request('https://site.example/audio/majlis-066.m4a', { headers: { Range: 'bytes=-1000' } }), {}, fetchImpl);
+    assert.equal(r.status, 206);
+    assert.equal(r.headers.get('content-type'), 'audio/mp4');
+    assert.equal(calls[0].method, 'HEAD');
+    assert.equal(calls[1].range, 'bytes=3096-4095');
+    assert.equal(r.headers.get('content-range'), 'bytes 3096-4095/4096');
+  });
+
+  it('asks for the whole file when the asset length cannot be read', async () => {
+    const calls = [];
+    const fetchImpl = async (url, init) => {
+      const method = (init && init.method) || 'GET';
+      calls.push({ method, range: init && init.headers ? init.headers.get('range') : null });
+      if (method === 'HEAD') return new Response(null, { status: 500 });
+      return new Response(BYTES, { status: 200, headers: { 'content-length': String(BYTES.length) } });
+    };
+    const r = await audioStreamRoute(new Request('https://site.example/audio/majlis-066.m4a', { headers: { Range: 'bytes=-1000' } }), {}, fetchImpl);
+    assert.equal(r.status, 200);
+    assert.equal(calls[1].range, null);
+  });
+
   it('passes a plain GET through as 200 audio/mpeg', async () => {
     const r = await audioStreamRoute(new Request('https://site.example/audio/majlis-212.mp3'), {}, fakeFetch([]));
     assert.equal(r.status, 200);
