@@ -44,7 +44,7 @@ jobs:
 
       # dist/ هو اللي بينشر، والتحقق من الإعداد لازم يكون على مجلد موجود.
       - name: Prepare dist for configuration validation
-        run: node scripts/build-cloudflare.mjs
+        run: node scripts/build/build-cloudflare.mjs
 
       - name: Validate production Worker configuration (dry run only)
         run: npx --yes wrangler@4 deploy --dry-run
@@ -84,10 +84,10 @@ jobs:
       - name: Build library assets (pdf.js and book PDFs)
         if: github.event_name != 'pull_request'
         run: |
-          bash ./scripts/vendor-pdfjs.sh
+          bash ./scripts/build/vendor-pdfjs.sh
           python -m pip install PyMuPDF==1.26.7 pikepdf==9.5.2
           cp app/books.json /tmp/books.committed.json
-          python scripts/prepare-pdf-books.py
+          python scripts/data/prepare-pdf-books.py
           # The committed books.json is the production copy; keep it (part hashes differ by PDF serialization).
           cp /tmp/books.committed.json app/books.json
           test "$(find app/books -name '*.pdf' | wc -l)" = "35"
@@ -107,7 +107,7 @@ jobs:
       - name: Build readable text books (OpenITI)
         if: github.event_name != 'pull_request' && steps.texts-cache.outputs.cache-hit != 'true'
         continue-on-error: true
-        run: node scripts/prepare-openiti-books.mjs
+        run: node scripts/data/prepare-openiti-books.mjs
 
       # ملفات الاختبار والماركداون مبتنشرش: dist/ بيتولد من app/ بعد ما كل الأصول تتجهز.
       - name: Build deployable dist (no tests, no markdown)

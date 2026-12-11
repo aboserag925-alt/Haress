@@ -43,9 +43,9 @@ GET /api/lessons/health
 ## ٣) فحص الترقيم والتكرار
 
 ```bash
-node scripts/audit-numbering.mjs                        # تقرير عربي على الشاشة
-node scripts/audit-numbering.mjs --out /tmp/audit.json  # نفس التقرير JSON
-node scripts/audit-numbering.mjs --base https://horrass96.com --min-drop 5
+node scripts/data/audit-numbering.mjs                        # تقرير عربي على الشاشة
+node scripts/data/audit-numbering.mjs --out /tmp/audit.json  # نفس التقرير JSON
+node scripts/data/audit-numbering.mjs --base https://horrass96.com --min-drop 5
 ```
 
 يكشف:

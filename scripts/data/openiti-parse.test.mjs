@@ -33,7 +33,7 @@ describe('OpenITI parser', () => {
 });
 
 describe('curated manifest', () => {
-  const manifest = JSON.parse(readFileSync(new URL('../content/openiti-books.json', import.meta.url), 'utf8'));
+  const manifest = JSON.parse(readFileSync(new URL('../../content/openiti-books.json', import.meta.url), 'utf8'));
   it('pins every book to a commit and a sha256, and names the licence sources', () => {
     assert.ok(manifest.entries.length >= 30);
     for (const e of manifest.entries) {

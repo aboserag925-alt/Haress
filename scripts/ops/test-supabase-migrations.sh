@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 export LC_ALL=C
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 MIGRATIONS_DIR="$ROOT_DIR/supabase/migrations"
 
 : "${PGHOST:=127.0.0.1}"

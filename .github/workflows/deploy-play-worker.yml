@@ -140,7 +140,7 @@ jobs:
 
       # dist/ هو اللي بينشر (wrangler.play.jsonc)، فلازم يكون موجود قبل التحقق.
       - name: Prepare dist for configuration validation
-        run: node scripts/build-cloudflare.mjs
+        run: node scripts/build/build-cloudflare.mjs
 
       - name: Validate Worker configuration (dry run only)
         run: npx --yes wrangler@4 deploy --dry-run --config wrangler.play.jsonc
@@ -167,10 +167,10 @@ jobs:
       - name: Build library assets (deploy only)
         if: inputs.deploy == true
         run: |
-          bash ./scripts/vendor-pdfjs.sh
+          bash ./scripts/build/vendor-pdfjs.sh
           python -m pip install PyMuPDF==1.26.7 pikepdf==9.5.2
           cp app/books.json /tmp/books.committed.json
-          python scripts/prepare-pdf-books.py
+          python scripts/data/prepare-pdf-books.py
           cp /tmp/books.committed.json app/books.json
           test "$(find app/books -name '*.pdf' | wc -l)" = "35"
           test -z "$(find app/books -name '*.pdf' -size +20M)"
@@ -186,7 +186,7 @@ jobs:
       - name: Build readable text books (deploy only)
         if: inputs.deploy == true && steps.texts-cache.outputs.cache-hit != 'true'
         continue-on-error: true
-        run: node scripts/prepare-openiti-books.mjs
+        run: node scripts/data/prepare-openiti-books.mjs
 
       - name: Build deployable dist (deploy only)
         if: inputs.deploy == true

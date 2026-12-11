@@ -23,7 +23,7 @@ test('issued ticket crosses real Python verifier and isolated SQLite queue once'
  const {ticket,delivery}=await res.json();assert.equal(delivery,'manual_import_required');
  assert.equal(ticket.signature,createHmac('sha256',key).update(ticket.payload).digest('hex'));
  const script=`import sys,json,sqlite3,tempfile,pathlib,runpy
-m=runpy.run_path('scripts/import-local-diagnostic.py')
+m=runpy.run_path('scripts/data/import-local-diagnostic.py')
 d=json.load(sys.stdin)
 raw=json.dumps(d['ticket']).encode()
 with tempfile.TemporaryDirectory() as folder:

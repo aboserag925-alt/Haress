@@ -6,7 +6,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const root = join(__dirname, '..');
+const root = join(__dirname, '..', '..');
 const appIndex = join(root, 'app', 'index.html');
 const workerEntry = join(root, 'src', 'worker', 'index.js');
 const runtimeConfig = join(root, 'app', 'runtime-config.js');

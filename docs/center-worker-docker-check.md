@@ -7,7 +7,7 @@ for these examples, not the deployed worker or its real queue.
 
 ## 1. What changed in the worker
 
-`scripts/center-worker.py` line 3 was the only line that had to change:
+`scripts/ops/center-worker.py` line 3 was the only line that had to change:
 
     -DB = ROOT / "jobs.sqlite3"
     +DB = pathlib.Path(os.environ.get("HERMES_DB") or (ROOT / "jobs.sqlite3"))
@@ -29,7 +29,7 @@ Consequences:
   read-only is fine for `submit`, `claim`, `finish`, `status`, `artifact` and `requeue`. Only
   `library-review` and `review-export` need that module, and they need it on disk either way.
 
-The patch also pins the new sha256 of the worker in `scripts/hermes-memory.test.mjs` (that test
+The patch also pins the new sha256 of the worker in `scripts/ops/hermes-memory.test.mjs` (that test
 fails otherwise) and adds one test that the queue file follows `HERMES_DB` and falls back to the
 old path when it is empty.
 

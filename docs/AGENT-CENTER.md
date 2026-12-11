@@ -65,7 +65,7 @@ Keeping them in step is a manual job:
 
 A reporting agent POSTs a bounded JSON snapshot to `/api/agent-heartbeat` with a hex HMAC-SHA256 of
 the exact body in `x-haress-signature`, using its own key. The endpoint is production-only by design:
-a preview Worker answers 503 `Telemetry disabled`. `scripts/hermes-heartbeat.py` is the reference
+a preview Worker answers 503 `Telemetry disabled`. `scripts/ops/hermes-heartbeat.py` is the reference
 sender; it reads `<AGENT>_HEARTBEAT_KEY` from the environment and posts to `horrass96.com`.
 
 Check a key without printing it:
@@ -84,14 +84,14 @@ wrong, `403` means the signature was wrong or missing, `503` means telemetry is 
 
 The route keeps a snapshot for 120 seconds (`MAX_AGE` in `src/worker/agent-heartbeat.js`) and the
 collector only trusts a gateway state file written in the last 120 seconds, so a sender has to run
-at least once a minute. Nothing starts it for you: `scripts/systemd/haress-heartbeat@.service` and
+at least once a minute. Nothing starts it for you: `scripts/ops/systemd/haress-heartbeat@.service` and
 `.timer` are the supported way, one instance per agent.
 
 ```sh
 mkdir -p ~/.config/haress
 install -m 600 /dev/null ~/.config/haress/heartbeat.env
 printf '%s\n' 'HERMES_HEARTBEAT_KEY=...' >> ~/.config/haress/heartbeat.env
-cp scripts/systemd/haress-heartbeat@.service scripts/systemd/haress-heartbeat@.timer ~/.config/systemd/user/
+cp scripts/ops/systemd/haress-heartbeat@.service scripts/ops/systemd/haress-heartbeat@.timer ~/.config/systemd/user/
 systemctl --user daemon-reload
 systemctl --user enable --now haress-heartbeat@hermes.timer
 loginctl enable-linger "$USER"          # keeps the timer running while logged out
@@ -102,9 +102,9 @@ It runs as the user whose home holds `~/.hermes/gateway_state.json` and
 `~/haress-command-center/jobs.sqlite3`, never as root: both paths are read from that home directory.
 The queue snapshot is a second instance with its own key: `haress-heartbeat@center.timer` with
 `CENTER_HEARTBEAT_KEY` in the same environment file. The unit calls
-`%h/haress/scripts/hermes-heartbeat.py`, so edit that line if the checkout lives elsewhere.
+`%h/haress/scripts/ops/hermes-heartbeat.py`, so edit that line if the checkout lives elsewhere.
 
-Cron also works (`* * * * * python3 ~/haress/scripts/hermes-heartbeat.py --send --agent hermes`), but
+Cron also works (`* * * * * python3 ~/haress/scripts/ops/hermes-heartbeat.py --send --agent hermes`), but
 a cron job has no login session, so `systemctl --user` cannot answer there. The collector then falls
 back to the system-wide unit and finally to reading `jobs.sqlite3` directly, and it reports
 `queue_unavailable` only when the database is missing or systemd says the timer is inactive.
@@ -134,7 +134,7 @@ API says so instead of claiming a delivery.
 
 Two senders exist, and only one of them can work without the owner's device being awake.
 
-**The agent's own host.** `scripts/hermes-heartbeat.py` reads the real local state
+**The agent's own host.** `scripts/ops/hermes-heartbeat.py` reads the real local state
 (`~/.hermes/gateway_state.json`, the pid, `~/haress-command-center/jobs.sqlite3`) and posts a signed
 snapshot. This is the only sender that can see a process. It needs a machine that is up.
 

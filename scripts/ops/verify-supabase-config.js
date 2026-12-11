@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const path = require('node:path');
 
 const APPROVED_URL = 'https://uzepglfimareggswjzlf.supabase.co';
-const CONFIG_PATH = process.argv[2] || path.resolve(__dirname, '..', 'app', 'supabase-config.js');
+const CONFIG_PATH = process.argv[2] || path.resolve(__dirname, '..', '..', 'app', 'supabase-config.js');
 
 function verify(source) {
   const sandbox = { window: {} };
