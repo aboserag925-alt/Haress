@@ -24,22 +24,23 @@
 | الطبقة | التقنية |
 | --- | --- |
 | الواجهة | HTML/CSS/JS، Tailwind CSS 4، تطبيق ويب قابل للتثبيت (manifest + service worker) |
-| الخادم | Node.js (`server/`) |
-| الحافة | Cloudflare Worker (`src/worker/`) للأصول وواجهات API |
+| الباك اند | Cloudflare Worker (`worker/`، حاليًا `src/worker/`): الأصول وكل `/api/*` |
+| الخادم القديم | Node.js (`server/`) — متوقف ومحفوظ لاختبارات التطابق فقط |
 | البيانات | Supabase: Auth + Postgres بسياسات RLS + bucket خاص للمكتبة |
 | التكاملات | Telegram Bot API (الأسئلة ومكتبة الملفات)، YouTube Data API، OneSignal Web Push |
 | النشر | GitHub Actions مع Cloudflare Workers/Pages، وDocker Compose للتشغيل المحلي |
-| الاختبارات | `node:test` (68 ملف اختبار) + فحص أسرار بـ `gitleaks` |
+| الاختبارات | `node:test` (99 ملف اختبار) + فحص أسرار بـ `gitleaks` |
 
 ## تشغيل محلي
 
 ```bash
 npm ci
 npm test        # كل الاختبارات
-npm start       # http://localhost:8080
+npm run build:app   # يجهّز أصول الواجهة (CSS + auth + adhan)
+npm run build:dist  # يبني dist/ اللي الـWorker بينشره (من غير ملفات الاختبار)
 ```
 
-أو بالحاوية:
+أو بالحاوية (الخادم القديم محليًا):
 
 ```bash
 cp .env.example .env
@@ -50,17 +51,18 @@ docker compose up --build
 
 ## النشر
 
-- الأصول على Cloudflare Worker من `wrangler.jsonc`.
-- واجهات `/api/*` على خادم Node خلف HTTPS.
-- الدليل التفصيلي: `docs/DEPLOYMENT-AR.md` و`docs/WEB-DEPLOYMENT-CHECKLIST.md` و`docs/BACKEND_PRODUCTION.md`.
+- كل حاجة على Cloudflare Worker من `wrangler.jsonc`: الأصول من `dist/`، وواجهات `/api/*` جوّه العامل نفسه.
+- النشر بيتم من GitHub Actions (`.github/workflows/cloudflare-worker.yml`) بعد الاختبارات، ومحتاج dispatch صريح للإنتاج.
+- الدليل التفصيلي: `docs/DEPLOYMENT-AR.md` و`docs/BACKEND_PRODUCTION.md`.
+- قواعد الشغل على المستودع (الفروع، الدمج، الممنوع): `AGENTS.md`.
 
 ## الأمان
 
-- `SUPABASE_SERVICE_ROLE_KEY` على الخادم فقط، وعمره ما يوصل للمتصفح.
+- `SUPABASE_SERVICE_ROLE_KEY` في أسرار الـWorker فقط، وعمره ما يوصل للمتصفح.
 - RLS على جداول المستخدمين، وصلاحية الإدارة مربوطة بجدول `admin_users`.
 - حد معدل على الأسئلة، ودعم Turnstile على الفورمات، وقائمة CORS مسموحة.
 - `gitleaks` مضبوط على الريبو، ومفيش أي مفتاح في تاريخ الكوميتات.
-- ملفات المكتبة في bucket خاص، والوصول ليها عن طريق الخادم بعد التحقق.
+- ملفات المكتبة في bucket خاص، والوصول ليها عن طريق الـWorker بعد التحقق.
 
 ## المحتوى والحقوق
 
