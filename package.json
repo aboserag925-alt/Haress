@@ -14,11 +14,11 @@
     "build:dashboard": "vite build --config dashboard/vite.config.mjs"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.3.14",
-    "@tailwindcss/cli": "^4.1.0",
+    "@electric-sql/pglite": "0.6.3",
+    "@tailwindcss/cli": "^4.3.5",
     "esbuild": "^0.28.2",
     "tailwindcss": "^4.1.0",
-    "vite": "^7.3.8"
+    "vite": "^8.4.2"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",
