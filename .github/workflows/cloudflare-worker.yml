@@ -42,6 +42,10 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
+      # dist/ هو اللي بينشر، والتحقق من الإعداد لازم يكون على مجلد موجود.
+      - name: Prepare dist for configuration validation
+        run: node scripts/build-cloudflare.mjs
+
       - name: Validate production Worker configuration (dry run only)
         run: npx --yes wrangler@4 deploy --dry-run
 
@@ -104,6 +108,10 @@ jobs:
         if: github.event_name != 'pull_request' && steps.texts-cache.outputs.cache-hit != 'true'
         continue-on-error: true
         run: node scripts/prepare-openiti-books.mjs
+
+      # ملفات الاختبار والماركداون مبتنشرش: dist/ بيتولد من app/ بعد ما كل الأصول تتجهز.
+      - name: Build deployable dist (no tests, no markdown)
+        run: npm run build:dist
 
       - name: Verify generated Supabase configuration without exposing key
         env:
@@ -172,7 +180,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: hares-app-assets
-          path: app/
+          path: dist/
           if-no-files-found: error
           retention-days: 1
 
@@ -194,7 +202,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: hares-app-assets
-          path: app/
+          path: dist/
 
       - name: Validate Cloudflare Preview credentials
         env:
@@ -209,7 +217,7 @@ jobs:
       - name: Read the public Supabase key from the tested build
         id: supabase
         run: |
-          key=$(node -e "const fs=require('fs'),vm=require('vm'),sandbox={window:{}};vm.runInNewContext(fs.readFileSync('app/supabase-config.js','utf8'),sandbox);process.stdout.write(sandbox.window.AHL_SUPABASE_CONFIG.anonKey)")
+          key=$(node -e "const fs=require('fs'),vm=require('vm'),sandbox={window:{}};vm.runInNewContext(fs.readFileSync('dist/supabase-config.js','utf8'),sandbox);process.stdout.write(sandbox.window.AHL_SUPABASE_CONFIG.anonKey)")
           test -n "$key" || { echo "Missing public Supabase key in the tested build artifact"; exit 1; }
           echo "key=$key" >> "$GITHUB_OUTPUT"
 
@@ -253,7 +261,7 @@ jobs:
         env:
           PREVIEW_URL: https://hares-preview.aboserag925.workers.dev
         run: |
-          publishable_key=$(node -e "const fs=require('fs'),vm=require('vm'),sandbox={window:{}};vm.runInNewContext(fs.readFileSync('app/supabase-config.js','utf8'),sandbox);process.stdout.write(sandbox.window.AHL_SUPABASE_CONFIG.anonKey)")
+          publishable_key=$(node -e "const fs=require('fs'),vm=require('vm'),sandbox={window:{}};vm.runInNewContext(fs.readFileSync('dist/supabase-config.js','utf8'),sandbox);process.stdout.write(sandbox.window.AHL_SUPABASE_CONFIG.anonKey)")
           test -n "$publishable_key" || { echo "Missing public Supabase key in the tested build artifact"; exit 1; }
           page_status=$(curl --location --silent --show-error --output /tmp/preview.html --dump-header /tmp/preview.headers --write-out '%{http_code}' "$PREVIEW_URL/")
           test "$page_status" = "200" || { echo "Preview page returned HTTP $page_status"; exit 1; }
@@ -295,7 +303,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: hares-app-assets
-          path: app/
+          path: dist/
 
       - name: Validate required Cloudflare deployment credentials
         env:
@@ -375,7 +383,7 @@ jobs:
         env:
           PRODUCTION_URL: https://hares.aboserag925.workers.dev
         run: |
-          publishable_key=$(node -e "const fs=require('fs'),vm=require('vm'),sandbox={window:{}};vm.runInNewContext(fs.readFileSync('app/supabase-config.js','utf8'),sandbox);process.stdout.write(sandbox.window.AHL_SUPABASE_CONFIG.anonKey)")
+          publishable_key=$(node -e "const fs=require('fs'),vm=require('vm'),sandbox={window:{}};vm.runInNewContext(fs.readFileSync('dist/supabase-config.js','utf8'),sandbox);process.stdout.write(sandbox.window.AHL_SUPABASE_CONFIG.anonKey)")
           test -n "$publishable_key" || { echo "Missing public Supabase key in the tested build artifact"; exit 1; }
           get_status=$(curl --silent --show-error --output /tmp/suggestions-get.json --write-out '%{http_code}' -H "apikey: $publishable_key" -X GET "$PRODUCTION_URL/api/suggestions")
           test "$get_status" = "405" || { echo "GET /api/suggestions must return 405; got $get_status"; cat /tmp/suggestions-get.json; exit 1; }

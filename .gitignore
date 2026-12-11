@@ -11,6 +11,13 @@ opencode.json
 skills-lock.json
 .agents/
 
+# Python bytecode from the ops scripts
+__pycache__/
+*.pyc
+
+# Build output for the Cloudflare Worker (npm run build:dist)
+dist/
+
 # Local automation artifacts
 .wrangler/
 wrangler-dry-run.log

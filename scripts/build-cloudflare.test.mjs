@@ -37,6 +37,13 @@ describe('scripts/build-cloudflare.mjs', () => {
     assert.ok(workerModules.includes('index.js'), 'مدخل العامل يجب أن يُنسخ إلى dist/');
     assert.ok(workerModules.includes('public-api.js'), 'وحدات العامل المستوردة يجب أن تُنسخ إلى dist/');
     assert.equal(workerModules.some((name) => name.endsWith('.test.mjs')), false, 'ملفات الاختبار لا تُنسخ إلى dist/');
+
+    const assets = (await readdir(join(root, 'dist'), { recursive: true })).map((p) => String(p));
+    assert.equal(assets.some((p) => p.endsWith('.test.js')), false, 'ملفات اختبار الواجهة لا تُنسخ إلى dist/');
+    assert.equal(assets.some((p) => p.endsWith('.test.mjs')), false, 'ملفات اختبار Worker لا تُنسخ إلى dist/');
+    assert.equal(assets.some((p) => p.endsWith('.md')), false, 'ملفات الماركداون لا تُنسخ إلى dist/');
+    assert.ok(assets.includes('v3/index.html'), 'واجهة v3 لازم تكون في dist/');
+    assert.ok(assets.includes('index.html'), 'الصفحة الرئيسية لازم تكون في dist/');
   });
 
   it('لا يعدل ملفات الإعداد المحمية وقت التشغيل', async () => {
@@ -51,7 +58,7 @@ describe('scripts/build-cloudflare.mjs', () => {
     assert.equal(config.main, 'src/worker/index.js');
     assert.equal(config.vars?.API_BACKEND_URL, undefined, 'لا يوجد خادم خلفي بديل: العامل يخدم /api/* بنفسه');
     assert.equal(config.vars?.LIBRARY_BACKEND_URL, undefined, 'لا يوجد وكيل مكتبة خارجي بعد إيقاف Railway');
-    assert.equal(config.assets?.directory, './app');
+    assert.equal(config.assets?.directory, './dist');
     assert.equal(config.assets?.binding, 'ASSETS');
     assert.equal(config.assets?.run_worker_first, true, 'يجب تمرير كل الطلبات عبر Worker لتطبيق ترويسات الحماية على الأصول الثابتة وترك /api/* تحت توجيه العامل');
     assert.equal(config.rules, undefined, 'توجيه الأصول ليس من قواعد bundling');

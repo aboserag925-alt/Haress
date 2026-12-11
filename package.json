@@ -7,6 +7,7 @@
     "build:adhan": "node scripts/copy-adhan.mjs",
     "build:auth": "node scripts/build-auth.mjs",
     "build:app": "npm run build:adhan && npm run build:auth && npm run build:css",
+    "build:dist": "node scripts/build-cloudflare.mjs",
     "build:css": "tailwindcss -i ./src/tailwind.css -o ./app/tailwind.css",
     "dev:css": "tailwindcss -i ./src/tailwind.css -o ./app/tailwind.css --watch",
     "smoke": "node scripts/smoke-check.mjs",
