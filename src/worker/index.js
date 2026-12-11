@@ -580,7 +580,8 @@ import { mediaWebhookRoute } from './media-bot.js';
 import { groupArchive } from './youtube-series.js';
 import { lessonPageRoute, lessonOgImageRoute } from './lesson-page.js';
 import { v3ViewHeadRoute } from './v3-view-head.js';
-import { lessonsApiRoute, sitemapRoute } from './lessons-api.js';
+import { lessonCatalog, lessonsApiRoute, sitemapRoute } from './lessons-api.js';
+import { lessonIndexRoute } from './lesson-index.js';
 export { MediaBotQueue } from './media-bot.js';
 export { SiteStats } from './site-stats.js';
 export { AdminDirectory } from './admin-directory.js';
@@ -734,8 +735,31 @@ export async function audioStreamRoute(request, env, fetchImpl = globalThis.fetc
   return new Response(upstream.body, { status: upstream.status, headers });
 }
 
+/*
+ * نطاق واحد للموقع: www.horrass96.com يخدم نفس الصفحات بلا تحويل، فتظهر نسختان لكل
+ * صفحة في فهرس Google وتتفرّق الإشارات بينهما. التحويل هنا 301 دائم إلى الأصل، ويحفظ
+ * المسار والاستعلام. (نطاق العامل نفسه، *.workers.dev، لا يبدأ بـwww فلا يتأثر.)
+ */
+export function wwwRedirect(url, method) {
+  const host = String(url.hostname || '').toLowerCase();
+  if (host.indexOf('www.') !== 0 || host.length <= 4) return null;
+  const target = new URL(url.href);
+  target.hostname = host.slice(4);
+  const permanent = method === 'GET' || method === 'HEAD' || !method;
+  return new Response(null, {
+    status: permanent ? 301 : 308,
+    headers: {
+      Location: target.href,
+      'Cache-Control': 'public, max-age=3600',
+      'X-Content-Type-Options': 'nosniff'
+    }
+  });
+}
+
 export async function handleRequest(request, env, fetchImpl = globalThis.fetch, ctx) {
   const url = new URL(request.url);
+  const redirected = wwwRedirect(url, request.method);
+  if (redirected) return redirected;
   const mode = readerRequestMode(url, env);
   if (url.pathname === '/.well-known/assetlinks.json' && ['GET', 'HEAD'].includes(request.method)) {
     return new Response(request.method === 'HEAD' ? null : ASSETLINKS, {status: 200, headers: {
@@ -768,6 +792,19 @@ async function routeRequest(request, env, fetchImpl, ctx) {
   // خريطة الموقع تُبنى من البيانات نفسها: الصفحات الثابتة وكل صفحة درس.
   const sitemap = await sitemapRoute(request, env, fetchImpl, { channelId: LIVE_CHANNEL_ID, loadYoutube: () => youtubeItemsForApi(env, fetchImpl) });
   if (sitemap) return sitemap;
+
+  /*
+   * فهرس الدروس: صفحة HTML من العامل فيها رابط <a> لكل صفحة درس، مقسّمة صفحات.
+   * من هنا يصل الزاحف إلى الدروس بروابط داخلية، لا من خريطة الموقع وحدها.
+   */
+  const lessonIndex = await lessonIndexRoute(request, env, fetchImpl, {
+    securityHeaders: SECURITY_HEADERS,
+    loadLessons: async () => {
+      const catalog = await lessonCatalog(request, env, fetchImpl, { channelId: LIVE_CHANNEL_ID, loadYoutube: () => youtubeItemsForApi(env, fetchImpl) });
+      return catalog.lessons;
+    }
+  });
+  if (lessonIndex) return lessonIndex;
 
   const discovery = await publicDiscovery(request, env);
   if (discovery) return discovery;
