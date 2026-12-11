@@ -24,7 +24,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 const SLUG = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/;
 const ARCHIVE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{2,99}$/;
-const RELEASE_FILE = /^(?:majlis-\d{3,4}|estraha-\d{3,6}|academy-\d{3,6}|recrdings-\d{1,6})\.(mp3|m4a)$/;
+const RELEASE_FILE = /^(?:majlis-\d{3,4}|estraha-\d{3,6}|academy-\d{3,6}|recrdings-\d{1,6})(?:-faststart)?\.(mp3|m4a)$/;
 const ARCHIVE_FILE = /^[^/\\]+\.(mp3|m4a|ogg|opus|wav|flac)$/i;
 
 export function lessonSlugFromPath(pathname) {
