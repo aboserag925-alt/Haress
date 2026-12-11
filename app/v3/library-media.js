@@ -92,7 +92,7 @@
   // Streamed through the Worker at /audio/, not linked to the release host: iOS Safari will not
   // play an asset sent as application/octet-stream with Content-Disposition: attachment.
   var RELEASE_BASE = '/audio/';
-  var RELEASE_FILE = /^(?:majlis-\d{3,4}|estraha-\d{3,6}|academy-\d{3,6}|recrdings-\d{1,6})\.(mp3|m4a)$/;
+  var RELEASE_FILE = /^(?:majlis-\d{3,4}|estraha-\d{3,6}|academy-\d{3,6}|recrdings-\d{1,6})(?:-faststart)?\.(mp3|m4a)$/;
   // Collections are data, not code: each entry names one, and the file declares its title and order.
   // A new collection (another book, a lecture series, a video series) is a data change only.
   function collectionMeta(data) {
