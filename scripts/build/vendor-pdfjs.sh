@@ -3,7 +3,7 @@
 # Output is byte-identical to the files served by the production Worker (sha256 pinned below).
 set -euo pipefail
 VERSION=5.4.624
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 npm pack "pdfjs-dist@$VERSION" --pack-destination "$tmp" --silent >/dev/null
