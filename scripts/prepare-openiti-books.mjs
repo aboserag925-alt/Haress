@@ -60,14 +60,19 @@ for (const entry of manifest.entries) {
     const info = {
       id: entry.id, title: entry.title_ar, author: entry.author_ar, died_ah: entry.died_ah,
       subject: entry.subject, section: entry.section || 'salaf',
-      edition: [meta.EdEDITOR && 'تحقيق: ' + meta.EdEDITOR, meta.EdPUBLISHER, meta.EdNUMBER].map((x) => (x && x.trim() === '-' ? '' : x)).filter(Boolean).join(' · '),
+      edition: [meta.EdEDITOR && 'تحقيق: ' + meta.EdEDITOR, meta.EdPUBLISHER, meta.EdNUMBER]
+        .map((x) => String(x || '').replace(/^[\s:،]+/, '').trim())
+        .filter((x) => x && x !== '-')
+        .join(' · '),
+      official_url: entry.official_url || '',
       source_uri: `https://github.com/OpenITI/${entry.repo}/blob/${entry.commit}/${entry.path}`,
       shamela_url: meta.LibURL || '', chunks: chunks.length, toc: buildToc(chunks)
     };
     await writeFile(join(dir, 'meta.json'), JSON.stringify(info));
     index.push({
       id: info.id, title: info.title, author: info.author, died_ah: info.died_ah,
-      subject: info.subject, section: info.section, chunks: info.chunks
+      subject: info.subject, section: info.section, chunks: info.chunks,
+      ...(info.official_url ? { official_url: info.official_url } : {})
     });
     bytes += written;
     console.log(`${entry.id}: ${chunks.length} chunks, ${(written / 1048576).toFixed(1)} MB`);

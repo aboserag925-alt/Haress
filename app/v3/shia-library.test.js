@@ -76,3 +76,43 @@ test('the classification and source filters narrow the list before the search', 
   assert.deepEqual(shia.visible(books, { classification: 'شبهة' }), []);
   assert.deepEqual(shia.visible(books, { source: 'الشريف الرضي' }).map((b) => b.id), ['nahj-balagha']);
 });
+
+test('a hosted book keeps its printed-edition link, and only an https one', () => {
+  const index = {
+    books: [
+      { id: 'al-kafi', title: 'الكافي', author: 'أبو جعفر محمد بن يعقوب الكليني', section: 'shia', chunks: 29, official_url: 'https://alfeker.net/b/1443/' },
+      { id: 'bihar-anwar', title: 'بحار الأنوار', author: 'العلامة محمد باقر المجلسي', section: 'shia', chunks: 275, official_url: 'javascript:alert(1)' },
+      { id: 'nahj-balagha', title: 'نهج البلاغة', author: 'الشريف الرضي (جامع الكتاب)', section: 'shia', chunks: 3 }
+    ]
+  };
+  const books = shia.booksFromIndex(index);
+  assert.equal(books[0].official_url, 'https://alfeker.net/b/1443/');
+  assert.equal(books[0].href, '/v3/text-reader.html?book=al-kafi');
+  assert.equal(books[1].official_url, '');
+  assert.equal(books[2].official_url, '');
+});
+
+test('a link-only book from the overlay never carries a second printed link', () => {
+  const merged = shia.merge([], { items: [{ id: 'irshad-al-mufid', title: 'الإرشاد', source: 'شبكة الفكر', href: 'https://alfeker.net/b/3120/' }] });
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].href, 'https://alfeker.net/b/3120/');
+  assert.equal(merged[0].official_url, '');
+  assert.equal(merged[0].source, 'شبكة الفكر');
+});
+
+test('the shipped overlay is well formed: unique slugs, https links, a named source', () => {
+  const overlay = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'shia-library.json'), 'utf8'));
+  assert.ok(Array.isArray(overlay.items) && overlay.items.length > 0);
+  const ids = new Set();
+  overlay.items.forEach((entry) => {
+    assert.match(String(entry.id), /^[a-z0-9-]+$/, 'bad id: ' + entry.id);
+    assert.ok(!ids.has(entry.id), 'duplicate id: ' + entry.id);
+    ids.add(entry.id);
+    assert.ok(String(entry.source || '').trim(), 'missing source: ' + entry.id);
+    if (entry.href) {
+      assert.match(entry.href, /^https:\/\//, 'unsafe href: ' + entry.id);
+      assert.ok(String(entry.title || '').trim(), 'missing title: ' + entry.id);
+      assert.ok(String(entry.author || '').trim(), 'missing author: ' + entry.id);
+    }
+  });
+});

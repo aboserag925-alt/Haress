@@ -58,6 +58,11 @@
       : 'النص من مشروع OpenITI (مأخوذ من المكتبة الشاملة)، ويُعرض هنا للقراءة والتعلم. هذه المكتبة مجانية ومنفصلة عن الأقسام المدفوعة. ');
     var a = document.createElement('a'); a.href = m.source_uri; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'ملف المصدر ↗';
     src.appendChild(a);
+    if (/^https:\/\//i.test(String(m.official_url || ''))) {
+      var printed = document.createElement('a'); printed.href = m.official_url; printed.target = '_blank'; printed.rel = 'noopener noreferrer'; printed.textContent = 'النسخة المطبوعة ↗';
+      src.appendChild(document.createTextNode(' · '));
+      src.appendChild(printed);
+    }
     go(chunk);
   }).catch(function () { fail('هذا الكتاب غير موجود في المكتبة.'); });
 })();
