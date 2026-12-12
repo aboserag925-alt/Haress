@@ -14,7 +14,7 @@
 <body><main class="wrap">
 <header><div><h1 class="admin-title"><svg class="admin-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 42 13.5v21L24 45 6 34.5v-21L24 3Z"/><path d="m24 10 12 7v14l-12 7-12-7V17l12-7Z"/><path d="M24 16v16M16 24h16"/></svg>لوحة إدارة أهل الأثر</h1><p>إدارة المحاضرات ومواعيد البث والتسجيلات</p></div><a class="link" href="./"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6M9 12h12M3 4v16"/></svg>العودة للتطبيق</a><a class="link" href="/dashboard">لوحة المشرف</a></header>
 <section class="panel" id="loginPanel"><h2>دخول المشرف</h2><p class="muted">يلزم حساب أُضيف مسبقًا إلى قائمة المشرفين في Supabase.</p><form id="loginForm" class="grid"><div class="field"><label for="email">اسم المستخدم أو البريد الإلكتروني</label><input id="email" type="text" autocomplete="username" required placeholder="Admin"></div><div class="field"><label for="password">كلمة المرور</label><input id="password" type="password" autocomplete="current-password" required></div><div class="field full"><div id="adminTurnstile" aria-label="التحقق الأمني"></div></div><div class="field full"><button class="primary" type="submit"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M21 3v18"/></svg>تسجيل الدخول</button></div></form><p class="auth-reset-line"><button id="adminResetBtn" type="button" class="link-action">نسيت كلمة المرور؟</button></p><div id="adminResetPanel" class="notice recovery-panel" hidden><p><b>تعيين كلمة مرور جديدة</b></p><p class="recovery-hint" id="adminRecoveryHint">فتحت رابط الاستعادة من بريدك. اكتب كلمة المرور الجديدة مرتين ثم احفظها.</p><label class="field" for="adminNewPassword">كلمة المرور الجديدة<input id="adminNewPassword" type="password" autocomplete="new-password" minlength="8" placeholder="ثمانية أحرف على الأقل"></label><label class="field" for="adminNewPassword2">تأكيد كلمة المرور<input id="adminNewPassword2" type="password" autocomplete="new-password" minlength="8" placeholder="أعد كتابتها"></label><button id="adminUpdatePasswordBtn" class="primary" type="button">حفظ كلمة المرور الجديدة</button><button id="adminRecoveryRetryBtn" type="button" hidden>اطلب رابطًا جديدًا</button></div><p class="status" id="loginStatus" role="status"></p></section>
-<nav class="admin-tabs" id="adminTabs" role="tablist" aria-label="أقسام لوحة الإدارة" hidden><button type="button" role="tab" data-tab="home">الرئيسية</button><button type="button" role="tab" data-tab="lectures">المحاضرات</button><button type="button" role="tab" data-tab="add">إضافة محاضرة</button><button type="button" role="tab" data-tab="supervisors">المشرفون</button><button type="button" role="tab" data-tab="members">المشتركون</button><button type="button" role="tab" data-tab="assistant">أسئلة المساعد</button><button type="button" role="tab" data-tab="audit">سجل الإجراءات</button><button type="button" role="tab" data-tab="stats">الزيارات</button><button type="button" class="tab-exit" id="tabExitBtn">تسجيل الخروج</button></nav>
+<nav class="admin-tabs" id="adminTabs" role="tablist" aria-label="أقسام لوحة الإدارة" hidden><button type="button" role="tab" data-tab="home">الرئيسية</button><button type="button" role="tab" data-tab="lectures">المحاضرات</button><button type="button" role="tab" data-tab="add">إضافة محاضرة</button><button type="button" role="tab" data-tab="supervisors">المشرفون</button><button type="button" role="tab" data-tab="members">المشتركون</button><button type="button" role="tab" data-tab="assistant">أسئلة المساعد</button><button type="button" role="tab" data-tab="qa">الأسئلة المجابة</button><button type="button" role="tab" data-tab="audit">سجل الإجراءات</button><button type="button" role="tab" data-tab="stats">الزيارات</button><button type="button" class="tab-exit" id="tabExitBtn">تسجيل الخروج</button></nav>
 <section class="panel home" id="homePanel" data-tabpanel="home" hidden>
 <div class="hm-top"><div class="hm-hello">السلام عليكم<small id="hmWho">لوحة اليوم</small></div><div class="hm-date" id="hmDate">—</div></div>
 <div class="hm-pill" id="hmPill"><i></i><span><b id="hmPillLec">٠</b> محاضرة • <b id="hmPillSup">٠</b> مشرف</span></div>
@@ -111,6 +111,21 @@
 </div>
 <p class="status" id="assistantStatus" role="status"></p>
 <ul class="audit-list" id="assistantList"></ul>
+
+</section>
+<section class="panel" id="qaPanel" data-tabpanel="qa" hidden>
+<h2>الأسئلة المجابة</h2>
+<p class="muted">ما تحفظه هنا يبقى مسودة حتى تنشره. تُنشر ثلاثة حقول فقط: نص السؤال والجواب والتصنيف. لا تُدخل بيانات أحد عن السائل، ولا يقرأ الزائر أي مسودة.</p>
+<form id="qaForm" class="grid">
+<input id="qaId" type="hidden">
+<div class="field full"><label for="qaQuestion">نص السؤال</label><textarea id="qaQuestion" rows="3" maxlength="1600" required placeholder="السؤال كما سيُنشر"></textarea></div>
+<div class="field full"><label for="qaAnswer">الجواب</label><textarea id="qaAnswer" rows="6" maxlength="8000" required placeholder="الجواب الواضح المختصر"></textarea></div>
+<div class="field"><label for="qaCategory">التصنيف</label><select id="qaCategory"><option value="worship">عبادات</option><option value="transactions">معاملات</option><option value="creed">عقيدة</option><option value="family">أسرة</option></select></div>
+<div class="field"><label for="qaStatus">الحالة</label><select id="qaStatus"><option value="draft">مسودة</option><option value="published">منشور</option></select></div>
+<div class="field full"><button class="primary" type="submit" id="qaSaveBtn"><span>حفظ السؤال</span></button> <button type="button" class="link-action" id="qaResetBtn">سؤال جديد</button></div>
+</form>
+<p class="status" id="qaStatusMessage" role="status" aria-live="polite"></p>
+<div class="items" id="qaList"><p class="muted">جارٍ التحميل…</p></div>
 </section>
 <section class="panel" id="auditPanel" data-tabpanel="audit" hidden>
 <h2>سجل الإجراءات</h2>

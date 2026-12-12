@@ -1,0 +1,193 @@
+/* «الأسئلة المجابة»: عرض ما وافق الفريق على نشره، بلا أي بيانات عن السائل.
+   القراءة من /api/answered-questions (المنشور فقط)، والتصفية بالتصنيف في المتصفح.
+   يعمل في المتصفح (window.HaressAnswered) وفي اختبارات node (module.exports). */
+(function (root, factory) {
+  'use strict';
+  var api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (root) root.HaressAnswered = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  /* نفس التصنيفات الأربعة في src/worker/answered-questions.js وفي اللوحة. */
+  var CATEGORIES = [
+    { slug: 'worship', label: 'عبادات' },
+    { slug: 'transactions', label: 'معاملات' },
+    { slug: 'creed', label: 'عقيدة' },
+    { slug: 'family', label: 'أسرة' }
+  ];
+  var ALL = 'all';
+
+  function categoryLabel(slug) {
+    for (var i = 0; i < CATEGORIES.length; i++) if (CATEGORIES[i].slug === slug) return CATEGORIES[i].label;
+    return '';
+  }
+
+  /* كل صف يُقرأ بالحقول الأربعة المعروفة فقط؛ أي حقل زائد في الاستجابة لا يصل إلى الصفحة. */
+  function normalizeItems(payload) {
+    var rows = payload && Array.isArray(payload.items) ? payload.items : [];
+    var out = [];
+    rows.forEach(function (row) {
+      if (!row || typeof row.question !== 'string' || typeof row.answer !== 'string') return;
+      var question = row.question.trim();
+      var answer = row.answer.trim();
+      if (!question || !answer) return;
+      out.push({
+        id: typeof row.id === 'string' ? row.id : '',
+        question: question,
+        answer: answer,
+        category: categoryLabel(row.category) ? row.category : '',
+        publishedAt: typeof row.publishedAt === 'string' ? row.publishedAt : ''
+      });
+    });
+    return out;
+  }
+
+  function filterByCategory(items, category) {
+    var list = Array.isArray(items) ? items : [];
+    if (!category || category === ALL) return list.slice();
+    return list.filter(function (item) { return item.category === category; });
+  }
+
+  function countByCategory(items) {
+    var counts = { all: 0 };
+    CATEGORIES.forEach(function (entry) { counts[entry.slug] = 0; });
+    (Array.isArray(items) ? items : []).forEach(function (item) {
+      counts.all += 1;
+      if (item && item.category && Object.prototype.hasOwnProperty.call(counts, item.category)) counts[item.category] += 1;
+    });
+    return counts;
+  }
+
+  /* تاريخ النشر بالعربية، أو فراغ بدل تاريخ غير صالح. */
+  function formatDate(value) {
+    if (!value) return '';
+    var date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return '';
+    try {
+      return date.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
+    } catch (error) {
+      return '';
+    }
+  }
+
+  function apiBase() {
+    return String((typeof window !== 'undefined' && window.AHL_API_BASE_URL) || '').replace(/\/+$/, '');
+  }
+
+  var state = { items: [], loaded: false, loading: false, category: ALL };
+
+  function buildFilters(host) {
+    if (!host) return;
+    var counts = countByCategory(state.items);
+    var wanted = [{ slug: ALL, label: 'الكل' }].concat(CATEGORIES);
+    var signature = wanted.map(function (entry) { return entry.slug + ':' + (counts[entry.slug] || 0); }).join('|');
+    if (host.getAttribute('data-signature') === signature) {
+      Array.prototype.forEach.call(host.querySelectorAll('.media-filter'), function (button) {
+        var on = button.getAttribute('data-category') === state.category;
+        button.classList.toggle('on', on);
+        button.setAttribute('aria-pressed', String(on));
+      });
+      return;
+    }
+    host.setAttribute('data-signature', signature);
+    host.replaceChildren();
+    wanted.forEach(function (entry) {
+      var count = counts[entry.slug] || 0;
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'media-filter' + (entry.slug === state.category ? ' on' : '');
+      button.setAttribute('data-category', entry.slug);
+      button.setAttribute('aria-pressed', String(entry.slug === state.category));
+      button.textContent = entry.label + (count ? ' (' + count + ')' : '');
+      button.addEventListener('click', function () {
+        state.category = entry.slug;
+        buildFilters(host);
+        paint();
+      });
+      host.appendChild(button);
+    });
+  }
+
+  function paint() {
+    var host = document.getElementById('answeredItems');
+    var statusEl = document.getElementById('answeredStatus');
+    if (!host || !statusEl) return;
+    var visible = filterByCategory(state.items, state.category);
+    host.replaceChildren();
+    statusEl.classList.remove('error');
+    if (!visible.length) {
+      statusEl.textContent = state.items.length
+        ? 'لا توجد أسئلة مجابة في هذا التصنيف بعد.'
+        : 'لا توجد أسئلة مجابة بعد. اكتب سؤالك، وسيُنشر الجواب هنا إن وافق الفريق على نشره.';
+      return;
+    }
+    statusEl.textContent = 'الأسئلة المنشورة بإذن الفريق، بلا أي بيانات عن السائلين.';
+    visible.forEach(function (item) {
+      var article = document.createElement('article');
+      article.className = 'scene-card';
+      var head = document.createElement('p');
+      var label = document.createElement('span');
+      label.className = 'eyebrow';
+      label.textContent = categoryLabel(item.category) || 'سؤال';
+      head.appendChild(label);
+      var when = formatDate(item.publishedAt);
+      if (when) {
+        var time = document.createElement('time');
+        time.className = 'status';
+        time.setAttribute('datetime', item.publishedAt);
+        time.textContent = ' · نُشر في ' + when;
+        head.appendChild(time);
+      }
+      var question = document.createElement('h3');
+      question.textContent = item.question;
+      var answer = document.createElement('p');
+      answer.className = 'question-draft';
+      answer.textContent = item.answer;
+      article.append(head, question, answer);
+      host.appendChild(article);
+    });
+  }
+
+  /* يُستدعى عند فتح العرض: يحمّل مرة واحدة، ثم التصفية من الذاكرة. */
+  function open() {
+    if (typeof document === 'undefined') return;
+    var statusEl = document.getElementById('answeredStatus');
+    var filters = document.getElementById('answeredFilters');
+    if (state.loaded) { buildFilters(filters); paint(); return; }
+    if (state.loading) return;
+    state.loading = true;
+    if (statusEl) { statusEl.classList.remove('error'); statusEl.textContent = 'جارٍ تحميل الأسئلة المجابة…'; }
+    fetch(apiBase() + '/api/answered-questions', { headers: { Accept: 'application/json' } })
+      .then(function (response) {
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return response.json();
+      })
+      .then(function (payload) {
+        state.items = normalizeItems(payload);
+        state.loaded = true;
+        buildFilters(filters);
+        paint();
+      })
+      .catch(function () {
+        if (statusEl) {
+          statusEl.classList.add('error');
+          statusEl.textContent = 'تعذر تحميل الأسئلة المجابة الآن. حاول مرة أخرى.';
+        }
+      })
+      .finally(function () { state.loading = false; });
+  }
+
+  return {
+    CATEGORIES: CATEGORIES,
+    ALL: ALL,
+    categoryLabel: categoryLabel,
+    normalizeItems: normalizeItems,
+    filterByCategory: filterByCategory,
+    countByCategory: countByCategory,
+    formatDate: formatDate,
+    open: open,
+    paint: paint,
+    state: state
+  };
+});

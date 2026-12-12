@@ -161,7 +161,7 @@
     return state.archivePromise;
   }
   function navigate(id) {
-    var ids = ['sched','prayers','qibla','adhkar','media','archive','q','about','account','members','suggestions','sponsors','mybooks','subscribe','greats','tgaudio'];
+    var ids = ['sched','prayers','qibla','adhkar','media','archive','q','answered','about','account','members','suggestions','sponsors','mybooks','subscribe','greats','tgaudio'];
     // صفحة الدرس عرض مثل بقية العروض: تُفتح من مسارها وتُغلق حين يُفتح غيره.
     var views = ids.concat(['lesson']);
     if (views.indexOf(id) < 0) return;
@@ -201,6 +201,7 @@
     if (id === 'media') { loadLectures(); loadLibrary(); }
     if (id === 'prayers') loadPrayerAudio();
     if (id === 'archive') loadArchiveAssets();
+    if (id === 'answered' && window.HaressAnswered) window.HaressAnswered.open();
     if (id === 'account' && typeof startAuth === 'function') startAuth();
     if (id === 'members') { if (typeof startAuth === 'function') startAuth(); if (window.HaressMembers) window.HaressMembers.open(); }
     if (id === 'adhkar') renderAdhkar();
@@ -1332,6 +1333,11 @@
     var question=$('qt').value.trim(), button=$('sendQuestionBtn');
     if(question.length<5||question.length>1600){status('qm','اكتب سؤالًا بين 5 و1600 حرف.',true);return;}
     if(!$('questionConsent').checked){status('qm','وافق على إرسال السؤال للمراجعة أولًا.',true);return;}
+    /* وسيلة التواصل اختيارية: تُرسل مع السؤال إلى تيليجرام فقط، ولا تُحفظ في الموقع. */
+    var category=$('questionCategory')?$('questionCategory').value:'';
+    var contact=$('questionContact')?$('questionContact').value.trim():'';
+    if(!category){status('qm','اختر تصنيف السؤال: عبادات أو معاملات أو عقيدة أو أسرة.',true);return;}
+    if(contact.length>120){status('qm','وسيلة التواصل أطول من المسموح (120 حرفًا).',true);return;}
     var token='';
     if(siteKey()) {
       if(!await prepareTurnstile()) return;
@@ -1340,7 +1346,7 @@
     }
     button.disabled=true; status('qm','جارٍ إرسال السؤال للمراجعة…');
     try {
-      var payload={question:question}; if(token) payload.turnstileToken=token;
+      var payload={question:question}; if(category) payload.category=category; if(contact) payload.contact=contact; if(token) payload.turnstileToken=token;
       var response=await fetch(api('/api/questions'),{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8'},body:JSON.stringify(payload)});
       var result; try { result=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await response.arrayBuffer())); }
       catch(e){throw new Error('استجابة الخادم غير صالحة. حاول لاحقًا.');}

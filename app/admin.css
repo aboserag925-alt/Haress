@@ -106,7 +106,7 @@ button.danger:hover .ui-icon{transform:rotate(-8deg) scale(1.08)}
 .admin-tabs button{min-height:48px;padding:8px 10px;font-size:15px;font-weight:700;border-radius:14px;white-space:normal;line-height:1.25}
 .admin-tabs button[aria-selected="true"]{background:linear-gradient(135deg,#F2E2B8,#C9A24B 55%,#A98431)!important;color:#0A2418!important;border:0!important}
 .admin-tabs .tab-exit{opacity:.85}
-body:not([data-active-tab="lectures"]) [data-tabpanel="lectures"],body:not([data-active-tab="add"]) [data-tabpanel="add"],body:not([data-active-tab="supervisors"]) [data-tabpanel="supervisors"],body:not([data-active-tab="members"]) [data-tabpanel="members"],body:not([data-active-tab="audit"]) [data-tabpanel="audit"],body:not([data-active-tab="stats"]) [data-tabpanel="stats"]{display:none!important}
+body:not([data-active-tab="lectures"]) [data-tabpanel="lectures"],body:not([data-active-tab="add"]) [data-tabpanel="add"],body:not([data-active-tab="supervisors"]) [data-tabpanel="supervisors"],body:not([data-active-tab="members"]) [data-tabpanel="members"],body:not([data-active-tab="audit"]) [data-tabpanel="audit"],body:not([data-active-tab="stats"]) [data-tabpanel="stats"],body:not([data-active-tab="qa"]) [data-tabpanel="qa"]{display:none!important}
 
 /* ===== Symphony-style workspace (observed: soft grey canvas, big white rounded cards, huge numerals, pastel tags, pill counter, bottom composer) ===== */
 :root{--canvas:#ECEBE6;--card:#fff;--ink:#14211C;--ink2:#68736D;--green:#173F35;--mint:#CFE8D5;--sand:#F2E2B8;--rose:#F4C9C0;--sky:#CDE3EA;--lime:#DDF27A;--gold:#B18A43}

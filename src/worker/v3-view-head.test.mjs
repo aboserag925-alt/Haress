@@ -34,7 +34,7 @@ function assets() {
 
 describe('per-view head for the /v3 views that share the homepage document', () => {
   it('gives /v3/library, /v3/lectures, /v3/sections and /v3/greats their own title, description and canonical', () => {
-    assert.deepEqual(V3_VIEWS.map((view) => view.path), ['/v3/library', '/v3/lectures', '/v3/sections', '/v3/greats', '/v3/account']);
+    assert.deepEqual(V3_VIEWS.map((view) => view.path), ['/v3/library', '/v3/lectures', '/v3/sections', '/v3/greats', '/v3/questions/answered', '/v3/account']);
     for (const view of V3_VIEWS) {
       const meta = viewMetaFor(view.path);
       assert.ok(meta, view.path);
