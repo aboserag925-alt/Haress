@@ -58,7 +58,6 @@ h1,h2,.opening h1,.wordmark b{font-weight:700}
 :root[data-theme=light] .masthead .drawer-open{background:var(--ms-card)!important;border-color:var(--ms-line)!important;color:var(--ms-green)!important}
 :root[data-theme=light] .primary-links button{color:var(--ms-ink)}
 :root[data-theme=light] .primary-links button:hover{background:var(--forest-soft);color:var(--ms-green);border-color:var(--ms-line)}
-:root[data-theme=light] .primary-links button:first-child,
 :root[data-theme=light] .primary-links button[aria-current="page"],
 :root[data-theme=light] .primary-links button.is-active{background:var(--ms-green);color:var(--ms-paper);border-color:transparent}
 :root[data-theme=light] .radio-launch,:root[data-theme=light] .radio-launch span{color:var(--ms-green);border-color:var(--ms-gold)}
@@ -142,3 +141,10 @@ h1,h2,.opening h1,.wordmark b{font-weight:700}
 :root[data-theme=light] .hero-quote p{color:var(--ms-green);text-shadow:none}
 .radio-launch{white-space:nowrap}
 :root[data-theme=light] .radio-launch span{border:0;background:none}
+
+/* شريط التنقل: الزر الحالي وحده يتلوّن، ونصه مقروء على خلفيته. وعلى الموبايل القائمة في زر الثلاث شرط */
+.masthead .primary-links button:first-child:not([aria-current="page"]){background:transparent!important;border-color:transparent!important;color:var(--ink)!important;font-weight:inherit!important}
+:root[data-theme=light] .masthead .primary-links button:first-child:not([aria-current="page"]){color:var(--ms-ink)!important}
+body:has(#media:not([hidden])) .masthead .primary-links button:first-child:not([aria-current="page"]){color:var(--id-cream)!important}
+:root[data-theme=light] .masthead .primary-links button[aria-current="page"]{background:var(--ms-green)!important;color:var(--ms-paper)!important;border-color:transparent!important}
+@media(max-width:680px){.masthead .primary-links{display:none!important}}

@@ -104,10 +104,10 @@ test('the account view keeps the login form when only the probe failed', () => {
 /* ---- The changed scripts are cache-busted, and the service worker follows ---- */
 
 test('changed scripts carry a new version and the shell precache matches the page', () => {
-  for (const ref of ['/v3/v3-runtime.js?v=20261212-truth1', '/v3/audio-preview.js?v=ap9']) {
+  for (const ref of ['/v3/v3-runtime.js?v=20261212-nav1', '/v3/audio-preview.js?v=ap9']) {
     assert.ok(html.includes(ref), ref + ' in index.html');
   }
-  assert.ok(sw.includes('/v3/v3-runtime.js?v=20261212-truth1'), 'the shell precache follows the page');
+  assert.ok(sw.includes('/v3/v3-runtime.js?v=20261212-nav1'), 'the shell precache follows the page');
   assert.match(runtime, /var AUTH_SRC='\/auth-client\.js\?v=20261212-status1';/);
   assert.ok(read('..' + path.sep + 'admin.html').includes('auth-client.js?v=20261212-status1'));
 });

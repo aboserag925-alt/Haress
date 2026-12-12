@@ -46,7 +46,7 @@
 <script defer src="/v3/library-unified-ui.js?v=20261212-unified1"></script>
 <script defer src="/v3/lecture-recordings.js?v=20261207-rec1"></script>
 <script defer src="/v3/user-data-sync.js?v=20261208-sync1"></script>
-<script defer src="/v3/v3-runtime.js?v=20261212-truth1"></script>
+<script defer src="/v3/v3-runtime.js?v=20261212-nav1"></script>
 <script defer src="/v3/lesson-model.js?v=20261205-lesson1"></script>
 <script defer src="/v3/lesson.js?v=20261212-audio-retry1"></script>
 <script data-haress-web-only defer src="/v3/members.js?v=20261207-reader1"></script>
@@ -64,7 +64,7 @@
 <link data-haress-web-only rel="stylesheet" href="/v3/members.css?v=20261205-members1">
 <link rel="stylesheet" href="/v3/lesson.css?v=20261212-audio-retry1">
 <link rel="stylesheet" href="/v3/library-unified.css?v=20261212-unified1">
-<link rel="stylesheet" href="/v3/manuscript.css?v=20261212-ms1">
+<link rel="stylesheet" href="/v3/manuscript.css?v=20261212-ms2">
 <link rel="stylesheet" href="/v3/assistant-chat.css?v=20261212-assist1">
 </head>
 <body>
@@ -76,7 +76,7 @@
       <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       <span><b>أهل الأثر</b><small>مجلس العلم والذكر</small></span>
     </a>
-    <nav class="primary-links" aria-label="التنقل الرئيسي"><button type="button" data-v3-target="sched">الرئيسية</button><button type="button" data-v3-target="media">المكتبة</button><button type="button" data-v3-target="archive">الأقسام</button><button type="button" data-v3-target="about">عن المنصة</button><button type="button" data-v3-target="q">السؤال</button><button type="button" data-v3-target="suggestions">اقتراحات</button><button type="button" data-csp-href="/v3/contact.html">اتصل بنا</button><button type="button" data-haress-web-only data-csp-href="/v3/subscription.html">الاشتراك</button><button type="button" data-v3-target="sponsors">الرعاة</button></nav><div class="masthead-meta">
+    <nav class="primary-links" aria-label="التنقل الرئيسي"><button type="button" data-v3-target="sched" aria-current="page">الرئيسية</button><button type="button" data-v3-target="media">المكتبة</button><button type="button" data-v3-target="archive">الأقسام</button><button type="button" data-v3-target="about">عن المنصة</button><button type="button" data-v3-target="q">السؤال</button><button type="button" data-v3-target="suggestions">اقتراحات</button><button type="button" data-csp-href="/v3/contact.html">اتصل بنا</button><button type="button" data-haress-web-only data-csp-href="/v3/subscription.html">الاشتراك</button><button type="button" data-v3-target="sponsors">الرعاة</button></nav><div class="masthead-meta">
       <span class="edition">القرآن والسنة بفهم أهل السنة</span>
       <button class="member-chip" id="memberChip" type="button" data-v3-target="members" aria-label="قسم المشتركين" hidden><span class="member-star" aria-hidden="true">✦</span> مشترك</button>
       <button class="radio-launch" id="quranRadioButton" type="button" aria-expanded="false" aria-controls="quranRadioPanel">استمع إلى القرآن <span aria-hidden="true">◖</span></button>
@@ -500,7 +500,7 @@
   <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="قائمة الموقع">
     <div class="drawer-head"><strong>أهل الأثر</strong><button class="drawer-close" type="button" data-drawer-close aria-label="إغلاق القائمة">&times;</button></div>
     <div class="drawer-top"><button class="drawer-ask" type="button" data-v3-target="q">اكتب سؤالك</button><button class="drawer-theme" type="button" id="drawerTheme">تبديل المظهر <span aria-hidden="true">◐</span></button></div>
-    <nav class="drawer-links" aria-label="أقسام الموقع"><button type="button" class="drawer-link" data-v3-target="sched">الرئيسية / البرنامج</button><button type="button" class="drawer-link" data-v3-target="prayers">المواقيت</button><button type="button" class="drawer-link" data-v3-target="qibla">القبلة</button><button type="button" class="drawer-link" data-v3-target="adhkar">الأذكار</button><button type="button" class="drawer-link" data-v3-target="media">المكتبة</button><button type="button" class="drawer-link" data-v3-target="archive">الأقسام</button><button type="button" class="drawer-link" data-v3-target="about">عن المنصة</button><button type="button" class="drawer-link" data-v3-target="account">حسابي</button><button type="button" class="drawer-link" data-v3-target="members">قسم المشتركين</button><button type="button" class="drawer-link" data-v3-target="suggestions">اقتراحات</button><button type="button" class="drawer-link" hidden data-v3-target="greats">عظماء الإسلام</button><button type="button" class="drawer-link" hidden data-v3-target="tgaudio">التسجيلات الصوتية</button><button type="button" class="drawer-link" data-v3-target="sponsors">الرعاة</button></nav>
+    <nav class="drawer-links" aria-label="أقسام الموقع"><button type="button" class="drawer-link" data-v3-target="sched">الرئيسية / البرنامج</button><button type="button" class="drawer-link" data-v3-target="prayers">المواقيت</button><button type="button" class="drawer-link" data-v3-target="qibla">القبلة</button><button type="button" class="drawer-link" data-v3-target="adhkar">الأذكار</button><button type="button" class="drawer-link" data-v3-target="media">المكتبة</button><button type="button" class="drawer-link" data-v3-target="archive">الأقسام</button><button type="button" class="drawer-link" data-v3-target="about">عن المنصة</button><button type="button" class="drawer-link" data-v3-target="account">حسابي</button><button type="button" class="drawer-link" data-v3-target="members">قسم المشتركين</button><button type="button" class="drawer-link" data-v3-target="suggestions">اقتراحات</button><button type="button" class="drawer-link" data-csp-href="/v3/contact.html">اتصل بنا</button><button type="button" class="drawer-link" data-haress-web-only data-csp-href="/v3/subscription.html">الاشتراك</button><button type="button" class="drawer-link" hidden data-v3-target="greats">عظماء الإسلام</button><button type="button" class="drawer-link" hidden data-v3-target="tgaudio">التسجيلات الصوتية</button><button type="button" class="drawer-link" data-v3-target="sponsors">الرعاة</button></nav>
   </aside>
 </div>
 <script defer src="/v3/drawer.js?v=20261204-drawer2"></script>

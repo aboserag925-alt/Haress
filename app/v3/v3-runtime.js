@@ -174,6 +174,11 @@
       if (current) item.setAttribute('aria-current','page');
       else item.removeAttribute('aria-current');
     });
+    // شريط التنقل العلوي يلوّن القسم المفتوح فقط، لا أول زر دائمًا.
+    document.querySelectorAll('.primary-links button[data-v3-target]').forEach(function (button) {
+      if (button.getAttribute('data-v3-target') === id) button.setAttribute('aria-current','page');
+      else button.removeAttribute('aria-current');
+    });
     document.querySelectorAll('.side-nav .nav-item[data-v3-target]').forEach(function (button) {
       var active = button.getAttribute('data-v3-target') === id;
       button.classList.toggle('is-active', active); button.setAttribute('aria-pressed', String(active));
