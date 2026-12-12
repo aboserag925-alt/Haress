@@ -139,7 +139,8 @@
     var meta = [];
     if (item.duration) meta.push(item.duration);
     if (item.by) meta.push(item.by);
-    return { title: item.title || '', meta: meta.join(' · '), href: item.url || '', cta: 'المصدر' };
+    /* كل صف يفتح صفحة الدرس التي تشغّل التسجيل داخل الموقع، فلا يخرج المشترك إلى مصدر خارجي. */
+    return { title: item.title || '', meta: meta.join(' · '), href: item.url || '', cta: 'استمع' };
   }
 
   function earlyRow(item) {
