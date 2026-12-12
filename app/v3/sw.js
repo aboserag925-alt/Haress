@@ -1,11 +1,11 @@
 'use strict';
 var CACHE_NAMESPACE = 'haress-v3-cache-';
-var CACHE_NAME = CACHE_NAMESPACE + 'library-v12-20261212-radio2';
+var CACHE_NAME = CACHE_NAMESPACE + 'library-v12-20261212-night1';
 var SHELL = [
   '/v3/',
   '/v3/index.html',
   '/v3/app-mode.js',
-  '/v3/site.css?v=20261212-radio2',
+  '/v3/site.css?v=20261212-night1',
   '/v3/nudge-media.js?v=20261203-v4b',
   '/v3/hero-featured-400.webp',
   '/v3/council.jpg?v=20261128',

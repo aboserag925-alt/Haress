@@ -1980,3 +1980,25 @@ main h3{line-height:1.55}
 :root[data-theme=light] :is(.library-results,.yt-library,.library-player,.live-now,.v3-collection) .gold-action{background:var(--ms-night-gold)!important;color:var(--ms-night)!important;border-color:var(--ms-night-gold)!important}
 :root[data-theme=light] .opening .eyebrow{color:var(--ms-gold-ink)!important}
 .v4-audio-tools :is(select,input){accent-color:var(--ms-green)}
+
+/* ٦ — الوضع الليلي: نصوص كانت بلون الخلفية تقريبًا.
+   --forest و--navy بيُستخدموا لون نص في أماكن كتير (العناوين، أيقونات الوصول السريع، الشريط السفلي،
+   زرار الإذاعة، زرار المظهر، الزرار الثانوي)، فبقوا فاتحين هاديين على الليل، والخلفيات القليلة اللي
+   كانت بتستخدمهم اتثبّتت على درجات ليل غامقة. */
+:root[data-theme=dark]{--forest:#B9CCBF;--forest-2:#9FB7A8;--navy:var(--ms-night-cream);--royal:#2A4038}
+:root[data-theme=dark] :is(.council-art,.v3-badge-completed){background:var(--ms-night-2)!important}
+:root[data-theme=dark] .media-filter.on,:root[data-theme=dark] .adhkar-choice.on{background:var(--ms-night-gold)!important;color:var(--ms-night)!important;border-color:var(--ms-night-gold)!important}
+:root[data-theme=dark] :is(.opening h1,.scene-heading h1,.scene-heading h2,.section-heading h2,.discovery-heading h2){color:var(--ms-night-cream)!important;-webkit-text-fill-color:currentColor}
+:root[data-theme=dark] :is(.discovery-card b){color:var(--ms-night-cream)!important}
+:root[data-theme=dark] :is(.outline-action,.quiet-action){background:transparent!important;color:var(--ms-night-cream)!important;border:1px solid var(--ms-night-line)!important}
+:root[data-theme=dark] :is(.radio-launch,[data-v3-theme-toggle]){color:var(--ms-night-cream)!important;border-color:var(--ms-night-line)!important}
+:root[data-theme=dark] .v4-mobile-nav :is(a,button){color:var(--ms-night-muted)!important}
+:root[data-theme=dark] .v4-mobile-nav [aria-current=page]{color:var(--ms-night-cream)!important}
+/* نافذة التنبيهات بتتبني بألوان ثابتة في push.js: نهدّيها على السطحين. */
+#pushSoft{background:var(--ms-card)!important;color:var(--ms-ink)!important;border:1px solid var(--ms-line)}
+#pushSoft > button:nth-of-type(2){background:var(--ms-green)!important;color:var(--ms-paper)!important}
+#pushSoft > button:nth-of-type(3){color:var(--ms-muted)!important}
+:root[data-theme=dark] #pushSoft{background:var(--ms-night-2)!important;color:var(--ms-night-ink)!important;border-color:var(--ms-night-line)}
+:root[data-theme=dark] #pushSoft > button:nth-of-type(1),:root[data-theme=dark] #pushSoft > button:nth-of-type(3){color:var(--ms-night-muted)!important}
+:root[data-theme=dark] #pushSoft > button:nth-of-type(2){background:var(--ms-night-gold)!important;color:var(--ms-night)!important}
+:root[data-theme=dark] .v4-mobile-nav button:active{background:var(--ms-night-3)!important;color:var(--ms-night-cream)!important}
