@@ -21,14 +21,14 @@
 <link rel="icon" href="/favicon.ico?v=20261203" sizes="48x48 32x32 16x16">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=20261203">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261203">
-<meta name="theme-color" content="#FBF8F1">
+<meta name="theme-color" content="#F6F2E9">
 <title>استراحة أهل الأثر | مجلس العلم والذكر</title>
 <link rel="preload" href="/v3/fonts/plex-arabic-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/v3/fonts/plex-arabic-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/v3/fonts/amiri-arabic-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/v3/hero-bg.svg" as="image" fetchpriority="high">
-<link rel="preload" as="image" type="image/avif" fetchpriority="high" imagesrcset="/v3/hero-featured-400.avif 400w, /v3/hero-featured-600.avif 600w, /v3/hero-featured-800.avif 800w" imagesizes="(max-width:680px) 92vw, 365px">
-<link rel="stylesheet" href="/v3/site.css?v=20261212-docs5">
+<link rel="preload" as="image" type="image/avif" fetchpriority="high" imagesrcset="/v3/hero-featured-400.avif 400w, /v3/hero-featured-600.avif 600w, /v3/hero-featured-800.avif 800w" imagesizes="(max-width:680px) 78vw, 365px">
+<link rel="stylesheet" href="/v3/site.css?v=20261212-v2">
 <script defer src="/supabase-config.js"></script>
 <script defer src="/runtime-config.js"></script>
 <script defer src="/vendor/adhan.umd.min.js?v=20261128"></script>
@@ -39,7 +39,7 @@
 <script defer src="/v3/assistant-chat.js?v=20261212-assist1"></script>
 <script defer src="/v3/greats-preview.js?v=gp5"></script>
 <script defer src="/v3/audio-preview.js?v=ap9"></script>
-<script defer src="/v3/v3.js?v=20261212-ms1"></script>
+<script defer src="/v3/v3.js?v=20261212-ms2"></script>
 <script defer src="/v3/library-search.js?v=20261208-search1"></script>
 <script defer src="/v3/library-media.js?v=20261208-search1"></script>
 <script defer src="/v3/library-unified.js?v=20261212-unified1"></script>
@@ -47,7 +47,7 @@
 <script defer src="/v3/lecture-recordings.js?v=20261207-rec1"></script>
 <script defer src="/v3/user-data-sync.js?v=20261208-sync1"></script>
 <script defer src="/v3/visitor-location.js?v=20261212-autoloc1"></script>
-<script defer src="/v3/v3-runtime.js?v=20261212-autoloc1"></script>
+<script defer src="/v3/v3-runtime.js?v=20261212-v2loc"></script>
 <script defer src="/v3/lesson-model.js?v=20261205-lesson1"></script>
 <script defer src="/v3/lesson.js?v=20261212-audio-retry1"></script>
 <script data-haress-web-only defer src="/v3/members.js?v=20261207-reader1"></script>
@@ -60,13 +60,6 @@
 <script defer src="/v3/documents.js?v=20261212-docs5"></script>
 <script defer src="/v3/v3-adapter.js?v=20261128"></script>
 
-<link rel="stylesheet" href="home.css">
-<link rel="stylesheet" href="/v3/nudge-v4.css?v=20261210-contrast1">
-<link data-haress-web-only rel="stylesheet" href="/v3/members.css?v=20261205-members1">
-<link rel="stylesheet" href="/v3/lesson.css?v=20261212-audio-retry1">
-<link rel="stylesheet" href="/v3/library-unified.css?v=20261212-unified1">
-<link rel="stylesheet" href="/v3/manuscript.css?v=20261212-ms1">
-<link rel="stylesheet" href="/v3/assistant-chat.css?v=20261212-assist1">
 </head>
 <body>
 <a class="skip-link" href="#main">تجاوز إلى المحتوى</a>
@@ -77,7 +70,7 @@
       <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       <span><b>أهل الأثر</b><small>مجلس العلم والذكر</small></span>
     </a>
-    <nav class="primary-links" aria-label="التنقل الرئيسي"><button type="button" data-v3-target="sched">الرئيسية</button><button type="button" data-v3-target="media">المكتبة</button><button type="button" data-v3-target="archive">الأقسام</button><button type="button" data-v3-target="about">عن المنصة</button><button type="button" data-v3-target="q">السؤال</button><button type="button" data-v3-target="suggestions">اقتراحات</button><button type="button" data-csp-href="/v3/contact.html">اتصل بنا</button><button type="button" data-haress-web-only data-csp-href="/v3/subscription.html">الاشتراك</button><button type="button" data-v3-target="sponsors">الرعاة</button></nav><div class="masthead-meta">
+    <nav class="primary-links" aria-label="التنقل الرئيسي"><button type="button" data-v3-target="sched" aria-current="page">الرئيسية</button><button type="button" data-v3-target="media">المكتبة</button><button type="button" data-v3-target="archive">الأقسام</button><button type="button" data-v3-target="about">عن المنصة</button><button type="button" data-v3-target="q">السؤال</button><button type="button" data-v3-target="suggestions">اقتراحات</button><button type="button" data-csp-href="/v3/contact.html">اتصل بنا</button><button type="button" data-haress-web-only data-csp-href="/v3/subscription.html">الاشتراك</button><button type="button" data-v3-target="sponsors">الرعاة</button></nav><div class="masthead-meta">
       <span class="edition">القرآن والسنة بفهم أهل السنة</span>
       <button class="member-chip" id="memberChip" type="button" data-v3-target="members" aria-label="قسم المشتركين" hidden><span class="member-star" aria-hidden="true">✦</span> مشترك</button>
       <button class="radio-launch" id="quranRadioButton" type="button" aria-expanded="false" aria-controls="quranRadioPanel">استمع إلى القرآن <span aria-hidden="true">◖</span></button>
@@ -138,7 +131,7 @@
         </div>
       </div>
       <aside class="opening-aside" aria-label="الدكتور خالد الحارس">
-        <div class="council-art"><picture><source type="image/avif" srcset="/v3/hero-featured-400.avif 400w, /v3/hero-featured-600.avif 600w, /v3/hero-featured-800.avif 800w" sizes="(max-width:680px) 92vw, 365px"><source type="image/webp" srcset="/v3/hero-featured-400.webp 400w, /v3/hero-featured-600.webp 600w, /v3/hero-featured-800.webp 800w" sizes="(max-width:680px) 92vw, 365px"><img src="/v3/hero-featured.jpg?v=20261204" alt="الدكتور خالد الحارس، حارس السنة" width="640" height="683" fetchpriority="high" decoding="async"></picture></div>
+        <div class="council-art"><picture><source type="image/avif" srcset="/v3/hero-featured-400.avif 400w, /v3/hero-featured-600.avif 600w, /v3/hero-featured-800.avif 800w" sizes="(max-width:680px) 78vw, 365px"><source type="image/webp" srcset="/v3/hero-featured-400.webp 400w, /v3/hero-featured-600.webp 600w, /v3/hero-featured-800.webp 800w" sizes="(max-width:680px) 78vw, 365px"><img src="/v3/hero-featured.jpg?v=20261204" alt="الدكتور خالد الحارس، حارس السنة" width="640" height="683" fetchpriority="high" decoding="async"></picture></div>
         <div class="art-caption"><span class="live-dot"></span><span>الدكتور خالد الحارس</span><span class="art-arrow">↗</span></div>
       </aside>
     </section>
@@ -501,7 +494,7 @@
   <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="قائمة الموقع">
     <div class="drawer-head"><strong>أهل الأثر</strong><button class="drawer-close" type="button" data-drawer-close aria-label="إغلاق القائمة">&times;</button></div>
     <div class="drawer-top"><button class="drawer-ask" type="button" data-v3-target="q">اكتب سؤالك</button><button class="drawer-theme" type="button" id="drawerTheme">تبديل المظهر <span aria-hidden="true">◐</span></button></div>
-    <nav class="drawer-links" aria-label="أقسام الموقع"><button type="button" class="drawer-link" data-v3-target="sched">الرئيسية / البرنامج</button><button type="button" class="drawer-link" data-v3-target="prayers">المواقيت</button><button type="button" class="drawer-link" data-v3-target="qibla">القبلة</button><button type="button" class="drawer-link" data-v3-target="adhkar">الأذكار</button><button type="button" class="drawer-link" data-v3-target="media">المكتبة</button><button type="button" class="drawer-link" data-v3-target="archive">الأقسام</button><button type="button" class="drawer-link" data-v3-target="about">عن المنصة</button><button type="button" class="drawer-link" data-v3-target="account">حسابي</button><button type="button" class="drawer-link" data-v3-target="members">قسم المشتركين</button><button type="button" class="drawer-link" data-v3-target="suggestions">اقتراحات</button><button type="button" class="drawer-link" hidden data-v3-target="greats">عظماء الإسلام</button><button type="button" class="drawer-link" hidden data-v3-target="tgaudio">التسجيلات الصوتية</button><button type="button" class="drawer-link" data-v3-target="sponsors">الرعاة</button></nav>
+    <nav class="drawer-links" aria-label="أقسام الموقع"><button type="button" class="drawer-link" data-v3-target="sched">الرئيسية / البرنامج</button><button type="button" class="drawer-link" data-v3-target="prayers">المواقيت</button><button type="button" class="drawer-link" data-v3-target="qibla">القبلة</button><button type="button" class="drawer-link" data-v3-target="adhkar">الأذكار</button><button type="button" class="drawer-link" data-v3-target="media">المكتبة</button><button type="button" class="drawer-link" data-v3-target="archive">الأقسام</button><button type="button" class="drawer-link" data-v3-target="about">عن المنصة</button><button type="button" class="drawer-link" data-v3-target="account">حسابي</button><button type="button" class="drawer-link" data-v3-target="members">قسم المشتركين</button><button type="button" class="drawer-link" data-v3-target="suggestions">اقتراحات</button><button type="button" class="drawer-link" data-csp-href="/v3/contact.html">اتصل بنا</button><button type="button" class="drawer-link" data-haress-web-only data-csp-href="/v3/subscription.html">الاشتراك</button><button type="button" class="drawer-link" hidden data-v3-target="greats">عظماء الإسلام</button><button type="button" class="drawer-link" hidden data-v3-target="tgaudio">التسجيلات الصوتية</button><button type="button" class="drawer-link" data-v3-target="sponsors">الرعاة</button></nav>
   </aside>
 </div>
 <script defer src="/v3/drawer.js?v=20261204-drawer2"></script>

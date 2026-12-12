@@ -29,7 +29,7 @@ test('the Arabic display webfont (Amiri) is preloaded', () => {
 test('changed scripts and styles get new cache-busting versions and the service worker follows', () => {
   const html = read('v3/index.html');
   const sw = read('v3/sw.js');
-  for (const ref of ['/v3/site.css?v=20261212-docs5', '/v3/v3-runtime.js?v=20261212-autoloc1', '/v3/nudge-v4.css?v=20261210-contrast1', '/v3/v3.js?v=20261212-ms1', '/v3/lecture-recordings.js?v=20261207-rec1']) {
+  for (const ref of ['/v3/site.css?v=20261212-v2', '/v3/v3-runtime.js?v=20261212-v2loc', '/v3/v3.js?v=20261212-ms2', '/v3/lecture-recordings.js?v=20261207-rec1']) {
     assert.ok(html.includes(ref), ref + ' in index.html');
     assert.ok(sw.includes(ref), ref + ' in sw.js');
   }
