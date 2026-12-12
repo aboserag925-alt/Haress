@@ -33,7 +33,7 @@ test('changed scripts and styles get new cache-busting versions and the service 
     assert.ok(html.includes(ref), ref + ' in index.html');
     assert.ok(sw.includes(ref), ref + ' in sw.js');
   }
-  assert.ok(html.includes('/v3/push.js?v=os6'));
+  assert.ok(html.includes('/v3/push.js?v=os7'));
 });
 
 test('notification prompt can be closed (x, later, Escape) and reserves space only while open', () => {

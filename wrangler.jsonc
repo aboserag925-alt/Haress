@@ -9,7 +9,8 @@
     "TELEGRAM_MEDIA_GROUP_ID": "-1002660217755",
     "CENTER_DIAGNOSTICS_ENABLED": "true",
     "ACCOUNT_DELETION_ENABLED": "true",
-    "AGENT_HEALTH_URLS": ""
+    "AGENT_HEALTH_URLS": "",
+    "ONESIGNAL_APP_ID": "b52ffced-1b5b-4d67-909b-c8fd1fc3aac0"
   },
   "durable_objects": {
     "bindings": [
@@ -20,7 +21,8 @@
       { "name": "AGENT_HEARTBEAT", "class_name": "AgentHeartbeat" },
       { "name": "AGENT_CHAT", "class_name": "AgentChat" },
       { "name": "ASSISTANT_LIMITER", "class_name": "AssistantLimiter" },
-      { "name": "ASSISTANT_LOG", "class_name": "AssistantLog" }
+      { "name": "ASSISTANT_LOG", "class_name": "AssistantLog" },
+      { "name": "ADHAN_PUSH", "class_name": "AdhanPush" }
     ]
   },
   "migrations": [
@@ -30,7 +32,8 @@
     { "tag": "agent-heartbeat-v1", "new_sqlite_classes": ["AgentHeartbeat"] },
     { "tag": "agent-chat-v1", "new_sqlite_classes": ["AgentChat"] },
     { "tag": "admin-login-limiter-v1", "new_sqlite_classes": ["AdminLoginLimiter"] },
-    { "tag": "assistant-v1", "new_sqlite_classes": ["AssistantLimiter", "AssistantLog"] }
+    { "tag": "assistant-v1", "new_sqlite_classes": ["AssistantLimiter", "AssistantLog"] },
+    { "tag": "adhan-push-v1", "new_sqlite_classes": ["AdhanPush"] }
   ],
   "ai": {
     "binding": "AI"

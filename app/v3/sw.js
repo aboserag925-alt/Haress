@@ -1,6 +1,6 @@
 'use strict';
 var CACHE_NAMESPACE = 'haress-v3-cache-';
-var CACHE_NAME = CACHE_NAMESPACE + 'library-v12-20261212-night1';
+var CACHE_NAME = CACHE_NAMESPACE + 'library-v14-20261212-adhan4';
 var SHELL = [
   '/v3/',
   '/v3/index.html',
@@ -16,6 +16,8 @@ var SHELL = [
   '/v3/lecture-recordings.js?v=20261207-rec1',
   '/v3/user-data-sync.js?v=20261208-sync1',
   '/v3/v3-runtime.js?v=20261212-places2',
+  '/v3/adhan-audio.js?v=20261212-adhanpush2',
+  '/v3/adhan-push.js?v=20261212-adhanpush3',
   '/v3/prayer-places.js?v=20261212-places1',
   '/v3/visitor-location.js?v=20261212-autoloc1',
   '/v3/v3-books.js?v=20261208-search1',
