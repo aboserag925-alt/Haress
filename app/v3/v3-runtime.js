@@ -120,7 +120,8 @@
     var audio = $('adhanAudio');
     if (!audio || state.prayerAudioLoaded) return;
     var source = readStore('ahl-athar-adhan-url');
-    if (source) { audio.src = source; audio.hidden = false; audio.load(); state.prayerAudioLoaded = true; }
+    /* الصوت ما بقاش مشغّلًا ظاهرًا: بيشغّله adhan-audio.js وقت الأذان فقط. */
+    if (source) { audio.src = source; audio.load(); state.prayerAudioLoaded = true; }
   }
 
   /* A request that never answers must not leave the section loading forever: every step of the
@@ -1681,7 +1682,7 @@
     $('adhanUrl').value=readStore('ahl-athar-adhan-url')||'';
     $('saveAdhan').addEventListener('click',function(){
       try{var url=new URL($('adhanUrl').value.trim());if(url.protocol!=='https:')throw new Error('protocol');
-        store('ahl-athar-adhan-url',url.href);$('adhanAudio').src=url.href;$('adhanAudio').hidden=false;$('adhanAudio').load();status('audioStatus','حُفظ الرابط. استخدم مشغّل الصوت لبدء الأذان.');
+        store('ahl-athar-adhan-url',url.href);$('adhanAudio').src=url.href;$('adhanAudio').load();status('audioStatus','حُفظ الرابط. هيشتغل لوحده وقت الأذان.');
       }catch(e){status('audioStatus','أدخل رابط HTTPS صحيحًا لتسجيل الأذان.',true);}
     });
     $('adhanAudio').addEventListener('error',function(){status('audioStatus','تعذر تحميل تسجيل الأذان.',true);});
