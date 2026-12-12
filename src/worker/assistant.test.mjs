@@ -16,6 +16,8 @@ import {
   questionTokens,
   retrieve,
   sanitizeAnswer,
+  greetingAnswer,
+  searchAnswer,
   composeMessages,
   loadCatalog,
   resetCatalogCache,
@@ -304,6 +306,32 @@ test('تنظيف الإجابة: لا روابط من النموذج، والط�
   assert.equal(sanitizeAnswer('شوف https://example.com/x و /v3/library كمان'), 'شوف و كمان');
   assert.equal(sanitizeAnswer('  نص   فيه  مسافات  '), 'نص فيه مسافات');
   assert.equal(sanitizeAnswer('ا'.repeat(2000)).length, 900);
+});
+
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+const PHONE = /(?:\+?\d[\d\s-]{7,}\d)/;
+
+test('مفيش بريد إلكتروني ولا رقم شخصي في أي رد مكتوب في الكود', () => {
+  const replies = [
+    SUBSCRIPTION_ANSWER,
+    NOT_FOUND,
+    greetingAnswer(),
+    searchAnswer([{ kind: 'كتاب', title: 'صحيح البخاري', series: 'الحديث', url: '/v3/text-reader.html?book=sahih-bukhari' }]),
+    ...SITE_FACTS.map((fact) => fact.title + ' ' + fact.text)
+  ];
+  replies.forEach((reply) => {
+    assert.ok(!EMAIL.test(reply), 'بريد في رد: ' + reply);
+    assert.ok(!PHONE.test(reply), 'رقم في رد: ' + reply);
+  });
+});
+
+test('التواصل في الردود عبر صفحات الموقع فقط، وأي بريد من النموذج يُحذف', () => {
+  const contact = SITE_FACTS.find((fact) => fact.id === 'contact');
+  assert.ok(contact && contact.url === '/v3/contact.html');
+  assert.ok(subscriptionSources().some((source) => source.url === '/v3/subscription.html'));
+  const cleaned = sanitizeAnswer('كلمنا على support@example.com أو 01001234567');
+  assert.ok(!EMAIL.test(cleaned), cleaned);
+  assert.ok(!PHONE.test(cleaned), cleaned);
 });
 
 test('رسالة النموذج تحمل قواعد المنع ومواد الفهرس فقط', () => {
