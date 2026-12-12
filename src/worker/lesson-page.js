@@ -17,6 +17,14 @@ export const OG_IMAGE_PATH = /^\/api\/og\/lesson\/([A-Za-z0-9][A-Za-z0-9._-]{0,1
 export const SITE_NAME = 'استراحة أهل الأثر';
 
 import { publicLibraryItem } from './public-api.js';
+import {
+  stripHomeBlocks,
+  setBodyClass,
+  replaceInner,
+  patchOpenTag,
+  unhideTag,
+  hideTag
+} from './v3-page-shell.js';
 const DEFAULT_IMAGE = SITE_ORIGIN + '/v3/hero-featured.jpg';
 const YOUTUBE_THUMB = /^https:\/\/i\.ytimg\.com\/vi\/([A-Za-z0-9_-]{11})\/hqdefault\.jpg$/;
 
@@ -120,6 +128,7 @@ function normalize(item, slug) {
   const duration = Number(item.durationSeconds || item.duration_seconds);
   return {
     slug,
+    id: String(item.id || ''),
     title: String(item.title || '').trim(),
     description: String(item.description || '').trim(),
     kind: kind === 'video' || kind === 'audio' ? kind : 'document',
@@ -148,6 +157,7 @@ export function pickLesson(slug, sources) {
   for (const item of library) {
     if (String(item.id || '').toLowerCase() === wanted.toLowerCase()) {
       return normalize({
+        id: item.id,
         title: item.title,
         kind: item.kind,
         date: item.uploadedAt,
@@ -159,6 +169,7 @@ export function pickLesson(slug, sources) {
   const lecture = sources && sources.lecture;
   if (lecture && String(lecture.id || '').toLowerCase() === wanted.toLowerCase()) {
     return normalize({
+      id: lecture.id,
       title: lecture.title,
       description: lecture.description,
       kind: lecture.content_type || (lecture.recording_url || lecture.stream_url ? 'video' : ''),
@@ -173,6 +184,7 @@ export function pickLesson(slug, sources) {
   const youtube = sources && sources.youtube;
   if (youtube && YOUTUBE_ID.test(String(youtube.id || '')) && wanted === 'youtube-' + youtube.id) {
     return normalize({
+      id: 'youtube:' + youtube.id,
       title: youtube.title,
       description: youtube.description,
       youtubeId: youtube.id,
@@ -382,7 +394,7 @@ export async function resolveLesson(slug, options) {
   const env = options.env || {};
   const fetchImpl = options.fetchImpl;
   const origin = new URL(request.url).origin;
-  if (!SLUG.test(String(slug || ''))) return { state: 'missing', meta: null };
+  if (!SLUG.test(String(slug || ''))) return { state: 'missing', meta: null, lessons: [] };
 
   const archive = await readArchive(env, origin);
   const lessons = archive.state === 'ok' ? archiveLessons(archive.data) : [];
@@ -390,31 +402,259 @@ export async function resolveLesson(slug, options) {
   if (String(slug).indexOf('youtube-') === 0) {
     const videoId = String(slug).slice(8);
     const fromArchive = pickLesson(slug, { archive: lessons });
-    if (fromArchive) return { state: 'found', meta: fromArchive };
+    if (fromArchive) return { state: 'found', meta: fromArchive, lessons };
     const youtube = await readYouTubeVideo(env, fetchImpl, videoId, options.channelId);
     const meta = pickLesson(slug, { youtube: youtube.video });
-    if (meta) return { state: 'found', meta };
-    return { state: youtube.state === 'unknown' ? 'unknown' : 'missing', meta: null };
+    if (meta) return { state: 'found', meta, lessons };
+    return { state: youtube.state === 'unknown' ? 'unknown' : 'missing', meta: null, lessons };
   }
 
   if (UUID.test(String(slug))) {
     const library = await readLibraryItem(request, env, fetchImpl, slug);
     if (library.item) {
       const meta = pickLesson(slug, { library: [library.item] });
-      if (meta) return { state: 'found', meta };
+      if (meta) return { state: 'found', meta, lessons };
     }
     const lecture = await readLecture(env, fetchImpl, slug);
     if (lecture.row) {
       const meta = pickLesson(slug, { lecture: lecture.row });
-      if (meta) return { state: 'found', meta };
+      if (meta) return { state: 'found', meta, lessons };
     }
     const unknown = library.state === 'unknown' || lecture.state === 'unknown';
-    return { state: unknown ? 'unknown' : 'missing', meta: null };
+    return { state: unknown ? 'unknown' : 'missing', meta: null, lessons };
   }
 
   const meta = pickLesson(slug, { archive: lessons });
-  if (meta) return { state: 'found', meta };
-  return { state: archive.state === 'ok' ? 'missing' : 'unknown', meta: null };
+  if (meta) return { state: 'found', meta, lessons };
+  return { state: archive.state === 'ok' ? 'missing' : 'unknown', meta: null, lessons };
+}
+
+/* ---------- جسم الدرس يُكتب في الصفحة على السيرفر ---------- */
+
+const LESSON_SECTION = /<(section)\b[^>]*\bid="lesson"[^>]*>/i;
+const LESSON_BODY = /<(div)\b[^>]*\bid="lessonBody"[^>]*>/i;
+const LESSON_STATUS = /<(div)\b[^>]*\bid="lessonStatus"[^>]*>/i;
+
+/* التاريخ كما يقرأه الزائر بالعربية؛ وحين لا يتوفر التنسيق يبقى التاريخ الميلادي. */
+export function arabicDate(value) {
+  const time = Date.parse(String(value == null ? '' : value));
+  if (!Number.isFinite(time)) return '';
+  try {
+    return new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(time));
+  } catch {
+    return new Date(time).toISOString().slice(0, 10);
+  }
+}
+
+export function durationLabel(seconds) {
+  const total = Math.floor(Number(seconds));
+  if (!Number.isFinite(total) || total <= 0) return '';
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const secondsLeft = total % 60;
+  const pad = (part) => String(part).padStart(2, '0');
+  return hours ? hours + ':' + pad(minutes) + ':' + pad(secondsLeft) : minutes + ':' + pad(secondsLeft);
+}
+
+/* سطر واحد: التاريخ، القسم، السلسلة، المدة. المجهول يُحذف ولا يُختلق. */
+export function lessonMetaLine(meta) {
+  const parts = [arabicDate(meta && meta.date), meta && meta.section, meta && meta.series];
+  const seen = new Set();
+  const kept = [];
+  for (const part of parts) {
+    const text = String(part == null ? '' : part).trim();
+    if (!text || seen.has(text)) continue;
+    seen.add(text);
+    kept.push(text);
+  }
+  const duration = durationLabel(meta && meta.durationSeconds);
+  if (duration) kept.push(duration);
+  return kept.join(' · ');
+}
+
+/* ما يُكتب في href أو src: مسار داخلي أو https، ولا شيء آخر. */
+export function safeMediaUrl(value) {
+  const raw = String(value == null ? '' : value).trim();
+  if (!raw) return '';
+  if (raw.charAt(0) === '/' && raw.charAt(1) !== '/') return raw;
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'https:' ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
+/* بعض المجالس نُشرت على أجزاء، والجزء مكتوب في العنوان: «(جزء 2)».
+   نفس قاعدة app/v3/lesson-model.js حتى يرى الزاحف نفس ترتيب الزائر. */
+function partOf(item) {
+  const explicit = Number(item && item.part);
+  if (explicit > 0) return explicit;
+  const match = /\(\s*جزء\s*(\d+)\s*\)/.exec(String((item && item.title) || ''));
+  return match ? Number(match[1]) : 0;
+}
+
+export function orderKey(item) {
+  return (Number(item && item.number) || 0) * 1000 + partOf(item);
+}
+
+/* السابق والتالي داخل نفس المجموعة، بنفس ترتيب المتصفح. */
+export function lessonNeighbors(items, item) {
+  const current = slugForItem(item);
+  const collection = String((item && (item.collection || item.group)) || '');
+  if (!collection || !current) return { previous: null, next: null };
+  const siblings = (Array.isArray(items) ? items : []).filter(function (other) {
+    if (!other || slugForItem(other) === current) return false;
+    return String(other.collection || other.group || '') === collection;
+  }).sort(function (a, b) {
+    return orderKey(a) - orderKey(b) || String(a.title || '').localeCompare(String(b.title || ''), 'ar');
+  });
+  const key = orderKey(item);
+  if (key <= 0) {
+    const all = siblings.concat([item]).sort(function (a, b) {
+      return String(a.title || '').localeCompare(String(b.title || ''), 'ar');
+    });
+    const at = all.indexOf(item);
+    return { previous: at > 0 ? all[at - 1] : null, next: at >= 0 && at < all.length - 1 ? all[at + 1] : null };
+  }
+  let previous = null;
+  let next = null;
+  siblings.forEach(function (other) {
+    const otherKey = orderKey(other);
+    if (otherKey <= 0) return;
+    if (otherKey < key) previous = other;
+    else if (otherKey > key && !next) next = other;
+  });
+  return { previous, next };
+}
+
+/* أحدث الدروس: ما له تاريخ، الأحدث أولًا، بلا تكرار، وبلا الدرس الحالي. */
+export function recentLessons(items, limit, excludeSlug) {
+  const seen = new Set();
+  return (Array.isArray(items) ? items : []).filter(function (item) {
+    if (!item) return false;
+    const slug = slugForItem(item);
+    if (!slug || slug === excludeSlug || seen.has(slug)) return false;
+    seen.add(slug);
+    return Boolean(item.date) && Number.isFinite(Date.parse(String(item.date)));
+  }).sort(function (a, b) {
+    return Date.parse(String(b.date)) - Date.parse(String(a.date));
+  }).slice(0, Math.max(0, Number(limit) || 0));
+}
+
+/* رابط درس واحد بصيغة الصفحة نفسها: /v3/lesson/<slug>. */
+export function lessonHref(item) {
+  const slug = slugForItem(item);
+  return SLUG.test(slug) ? '/v3/lesson/' + slug : '';
+}
+
+function lessonStepHtml(label, item, extraClass) {
+  const href = lessonHref(item);
+  if (!href) return '';
+  return '<a class="lesson-step' + (extraClass || '') + '" href="' + escapeHtml(href) + '">' +
+    '<small>' + escapeHtml(label) + '</small><b>' + escapeHtml(item.title || '') + '</b></a>';
+}
+
+/* المشغل: وسم audio أصلي للصوت، وإطار يوتيوب للفيديو. بدون جافاسكربت يعمل الاثنان. */
+export function lessonPlayerHtml(meta) {
+  const title = escapeHtml(meta && meta.title);
+  const youtubeId = String((meta && meta.youtubeId) || '');
+  if (YOUTUBE_ID.test(youtubeId)) {
+    const id = encodeURIComponent(youtubeId);
+    return '<div class="lesson-frame"><iframe src="https://www.youtube-nocookie.com/embed/' + id +
+      '?rel=0" title="' + title + '" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>' +
+      '<p class="lesson-note">الفيديو من قناة الشيخ على يوتيوب. <a class="lesson-inline-link" href="https://www.youtube.com/watch?v=' + id + '">المصدر على يوتيوب ↗</a></p>';
+  }
+  const audioUrl = safeMediaUrl(meta && meta.audioUrl);
+  if (audioUrl) {
+    return '<div class="lesson-audio"><audio class="lesson-audio-el" controls preload="metadata" playsinline src="' +
+      escapeHtml(audioUrl) + '" aria-label="' + title + '"></audio>' +
+      '<p class="lesson-note"><a class="lesson-inline-link" href="' + escapeHtml(audioUrl) + '">رابط ملف التسجيل</a></p></div>';
+  }
+  return '<p class="lesson-note">لم يُرفق تسجيل بهذا الدرس بعد. <a class="lesson-inline-link" href="/v3/library">تصفّح المكتبة</a></p>';
+}
+
+/* قائمة روابط لغير المشغّلين بجافاسكربت، وللزاحف: الصفحة نفسها طريق إلى بقية الدروس. */
+export function lessonLinksHtml(lessons, heading) {
+  const items = (Array.isArray(lessons) ? lessons : []).map(function (item) {
+    const href = lessonHref(item);
+    if (!href) return '';
+    const when = arabicDate(item.date);
+    return '<li><a href="' + escapeHtml(href) + '">' + escapeHtml(item.title || href) + '</a>' +
+      (when ? ' <small>' + escapeHtml(when) + '</small>' : '') + '</li>';
+  }).filter(Boolean);
+  if (!items.length) return '';
+  return '<nav class="lesson-more-links" aria-label="' + escapeHtml(heading || 'دروس أخرى') + '">' +
+    '<h2>' + escapeHtml(heading || 'دروس أخرى') + '</h2><ul>' + items.join('') + '</ul>' +
+    '<p><a href="/v3/lessons">فهرس كل الدروس</a> · <a href="/v3/library">المكتبة</a> · <a href="/v3/">الرئيسية</a></p></nav>';
+}
+
+/* جسم صفحة الدرس: نفس العناصر التي يبنيها app/v3/lesson.js بالمعرّفات نفسها،
+   فيملأها المتصفح بنفس المحتوى لاحقًا ولا يتكرر شيء. */
+export function lessonBodyHtml(meta, lessons) {
+  const slug = String((meta && meta.slug) || slugForItem(meta));
+  const title = escapeHtml(meta && meta.title);
+  const section = String((meta && meta.section) || '').trim();
+  const pair = lessonNeighbors(lessons, meta);
+  const metaLine = lessonMetaLine(meta);
+  const description = String((meta && meta.description) || '').replace(/\s+/g, ' ').trim();
+  const steps = [
+    pair.previous ? lessonStepHtml('المجلس السابق', pair.previous, '') : '',
+    pair.next ? lessonStepHtml('المجلس التالي', pair.next, ' is-next') : ''
+  ].join('');
+  const others = recentLessons(lessons, 12, slug);
+  const crumbs = ['<li><a href="/v3/">الرئيسية</a></li>', '<li><a href="/v3/library">المكتبة</a></li>'];
+  if (section) crumbs.push('<li><span>' + escapeHtml(section) + '</span></li>');
+  crumbs.push('<li><span class="is-current">' + title + '</span></li>');
+  const railItems = others.map(function (item) {
+    const href = lessonHref(item);
+    if (!href) return '';
+    const when = arabicDate(item.date);
+    return '<li><a class="lesson-rail-item" href="' + escapeHtml(href) + '"><b>' + escapeHtml(item.title || href) + '</b>' +
+      (when ? '<small>' + escapeHtml(when) + '</small>' : '') + '</a></li>';
+  }).join('');
+  return '<nav class="lesson-crumbs" id="lessonCrumbs" aria-label="مسار الدرس"><ol>' + crumbs.join('') + '</ol></nav>' +
+    '<div class="lesson-layout">' +
+    '<article class="lesson-main">' +
+    '<h1 class="lesson-title" id="lessonTitle">' + title + '</h1>' +
+    (metaLine ? '<p class="lesson-meta" id="lessonMeta">' + escapeHtml(metaLine) + '</p>' : '<p class="lesson-meta" id="lessonMeta" hidden></p>') +
+    '<div class="lesson-player" id="lessonPlayer">' + lessonPlayerHtml(meta) + '</div>' +
+    (description ? '<p class="lesson-desc" id="lessonDesc">' + escapeHtml(description) + '</p>' : '<p class="lesson-desc" id="lessonDesc" hidden></p>') +
+    '<div class="lesson-share" id="lessonShare" aria-label="مشاركة الدرس"></div>' +
+    '<div class="lesson-nav" id="lessonNav" aria-label="المجلس السابق والتالي">' + steps + '</div>' +
+    '<noscript>' + lessonLinksHtml(others, 'دروس أخرى') + '</noscript>' +
+    '</article>' +
+    '<aside class="lesson-rail" id="lessonRail" aria-labelledby="lessonRailTitle"><h2 id="lessonRailTitle">أحدث الدروس</h2>' +
+    '<ol id="lessonRailList">' + railItems + '</ol></aside>' +
+    '</div>';
+}
+
+/* درس غير موجود، أو تعذّر التحقق منه: تُقال الحال كما هي، بلا مشغل ولا ادّعاء. */
+export function lessonProblemHtml(state) {
+  const missing = state === 'missing';
+  return '<article class="lesson-main"><h1 class="lesson-title" id="lessonTitle">' +
+    (missing ? 'هذا الدرس غير موجود' : 'تعذر تحميل الدرس الآن') + '</h1>' +
+    '<p class="lesson-note">' + (missing
+      ? 'قد يكون الرابط قديمًا أو أن الدرس لم يُنشر بعد.'
+      : 'لم نتمكن من قراءة بيانات المكتبة. تحقق من الاتصال ثم أعد المحاولة.') + '</p>' +
+    '<p><a class="outline-action" href="/v3/library">تصفّح المكتبة</a> ' +
+    '<a class="outline-action" href="/v3/lessons">فهرس كل الدروس</a></p></article>';
+}
+
+/*
+ * الصفحة كلها: كتل الرئيسية تُحذف، والصفحة تُعلَن صفحة درس، وقسم الدرس يُفتح ويُملأ.
+ * لا يلمس هذا شيئًا حين لا يكون في القالب قسم الدرس (قالب اختبار مثلًا).
+ */
+export function renderLessonPageHtml(html, meta, lessons, state) {
+  let out = stripHomeBlocks(String(html || ''));
+  out = setBodyClass(out, 'is-lesson-page');
+  if (!LESSON_BODY.test(out)) return out;
+  out = patchOpenTag(out, LESSON_SECTION, unhideTag);
+  out = patchOpenTag(out, LESSON_BODY, unhideTag);
+  out = patchOpenTag(out, LESSON_STATUS, hideTag);
+  out = replaceInner(out, LESSON_STATUS, '');
+  out = replaceInner(out, LESSON_BODY, meta ? lessonBodyHtml(meta, lessons) : lessonProblemHtml(state));
+  return out;
 }
 
 function pageHeaders(extra) {
@@ -451,8 +691,13 @@ export async function lessonPageRoute(request, env, fetchImpl, options) {
    * وحين يتعذّر حلّ الدرس لا نُعلّم شيئًا، فلا تُستبعد صفحة سليمة بسبب انقطاع مصدر.
    */
   const mediaLess = Boolean(result.meta) && !result.meta.youtubeId && !result.meta.audioUrl;
-  const withHead = result.meta ? injectLessonHead(html, result.meta, { noindex: mediaLess }) : html;
-  const body = injectLessonIndexNav(withHead);
+  /* درس غير موجود أو مصدر متعطل: رأسه يقول ذلك ويُعلَّم noindex، فلا تُفهرس صفحة الرئيسية
+     تحت رابط درس ولا يُزاحم العنوان دروسًا فيها مادة. */
+  const headMeta = result.meta || { slug, title: result.state === 'missing' ? 'الدرس غير موجود' : 'تعذر تحميل الدرس' };
+  const withHead = injectLessonHead(html, headMeta, { noindex: mediaLess || !result.meta });
+  /* المحتوى يُكتب هنا لا في المتصفح: الزاحف يرى عنوان الدرس ومشغّله، لا نص الرئيسية. */
+  const withBody = renderLessonPageHtml(withHead, result.meta, result.lessons, result.state);
+  const body = injectLessonIndexNav(withBody);
   const headers = pageHeaders();
   for (const [name, value] of Object.entries((options && options.securityHeaders) || {})) headers[name] = value;
   if (result.state === 'missing') headers['Cache-Control'] = 'public, max-age=60';

@@ -1,6 +1,14 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { V3_VIEWS, viewMetaFor, viewHeadTags, injectViewHead, v3ViewHeadRoute } from './v3-view-head.js';
+import { readFileSync } from 'node:fs';
+import { V3_VIEWS, viewMetaFor, viewHeadTags, injectViewHead, viewBodyHtml, v3ViewHeadRoute } from './v3-view-head.js';
+
+/* القالب الحقيقي: الاختبار يقيس ما يخرج للزاحف من نفس الملف الذي يُنشر. */
+const REAL_SHELL = readFileSync(new URL('../../app/v3/index.html', import.meta.url), 'utf8');
+const LESSONS = [
+  { id: 'release:majlis-008.mp3', title: 'مجلس صحيح البخاري رقم 52', date: '2026-12-01', section: 'صحيح البخاري', collection: 'bukhari', number: 52 },
+  { id: 'release:majlis-007.mp3', title: 'مجلس صحيح البخاري رقم 51', date: '2026-11-24', section: 'صحيح البخاري', collection: 'bukhari', number: 51 }
+];
 
 const HOME_TITLE = 'استراحة أهل الأثر | مجلس العلم والذكر';
 const PAGE = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">' +
@@ -26,7 +34,7 @@ function assets() {
 
 describe('per-view head for the /v3 views that share the homepage document', () => {
   it('gives /v3/library, /v3/lectures, /v3/sections and /v3/greats their own title, description and canonical', () => {
-    assert.deepEqual(V3_VIEWS.map((view) => view.path), ['/v3/library', '/v3/lectures', '/v3/sections', '/v3/greats']);
+    assert.deepEqual(V3_VIEWS.map((view) => view.path), ['/v3/library', '/v3/lectures', '/v3/sections', '/v3/greats', '/v3/account']);
     for (const view of V3_VIEWS) {
       const meta = viewMetaFor(view.path);
       assert.ok(meta, view.path);
@@ -94,5 +102,67 @@ describe('the route that serves those views', () => {
   it('steps aside for any other path and when there are no assets', async () => {
     assert.equal(await v3ViewHeadRoute(new Request('https://horrass96.com/v3/members'), { ASSETS: assets() }, {}), null);
     assert.equal(await v3ViewHeadRoute(new Request('https://horrass96.com/v3/library'), {}, {}), null);
+  });
+});
+
+describe('جسم عرض /v3 يُكتب على السيرفر', () => {
+  const library = viewMetaFor('/v3/library');
+  const libraryPage = viewBodyHtml(REAL_SHELL, library, { lessons: LESSONS });
+
+  it('عنوان رئيسي واحد لصفحة المكتبة، ولا H1 الرئيسية ولا H1 «درس» المخفي', () => {
+    const h1 = Array.from(libraryPage.matchAll(/<h1[^>]*>([\s\S]*?)<\/h1>/g)).map((match) => match[1].replace(/<[^>]+>/g, '').trim());
+    assert.deepEqual(h1, ['مكتبة المجلس']);
+    assert.doesNotMatch(libraryPage, /id="welcomeTitle"/);
+    assert.doesNotMatch(libraryPage, /<h1[^>]*id="lessonTitle"/);
+  });
+
+  it('نص الرئيسية محذوف، وقسم المكتبة مفتوح', () => {
+    assert.doesNotMatch(libraryPage, /id="dailyHome"/);
+    assert.ok(!libraryPage.includes('أشرف الأعمال قاطبةً'));
+    const scene = /<section[^>]*id="media"[^>]*>/.exec(libraryPage)[0];
+    assert.doesNotMatch(scene, /\shidden/);
+  });
+
+  it('روابط الدروس مكتوبة في الصفحة، فيصل إليها الزاحف', () => {
+    assert.match(libraryPage, /<noscript><nav class="lesson-more-links"/);
+    assert.ok(libraryPage.includes('href="/v3/lesson/majlis-008"'));
+    assert.ok(libraryPage.includes('href="/v3/lesson/majlis-007"'));
+    assert.ok(libraryPage.includes('href="/v3/lessons"'));
+  });
+
+  it('التسجيلات الصوتية: قسمها وقائمتها', () => {
+    const meta = viewMetaFor('/v3/lectures');
+    const page = viewBodyHtml(REAL_SHELL, meta, { lessons: LESSONS });
+    assert.match(page, /<h1 id="tgaudioTitle">التسجيلات الصوتية<\/h1>/);
+    const scene = /<section[^>]*id="tgaudio"[^>]*>/.exec(page)[0];
+    assert.doesNotMatch(scene, /\shidden/);
+    assert.ok(page.includes('href="/v3/lesson/majlis-008"'));
+  });
+
+  it('الحساب: صفحته عنوانها لا عنوان الرئيسية', () => {
+    const meta = viewMetaFor('/v3/account');
+    const page = viewBodyHtml(REAL_SHELL, meta, { lessons: [] });
+    assert.match(page, /<h1>حساب <em>المجلس<\/em><\/h1>/);
+    const scene = /<section[^>]*id="account"[^>]*>/.exec(page)[0];
+    assert.doesNotMatch(scene, /\shidden/);
+    assert.doesNotMatch(page, /id="welcomeTitle"/);
+  });
+
+  it('بلا دروس لا تُكتب قائمة فارغة', () => {
+    const meta = viewMetaFor('/v3/library');
+    const page = viewBodyHtml(REAL_SHELL, meta, { lessons: [] });
+    assert.ok(!page.includes('روابط الدروس'));
+  });
+
+  it('الصفحات التي ليست من عروض /v3 لا تُلمس', () => {
+    assert.equal(viewBodyHtml(REAL_SHELL, viewMetaFor('/v3/members'), { lessons: LESSONS }), REAL_SHELL);
+  });
+
+  it('المسار يخدم الصفحة بجسمها لا بجسم الرئيسية', async () => {
+    const request = new Request('https://horrass96.com/v3/library');
+    const response = await v3ViewHeadRoute(request, { ASSETS: { async fetch() { return new Response(REAL_SHELL, { status: 200 }); } } }, {});
+    const body = await response.text();
+    assert.match(body, /<h1>مكتبة <em>المجلس<\/em><\/h1>/);
+    assert.ok(!body.includes('أشرف الأعمال قاطبةً'));
   });
 });

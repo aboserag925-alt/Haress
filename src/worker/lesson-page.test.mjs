@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   lessonSlugFromPath,
   ogImageSlugFromPath,
@@ -11,8 +12,18 @@ import {
   resolveLesson,
   lessonPageRoute,
   lessonOgImageRoute,
+  renderLessonPageHtml,
+  lessonBodyHtml,
+  lessonNeighbors,
+  lessonMetaLine,
+  lessonLinksHtml,
+  durationLabel,
+  safeMediaUrl,
   SITE_ORIGIN
 } from './lesson-page.js';
+
+/* القالب الحقيقي: الاختبار يقيس ما يخرج للزاحف من نفس الملف الذي يُنشر. */
+const REAL_SHELL = readFileSync(new URL('../../app/v3/index.html', import.meta.url), 'utf8');
 
 const PAGE = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">' +
   '<meta name="description" content="استراحة أهل الأثر — مجلس للعلم والذكر">' +
@@ -135,13 +146,17 @@ describe('مسار صفحة الدرس', () => {
     assert.match(response.headers.get('cache-control'), /max-age=300/);
     const html = await response.text();
     assert.ok(html.includes('مجلس صحيح البخاري رقم 52'));
-    assert.ok(html.includes('<body>الصفحة'));
+    assert.ok(html.includes('<body class="is-lesson-page">الصفحة'));
   });
 
   it('درس غير موجود = 404 بصفحة الموقع', async () => {
     const response = await lessonPageRoute(new Request('https://horrass96.com/v3/lesson/nope-1'), env, async () => new Response('x', { status: 500 }));
     assert.equal(response.status, 404);
-    assert.ok((await response.text()).includes('<body>الصفحة'));
+    const html = await response.text();
+    assert.ok(html.includes('<body class="is-lesson-page">الصفحة'));
+    assert.ok(html.includes('الدرس غير موجود'));
+    assert.match(html, /<meta name="robots" content="noindex,follow">/);
+    assert.ok(!html.includes('أشرف الأعمال قاطبةً'));
   });
 
   it('الطرق غير GET/HEAD مرفوضة، وغير مسار الدرس لا يُلمس', async () => {
@@ -179,7 +194,7 @@ describe('مسار صفحة الدرس', () => {
     };
     const response = await lessonPageRoute(new Request('https://horrass96.com/v3/lesson/majlis-008'), broken, async () => new Response('x'));
     assert.equal(response.status, 200);
-    assert.ok((await response.text()).includes('<body>الصفحة'));
+    assert.ok((await response.text()).includes('<body class="is-lesson-page">الصفحة'));
   });
 });
 
@@ -219,5 +234,101 @@ describe('حلّ الدرس', () => {
     assert.equal(unknown.state, 'unknown');
     const notThere = await resolveLesson('nope-1', { request: new Request('https://horrass96.com/v3/lesson/nope-1'), env, fetchImpl: async () => new Response('x') });
     assert.equal(notThere.state, 'missing');
+  });
+});
+
+describe('جسم الدرس يُكتب على السيرفر', () => {
+  const lessons = archiveLessons({
+    published: true,
+    collections: [{ id: 'bukhari', title: 'صحيح البخاري' }, { id: 'muslim', title: 'صحيح مسلم' }],
+    items: [
+      { release: true, file: 'majlis-008.mp3', title: 'مجلس صحيح البخاري رقم 52', group: 'مجلس قراءة صحيح البخاري', number: 52, durationSeconds: 5168, date: '2026-12-01', collection: 'bukhari' },
+      { release: true, file: 'majlis-007.mp3', title: 'مجلس صحيح البخاري رقم 51', group: 'مجلس قراءة صحيح البخاري', number: 51, durationSeconds: 3600, date: '2026-11-24', collection: 'bukhari' },
+      { release: true, file: 'majlis-009.mp3', title: 'مجلس صحيح مسلم رقم 1', group: 'مجلس قراءة صحيح مسلم', number: 1, durationSeconds: 2400, date: '2026-11-20', collection: 'muslim' }
+    ]
+  });
+  const meta = pickLesson('majlis-008', { archive: lessons });
+  const page = renderLessonPageHtml(REAL_SHELL, meta, lessons);
+
+  it('H1 واحد بعنوان الدرس، ولا H1 الرئيسية', () => {
+    const h1 = Array.from(page.matchAll(/<h1[^>]*>([\s\S]*?)<\/h1>/g)).map((match) => match[1].replace(/<[^>]+>/g, '').trim());
+    assert.deepEqual(h1, ['مجلس صحيح البخاري رقم 52']);
+    assert.doesNotMatch(page, /id="welcomeTitle"/);
+  });
+
+  it('نص الرئيسية محذوف من الصفحة المولّدة', () => {
+    assert.doesNotMatch(page, /id="dailyHome"/);
+    assert.ok(!page.includes('المجلس العلمي<br>'), 'عنوان الرئيسية');
+    assert.ok(!page.includes('أشرف الأعمال قاطبةً'), 'شعار المجلس');
+    assert.ok(!page.includes('أبواب المجلس'), 'أقسام الموقع');
+  });
+
+  it('المشغل: وسم audio بمصدر التسجيل، بلا جافاسكربت', () => {
+    assert.match(page, /<audio[^>]*src="\/audio\/majlis-008\.mp3"[^>]*>/);
+    assert.match(page, /<audio[^>]*controls/);
+  });
+
+  it('السلسلة والتاريخ والمدة في سطر واحد', () => {
+    const line = /<p class="lesson-meta" id="lessonMeta">([^<]*)<\/p>/.exec(page);
+    assert.ok(line, 'سطر بيانات الدرس');
+    assert.ok(line[1].includes('صحيح البخاري'));
+    assert.ok(line[1].includes('مجلس قراءة صحيح البخاري'));
+    assert.ok(line[1].includes('1:26:08'));
+  });
+
+  it('السابق والتالي داخل نفس السلسلة', () => {
+    const pair = lessonNeighbors(lessons, meta);
+    assert.equal(pair.previous && pair.previous.title, 'مجلس صحيح البخاري رقم 51');
+    assert.equal(pair.next, null);
+    assert.ok(page.includes('المجلس السابق'));
+    assert.ok(page.includes('/v3/lesson/majlis-007'));
+  });
+
+  it('noscript بقائمة روابط الدروس', () => {
+    const noscript = /<noscript>([\s\S]*?)<\/noscript>/.exec(page);
+    assert.ok(noscript, 'قائمة noscript');
+    assert.ok(noscript[1].includes('/v3/lesson/majlis-009'));
+    assert.ok(noscript[1].includes('/v3/lessons'));
+    assert.ok(noscript[1].includes('/v3/library'));
+  });
+
+  it('قسم الدرس مفتوح وجسمه ظاهر بلا hidden', () => {
+    const section = /<section[^>]*id="lesson"[^>]*>/.exec(page)[0];
+    assert.doesNotMatch(section, /\shidden/);
+    const body = /<div[^>]*id="lessonBody"[^>]*>/.exec(page)[0];
+    assert.doesNotMatch(body, /\shidden/);
+    assert.doesNotMatch(page, /جارٍ تحميل الدرس/);
+  });
+
+  it('لا يقبل رابط وسائط إلا https أو مسار الموقع', () => {
+    assert.equal(safeMediaUrl('javascript:alert(1)'), '');
+    assert.equal(safeMediaUrl('http://example.com/a.mp3'), '');
+    assert.equal(safeMediaUrl('//example.com/a.mp3'), '');
+    assert.equal(safeMediaUrl('/audio/a.mp3'), '/audio/a.mp3');
+    assert.equal(safeMediaUrl('https://archive.org/a.mp3'), 'https://archive.org/a.mp3');
+  });
+
+  it('المدة تُقرأ كما يقرأها الزائر', () => {
+    assert.equal(durationLabel(5168), '1:26:08');
+    assert.equal(durationLabel(95), '1:35');
+    assert.equal(durationLabel(0), '');
+  });
+
+  it('فيديو يوتيوب: إطار من نطاق no-cookie ورابط المصدر', () => {
+    const archive = archiveLessons(ARCHIVE);
+    const video = pickLesson('youtube-aAggUKw5cLI', { archive });
+    const html = lessonBodyHtml(video, archive);
+    assert.match(html, /youtube-nocookie\.com\/embed\/aAggUKw5cLI/);
+    assert.match(html, /youtube\.com\/watch\?v=aAggUKw5cLI/);
+  });
+
+  it('درس بلا وسائط: ملاحظة صريحة لا مشغل مزيّف', () => {
+    const html = lessonBodyHtml({ slug: 'x-1', title: 'درس بلا تسجيل' }, []);
+    assert.match(html, /لم يُرفق تسجيل/);
+    assert.doesNotMatch(html, /<audio/);
+  });
+
+  it('قائمة الروابط لا تُكتب حين لا دروس', () => {
+    assert.equal(lessonLinksHtml([], 'دروس أخرى'), '');
   });
 });

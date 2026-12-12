@@ -17,13 +17,16 @@ describe('v3 view addresses', () => {
       seen.length = 0;
       const r = await handleRequest(new Request('https://site.example' + p), env, async () => new Response('x'));
       assert.equal(r.status, 200);
-      assert.deepEqual(seen, ['/v3/']);
+      assert.equal(seen[0], '/v3/');
+      /* عرض المكتبة والتسجيلات يقرأ فهرس الأرشيف ليكتب روابط الدروس في الصفحة، ولا يقرأ غيره. */
+      assert.ok(seen.slice(1).every((path) => path === '/v3/archive-audio.json'), seen.join(','));
     });
   }
   it('trailing slash works', async () => {
     seen.length = 0;
     await handleRequest(new Request('https://site.example/v3/library/'), env, async () => new Response('x'));
-    assert.deepEqual(seen, ['/v3/']);
+    assert.equal(seen[0], '/v3/');
+    assert.ok(seen.slice(1).every((path) => path === '/v3/archive-audio.json'), seen.join(','));
   });
   it('other paths and methods are untouched', async () => {
     seen.length = 0;

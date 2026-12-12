@@ -912,3 +912,10 @@ mark.library-hit{background:rgba(198,160,86,.22);color:inherit;border-radius:4px
 .v3-row.is-missing .v3-row-number,.v3-row.is-missing .v3-row-title{color:var(--muted,#a9b7ae)}
 #media .v3-row.is-missing .v3-row-number,#media .v3-row.is-missing .v3-row-title{color:var(--id-muted)}
 .v3-row.is-missing .v3-row-title{font-weight:500}
+
+/* عنوان الصفحة في العروض التي تُبنى على السيرفر (/v3/library وما معها): نفس شكل عنوان
+   القسم، بوسم H1 واحد بدل H1 الرئيسية الذي كان يتكرر في كل صفحة. */
+.scene-heading h1{margin:0;font:700 clamp(26px,3.4vw,40px)/1.5 var(--serif);letter-spacing:0;color:var(--navy)}
+.scene-heading h1 em{color:var(--gold-deep);font-style:normal}
+.scene-heading h1:after{content:"";display:block;width:54px;height:4px;margin-top:10px;border-radius:4px;background:linear-gradient(90deg,#f1d37a,#c8932a)}
+@media(max-width:680px){.scene-heading h1{font-size:26px}}
