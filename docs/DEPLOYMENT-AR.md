@@ -18,6 +18,18 @@
 - **Cloudflare Workers (أصول ثابتة):** الإعداد الموثوق في المستودع هو `wrangler.jsonc` فقط (`assets.directory = ./dist`، و`dist/` بيتولد من `app/` بأمر `npm run build:dist` اللي بيستبعد ملفات الاختبار والماركداون). يوجد مساران محتملان للنشر: تكامل **Cloudflare Workers Builds/Git** (إن كان مفعّلًا في حساب Cloudflare)، ومسار **GitHub Actions** عبر `.github/workflows/cloudflare-worker.yml` الذي ينشر عند الدفع إلى `main` بعد الاختبارات ويتطلب أسرار GitHub صالحة (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`) بصلاحيات نشر العامل `hares`. يعتمد المسار الفعّال على إعدادات Cloudflare/GitHub الخارجية.
 - **الـAPI:** كل `/api/*` (الأسئلة، المكتبة، الإدارة، الاقتراحات، إلخ) بقت جوّه الـWorker نفسه. خادم Node القديم (`server/index.js`) متوقف — Railway أُوقف في 7 ديسمبر 2026 — ومحتواه باقٍ لاختبارات التطابق فقط، ومش بيُنشر.
 
+## معاينة Cloudflare والـDurable Objects
+
+جوب «Deploy isolated Cloudflare Preview Worker» بينشر العامل المشترك `hares-preview` بإعداد `wrangler.preview.jsonc` على كل PR مش مسودة.
+
+**الإعداد ده مفيهوش `migrations` بقصد، ومتضيفش فيه `migrations`:**
+
+- العامل واحد لكل الفروع، والـDurable Objects بتاعته اتعملت مرة واحدة، وسجل الـmigrations بتاعه ثابت على Cloudflare.
+- كل فرع بينشر نسخة الإعداد اللي في فرعه؛ فرع ورا `main` في قائمة الـmigrations بيخلي wrangler ما يلاقيش الـtag المنشور، فيبعت كل الـmigrations من الأول (تحذير `Applying all available migrations`)، وCloudflare بترفض النشر بـ10074: `new_sqlite_classes` على class موجود بالفعل.
+- من غير `migrations` مفيش أي migration بتتبعت، والـbindings بتوصل للـclasses الموجودة أصلًا على العامل، فالنشر بينجح من أي فرع ومش بيلمس Durable Objects الإنتاج.
+
+لو احتجت class جديد على المعاينة، أو العامل `hares-preview` اتمسح واتعمل من جديد: اتعمل نشر واحد من آخر `main` بإعداد مؤقت فيه migration واحدة `new_sqlite_classes` بالأسماء المطلوبة (الـbindings محتاجة الـclasses تكون موجودة)، وبعدها شيلها.
+
 ## تطوير CSS
 
 يستخدم المشروع Tailwind CSS 4. بعد تثبيت Node.js، ثبّت اعتماديات التطوير:
