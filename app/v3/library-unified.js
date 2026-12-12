@@ -435,6 +435,27 @@
     return null;
   }
 
+  /* البحث في فهرس مقاطع الكتاب (/v3/texts/<id>/search.json): يعيد أفضل مقطع، مع الجزء
+     والصفحة وبداية المقطع في نص الجزء (لرابط القارئ). المقطع الأقصر الفائز أولًا عند التعادل. */
+  function scanSegments(segments, query) {
+    var tokens = tokenize(query);
+    if (!Array.isArray(segments) || !segments.length || !tokens.length) return null;
+    var best = null;
+    for (var i = 0; i < segments.length; i += 1) {
+      var entry = segments[i];
+      if (!entry || !entry.t) continue;
+      var text = String(entry.t);
+      var hits = 0;
+      for (var t = 0; t < tokens.length; t += 1) if (wordHas(normalize(text), tokens[t])) hits += 1;
+      if (!hits) continue;
+      var score = hits * 1000 - Math.min(text.length, 900);
+      if (!best || score > best.score) {
+        best = { score: score, chunk: Number(entry.c) || 0, page: pageLabel(String(entry.p || '').replace(':', ':')), text: text, offset: Number(entry.o) || 0 };
+      }
+    }
+    return best;
+  }
+
   /* قصّ مجموعة نتائج لصفحة واحدة، مع عدد الباقي (أول ١٠ نتائج على الموبايل). */
   function page(hits, limit, offset) {
     var list = Array.isArray(hits) ? hits : [];
@@ -466,6 +487,7 @@
     excerpt: excerpt,
     seekSeconds: seekSeconds,
     scanBlocks: scanBlocks,
+    scanSegments: scanSegments,
     pageLabel: pageLabel,
     page: page,
     overview: overview,

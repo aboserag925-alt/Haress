@@ -474,12 +474,35 @@
 
   /* ── الكتب: البحث داخل النص عند الطلب ─────────────────────────────── */
 
+  /* الفهرس المقسَّم أولًا (/v3/texts/<id>/search.json): طلب واحد صغير يغطي الكتاب كله.
+     إن لم يوجد الملف (كتب بُنيت قبل إضافة الفهرس) يعود للبحث في الأجزاء كما كان. */
+  function findInIndex(doc, query, card, box) {
+    box.replaceChildren(el('p', 'status', 'جارٍ البحث في فهرس الكتاب…'));
+    getJson('/v3/texts/' + encodeURIComponent(doc.bookId) + '/search.json').then(function (data) {
+      var segments = data && Array.isArray(data.segments) ? data.segments : null;
+      if (!segments || !segments.length) { doc._noIndex = true; findInside(doc, query, card, null, 1); return; }
+      var found = U.scanSegments(segments, query);
+      if (!found) { box.replaceChildren(el('p', 'status', 'لم أجد الكلمة داخل نص هذا الكتاب.')); return; }
+      var cut = U.excerpt(found.text, query, { before: 90, after: 220 });
+      var line = el('p', 'usearch-inside-text');
+      line.appendChild(highlight(cut.segments.length ? cut.segments : U.segments(found.text, query)));
+      var where = 'الجزء ' + ar(found.chunk) + (found.page ? ' · ' + found.page : '');
+      var open = el('a', 'gold-action compact', 'افتح عند الموضع');
+      open.href = '/v3/text-reader.html?book=' + encodeURIComponent(doc.bookId) + '&c=' + found.chunk;
+      box.replaceChildren(el('p', 'usearch-where', 'موضع المطابقة: ' + where), line, open);
+    }).catch(function () {
+      doc._noIndex = true;
+      findInside(doc, query, card, null, 1);
+    });
+  }
+
   function findInside(doc, query, card, button, fromChunk) {
     var box = card.querySelector('.usearch-inside');
     if (!box) {
       box = el('div', 'usearch-inside');
       card.appendChild(box);
     }
+    if (fromChunk === 1 && !doc._noIndex) { findInIndex(doc, query, card, box); return; }
     var chunks = Number(doc.chunks) || 0;
     var last = Math.min(chunks, fromChunk + CHUNK_BUDGET - 1);
     var controller = typeof AbortController === 'function' ? new AbortController() : null;

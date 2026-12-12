@@ -169,6 +169,21 @@ test('البحث داخل أجزاء الكتاب يعيد الموضع مع ا�
   assert.equal(U.pageLabel('خاتمة'), '');
 });
 
+test('فهرس المقاطع يختار أفضل مقطع ويحمل الجزء والصفحة', () => {
+  const segments = [
+    { c: 1, p: '1:1', o: 0, l: 40, t: 'نص أول بلا مطابقة' },
+    { c: 2, p: '1:12', o: 120, l: 80, t: 'وموضع آخر للكلمة المطلوبة في وسط الباب مع سياق' },
+    { c: 2, p: '1:13', o: 0, l: 30, t: 'الكلمة المطلوبة أيضًا هنا' }
+  ];
+  const found = U.scanSegments(segments, 'الكلمه المطلوبه');
+  assert.equal(found.chunk, 2);
+  /* عند تساوي عدد الكلمات يفوز المقطع الأقصر (أقرب إلى موضع المطابقة وحده). */
+  assert.equal(found.page, 'ج ١ / ص ١٣');
+  assert.ok(found.text.includes('الكلمة المطلوبة'));
+  assert.equal(U.scanSegments(segments, 'ززز'), null);
+  assert.equal(U.scanSegments([], 'شيء'), null);
+});
+
 test('أول عشر نتائج فقط مع عدد الباقي', () => {
   const hits = Array.from({ length: 23 }, (value, i) => ({ doc: { id: String(i) }, tier: 1, score: 1, index: i }));
   const first = U.page(hits, 10, 0);
