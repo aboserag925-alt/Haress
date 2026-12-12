@@ -139,3 +139,6 @@ h1,h2,.opening h1,.wordmark b{font-weight:700}
 /* بحث المكتبة الموحّد على الورق */
 :root[data-theme=light] .unified-search{background:var(--ms-card);border-color:var(--ms-line)}
 :root[data-theme=light] .usearch-field input{background:var(--ms-paper);border-color:var(--ms-line);color:var(--ms-ink)}
+:root[data-theme=light] .hero-quote p{color:var(--ms-green);text-shadow:none}
+.radio-launch{white-space:nowrap}
+:root[data-theme=light] .radio-launch span{border:0;background:none}
