@@ -34,7 +34,7 @@
 <script defer src="/vendor/adhan.umd.min.js?v=20261128"></script>
 <script defer src="/turnstile-config.js"></script>
 <script defer src="/onesignal-config.js"></script>
-<script defer src="/v3/push.js?v=os6"></script>
+<script defer src="/v3/push.js?v=os7"></script>
 <script defer src="/v3/assistant.js?v=as6"></script>
 <script defer src="/v3/assistant-chat.js?v=20261212-assist1"></script>
 <script defer src="/v3/greats-preview.js?v=gp5"></script>
@@ -47,6 +47,8 @@
 <script defer src="/v3/lecture-recordings.js?v=20261207-rec1"></script>
 <script defer src="/v3/user-data-sync.js?v=20261208-sync1"></script>
 <script defer src="/v3/v3-runtime.js?v=20261212-truth1"></script>
+<script defer src="/v3/adhan-audio.js?v=20261212-adhanpush2"></script>
+<script defer src="/v3/adhan-push.js?v=20261212-adhanpush2"></script>
 <script defer src="/v3/lesson-model.js?v=20261205-lesson1"></script>
 <script defer src="/v3/lesson.js?v=20261212-audio-retry1"></script>
 <script data-haress-web-only defer src="/v3/members.js?v=20261207-reader1"></script>
@@ -66,6 +68,7 @@
 <link rel="stylesheet" href="/v3/library-unified.css?v=20261212-unified1">
 <link rel="stylesheet" href="/v3/manuscript.css?v=20261212-ms1">
 <link rel="stylesheet" href="/v3/assistant-chat.css?v=20261212-assist1">
+<link rel="stylesheet" href="/v3/adhan.css?v=20261212-adhanpush2">
 </head>
 <body>
 <a class="skip-link" href="#main">تجاوز إلى المحتوى</a>
@@ -232,7 +235,7 @@
               <button class="outline-action" id="saveLocation" type="button">حفظ الموقع</button><p id="prayerNotice" class="notice">لا يُرسل موقعك إلى الخادم؛ يُحفظ محليًا على جهازك.</p>
             </details>
           </div>
-          <div class="scene-card"><h3>تنبيه الأذان</h3><label class="field" for="adhanUrl">رابط ملف صوت الأذان<input id="adhanUrl" type="url" inputmode="url" placeholder="https://…"></label><button class="outline-action" id="saveAdhan" type="button">حفظ رابط الأذان</button><audio id="adhanAudio" class="audio-player" controls preload="none" hidden></audio><p id="audioStatus" class="status" role="status" aria-live="polite"></p></div>
+          <div class="scene-card"><h3>تنبيه الأذان</h3><fieldset class="adhan-reciter"><legend>صوت الأذان</legend><label><input type="radio" name="adhanReciter" id="adhanReciterMinshawi" value="minshawi" checked> أذان الشيخ محمد صديق المنشاوي</label><label><input type="radio" name="adhanReciter" id="adhanReciterCustom" value="custom"> رابط آخر أضيفه بنفسي</label></fieldset><label class="field" for="adhanUrl">رابط ملف صوت الأذان<input id="adhanUrl" type="url" inputmode="url" placeholder="https://…"></label><button class="outline-action" id="saveAdhan" type="button">حفظ رابط الأذان</button><div class="adhan-sample"><button class="text-button" id="adhanSample" type="button">اسمع عينة</button><p id="audioStatus" class="status" role="status" aria-live="polite">التسجيل المختار: أذان الشيخ محمد صديق المنشاوي، محفوظ مع الموقع.</p></div><audio id="adhanAudio" preload="none" hidden></audio><p class="notice">الصوت ده مش مشغّل للاستماع: بيشتغل لوحده لحظة دخول وقت الصلاة لو الصفحة مفتوحة، ومعاه إشعار لو فعّلت التنبيه تحت.</p><button class="gold-action compact" id="adhanPushToggle" type="button" aria-pressed="false">وصّلني تنبيه الأذان حتى والموقع مقفول</button><p id="adhanPushStatus" class="status" role="status" aria-live="polite">يصلك إشعار وقت كل صلاة على هذا الجهاز، حتى والموقع مقفول. على آيفون يشتغل التنبيه بعد إضافة الموقع إلى الشاشة الرئيسية.</p><button class="gold-action compact" id="adhanPlayNow" type="button" hidden>اضغط لتشغيل الأذان</button><button class="text-button" id="adhanPushOffAll" type="button" hidden>إيقاف كل التنبيهات</button></div>
         </section>
 
         <section id="qibla" hidden tabindex="-1" class="scene">
