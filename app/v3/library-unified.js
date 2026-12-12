@@ -194,24 +194,20 @@
   /* حروف تُلصق بالكلمة في العربية فتُخفي أولها: «للكلمة» هي «ال» + «كلمة» بعد لام الجر،
      و«وبالعلم» ثلاث طبقات. المطابقة تقارن الكلمة بعد نزع هذه اللواصق من أولها فقط،
      فلا تُطابق «علم» داخل «تعلم». */
-  var PREFIXES = ['وبال', 'وال', 'بال', 'كال', 'فال', 'ولل', 'لل', 'ال', 'و', 'ف', 'ب', 'ك', 'ل'];
+  /* نزع اللواصق بترتيب واحد ثابت: اللاصقة المركّبة أولًا (وبال/وال/بال/كال/فال/ولل/لل/ال)،
+     ثم حرف واحد (و/ف/ب/ك/ل) في الكلمة الطويلة فقط، ثم «ال» إن بقيت. لا تكرار: «الكلمة»
+     تصير «كلمة» ولا تُنزع منها الكاف بعد ذلك. */
+  var COMPOUND = ['وبال', 'وال', 'بال', 'كال', 'فال', 'ولل', 'لل', 'ال'];
+  var SINGLE = 'وفبكل';
 
   function stripPrefixes(word) {
     var value = String(word || '');
-    var changed = true;
-    var guard = 0;
-    while (changed && guard < 3) {
-      changed = false;
-      for (var i = 0; i < PREFIXES.length; i += 1) {
-        var prefix = PREFIXES[i];
-        if (value.length > prefix.length + 2 && value.indexOf(prefix) === 0) {
-          value = value.slice(prefix.length);
-          changed = true;
-          break;
-        }
-      }
-      guard += 1;
+    for (var i = 0; i < COMPOUND.length; i += 1) {
+      var prefix = COMPOUND[i];
+      if (value.length > prefix.length + 1 && value.indexOf(prefix) === 0) { value = value.slice(prefix.length); break; }
     }
+    if (value.length >= 5 && SINGLE.indexOf(value.charAt(0)) >= 0) value = value.slice(1);
+    if (value.length > 3 && value.slice(0, 2) === '\u0627\u0644') value = value.slice(2);
     return value;
   }
 
@@ -456,6 +452,44 @@
     return best;
   }
 
+  /* ── الفهرس المعكوس: كلمة ← أرقام كتل ───────────────────────────────── */
+
+  /* صور الكلمة: كما هي، وبعد نزع اللواصق — نفس ما يخزّنه فهرس البناء. */
+  function tokenForms(token) {
+    var value = normalize(token);
+    if (!value) return [];
+    var forms = [value];
+    var core = stripPrefixes(value);
+    if (core && core !== value && core.length >= 2) forms.push(core);
+    return forms;
+  }
+
+  /* الكتل التي تحتمل أن تحمل كل كلمات البحث (تقاطع الصور). الكلمة الغائبة تُبلَّغ. */
+  function candidateBlocks(index, query) {
+    var tokens = tokenize(query);
+    if (!index || !index.tokens || !tokens.length) return { blocks: [], missing: tokens };
+    var missing = [];
+    var blocks = null;
+    tokens.forEach(function (token) {
+      var lists = tokenForms(token).map(function (form) { return index.tokens[form]; })
+        .filter(function (list) { return Array.isArray(list) && list.length; });
+      if (!lists.length) { missing.push(token); return; }
+      var union = [];
+      lists.forEach(function (list) { list.forEach(function (id) { if (union.indexOf(id) < 0) union.push(id); }); });
+      if (blocks === null) blocks = union;
+      else blocks = blocks.filter(function (id) { return union.indexOf(id) >= 0; });
+    });
+    return { blocks: missing.length ? [] : (blocks || []), missing: missing };
+  }
+
+  /* مقطع من جدول الفهرس إلى شكل نتيجة البحث. */
+  function segmentAt(table, blockTexts, blockId, blockSize, position) {
+    var index = blockId * blockSize + position;
+    var row = table && table[index];
+    if (!row) return null;
+    return { c: row[0], p: row[1], o: row[2], l: row[3], t: String(blockTexts[position] || '') };
+  }
+
   /* قصّ مجموعة نتائج لصفحة واحدة، مع عدد الباقي (أول ١٠ نتائج على الموبايل). */
   function page(hits, limit, offset) {
     var list = Array.isArray(hits) ? hits : [];
@@ -489,6 +523,9 @@
     seekSeconds: seekSeconds,
     scanBlocks: scanBlocks,
     scanSegments: scanSegments,
+    tokenForms: tokenForms,
+    candidateBlocks: candidateBlocks,
+    segmentAt: segmentAt,
     pageLabel: pageLabel,
     page: page,
     overview: overview,

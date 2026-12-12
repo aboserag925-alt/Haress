@@ -184,6 +184,18 @@ test('فهرس المقاطع يختار أفضل مقطع ويحمل الجزء
   assert.equal(U.scanSegments([], 'شيء'), null);
 });
 
+test('الفهرس المعكوس: صور الكلمة وتقاطع الكتل', () => {
+  assert.deepEqual(U.tokenForms('الكلمة'), ['الكلمه', 'كلمه']);
+  assert.deepEqual(U.tokenForms('للكلمة'), ['للكلمه', 'كلمه']);
+  const index = { tokens: { كلمه: [0, 1], مطلوبه: [1], علم: [2] } };
+  assert.deepEqual(U.candidateBlocks(index, 'الكلمه المطلوبه').blocks, [1]);
+  assert.deepEqual(U.candidateBlocks(index, 'العلم').blocks, [2]);
+  /* كلمة غائبة عن الفهرس تعني أن الجملة لا ترد كاملة. */
+  const missing = U.candidateBlocks(index, 'العلم زززز');
+  assert.deepEqual(missing.blocks, []);
+  assert.deepEqual(missing.missing, ['زززز']);
+});
+
 test('أول عشر نتائج فقط مع عدد الباقي', () => {
   const hits = Array.from({ length: 23 }, (value, i) => ({ doc: { id: String(i) }, tier: 1, score: 1, index: i }));
   const first = U.page(hits, 10, 0);

@@ -474,22 +474,49 @@
 
   /* ── الكتب: البحث داخل النص عند الطلب ─────────────────────────────── */
 
-  /* الفهرس المقسَّم أولًا (/v3/texts/<id>/search.json): طلب واحد صغير يغطي الكتاب كله.
-     إن لم يوجد الملف (كتب بُنيت قبل إضافة الفهرس) يعود للبحث في الأجزاء كما كان. */
+  /* الفهرس المعكوس أولًا (/v3/texts/<id>/index.json): كلمة ← أرقام كتل، ثم نص الكتلة
+     يُقرأ عند الطلب لتحديد المقطع والمقتطف. إن لم يوجد الفهرس يعود لفحص الأجزاء. */
+  function shardFor(index, token) {
+    var shards = Array.isArray(index && index.shards) ? index.shards : [];
+    var chosen = shards[0] || null;
+    for (var i = 0; i < shards.length; i += 1) {
+      if (String(shards[i].from || '') && String(shards[i].from) <= token) chosen = shards[i];
+      else break;
+    }
+    return chosen;
+  }
+
   function findInIndex(doc, query, card, box) {
+    var base = '/v3/texts/' + encodeURIComponent(doc.bookId) + '/';
     box.replaceChildren(el('p', 'status', 'جارٍ البحث في فهرس الكتاب…'));
-    getJson('/v3/texts/' + encodeURIComponent(doc.bookId) + '/search.json').then(function (data) {
-      var segments = data && Array.isArray(data.segments) ? data.segments : null;
-      if (!segments || !segments.length) { doc._noIndex = true; findInside(doc, query, card, null, 1); return; }
-      var found = U.scanSegments(segments, query);
-      if (!found) { box.replaceChildren(el('p', 'status', 'لم أجد الكلمة داخل نص هذا الكتاب.')); return; }
-      var cut = U.excerpt(found.text, query, { before: 90, after: 220 });
-      var line = el('p', 'usearch-inside-text');
-      line.appendChild(highlight(cut.segments.length ? cut.segments : U.segments(found.text, query)));
-      var where = 'الجزء ' + ar(found.chunk) + (found.page ? ' · ' + found.page : '');
-      var open = el('a', 'gold-action compact', 'افتح عند الموضع');
-      open.href = '/v3/text-reader.html?book=' + encodeURIComponent(doc.bookId) + '&c=' + found.chunk;
-      box.replaceChildren(el('p', 'usearch-where', 'موضع المطابقة: ' + where), line, open);
+    getJson(base + 'index.json').then(function (index) {
+      if (!index || !Array.isArray(index.shards) || !index.shards.length) { doc._noIndex = true; findInside(doc, query, card, null, 1); return; }
+      var tokens = U.tokenize(query);
+      var wanted = [];
+      tokens.forEach(function (token) {
+        var shard = shardFor(index, token);
+        if (shard && wanted.indexOf(shard.name) < 0) wanted.push(shard.name);
+      });
+      return Promise.all(wanted.map(function (name) { return getJson(base + 'tokens/' + name); })).then(function (parts) {
+        var merged = {};
+        parts.forEach(function (part) { if (part) Object.keys(part).forEach(function (key) { merged[key] = part[key]; }); });
+        var found = U.candidateBlocks({ tokens: merged }, query);
+        if (!found.blocks.length) { box.replaceChildren(el('p', 'status', 'لم أجد الكلمة داخل نص هذا الكتاب.')); return; }
+        var blockId = found.blocks[0];
+        return getJson(base + 'blocks/' + blockId + '.json').then(function (rows) {
+          if (!Array.isArray(rows)) { box.replaceChildren(el('p', 'status', 'تعذر تحميل مقطع الكتاب.')); return; }
+          var segments = rows.map(function (row) { return { c: row[0], p: row[1], o: row[2], l: row[3], t: row[4] }; });
+          var hit = U.scanSegments(segments, query);
+          if (!hit) { box.replaceChildren(el('p', 'status', 'لم أجد الكلمة في المقطع المرشح. جرّب كلمة أخرى.')); return; }
+          var cut = U.excerpt(hit.text, query, { before: 90, after: 220 });
+          var line = el('p', 'usearch-inside-text');
+          line.appendChild(highlight(cut.segments.length ? cut.segments : U.segments(hit.text, query)));
+          var where = 'الجزء ' + ar(hit.chunk) + (hit.page ? ' · ' + hit.page : '');
+          var open = el('a', 'gold-action compact', 'افتح عند الموضع');
+          open.href = '/v3/text-reader.html?book=' + encodeURIComponent(doc.bookId) + '&c=' + hit.chunk;
+          box.replaceChildren(el('p', 'usearch-where', 'موضع المطابقة: ' + where), line, open);
+        });
+      });
     }).catch(function () {
       doc._noIndex = true;
       findInside(doc, query, card, null, 1);

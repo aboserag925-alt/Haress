@@ -11,6 +11,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseOpenITI, chunkBlocks, buildToc } from './openiti-parse.mjs';
 import { buildBookIndex } from './book-search-index.mjs';
+import { buildInvertedIndex, shardTokens, sizeReport } from './book-inverted-index.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const manifestPath = join(root, 'content', 'openiti-books.json');
@@ -77,10 +78,30 @@ for (const entry of manifest.entries) {
        أي فوق حد Cloudflare البالغ ٢٥ ميجابايت للملف الواحد. لذلك الكتابة مقصورة على تشغيل
        صريح (BOOK_SEARCH_INDEX=1) حتى يُختار تصميم أصغر (تقسيم إضافي أو فهرس معكوس أو بحث في العامل). */
     if (process.env.BOOK_SEARCH_INDEX === '1') {
-      const searchIndex = buildBookIndex({ id: info.id, title: info.title, author: info.author }, chunks);
-      const searchBody = JSON.stringify(searchIndex);
-      await writeFile(join(dir, 'search.json'), searchBody);
-      searchFiles.push({ id: info.id, segments: searchIndex.segments.length, bytes: Buffer.byteLength(searchBody) });
+      /* الفهرس المعكوس: كلمة → أرقام كتل، والشظايا تحت ٢٠ ميجابايت، ونص كل كتلة في ملف
+         صغير يُطلب عند البحث فقط. index.json يبقى صغيرًا (حدود الكتل + بداية كل شظية). */
+      const segments = buildBookIndex({ id: info.id, title: info.title, author: info.author }, chunks).segments;
+      const inverted = buildInvertedIndex(segments);
+      const shards = shardTokens(inverted);
+      await mkdir(join(dir, 'tokens'), { recursive: true });
+      await mkdir(join(dir, 'blocks'), { recursive: true });
+      for (const shard of shards) await writeFile(join(dir, 'tokens', shard.name), JSON.stringify(shard.tokens));
+      for (let b = 0; b < inverted.blocks.length; b += 1) {
+        const [start, end] = inverted.blocks[b];
+        const rows = [];
+        for (let i = start; i < end; i += 1) {
+          const row = inverted.segments[i];
+          rows.push([row[0], row[1], row[2], row[3], segments[i].t]);
+        }
+        await writeFile(join(dir, 'blocks', b + '.json'), JSON.stringify(rows));
+      }
+      await writeFile(join(dir, 'index.json'), JSON.stringify({
+        block_size: inverted.block_size,
+        blocks: inverted.blocks,
+        shards: shards.map((shard) => ({ name: shard.name, from: Object.keys(shard.tokens).sort()[0] || '' }))
+      }));
+      const report = sizeReport(inverted);
+      searchFiles.push({ id: info.id, segments: segments.length, blocks: report.blocks, tokens: report.tokens, index_bytes: report.index_bytes, shards: report.shards, largest_shard_bytes: report.largest_shard_bytes });
     }
     index.push({
       id: info.id, title: info.title, author: info.author, died_ah: info.died_ah,
