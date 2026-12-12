@@ -480,6 +480,7 @@
     FIELD_LABELS: FIELD_LABELS,
     normalize: normalize,
     tokenize: tokenize,
+    stripPrefixes: stripPrefixes,
     segments: segments,
     buildIndex: buildIndex,
     search: search,
