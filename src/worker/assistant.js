@@ -523,10 +523,12 @@ async function consumeLimit(env, address, now) {
   }
 }
 
-/* حصة النموذج اليومية: الحماية الحقيقية من أي تكلفة. لو انتهت، يشتغل البحث بلا صياغة. */
+/* حصة النموذج اليومية: الحماية الحقيقية من أي تكلفة. لو انتهت، يشتغل البحث بلا صياغة.
+   ترجع 'ok' أو سبب الامتناع، فيُعلَن السبب في تشخيص الرد بدل التخمين. */
 async function reserveAiCall(env, day) {
   const limiter = env && env.ASSISTANT_LIMITER;
-  if (!limiter || typeof limiter.get !== 'function') return true;
+  /* بلا عدّاد مربوط (نسخة قارئ Play مثلًا) لا يوجد ما يُحسب: النموذج يشتغل، والتشخيص يقول كده. */
+  if (!limiter || typeof limiter.get !== 'function') return 'ok';
   try {
     const stub = limiter.get(limiter.idFromName('assistant'));
     const response = await stub.fetch('https://assistant-limiter/budget', {
@@ -534,11 +536,11 @@ async function reserveAiCall(env, day) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ day })
     });
-    if (!response.ok) return false;
+    if (!response.ok) return 'budget_error';
     const result = await response.json();
-    return result.allowed === true;
-  } catch {
-    return false;
+    return result.allowed === true ? 'ok' : 'budget_denied';
+  } catch (error) {
+    return 'budget_error: ' + text(error && error.message).slice(0, 120);
   }
 }
 
@@ -647,31 +649,45 @@ export async function assistantRoute(request, env, fetchImpl) {
   const materials = items.slice(0, MAX_AI_MATERIALS);
   const model = text(env && env.ASSISTANT_MODEL) || DEFAULT_MODEL;
   const ai = env && env.AI;
+  /* تشخيص ظاهر في الرد: من أين جاءت الإجابة ولماذا لم تُستخدم، بلا أي سر. */
+  const aiState = { used: false, model: null, reason: 'no_binding' };
 
-  if (ai && typeof ai.run === 'function' && await reserveAiCall(env, todayKey(now))) {
-    try {
-      const result = await ai.run(model, {
-        messages: composeMessages(question, materials),
-        max_tokens: 320,
-        temperature: 0.2
-      });
-      const answer = sanitizeAnswer(result && (result.response || result.text));
-      if (answer && answer.indexOf(NOT_FOUND) < 0) {
-        return respond({ mode: 'content', answer, sources: sourcesOf(materials), model });
-      }
-      if (answer && answer.indexOf(NOT_FOUND) >= 0) {
-        await logUnanswered(env, { question, scope, reason: 'model_notfound', ts: now });
-        return respond({
-          mode: 'notfound',
-          answer: NOT_FOUND,
-          sources: [{ title: 'اكتب سؤالك للشيخ', url: QUESTIONS_PAGE, kind: 'صفحة' }]
+  if (ai && typeof ai.run === 'function') {
+    const budget = await reserveAiCall(env, todayKey(now));
+    if (budget !== 'ok') {
+      aiState.reason = budget;
+    } else {
+      try {
+        const result = await ai.run(model, {
+          messages: composeMessages(question, materials),
+          max_tokens: 320,
+          temperature: 0.2
         });
+        const answer = sanitizeAnswer(result && (result.response || result.text));
+        if (answer && answer.indexOf(NOT_FOUND) < 0) {
+          aiState.used = true;
+          aiState.model = model;
+          aiState.reason = 'ok';
+          return respond({ mode: 'content', answer, sources: sourcesOf(materials), model, ai: aiState });
+        }
+        if (answer && answer.indexOf(NOT_FOUND) >= 0) {
+          aiState.reason = 'model_notfound';
+          await logUnanswered(env, { question, scope, reason: 'model_notfound', ts: now });
+          return respond({
+            mode: 'notfound',
+            answer: NOT_FOUND,
+            sources: [{ title: 'اكتب سؤالك للشيخ', url: QUESTIONS_PAGE, kind: 'صفحة' }],
+            ai: aiState
+          });
+        }
+        aiState.reason = 'model_empty';
+      } catch (error) {
+        aiState.reason = 'model_error: ' + text(error && error.message).slice(0, 160);
+        console.error('assistant ai failure:', (error && error.message) || error);
       }
-    } catch (error) {
-      console.error('assistant ai failure:', (error && error.message) || error);
     }
   }
 
   /* بلا نموذج (أو بعد فشله): المواد نفسها هي الإجابة، بعنوانها ورابطها. */
-  return respond({ mode: 'search', answer: searchAnswer(materials), sources: sourcesOf(materials) });
+  return respond({ mode: 'search', answer: searchAnswer(materials), sources: sourcesOf(materials), ai: aiState });
 }

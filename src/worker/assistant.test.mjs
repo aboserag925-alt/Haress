@@ -245,6 +245,8 @@ test('بلا نموذج (أو بعد فشله) المساعد يعرض المو�
   assert.equal(data.mode, 'search');
   assert.match(data.answer, /صحيح مسلم/);
   assert.ok(data.sources.length >= 1);
+  assert.equal(data.ai.used, false, 'التشخيص يقول إن النموذج لم يُستخدم');
+  assert.equal(data.ai.reason, 'no_binding');
 
   resetCatalogCache();
   const failing = fakeEnv({ AI: { run: async () => { throw new Error('quota'); } } });
