@@ -63,4 +63,6 @@ android {
 
 dependencies {
     implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+    // Prayer times are computed on the device with the same Adhan library the site uses.
+    implementation 'com.batoulapps.adhan:adhan:1.2.1'
 }
