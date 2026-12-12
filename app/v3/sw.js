@@ -16,6 +16,7 @@ var SHELL = [
   '/v3/lecture-recordings.js?v=20261207-rec1',
   '/v3/user-data-sync.js?v=20261208-sync1',
   '/v3/v3-runtime.js?v=20261212-radio2',
+  '/v3/prayer-places.js?v=20261212-places1',
   '/v3/visitor-location.js?v=20261212-autoloc1',
   '/v3/v3-books.js?v=20261208-search1',
   '/v3/library-search.js?v=20261208-search1',
