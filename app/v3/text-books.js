@@ -3,8 +3,33 @@
   var section = document.getElementById('textBooksSection');
   var host = document.getElementById('textBookItems');
   if (!section || !host) return;
+  /* الرسالة وزر المحاولة: ننشئهما هنا إن لم يكونا في الصفحة، فلا قسم يختفي بلا تفسير. */
+  var statusLine = document.getElementById('textBooksStatus') || addStatusLine();
+  var retry = document.getElementById('textBooksRetry') || addRetryButton();
+  function addStatusLine() {
+    var p = document.createElement('p');
+    p.id = 'textBooksStatus'; p.className = 'status';
+    p.setAttribute('role', 'status'); p.setAttribute('aria-live', 'polite');
+    section.insertBefore(p, host);
+    return p;
+  }
+  function addRetryButton() {
+    var button = document.createElement('button');
+    button.type = 'button'; button.id = 'textBooksRetry'; button.className = 'outline-action';
+    button.textContent = 'جرّب تاني'; button.hidden = true;
+    section.insertBefore(button, host);
+    return button;
+  }
   var state = { books: [], labels: {}, order: [], filters: {} };
-  // Lists only what the build actually produced (/v3/texts/index.json). No file, no section.
+  /* رسائل الحالات: القسم لا يختفي بلا تفسير، فإما كتب أو رسالة صريحة. */
+  var TEXT = {
+    loading: 'جارٍ تحميل الكتب…',
+    empty: 'لا توجد كتب منشورة حاليًا.',
+    failed: 'تعذّر تحميل الكتب. تحقّق من اتصالك ثم أعد المحاولة.',
+    noMatch: 'لا توجد كتب تطابق البحث أو التصفية.'
+  };
+  function setStatus(text) { if (statusLine) statusLine.textContent = text || ''; }
+  function setRetry(visible) { if (retry) retry.hidden = !visible; }
   function card(b) {
     var el = document.createElement('article'); el.className = 'v3-library-entry';
     var h = document.createElement('h3'); h.textContent = b.title;
@@ -46,6 +71,10 @@
     var shown = pick(books, state.filters);
     var query = [state.filters.query, state.filters.localQuery].filter(Boolean).join(' ').trim();
     host.replaceChildren();
+    /* القسم يبقى ظاهرًا دائمًا: بحث بلا نتيجة يعرض رسالة بدل أن يخفي القسم وحقل البحث معه. */
+    section.hidden = false;
+    if (!shown.length) { setStatus(query ? TEXT.noMatch : TEXT.empty); return; }
+    setStatus('');
     var groups = [];
     shown.forEach(function (b) { var id = sectionOf(b); if (groups.indexOf(id) < 0) groups.push(id); });
     groups.sort(function (a, b) { return orderIndex(a) - orderIndex(b); });
@@ -55,23 +84,34 @@
       shown.filter(function (b) { return sectionOf(b) === id; }).forEach(function (b) { grid.appendChild(card(b)); });
       host.appendChild(grid);
     });
-    /* بلا بحث يبقى القسم ظاهرًا كما كان؛ ومع بحث لا يظهر إلا إذا كان فيه ما يطابق. */
-    section.hidden = query ? !shown.length : false;
   }
   window.HaressTextBooksApply = function (filters) { render(filters || currentFilters()); };
   var localSearch = document.getElementById('textBookSearch');
   if (localSearch) localSearch.addEventListener('input', function () { render(currentFilters()); });
-  fetch('/v3/texts/index.json', { headers: { Accept: 'application/json' } })
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (data) {
-      var books = data && Array.isArray(data.books) ? data.books.filter(function (b) { return /^[a-z0-9-]+$/.test(String(b.id || '')) && b.title && b.chunks > 0; }) : [];
-      if (!books.length) return;
-      state.books = books;
-      var order = data && Array.isArray(data.sections) ? data.sections : [];
-      state.order = order.map(function (s) { return s && s.id; }).filter(Boolean);
-      order.forEach(function (s) { if (s && s.id) state.labels[s.id] = s.title; });
-      section.hidden = false;
-      render(currentFilters());
-    })
-    .catch(function () { /* sections stay hidden */ });
+  /* فهرس النصوص كما أنتجه البناء (/v3/texts/index.json): إمّا كتب، أو «لا توجد كتب منشورة حاليًا»،
+     وإذا فشل التحميل رسالة صريحة مع زر «جرّب تاني». لا يُخفى القسم في أي حال. */
+  function load() {
+    section.hidden = false;
+    host.replaceChildren();
+    setStatus(TEXT.loading);
+    setRetry(false);
+    fetch('/v3/texts/index.json', { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(12000) })
+      .then(function (response) {
+        if (!response.ok) throw new Error('Book index request failed');
+        return response.json();
+      })
+      .then(function (data) {
+        var books = data && Array.isArray(data.books) ? data.books.filter(function (b) { return /^[a-z0-9-]+$/.test(String(b.id || '')) && b.title && b.chunks > 0; }) : [];
+        if (!books.length) { state.books = []; setStatus(TEXT.empty); return; }
+        state.books = books;
+        var order = data && Array.isArray(data.sections) ? data.sections : [];
+        state.order = order.map(function (s) { return s && s.id; }).filter(Boolean);
+        order.forEach(function (s) { if (s && s.id) state.labels[s.id] = s.title; });
+        setStatus('');
+        render(currentFilters());
+      })
+      .catch(function () { state.books = []; host.replaceChildren(); setStatus(TEXT.failed); setRetry(true); });
+  }
+  if (retry) retry.addEventListener('click', function () { load(); });
+  load();
 })();
