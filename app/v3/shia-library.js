@@ -137,6 +137,15 @@
     var sourceSelect = document.getElementById('shiaSourceFilter');
     var chips = document.getElementById('shiaClassifications');
     var statusLine = document.getElementById('shiaStatus');
+    /* زر المحاولة: يُنشأ هنا إن لم يكن في الصفحة، فلا قسم يختفي بلا تفسير. */
+    var retry = document.getElementById('shiaRetry') || addRetryButton();
+    function addRetryButton() {
+      var button = document.createElement('button');
+      button.type = 'button'; button.id = 'shiaRetry'; button.className = 'outline-action';
+      button.textContent = 'جرّب تاني'; button.hidden = true;
+      section.insertBefore(button, host);
+      return button;
+    }
     var state = { items: [], classification: 'all', source: 'all', query: '' };
     var shared = engine();
 
@@ -206,31 +215,46 @@
       var list = visible(state.items, state);
       host.replaceChildren();
       list.forEach(function (item) { host.appendChild(card(item)); });
+      /* القسم يظهر دائمًا بعد التحميل: إما بالكتب أو برسالة صريحة، فلا يختفي بلا تفسير. */
+      section.hidden = false;
+      if (!state.items.length) return;
       if (statusLine) {
-        if (!state.items.length) statusLine.textContent = 'جارٍ تحميل المكتبة الشيعية…';
-        else if (!list.length) statusLine.textContent = 'لا كتب تطابق البحث أو التصفية.';
+        if (!list.length) statusLine.textContent = 'لا كتب تطابق البحث أو التصفية.';
         else statusLine.textContent = 'عدد الكتب: ' + arDigits(list.length) + ' من ' + arDigits(state.items.length);
       }
-      section.hidden = !state.items.length;
     }
+    function setStatus(text) { if (statusLine) statusLine.textContent = text || ''; }
+    function setRetry(visible) { if (retry) retry.hidden = !visible; }
 
     if (input) input.addEventListener('input', function () { state.query = input.value; render(); });
     if (sourceSelect) sourceSelect.addEventListener('change', function () { state.source = sourceSelect.value; render(); });
 
-    fetch('/v3/texts/index.json', { headers: { Accept: 'application/json' } })
-      .then(function (response) { return response.ok ? response.json() : null; })
-      .then(function (index) {
-        var books = booksFromIndex(index);
-        if (!books.length) { section.hidden = true; return null; }
-        return fetch('/v3/shia-library.json', { headers: { Accept: 'application/json' } })
-          .then(function (response) { return response.ok ? response.json() : null; })
-          .catch(function () { return null; })
-          .then(function (overlay) {
-            state.items = merge(books, overlay);
-            renderChips(); renderSources(); render();
-          });
-      })
-      .catch(function () { section.hidden = true; });
+    /* فهرس النصوص (/v3/texts/index.json) ثم ملف التغطية: إما كتب، أو «لا توجد كتب منشورة حاليًا»،
+       وإذا فشل التحميل رسالة صريحة مع زر «جرّب تاني». لا يُخفى القسم في أي حال. */
+    function load() {
+      section.hidden = false;
+      setStatus('جارٍ تحميل المكتبة الشيعية…');
+      setRetry(false);
+      fetch('/v3/texts/index.json', { headers: { Accept: 'application/json' } })
+        .then(function (response) {
+          if (!response.ok) throw new Error('Text index request failed');
+          return response.json();
+        })
+        .then(function (index) {
+          var books = booksFromIndex(index);
+          if (!books.length) { state.items = []; setStatus('لا توجد كتب منشورة حاليًا.'); return null; }
+          return fetch('/v3/shia-library.json', { headers: { Accept: 'application/json' } })
+            .then(function (response) { return response.ok ? response.json() : null; })
+            .catch(function () { return null; })
+            .then(function (overlay) {
+              state.items = merge(books, overlay);
+              renderChips(); renderSources(); render();
+            });
+        })
+        .catch(function () { state.items = []; host.replaceChildren(); setStatus('تعذّر تحميل الكتب. تحقّق من اتصالك ثم أعد المحاولة.'); setRetry(true); });
+    }
+    if (retry) retry.addEventListener('click', function () { load(); });
+    load();
     return state;
   }
 
