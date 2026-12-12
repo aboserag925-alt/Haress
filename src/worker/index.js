@@ -623,10 +623,12 @@ export { AdminLoginLimiter } from './admin-login-limiter.js';
 export { AgentChat } from './agent-chat.js';
 export { AgentHeartbeat } from './agent-heartbeat.js';
 export { AssistantLimiter, AssistantLog } from './assistant-store.js';
+export { AdhanPush } from './adhan-store.js';
 import { heartbeatRoute } from './agent-heartbeat.js';
 import { DOCUMENT_CHANNELS, fetchTelegramDocuments, documentImageResponse } from './telegram-documents.js';
 import { runHealthProbe } from './agent-health-probe.js';
 import { assistantRoute } from './assistant.js';
+import { adhanRoute, runAdhanPush } from './adhan-push.js';
 import { dhikrGuardRoute } from './dhikr-guard.js';
 
 // Book PDFs are ~10-13 MB parts. Workers static assets answer a Range request for them with the
@@ -978,6 +980,10 @@ async function routeRequest(request, env, fetchImpl, ctx) {
   // مساعد حارس: سؤال الزائر -> إجابة من مواد الموقع وحدها، بحد استخدام لكل عنوان IP.
   const assistant = await assistantRoute(request, env, fetchImpl);
   if (assistant) return assistant;
+
+  // تنبيه الأذان: الزائر يشترك بمعرّف اشتراك OneSignal ومكانه فقط، والإرسال من الـcron.
+  const adhan = await adhanRoute(request, env);
+  if (adhan) return adhan;
   const nativeApproval = await approvalApiRoute(request, env, fetchImpl);
   if (nativeApproval) return nativeApproval;
 
@@ -1080,6 +1086,18 @@ export default {
   // Cron: probe each agent's own health endpoint and record what answered. Inert until
   // AGENT_HEALTH_URLS names a URL, so a deploy of this handler reports nothing on its own.
   async scheduled(event, env, ctx) {
+    // تنبيه الأذان يعمل في نفس الـcron: كل دقيقة يقرأ المشتركين ويبعت اللي حان وقته.
+    const adhanWork = runAdhanPush(env, globalThis.fetch, Date.now()).then(result => {
+      console.log(JSON.stringify({
+        event: 'adhan_push',
+        cron: typeof event?.cron === 'string' ? event.cron : null,
+        subscribers: result.subscribers || 0,
+        due: result.due || 0,
+        sent: result.sent || 0,
+        skipped: result.skipped || null
+      }));
+      return result;
+    }).catch(() => null);
     const work = runHealthProbe(env, globalThis.fetch, Date.now()).then(result => {
       // A background job that says nothing is indistinguishable from one that never ran.
       console.log(JSON.stringify({
@@ -1092,6 +1110,12 @@ export default {
       }));
       return result;
     });
-    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(work); else await work;
+    if (ctx && typeof ctx.waitUntil === 'function') {
+      ctx.waitUntil(work);
+      ctx.waitUntil(adhanWork);
+    } else {
+      await work;
+      await adhanWork;
+    }
   }
 };
