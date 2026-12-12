@@ -921,7 +921,7 @@ async function routeRequest(request, env, fetchImpl, ctx) {
   const nativePublic = await publicApiRoute(request, env, fetchImpl);
   if (nativePublic) return nativePublic;
 
-  // «الأسئلة المجابة»: قراءة عامة للأسئلة التي وافق الفريق على نشرها فقط، بلا أي بيانات سائل.
+  // «الأسئلة والأجوبة»: قراءة عامة للأسئلة التي وافق الفريق على نشرها فقط، بلا أي بيانات سائل.
   const answeredQuestions = await answeredQuestionsRoute(request, env, fetchImpl);
   if (answeredQuestions) return answeredQuestions;
 

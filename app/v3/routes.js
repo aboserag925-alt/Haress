@@ -7,7 +7,7 @@
   var ROUTES = [
     ['sched', '/v3/', 'الرئيسية'], ['prayers', '/v3/worship', 'المواقيت'], ['qibla', '/v3/worship/qibla', 'القبلة'],
     ['adhkar', '/v3/worship/adhkar', 'الأذكار'], ['media', '/v3/library', 'المكتبة'], ['archive', '/v3/sections', 'الأقسام'],
-    ['q', '/v3/questions', 'السؤال'], ['answered', '/v3/questions/answered', 'الأسئلة المجابة'], ['about', '/v3/council', 'عن المجلس'], ['account', '/v3/account', 'حسابي'],
+    ['q', '/v3/questions', 'السؤال'], ['answered', '/v3/questions/answered', 'الأسئلة والأجوبة'], ['about', '/v3/council', 'عن المجلس'], ['account', '/v3/account', 'حسابي'],
     ['suggestions', '/v3/suggestions', 'اقتراحات'], ['sponsors', '/v3/sponsors', 'الرعاة'], ['greats', '/v3/greats', 'عظماء الإسلام'],
     ['tgaudio', '/v3/lectures', 'التسجيلات الصوتية'], ['members', '/v3/members', 'قسم المشتركين']
   ];

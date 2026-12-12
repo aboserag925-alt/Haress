@@ -142,7 +142,7 @@
       <div class="discovery-grid">
         <button type="button" class="discovery-card" data-v3-target="about"><span class="discovery-icon">⌘</span><span><b>عن المنصة</b><small>المنهج والرسالة</small><p>تعرّف على مجلس أهل الأثر، وغايتنا من تدارس العلم والعمل به.</p></span><i>↗</i></button>
         <button type="button" class="discovery-card" data-v3-target="sched"><span class="discovery-icon">◷</span><span><b>الدروس والمحاضرات</b><small>برنامج أسبوعي متجدد</small><p>دروس الحديث والعقيدة والتفسير والفقه، من السبت إلى الخميس.</p></span><i>↗</i></button>
-        <button type="button" class="discovery-card" data-v3-target="q"><span class="discovery-icon">؟</span><span><b>الأسئلة والتوجيه</b><small>حسن السؤال بداية العلم</small><p>اكتب سؤالك بوضوح ليصل إلى الشيخ. ويمكنك ترك وسيلة تواصل اختيارية ليصلك الجواب، والأجوبة المنشورة تُقرأ في «الأسئلة المجابة».</p></span><i>↗</i></button>
+        <button type="button" class="discovery-card" data-v3-target="q"><span class="discovery-icon">؟</span><span><b>الأسئلة والتوجيه</b><small>حسن السؤال بداية العلم</small><p>اكتب سؤالك بوضوح ليصل إلى الشيخ. ويمكنك ترك وسيلة تواصل اختيارية ليصلك الجواب، والأجوبة المنشورة تُقرأ في «الأسئلة والأجوبة».</p></span><i>↗</i></button>
         <button type="button" class="discovery-card" data-v3-target="suggestions"><span class="discovery-icon">✎</span><span><b>الاقتراحات العامة</b><small>شاركنا تطوير المجلس</small><p>أرسل اقتراحًا أو بلّغ عن مشكلة بعد التحقق الأمني.</p></span><i>↗</i></button>
         <button type="button" class="discovery-card" data-v3-target="media"><span class="discovery-icon">▤</span><span><b>مكتبة المجلس</b><small>صوتيات ومرئيات</small><p>تصفّح المواد المنشورة بعد المراجعة والاعتماد.</p></span><i>↗</i></button>
       <button type="button" class="discovery-card" data-v3-target="greats"><span class="discovery-icon" aria-hidden="true">▶</span><span><b>عظماء الإسلام</b><small>سلسلة مرئية</small><p>شاهد حلقات من سير أعلام الإسلام</p></span></button>
@@ -311,20 +311,20 @@
         <section id="q" hidden tabindex="-1" class="scene consultation">
           <div class="consultation-art" aria-hidden="true"><span>س</span><i></i></div>
           <header class="scene-heading"><p class="eyebrow">مساحة السؤال والتوجيه</p><h2>السؤالُ <em>بدايةُ الفهم</em></h2><p>اكتب سؤالك بوضوح وطمأنينة. يصل سؤالك إلى الشيخ كما كتبته.</p></header>
-          <p id="questionNoReply" class="notice" role="note"><strong>تنبيه:</strong> وسيلة التواصل اختيارية تمامًا: إن تركتها وصلت إلى فريق المجلس ليصلك الجواب، وإن تركتها فارغة وصل سؤالك وحده ويُجاب عنه في الدروس أو في «الأسئلة المجابة». لا تُحفظ وسيلة تواصلك في الموقع، وما يُنشر من أجوبة لا يحمل اسمًا ولا بريدًا ولا حسابًا.</p>
+          <p id="questionNoReply" class="notice" role="note"><strong>تنبيه:</strong> وسيلة التواصل اختيارية تمامًا: إن تركتها وصلت إلى فريق المجلس ليصلك الجواب، وإن تركتها فارغة وصل سؤالك وحده ويُجاب عنه في الدروس أو في «الأسئلة والأجوبة». لا تُحفظ وسيلة تواصلك في الموقع، وما يُنشر من أجوبة لا يحمل اسمًا ولا بريدًا ولا حسابًا.</p>
           <div class="scene-card"><label class="field" for="questionCategory">التصنيف<select id="questionCategory"><option value="" selected>اختر التصنيف</option><option value="worship">عبادات</option><option value="transactions">معاملات</option><option value="creed">عقيدة</option><option value="family">أسرة</option></select></label><label class="field" for="qt">موضوع الاستشارة<textarea id="qt" maxlength="1600" placeholder="اكتب سؤالك أو ملاحظتك هنا…" rows="6"></textarea></label>
             <label class="field" for="questionContact">وسيلة تواصل (اختياري)<input id="questionContact" type="text" maxlength="120" autocomplete="off" dir="auto" placeholder="بريدك الإلكتروني أو حسابك على تليجرام"></label>
             <div id="questionTurnstile" class="question-turnstile" hidden aria-label="التحقق الأمني"></div><p id="questionTurnstileStatus" class="status" role="status" aria-live="polite" hidden></p>
             <label class="question-consent"><input id="questionConsent" type="checkbox"><span>أوافق على إرسال سؤالي كما كتبته إلى الشيخ عبر Telegram.</span></label>
-            <div class="question-actions"><button class="gold-action" id="sendQuestionBtn" type="button" disabled>إرسال للمراجعة <span>←</span></button><button class="outline-action" type="button" data-csp-action="copy-question">نسخ السؤال</button><button class="outline-action" type="button" data-v3-target="answered">الأسئلة المجابة</button></div>
+            <div class="question-actions"><button class="gold-action" id="sendQuestionBtn" type="button" disabled>إرسال للمراجعة <span>←</span></button><button class="outline-action" type="button" data-csp-action="copy-question">نسخ السؤال</button><button class="outline-action" type="button" data-v3-target="answered">الأسئلة والأجوبة</button></div>
             <p class="status" id="qm" role="status" aria-live="polite">لن يُرسل السؤال قبل موافقتك.</p>
           </div>
         </section>
 
         <section id="answered" hidden tabindex="-1" class="scene consultation">
-          <header class="scene-heading"><p class="eyebrow">أرشيف الأجوبة</p><h2>الأسئلة <em>المجابة</em></h2><p>ما أجاب عنه الفريق ووافق على نشره، مصنفًا على أربعة أبواب. لا يظهر هنا اسم سائل ولا بريده ولا حسابه.</p></header>
+          <header class="scene-heading"><p class="eyebrow">أرشيف الأجوبة</p><h2>الأسئلة <em>والأجوبة</em></h2><p>ما أجاب عنه الفريق ووافق على نشره، مصنفًا على أربعة أبواب. لا يظهر هنا اسم سائل ولا بريده ولا حسابه.</p></header>
           <div class="library-tools"><div class="media-filters" id="answeredFilters" aria-label="التصنيف"></div></div>
-          <p id="answeredStatus" class="status" role="status" aria-live="polite">جارٍ تحميل الأسئلة المجابة…</p>
+          <p id="answeredStatus" class="status" role="status" aria-live="polite">جارٍ تحميل الأسئلة والأجوبة…</p>
           <div class="v3-archive" id="answeredItems"></div>
           <div class="question-actions"><button class="outline-action" type="button" data-v3-target="q">اكتب سؤالك</button></div>
         </section>

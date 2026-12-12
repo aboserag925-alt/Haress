@@ -14,7 +14,7 @@ test('the admin page splits its sections into tabs, one visible at a time', () =
     assert.match(page, new RegExp('data-tabpanel="' + name + '"'), name + ' panel');
     assert.match(page, new RegExp('body:not\\(\\[data-active-tab="' + name + '"\\]\\) \\[data-tabpanel="' + name + '"\\]'), name + ' hide rule');
   }
-  for (const label of ['المحاضرات', 'المشرفون', 'الأسئلة المجابة', 'سجل الإجراءات']) assert.ok(page.includes('>' + label + '<'), label);
+  for (const label of ['المحاضرات', 'المشرفون', 'الأسئلة والأجوبة', 'سجل الإجراءات']) assert.ok(page.includes('>' + label + '<'), label);
 });
 
 test('each section keeps its original panel, ids and handlers', () => {

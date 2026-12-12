@@ -1,4 +1,4 @@
-/* «الأسئلة المجابة»: عرض ما وافق الفريق على نشره، بلا أي بيانات عن السائل.
+/* «الأسئلة والأجوبة»: عرض ما وافق الفريق على نشره، بلا أي بيانات عن السائل.
    القراءة من /api/answered-questions (المنشور فقط)، والتصفية بالتصنيف في المتصفح.
    يعمل في المتصفح (window.HaressAnswered) وفي اختبارات node (module.exports). */
 (function (root, factory) {
@@ -118,8 +118,8 @@
     statusEl.classList.remove('error');
     if (!visible.length) {
       statusEl.textContent = state.items.length
-        ? 'لا توجد أسئلة مجابة في هذا التصنيف بعد.'
-        : 'لا توجد أسئلة مجابة بعد. اكتب سؤالك، وسيُنشر الجواب هنا إن وافق الفريق على نشره.';
+        ? 'لا توجد أسئلة وأجوبة في هذا التصنيف بعد.'
+        : 'لا توجد أسئلة وأجوبة منشورة بعد. اكتب سؤالك، وسيُنشر الجواب هنا إن وافق الفريق على نشره.';
       return;
     }
     statusEl.textContent = 'الأسئلة المنشورة بإذن الفريق، بلا أي بيانات عن السائلين.';
@@ -157,7 +157,7 @@
     if (state.loaded) { buildFilters(filters); paint(); return; }
     if (state.loading) return;
     state.loading = true;
-    if (statusEl) { statusEl.classList.remove('error'); statusEl.textContent = 'جارٍ تحميل الأسئلة المجابة…'; }
+    if (statusEl) { statusEl.classList.remove('error'); statusEl.textContent = 'جارٍ تحميل الأسئلة والأجوبة…'; }
     fetch(apiBase() + '/api/answered-questions', { headers: { Accept: 'application/json' } })
       .then(function (response) {
         if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -172,7 +172,7 @@
       .catch(function () {
         if (statusEl) {
           statusEl.classList.add('error');
-          statusEl.textContent = 'تعذر تحميل الأسئلة المجابة الآن. حاول مرة أخرى.';
+          statusEl.textContent = 'تعذر تحميل الأسئلة والأجوبة الآن. حاول مرة أخرى.';
         }
       })
       .finally(function () { state.loading = false; });

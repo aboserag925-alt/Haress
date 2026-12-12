@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * «الأسئلة المجابة»: ما يجيب عنه الفريق وينشره، وما يكتبه المشرف من اللوحة.
+ * «الأسئلة والأجوبة»: ما يجيب عنه الفريق وينشره، وما يكتبه المشرف من اللوحة.
  *
  *   GET    /api/answered-questions          عام: الأسئلة المنشورة فقط، بأربعة حقول
  *   GET    /api/admin/answered-questions    المشرف: كل الصفوف، مسودات ومنشورة
@@ -150,10 +150,10 @@ export async function answeredQuestionsRoute(request, env, fetchImpl) {
       },
       signal: AbortSignal.timeout(10000)
     });
-    if (!response.ok) return jsonResponse(502, { error: 'تعذر تحميل الأسئلة المجابة الآن.' });
+    if (!response.ok) return jsonResponse(502, { error: 'تعذر تحميل الأسئلة والأجوبة الآن.' });
     items = await response.json();
   } catch {
-    return jsonResponse(502, { error: 'تعذر تحميل الأسئلة المجابة الآن.' });
+    return jsonResponse(502, { error: 'تعذر تحميل الأسئلة والأجوبة الآن.' });
   }
   const rows = Array.isArray(items) ? items : [];
   return jsonResponse(200, {

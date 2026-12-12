@@ -1,5 +1,5 @@
 'use strict';
-/* «الأسئلة المجابة»: العرض العام يقرأ أربعة حقول فقط، ولا يعرض أي بيانات عن السائل. */
+/* «الأسئلة والأجوبة»: العرض العام يقرأ أربعة حقول فقط، ولا يعرض أي بيانات عن السائل. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -75,7 +75,7 @@ test('the page carries the answered scene, the category select, the optional con
 });
 
 test('the answered page has its own address and opens its own scene', () => {
-  assert.match(routes, /\['answered', '\/v3\/questions\/answered', 'الأسئلة المجابة'\]/);
+  assert.match(routes, /\['answered', '\/v3\/questions\/answered', 'الأسئلة والأجوبة'\]/);
   assert.match(runtime, /'q','answered','about'/);
   assert.match(runtime, /if \(id === 'answered' && window\.HaressAnswered\) window\.HaressAnswered\.open\(\);/);
 });
