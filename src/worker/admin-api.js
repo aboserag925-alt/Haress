@@ -681,8 +681,29 @@ async function assistantLogRoute(request, access, env) {
   const log = env && env.ASSISTANT_LOG;
   if (!log) return jsonResponse(200, empty);
 
-  const asked = Number(new URL(request.url).searchParams.get('limit')) || 100;
+  const url = new URL(request.url);
+  const asked = Number(url.searchParams.get('limit')) || 100;
   const limit = Math.min(Math.max(asked, 1), 300);
+  /* تبويب «أسئلة المساعد»: آخر الأسئلة مع فلتر «بحث فقط» و«مردّش». */
+  if (url.pathname === '/api/admin/assistant/questions') {
+    const filter = url.searchParams.get('filter') === 'search' ? 'search'
+      : (url.searchParams.get('filter') === 'notfound' ? 'notfound' : 'all');
+    try {
+      const stub = log.get(log.idFromName('assistant'));
+      const response = await stub.fetch('https://assistant-log/questions?limit=' + limit + '&filter=' + filter, { method: 'GET' });
+      if (!response.ok) return jsonResponse(502, { error: 'تعذر قراءة أسئلة المساعد الآن.' });
+      const body = await response.json();
+      return jsonResponse(200, {
+        filter,
+        count: Number(body && body.count) || 0,
+        total: Number(body && body.total) || 0,
+        items: Array.isArray(body && body.items) ? body.items : [],
+        ready: true
+      });
+    } catch {
+      return jsonResponse(502, { error: 'تعذر قراءة أسئلة المساعد الآن.' });
+    }
+  }
   try {
     const stub = log.get(log.idFromName('assistant'));
     const response = await stub.fetch('https://assistant-log/list?limit=' + limit, { method: 'GET' });
@@ -777,7 +798,7 @@ export async function adminApiRoute(request, env, fetchImpl) {
     pathname === '/api/admin/early-access' ||
     /^\/api\/admin\/early-access\/[0-9a-f-]{36}$/i.test(pathname);
   const isLibraryRebuild = pathname === '/api/admin/library/rebuild';
-  const isAssistantLog = pathname === '/api/admin/assistant/unanswered';
+  const isAssistantLog = pathname === '/api/admin/assistant/unanswered' || pathname === '/api/admin/assistant/questions';
   const isHealth = pathname === '/api/health';
   if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isSupervisorAdmin && !isStatsAdmin && !isUsernamesAdmin && !isAuditAdmin && !isAgentCenter && !isAgentChat && !isAgentHealthTargets && !isMembersAdmin && !isLibraryRebuild && !isAssistantLog && !isHealth) return null;
 

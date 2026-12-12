@@ -12,6 +12,7 @@
   'use strict';
 
   var ASK_URL = '/api/assistant/ask';
+  var FEEDBACK_URL = '/api/assistant/feedback';
   var MAX_QUESTION = 400;
 
   /* شرائح الأسئلة الجاهزة: أسئلة يسألها الزائر فعلًا، وكل واحدة لها إجابة من مواد الموقع. */
@@ -41,6 +42,8 @@
     micUnsupported: 'المتصفح ده مش بيدعم الإدخال بالصوت، اكتب سؤالك.',
     heard: 'سؤالك بالصوت: ',
     sources: 'المصادر',
+    bad: 'سيء',
+    badThanks: 'شكرًا، وصلنا التقييم.',
     openSubscription: 'افتح صفحة الاشتراك',
     askSheikh: 'اكتب سؤالك للشيخ'
   };
@@ -257,6 +260,27 @@
       wrap.appendChild(action);
     }
 
+    /* «سيء»: رقم السطر فقط، بلا أي بيانات عن الزائر، ومرة واحدة لكل جواب. */
+    function attachBad(wrap, logId) {
+      if (!logId) return;
+      var button = doc.createElement('button');
+      button.type = 'button';
+      button.className = 'haress-assist-bad';
+      button.textContent = TEXT.bad;
+      button.setAttribute('aria-label', TEXT.bad);
+      button.addEventListener('click', function () {
+        if (button.disabled) return;
+        button.disabled = true;
+        button.textContent = TEXT.badThanks;
+        root.fetch(FEEDBACK_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: logId })
+        }).catch(function () { /* التقييم لا يعطّل الشات */ });
+      });
+      wrap.appendChild(button);
+    }
+
     function attachSpeak(wrap, text) {
       var synth = root.speechSynthesis;
       if (!synth || typeof root.SpeechSynthesisUtterance !== 'function') return;
@@ -325,6 +349,7 @@
         var mode = String(data.mode || '');
         attachSources(wrap, data.sources, mode);
         attachAction(wrap, mode);
+        attachBad(wrap, Number(data.logId) || 0);
         attachSpeak(wrap, answer);
         log.scrollTop = log.scrollHeight;
       }).catch(function () {
@@ -413,6 +438,7 @@
     SUGGESTIONS: SUGGESTIONS,
     TEXT: TEXT,
     ASK_URL: ASK_URL,
+    FEEDBACK_URL: FEEDBACK_URL,
     pickScope: pickScope,
     appMode: appMode,
     suggestionsFor: suggestionsFor,

@@ -15,7 +15,7 @@ function adminLoadTurnstile(){if(window.turnstile)return Promise.resolve();if(!a
 async function adminPrepareTurnstile(){if(!adminSiteKey())return true;try{await adminLoadTurnstile();if(adminTsId===null)adminTsId=window.turnstile.render($('adminTurnstile'),{sitekey:adminSiteKey(),action:'auth',language:'ar'});return true}catch(e){status('loginStatus','تعذر تحميل التحقق الأمني. حاول مجددًا.',true);return false}}
 $('loginForm').addEventListener('focusin',()=>{if(adminSiteKey()&&adminTsId===null)adminPrepareTurnstile()});
 $('loginForm').addEventListener('submit',async event=>{event.preventDefault();let token='';try{if(adminSiteKey()){if(!await adminPrepareTurnstile())return;token=window.turnstile.getResponse(adminTsId)||'';if(!token){status('loginStatus','أكمل التحقق الأمني أولًا.',true);return}}const result=await adminSignIn($('email').value,$('password').value,token);if(result.error)throw result.error;await showAdmin()}catch(error){status('loginStatus',error.message,true)}finally{if(window.turnstile&&adminTsId!==null)window.turnstile.reset(adminTsId)}});
-async function showAdmin(){try{await request(apiBase+'/api/admin/session');await load();$('loginPanel').hidden=true;$('adminPanel').hidden=false;$('homePanel').hidden=false;$('listPanel').hidden=false;$('supervisorPanel').hidden=false;$('statsPanel').hidden=false;$('auditPanel').hidden=false;status('adminStatus','تم التحقق من صلاحيات المشرف.');$('membersPanel').hidden=false;loadSupervisors();loadUsernames();loadMembers();loadEarly();loadAudit();startStats()}catch(error){status('loginStatus',error.message,true);await window.ahlAuth.signOut()}}
+async function showAdmin(){try{await request(apiBase+'/api/admin/session');await load();$('loginPanel').hidden=true;$('adminPanel').hidden=false;$('homePanel').hidden=false;$('listPanel').hidden=false;$('supervisorPanel').hidden=false;$('statsPanel').hidden=false;$('auditPanel').hidden=false;status('adminStatus','تم التحقق من صلاحيات المشرف.');$('assistantPanel').hidden=false;$('membersPanel').hidden=false;loadAssistantQuestions();loadSupervisors();loadUsernames();loadMembers();loadEarly();loadAudit();startStats()}catch(error){status('loginStatus',error.message,true);await window.ahlAuth.signOut()}}
 $('lectureForm').addEventListener('submit',async event=>{event.preventDefault();const id=$('lectureId').value;const starts=$('startsAt').value;const payload={title:$('title').value.trim(),category:$('category').value.trim(),description:$('description').value,starts_at:starts?new Date(starts).toISOString():null,stream_url:$('streamUrl').value.trim()||null,recording_url:$('recordingUrl').value.trim()||null,sheikh:$('lectureSheikh').value.trim(),duration_seconds:$('lectureDuration').value===''?null:Number($('lectureDuration').value),content_type:$('lectureContentType').value,status:$('status').value};$('saveBtn').disabled=true;try{await request(id?api+'/'+id:api,{method:id?'PATCH':'POST',body:JSON.stringify(payload)});status('adminStatus','تم حفظ المحاضرة.');resetForm();await load()}catch(error){status('adminStatus',error.message,true)}finally{$('saveBtn').disabled=false}});
 $('lectureSearch').addEventListener('input',render);$('statusFilter').addEventListener('change',render);$('resetBtn').onclick=resetForm;$('logoutBtn').onclick=async()=>{await window.ahlAuth.signOut();location.reload()};
 
@@ -232,7 +232,7 @@ async function loadEarly(){try{const result=await request(earlyApi);renderEarly(
 async function removeEarly(item){if(!window.confirm('حذف «'+(item.title||'')+'» من الوصول المبكر؟'))return;try{await request(earlyApi+'/'+item.id,{method:'DELETE'});status('earlyStatus','حُذفت المادة.');await loadEarly()}catch(error){status('earlyStatus',error.message,true)}}
 $('earlyForm').addEventListener('submit',async function(event){event.preventDefault();const title=$('earlyTitle').value.trim();if(!title)return;$('earlySaveBtn').disabled=true;try{const when=$('earlyWhen').value;const payload={title:title,url:$('earlyUrl').value.trim()||null,kind:$('earlyKind').value,available_at:when?new Date(when).toISOString():null};await request(earlyApi,{method:'POST',body:JSON.stringify(payload)});status('earlyStatus','أُضيفت المادة للمشتركين.');$('earlyForm').reset();await loadEarly();loadAudit()}catch(error){status('earlyStatus',error.message,true)}finally{$('earlySaveBtn').disabled=false}});
 
-(function(){var KEY='adminTab',TABS=['home','lectures','add','supervisors','members','audit','stats'],nav=document.getElementById('adminTabs');
+(function(){var KEY='adminTab',TABS=['home','lectures','add','supervisors','members','assistant','audit','stats'],nav=document.getElementById('adminTabs');
 function saved(){try{var v=localStorage.getItem(KEY);return TABS.indexOf(v)>-1?v:'home'}catch(e){return 'home'}}
 function setTab(name,focus){if(TABS.indexOf(name)<0)name='home';document.body.setAttribute('data-active-tab',name);nav.querySelectorAll('[data-tab]').forEach(function(b){var on=b.getAttribute('data-tab')===name;b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1});try{localStorage.setItem(KEY,name)}catch(e){}if(focus){var p=document.querySelector('[data-tabpanel="'+name+'"]');if(p&&p.scrollIntoView)p.scrollIntoView({block:'start'})}}
 nav.addEventListener('click',function(e){var b=e.target.closest('[data-tab]');if(b)setTab(b.getAttribute('data-tab'),true)});
@@ -240,3 +240,38 @@ document.getElementById('tabExitBtn').addEventListener('click',function(){docume
 var panel=document.getElementById('adminPanel');function sync(){nav.hidden=panel.hidden}
 new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:['hidden']});sync();setTab(saved(),false);
 var original=fillForm;fillForm=function(item){original(item);setTab('add',true)};window.ahlAdminSetTab=setTab})();
+
+/* أسئلة المساعد: آخر الأسئلة، وفلتر «جاوب بالبحث بس» و«اللي مردّش». */
+let assistantFilter='all';
+function assistantRow(item){
+  const li=document.createElement('li');
+  const q=document.createElement('p');q.className='audit-action';q.textContent=item.question;
+  const meta=document.createElement('span');meta.className='muted';
+  const when=new Date(item.ts||0).toLocaleString('ar-EG');
+  const how=item.aiUsed?'صاغها الموديل':'مواد بلا صياغة';
+  meta.textContent=[when,item.mode,how,item.model||'',item.sources+' مصدر',item.answerLen+' حرف',item.bad?'سيء ×'+item.bad:''].filter(Boolean).join(' · ');
+  li.append(q,meta);
+  return li;
+}
+async function loadAssistantQuestions(){
+  const list=$('assistantList'),box=$('assistantStatus');
+  list.textContent='';
+  box.textContent='جارٍ التحميل…';
+  try{
+    const result=await request(apiBase+'/api/admin/assistant/questions?limit=50&filter='+assistantFilter);
+    const items=result.items||[];
+    box.textContent=items.length?('آخر '+items.length+' سؤال من إجمالي '+(result.total||items.length)+'.'):'لا توجد أسئلة مسجّلة بعد.';
+    items.forEach(item=>list.append(assistantRow(item)));
+  }catch(error){box.textContent=error.message;box.classList.add('error')}
+}
+function assistantSetFilter(name){
+  assistantFilter=name;
+  [['all','assistantFilterAll'],['search','assistantFilterSearch'],['notfound','assistantFilterNotFound']].forEach(function(pair){
+    const el=$(pair[1]);if(el)el.setAttribute('aria-pressed',pair[0]===name?'true':'false');
+  });
+  loadAssistantQuestions();
+}
+['all','search','notfound'].forEach(function(name){
+  const id={all:'assistantFilterAll',search:'assistantFilterSearch',notfound:'assistantFilterNotFound'}[name];
+  const el=$(id);if(el)el.addEventListener('click',function(){assistantSetFilter(name)});
+});

@@ -13,7 +13,7 @@ test('the panel has a members tab with its own panel and hide rule', () => {
   assert.match(page, /data-tab="members"/);
   assert.match(page, /id="membersPanel" data-tabpanel="members" hidden/);
   assert.match(page, /body:not\(\[data-active-tab="members"\]\) \[data-tabpanel="members"\]/);
-  assert.match(page, /TABS=\['home','lectures','add','supervisors','members','audit','stats'\]/);
+  assert.match(page, /TABS=\['home','lectures','add','supervisors','members','assistant','audit','stats'\]/);
 });
 
 test('the tab offers activation, the member list and the early-access form', () => {
@@ -29,4 +29,15 @@ test('activating and stopping a subscription both go through the supervisor rout
   assert.match(page, /action:'activate',days:days/);
   assert.match(page, /const action=item\.active\?'deactivate':'activate'/);
   assert.match(page, /loadMembers\(\);loadEarly\(\)/);
+});
+
+test('لوحة أسئلة المساعد: تبويب ولوحة وفلتران ومسار القراءة', () => {
+  assert.match(page, /data-tab="assistant">أسئلة المساعد</);
+  assert.match(page, /id="assistantPanel" data-tabpanel="assistant" hidden/);
+  for (const id of ['assistantFilterAll', 'assistantFilterSearch', 'assistantFilterNotFound', 'assistantList', 'assistantStatus']) {
+    assert.ok(page.includes('id="' + id + '"'), 'missing element: ' + id);
+  }
+  assert.match(page, /\/api\/admin\/assistant\/questions\?limit=50&filter=/);
+  assert.match(page, /جاوب بالبحث بس/);
+  assert.match(page, /اللي مردّش/);
 });

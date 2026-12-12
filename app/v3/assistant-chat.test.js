@@ -73,6 +73,13 @@ test('داخل التطبيق: شريحة الاشتراك تختفي، وعلى
   assert.ok(onWeb.some((text) => text.indexOf('أشترك') >= 0));
 });
 
+test('زرار «سيء» يبعت رقم السطر وحده لمسار التقييم', () => {
+  assert.equal(chat.FEEDBACK_URL, '/api/assistant/feedback');
+  assert.match(chat.TEXT.bad, /سيء/);
+  const source = fs.readFileSync(path.join(__dirname, 'assistant-chat.js'), 'utf8');
+  assert.match(source, /JSON\.stringify\(\{ id: logId \}\)/, 'التقييم ما يبعتش غير المعرّف');
+});
+
 test('الوحدة تُحمَّل في صفحة حقيقية: التهيئة لا تنفجر بلا DOM كامل', () => {
   // نسخة قارئ Play تُنهي التهيئة من أول سطر، فتكفي لفحص أن الوحدة تصل إلى الجذر الصحيح.
   const before = globalThis.document;

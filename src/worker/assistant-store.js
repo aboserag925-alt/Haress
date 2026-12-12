@@ -18,6 +18,8 @@ const AI_DAY_LIMIT = 150;
 const MAX_ADDRESS = 64;
 const MAX_QUESTION = 400;
 const MAX_ROWS = 2000;
+const MAX_ASKED = 5000;
+const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_REASON = 32;
 
 function json(status, payload) {
@@ -95,6 +97,18 @@ export class AssistantLog {
   constructor(state) {
     this.state = state;
     this.sql = state.storage.sql;
+    /* كل سؤال وجواب: بلا عنوان IP ولا User-Agent ولا أي معرّف زائر. */
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS asked (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ts INTEGER NOT NULL,
+      question TEXT NOT NULL,
+      mode TEXT NOT NULL,
+      ai_used INTEGER NOT NULL,
+      model TEXT NOT NULL,
+      sources INTEGER NOT NULL,
+      answer_len INTEGER NOT NULL,
+      bad INTEGER NOT NULL DEFAULT 0
+    )`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS unanswered (
       key TEXT PRIMARY KEY,
       question TEXT NOT NULL,
@@ -108,6 +122,69 @@ export class AssistantLog {
 
   async fetch(request) {
     const url = new URL(request.url);
+
+    /* تسجيل سؤال وجواب لمراجعة الجودة: سياسة الاحتفاظ ٣٠ يومًا تُطبَّق مع كل كتابة. */
+    if (url.pathname === '/ask' && request.method === 'POST') {
+      let body = null;
+      try { body = await request.json(); } catch { return json(400, { error: 'body' }); }
+      const question = String((body && body.question) || '').replace(/\s+/g, ' ').trim().slice(0, MAX_QUESTION);
+      if (!question) return json(400, { error: 'question' });
+      const ts = Number(body && body.ts) || Date.now();
+      const mode = String((body && body.mode) || 'search').slice(0, 24);
+      const model = String((body && body.model) || '').slice(0, 80);
+      const sources = Math.max(0, Math.min(20, Number(body && body.sources) || 0));
+      const answerLen = Math.max(0, Math.min(5000, Number(body && body.answerLen) || 0));
+      const inserted = this.sql.exec(
+        `INSERT INTO asked (ts, question, mode, ai_used, model, sources, answer_len)
+         VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+        ts, question, mode, body && body.aiUsed === true ? 1 : 0, model, sources, answerLen
+      ).toArray();
+      this.sql.exec('DELETE FROM asked WHERE ts < ?', ts - RETENTION_MS);
+      this.sql.exec(
+        `DELETE FROM asked WHERE id IN (SELECT id FROM asked ORDER BY id DESC LIMIT -1 OFFSET ?)`,
+        MAX_ASKED
+      );
+      return json(200, { ok: true, id: Number(inserted[0] && inserted[0].id) || 0 });
+    }
+
+    /* «سيء»: عدّاد فقط على الصف، بلا أي بيانات إضافية من الزائر. */
+    if (url.pathname === '/ask-bad' && request.method === 'POST') {
+      let body = null;
+      try { body = await request.json(); } catch { return json(400, { error: 'body' }); }
+      const id = Number(body && body.id);
+      if (!Number.isInteger(id) || id <= 0) return json(400, { error: 'id' });
+      this.sql.exec('UPDATE asked SET bad = bad + 1 WHERE id = ?', id);
+      return json(200, { ok: true });
+    }
+
+    if (url.pathname === '/questions' && request.method === 'GET') {
+      const asked = Number(url.searchParams.get('limit')) || 50;
+      const limit = Math.min(Math.max(asked, 1), 200);
+      const filter = String(url.searchParams.get('filter') || 'all');
+      const where = filter === 'search' ? "WHERE ai_used = 0 AND mode IN ('search')"
+        : (filter === 'notfound' ? "WHERE mode IN ('notfound','ruling')" : '');
+      const rows = this.sql.exec(
+        `SELECT id, ts, question, mode, ai_used, model, sources, answer_len, bad FROM asked ${where} ORDER BY id DESC LIMIT ?`,
+        limit
+      ).toArray();
+      const total = this.sql.exec('SELECT count(*) AS n FROM asked').toArray();
+      return json(200, {
+        count: rows.length,
+        total: Number(total[0] && total[0].n) || 0,
+        items: rows.map((row) => ({
+          id: Number(row.id) || 0,
+          ts: Number(row.ts) || 0,
+          question: String(row.question || ''),
+          mode: String(row.mode || ''),
+          aiUsed: Number(row.ai_used) === 1,
+          model: String(row.model || ''),
+          sources: Number(row.sources) || 0,
+          answerLen: Number(row.answer_len) || 0,
+          bad: Number(row.bad) || 0
+        }))
+      });
+    }
+
     if (url.pathname === '/record' && request.method === 'POST') {
       let body = null;
       try { body = await request.json(); } catch { return json(400, { error: 'body' }); }

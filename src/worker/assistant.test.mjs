@@ -20,6 +20,8 @@ import {
   searchAnswer,
   APP_NEUTRAL_ANSWER,
   isPaymentTalk,
+  askRecord,
+  FEEDBACK_PATH,
   composeMessages,
   loadCatalog,
   resetCatalogCache,
@@ -182,14 +184,15 @@ test('سؤال حكم: الجملة الثابتة، ولا استدعاء لل�
   const logged = [];
   const env = fakeEnv({
     AI: { run: async () => { aiCalls += 1; return { response: 'لا يجوز' }; } },
-    ASSISTANT_LOG: { idFromName: (name) => name, get: () => ({ fetch: async (url, init) => { logged.push(JSON.parse(init.body)); return new Response('{}'); } }) }
+    ASSISTANT_LOG: { idFromName: (name) => name, get: () => ({ fetch: async (url, init) => { logged.push({ url, body: JSON.parse(init.body) }); return new Response(JSON.stringify({ ok: true, id: 1 })); } }) }
   });
   const data = await payload(await ask(env, { question: 'ما حكم صلاة الجماعة؟' }));
   assert.equal(data.mode, 'ruling');
   assert.equal(data.answer, NOT_FOUND);
   assert.equal(aiCalls, 0, 'الحكم لا يصل للنموذج أصلًا');
-  assert.equal(logged.length, 1);
-  assert.equal(logged[0].reason, 'ruling');
+  const unanswered = logged.filter((entry) => entry.url.endsWith('/record'));
+  assert.equal(unanswered.length, 1);
+  assert.equal(unanswered[0].body.reason, 'ruling');
 });
 
 test('سؤال الاشتراك: خطة وسعر وصفحة اشتراك، وبلا أي طلب لبيانات كارت', async () => {
@@ -232,13 +235,14 @@ test('النموذج لو قال «مش عندي» يُسجَّل السؤال �
   const logged = [];
   const env = fakeEnv({
     AI: { run: async () => ({ response: NOT_FOUND }) },
-    ASSISTANT_LOG: { idFromName: (name) => name, get: () => ({ fetch: async (url, init) => { logged.push(JSON.parse(init.body)); return new Response('{}'); } }) }
+    ASSISTANT_LOG: { idFromName: (name) => name, get: () => ({ fetch: async (url, init) => { logged.push({ url, body: JSON.parse(init.body) }); return new Response(JSON.stringify({ ok: true, id: 1 })); } }) }
   });
   const data = await payload(await ask(env, { question: 'فين تسجيل مجلس صحيح مسلم؟' }));
   assert.equal(data.mode, 'notfound');
   assert.equal(data.answer, NOT_FOUND);
-  assert.equal(logged.length, 1);
-  assert.equal(logged[0].reason, 'model_notfound');
+  const unanswered = logged.filter((entry) => entry.url.endsWith('/record'));
+  assert.equal(unanswered.length, 1);
+  assert.equal(unanswered[0].body.reason, 'model_notfound');
 });
 
 test('بلا نموذج (أو بعد فشله) المساعد يعرض المواد نفسها ولا يتعطل', async () => {
@@ -260,14 +264,15 @@ test('سؤال خارج المحتوى: «مش عندي إجابة مؤكدة» 
   resetCatalogCache();
   const logged = [];
   const env = fakeEnv({
-    ASSISTANT_LOG: { idFromName: (name) => name, get: () => ({ fetch: async (url, init) => { logged.push(JSON.parse(init.body)); return new Response('{}'); } }) }
+    ASSISTANT_LOG: { idFromName: (name) => name, get: () => ({ fetch: async (url, init) => { logged.push({ url, body: JSON.parse(init.body) }); return new Response(JSON.stringify({ ok: true, id: 1 })); } }) }
   });
   const data = await payload(await ask(env, { question: 'عايز أعرف أسعار الذهب النهاردة' }));
   assert.equal(data.mode, 'notfound');
   assert.equal(data.answer, NOT_FOUND);
   assert.equal(data.sources[0].url, '/v3/questions');
-  assert.equal(logged.length, 1);
-  assert.equal(logged[0].reason, 'nomatch');
+  const unanswered = logged.filter((entry) => entry.url.endsWith('/record'));
+  assert.equal(unanswered.length, 1);
+  assert.equal(unanswered[0].body.reason, 'nomatch');
 });
 
 test('حد الاستخدام لكل عنوان IP: الحادي عشر في النافذة يُرفض برسالة عربية', async () => {
@@ -358,6 +363,66 @@ test('داخل التطبيق: ممنوع أي كلام عن الاشتراك أ
   const filtered = await payload(await ask(env, { question: 'فين تسجيل مجلس صحيح مسلم؟', app: true }));
   assert.equal(filtered.answer, APP_NEUTRAL_ANSWER);
   assert.ok(!isPaymentTalk(filtered.answer));
+});
+
+test('سطر السجل: الحقول المسموحة فقط، وبلا أي بيانات شخصية', () => {
+  const record = askRecord({
+    ts: 1765000000000,
+    question: '  فين   تسجيل صحيح مسلم؟ ',
+    mode: 'content',
+    aiUsed: true,
+    model: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+    sources: 4,
+    answerLen: 120,
+    // حقول غريبة يجب ألا تُحفظ
+    ip: '203.0.113.9',
+    userAgent: 'Mozilla/5.0',
+    visitorId: 'abc'
+  });
+  assert.deepEqual(Object.keys(record).sort(), ['aiUsed', 'answerLen', 'mode', 'model', 'question', 'sources', 'ts']);
+  assert.equal(record.question, 'فين تسجيل صحيح مسلم؟');
+  assert.equal(record.aiUsed, true);
+  assert.ok(!JSON.stringify(record).includes('203.0.113.9'));
+  assert.equal(askRecord({ question: 'س', mode: 'search', aiUsed: false, model: 'x' }).model, '', 'بلا موديل لما الموديل ما اشتغلش');
+});
+
+test('كل رد بيتسجل، ومعاه logId، وزرار «سيء» بيرفع عدّاد السطر', async () => {
+  resetCatalogCache();
+  const asks = [];
+  const bads = [];
+  const env = fakeEnv({
+    ASSISTANT_LOG: {
+      idFromName: (name) => name,
+      get: () => ({
+        fetch: async (url, init) => {
+          const body = JSON.parse(init.body || '{}');
+          if (url.endsWith('/ask')) { asks.push(body); return new Response(JSON.stringify({ ok: true, id: asks.length }), { status: 200 }); }
+          if (url.endsWith('/ask-bad')) { bads.push(body); return new Response(JSON.stringify({ ok: true }), { status: 200 }); }
+          return new Response('{}', { status: 200 });
+        }
+      })
+    }
+  });
+  const data = await payload(await ask(env, { question: 'فين تسجيل مجلس صحيح مسلم؟' }));
+  assert.equal(data.logId, 1);
+  assert.equal(asks.length, 1);
+  assert.equal(asks[0].mode, 'search');
+  assert.equal(asks[0].question, 'فين تسجيل مجلس صحيح مسلم؟');
+  assert.equal(asks[0].aiUsed, false);
+  assert.ok(!('ip' in asks[0]) && !('userAgent' in asks[0]));
+
+  const feedback = await assistantRoute(new Request(ORIGIN + FEEDBACK_PATH, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': '198.51.100.5' },
+    body: JSON.stringify({ id: 1 })
+  }), env, globalThis.fetch);
+  assert.equal(feedback.status, 200);
+  assert.deepEqual(bads, [{ id: 1 }], 'التقييم يحمل رقم السطر وحده');
+
+  const rejected = await assistantRoute(new Request(ORIGIN + FEEDBACK_PATH, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'x' })
+  }), env, globalThis.fetch);
+  assert.equal(rejected.status, 400);
 });
 
 test('رسالة النموذج تحمل قواعد المنع ومواد الفهرس فقط', () => {

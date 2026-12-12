@@ -20,6 +20,7 @@
  */
 
 export const ASK_PATH = '/api/assistant/ask';
+export const FEEDBACK_PATH = '/api/assistant/feedback';
 export const NOT_FOUND = 'مش عندي إجابة مؤكدة على السؤال ده من محتوى الموقع، اسأل الشيخ.';
 export const DEFAULT_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 export const QUESTIONS_PAGE = '/v3/questions';
@@ -561,6 +562,53 @@ async function reserveAiCall(env, day) {
   }
 }
 
+/* سطر واحد لكل سؤال وجواب، للحقول المسموحة فقط: لا عنوان IP ولا User-Agent ولا معرّف زائر. */
+export function askRecord(entry) {
+  const source = entry || {};
+  return {
+    ts: Number(source.ts) || 0,
+    question: text(source.question).slice(0, MAX_QUESTION_CHARS),
+    mode: text(source.mode).slice(0, 24),
+    aiUsed: source.aiUsed === true,
+    model: source.aiUsed === true ? text(source.model).slice(0, 80) : '',
+    sources: Math.max(0, Math.min(20, Number(source.sources) || 0)),
+    answerLen: Math.max(0, Math.min(5000, Number(source.answerLen) || 0))
+  };
+}
+
+async function logAsk(env, entry) {
+  const log = env && env.ASSISTANT_LOG;
+  if (!log || typeof log.get !== 'function') return 0;
+  try {
+    const stub = log.get(log.idFromName('assistant'));
+    const response = await stub.fetch('https://assistant-log/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(askRecord(entry))
+    });
+    if (!response.ok) return 0;
+    const result = await response.json();
+    return Number(result && result.id) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+async function logBad(env, id) {
+  const log = env && env.ASSISTANT_LOG;
+  if (!log || typeof log.get !== 'function') return;
+  try {
+    const stub = log.get(log.idFromName('assistant'));
+    await stub.fetch('https://assistant-log/ask-bad', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id })
+    });
+  } catch {
+    /* التقييم لا يُفشل شيئًا عند الزائر */
+  }
+}
+
 async function logUnanswered(env, entry) {
   const log = env && env.ASSISTANT_LOG;
   if (!log || typeof log.get !== 'function') return;
@@ -605,6 +653,18 @@ function todayKey(now) {
 export async function assistantRoute(request, env, fetchImpl) {
   let url;
   try { url = new URL(request.url); } catch { return null; }
+
+  /* تقييم الزائر: رقم السطر فقط، بلا أي بيانات عنه. */
+  if (url.pathname === FEEDBACK_PATH) {
+    if (request.method !== 'POST') return json(405, { error: 'الطريقة غير مدعومة.' });
+    let body = null;
+    try { body = JSON.parse(await request.text() || '{}'); } catch { return json(400, { error: 'طلب غير صالح.' }); }
+    const id = Number(body && body.id);
+    if (!Number.isInteger(id) || id <= 0) return json(400, { error: 'طلب غير صالح.' });
+    await logBad(env, id);
+    return json(200, { ok: true });
+  }
+
   if (url.pathname !== ASK_PATH) return null;
   if (request.method !== 'POST') {
     return json(405, { error: 'الطريقة غير مدعومة.' });
@@ -633,11 +693,23 @@ export async function assistantRoute(request, env, fetchImpl) {
   }
 
   const kind = classifyQuestion(question);
-  const respond = (payload) => json(200, { ...payload, remaining: limit.remaining });
+  /* كل رد يُسجَّل في سطر واحد، ويحمل معرّفه ليكون لزائر تقديمه بـ«سيء». */
+  const respond = async (payload) => {
+    const logId = await logAsk(env, {
+      ts: now,
+      question,
+      mode: payload.mode,
+      aiUsed: Boolean(payload.ai && payload.ai.used),
+      model: payload.model || (payload.ai && payload.ai.model) || '',
+      sources: Array.isArray(payload.sources) ? payload.sources.length : 0,
+      answerLen: String(payload.answer || '').length
+    });
+    return json(200, { ...payload, remaining: limit.remaining, logId });
+  };
 
   if (kind === 'ruling') {
     await logUnanswered(env, { question, scope, reason: 'ruling', ts: now });
-    return respond({
+    return await respond({
       mode: 'ruling',
       answer: NOT_FOUND,
       sources: [{ title: 'اكتب سؤالك للشيخ', url: QUESTIONS_PAGE, kind: 'صفحة' }]
@@ -645,12 +717,12 @@ export async function assistantRoute(request, env, fetchImpl) {
   }
 
   if (kind === 'subscription') {
-    if (app) return respond({ mode: 'subscription', answer: APP_NEUTRAL_ANSWER, sources: [] });
-    return respond({ mode: 'subscription', answer: SUBSCRIPTION_ANSWER, sources: subscriptionSources() });
+    if (app) return await respond({ mode: 'subscription', answer: APP_NEUTRAL_ANSWER, sources: [] });
+    return await respond({ mode: 'subscription', answer: SUBSCRIPTION_ANSWER, sources: subscriptionSources() });
   }
 
   if (kind === 'greeting') {
-    return respond({ mode: 'greeting', answer: greetingAnswer(), sources: [] });
+    return await respond({ mode: 'greeting', answer: greetingAnswer(), sources: [] });
   }
 
   const origin = url.origin;
@@ -659,7 +731,7 @@ export async function assistantRoute(request, env, fetchImpl) {
 
   if (!items.length) {
     await logUnanswered(env, { question, scope, reason: 'nomatch', ts: now });
-    return respond({
+    return await respond({
       mode: 'notfound',
       answer: NOT_FOUND,
       sources: [{ title: 'اكتب سؤالك للشيخ', url: QUESTIONS_PAGE, kind: 'صفحة' }]
@@ -690,12 +762,12 @@ export async function assistantRoute(request, env, fetchImpl) {
           aiState.used = true;
           aiState.model = model;
           aiState.reason = 'ok';
-          return respond({ mode: 'content', answer, sources: sourcesOf(materials), model, ai: aiState });
+          return await respond({ mode: 'content', answer, sources: sourcesOf(materials), model, ai: aiState });
         }
         if (answer && answer.indexOf(NOT_FOUND) >= 0) {
           aiState.reason = 'model_notfound';
           await logUnanswered(env, { question, scope, reason: 'model_notfound', ts: now });
-          return respond({
+          return await respond({
             mode: 'notfound',
             answer: NOT_FOUND,
             sources: [{ title: 'اكتب سؤالك للشيخ', url: QUESTIONS_PAGE, kind: 'صفحة' }],
@@ -711,5 +783,5 @@ export async function assistantRoute(request, env, fetchImpl) {
   }
 
   /* بلا نموذج (أو بعد فشله): المواد نفسها هي الإجابة، بعنوانها ورابطها. */
-  return respond({ mode: 'search', answer: searchAnswer(materials), sources: sourcesOf(materials), ai: aiState });
+  return await respond({ mode: 'search', answer: searchAnswer(materials), sources: sourcesOf(materials), ai: aiState });
 }

@@ -58,6 +58,12 @@
   text-decoration:none}
 .haress-assist-cta:hover{background:var(--ms-green-2,#0F2E26)}
 :root[data-theme=dark] .haress-assist-cta{background:var(--ms-night-gold,#D4B062); color:var(--ms-night,#0F1F19)}
+.haress-assist-bad{margin-top:7px; margin-inline-end:6px; padding:5px 12px; border-radius:999px; cursor:pointer;
+  border:1px solid var(--ms-line,#E2D9C6); background:transparent; color:var(--ms-muted,#55605A);
+  font:inherit; font-size:12px}
+.haress-assist-bad:hover{border-color:var(--ms-gold,#B08A3E); color:var(--ms-gold-ink,#7A5A1E)}
+.haress-assist-bad:disabled{cursor:default; opacity:.75}
+:root[data-theme=dark] .haress-assist-bad{color:#A9B3A8; border-color:rgba(212,176,98,.3)}
 .haress-assist-speak{margin-top:7px; padding:5px 12px; border-radius:999px; cursor:pointer;
   border:1px solid var(--ms-gold,#B08A3E); background:transparent; color:var(--ms-gold-ink,#7A5A1E);
   font:inherit; font-size:12px; font-weight:700}
