@@ -135,6 +135,8 @@ test('library category and sheikh filters default to all and preserve API-provid
   assert.match(html, /id="librarySheikhFilter"><option value="all">كل الشيوخ/);
   assert.match(src, /state\.lectures\.concat\(state\.media\)/);
   assert.match(src, /unique\(all\.map\(function \(item\) \{ return item\.category; \}\)\.concat\(\['books'\]\)\)/);
+  assert.match(src, /value === 'audio' \? 'صوتيات'/);
+  assert.match(src, /value === 'video' \? 'مرئيات'/);
 });
 
 test('public lecture and library reads use GET only and never attach user or service credentials', () => {
