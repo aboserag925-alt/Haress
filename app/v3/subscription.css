@@ -1,6 +1,6 @@
 /* Extracted from app/v3/subscription.html so the page needs no inline style (CSP without unsafe-inline). */
 /* «ورق المخطوط»: same paper, ink, green and gold as /v3/manuscript.css. */
-:root{--paper:#FBF8F1;--paper-2:#F4EFE3;--card:#FFFFFF;--ink:#1D2B24;--muted:#55605A;--green:#173F35;--green-2:#0F2E26;--gold:#B08A3E;--gold-ink:#7A5A1E;--line:#E2D9C6}
+:root{--paper:#F6F2E9;--paper-2:#EFE9DC;--card:#FCFAF5;--ink:#29352F;--muted:#5C665F;--green:#33574A;--green-2:#264237;--gold:#AE9663;--gold-ink:#7A6539;--line:#E3DBCB}
 body{font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;background:var(--paper);color:var(--ink);margin:0;line-height:2}
 main{max-width:680px;margin:0 auto;padding:20px 18px 32px}
 .brand{display:inline-flex;align-items:center;gap:10px;margin:0 0 18px;color:var(--green);font:700 20px 'Amiri',serif;text-decoration:none;white-space:nowrap}

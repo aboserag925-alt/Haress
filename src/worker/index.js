@@ -628,6 +628,7 @@ import { DOCUMENT_CHANNELS, fetchTelegramDocuments, documentImageResponse } from
 import { runHealthProbe } from './agent-health-probe.js';
 import { assistantRoute } from './assistant.js';
 import { dhikrGuardRoute } from './dhikr-guard.js';
+import { visitorLocationRoute } from './visitor-location.js';
 
 // Book PDFs are ~10-13 MB parts. Workers static assets answer a Range request for them with the
 // whole file (200), so pdf.js had to download every part in full before showing page 1, which
@@ -919,6 +920,10 @@ async function routeRequest(request, env, fetchImpl, ctx) {
   // عدّادات الأذكار تفضل على الجهاز: الخادم يرفض كتابتها أو إرجاعها بدل ما يحفظها.
   const dhikrGuard = dhikrGuardRoute(request);
   if (dhikrGuard) return dhikrGuard;
+
+  // مكان الزائر التقريبي من شبكة Cloudflare، عشان مواقيت الصلاة تظهر من غير إذن تحديد موقع.
+  const visitorLocation = visitorLocationRoute(request);
+  if (visitorLocation) return visitorLocation;
 
   const bookPdf = await bookPdfRoute(request, env);
   if (bookPdf) return bookPdf;

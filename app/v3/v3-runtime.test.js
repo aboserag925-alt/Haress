@@ -74,7 +74,7 @@ test('Identity offline shell caches the active stylesheet and project image', ()
   assert.match(sw, /'\/v3\/library-media\.js\?v=[\w-]+'/);
   assert.match(sw, /'\/v3\/council\.jpg\?v=\d+'/);
   assert.doesNotMatch(sw, /'\/v3\/v3\.css'/);
-  assert.match(sw, /library-v10-20261212-radio1/);
+  assert.match(sw, /library-v11-20261212-radio1/);
 });
 
 test('V3.1 page has no root base URL and keeps fragment navigation local', () => {
@@ -186,7 +186,7 @@ test('v3 service worker caches the adhan bundle and other page files from outsid
   assert.match(sw, /'\/vendor\/adhan\.umd\.min\.js\?v=\d+'/);
   assert.match(html, /<script defer src="\/vendor\/adhan\.umd\.min\.js\?v=\d+"><\/script>/);
   assert.match(sw, /isExternal\(url\.pathname\)/);
-  assert.match(sw, /library-v10-20261212-radio1/);
+  assert.match(sw, /library-v11-20261212-radio1/);
   assert.ok(fs.existsSync(path.join(root, '..', 'vendor', 'adhan.umd.min.js')));
 });
 
@@ -259,4 +259,46 @@ test('a hash opens the library scene at the named library', () => {
     assert.match(runtime, new RegExp(key + ": '" + id + "'"), key + ' points at ' + id);
     assert.match(html, new RegExp('id="' + id + '"'), id + ' exists in the page');
   }
+});
+
+/* ---- المواقيت بتظهر تلقائيًا على مكان الزائر من غير إذن تحديد الموقع ---- */
+
+test('المواقيت بتاخد مكان الزائر من العامل من غير طلب إذن الموقع', () => {
+  const runtime = fs.readFileSync(path.join(root, 'v3-runtime.js'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(runtime, /fetch\(api\('\/api\/visitor-location'\)/);
+  assert.match(runtime, /HaressVisitorLocation/);
+  assert.ok(html.indexOf('/v3/visitor-location.js?v=') < html.indexOf('/v3/v3-runtime.js?v='),
+    'the shared place module must load before the runtime');
+  assert.match(html, /<script defer src="\/v3\/visitor-location\.js\?v=[\w-]+"><\/script>/);
+});
+
+test('الصفحة بتفتح على المكان التلقائي مش على طلب إذن الموقع', () => {
+  const runtime = fs.readFileSync(path.join(root, 'v3-runtime.js'), 'utf8');
+  const init = runtime.slice(runtime.indexOf('function init()'), runtime.indexOf("if(document.readyState==='loading')"));
+  assert.match(init, /detectAutoLocation\(\)/, 'startup resolves the visitor place automatically');
+  assert.doesNotMatch(init, /navigator\.geolocation/, 'startup must not ask the browser for permission');
+  assert.doesNotMatch(init, /locate\(\)\s*;/, 'startup must not call the permission-based locate');
+  const geolocation = runtime.indexOf('navigator.geolocation');
+  assert.ok(geolocation > runtime.indexOf('function locate()'), 'geolocation stays inside the explicit button handler');
+  assert.ok(geolocation < runtime.indexOf('function updateQibla()'));
+});
+
+test('اختيار الزائر اليدوي بيغلب المكان التلقائي وبيتخزن', () => {
+  const runtime = fs.readFileSync(path.join(root, 'v3-runtime.js'), 'utf8');
+  assert.match(runtime, /var LOCATION_SOURCE_KEY = 'ahl-athar-location-source'/);
+  assert.match(runtime, /function markManualLocation\(\) \{ store\(LOCATION_SOURCE_KEY, 'manual'\); \}/);
+  assert.match(runtime, /function applyAutoLocation\(place\) \{\s*if \(!place \|\| locationSource\(\) === 'manual'\) return;/);
+  const save = runtime.slice(runtime.indexOf('function saveLocation()'), runtime.indexOf('function locate()'));
+  assert.match(save, /markManualLocation\(\)/, 'saving a manual place wins over the automatic one');
+  assert.match(runtime, /ahl-athar-latitude/);
+  assert.match(runtime, /ahl-athar-longitude/);
+  assert.match(runtime, /\$\('autoLocationBtn'\)\.addEventListener\('click',useAutoLocation\)/);
+  assert.match(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /id="autoLocationBtn"/);
+});
+
+test('القاهرة هي الافتراضي لو مكان الزائر مش متاح', () => {
+  const runtime = fs.readFileSync(path.join(root, 'v3-runtime.js'), 'utf8');
+  assert.match(runtime, /var CAIRO_FALLBACK = \{ latitude:30\.0444, longitude:31\.2357, timezone:'Africa\/Cairo'/);
+  assert.match(runtime, /\.catch\(function \(\) \{ return CAIRO_FALLBACK; \}\)/);
 });
