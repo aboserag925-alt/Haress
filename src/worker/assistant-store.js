@@ -74,8 +74,9 @@ export class AssistantLimiter {
     if (url.pathname === '/budget') {
       const day = String((body && body.day) || '').slice(0, 10);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return json(400, { error: 'day' });
-      const row = this.sql.exec('SELECT used FROM budget WHERE day = ?', day).one();
-      const used = Number(row && row.used) || 0;
+      // أول يوم لا يوجد فيه صف أصلًا: one() يرمي خطأ على صفر نتائج، فتُقرأ الصفوف كقائمة.
+      const rows = this.sql.exec('SELECT used FROM budget WHERE day = ?', day).toArray();
+      const used = rows.length ? Number(rows[0].used) || 0 : 0;
       if (used >= AI_DAY_LIMIT) return json(200, { allowed: false, used, limit: AI_DAY_LIMIT });
       this.sql.exec(
         `INSERT INTO budget (day, used) VALUES (?, 1)
