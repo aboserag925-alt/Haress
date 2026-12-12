@@ -56,6 +56,18 @@
     return 'site';
   }
 
+  /* داخل تطبيق جوجل بلاي (app-mode.js يضع data-haress-app): أي كلام عن الاشتراك أو الدفع
+     ممنوع، فلا تُعرض شريحة الاشتراك ولا يُرسل السؤال لها. */
+  function appMode(doc) {
+    try {
+      return Boolean(doc && doc.documentElement && doc.documentElement.getAttribute('data-haress-app') === 'true');
+    } catch (error) { return false; }
+  }
+
+  function suggestionsFor(isApp) {
+    return isApp ? SUGGESTIONS.filter(function (text) { return text.indexOf('أشترك') < 0; }) : SUGGESTIONS.slice();
+  }
+
   function cleanQuestion(value) {
     return String(value === null || value === undefined ? '' : value).replace(/\s+/g, ' ').trim().slice(0, MAX_QUESTION);
   }
@@ -140,7 +152,7 @@
     chips.className = 'haress-assist-chips';
     chips.setAttribute('role', 'group');
     chips.setAttribute('aria-label', 'أسئلة جاهزة');
-    SUGGESTIONS.forEach(function (text) {
+    suggestionsFor(appMode(doc)).forEach(function (text) {
       var chip = doc.createElement('button');
       chip.type = 'button';
       chip.className = 'haress-assist-chip';
@@ -296,7 +308,7 @@
       root.fetch(ASK_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ question: question, scope: pickScope(doc) })
+        body: JSON.stringify({ question: question, scope: pickScope(doc), app: appMode(doc) })
       }).then(function (response) {
         return response.json().then(function (data) { return { ok: response.ok, status: response.status, data: data }; });
       }).then(function (result) {
@@ -402,6 +414,8 @@
     TEXT: TEXT,
     ASK_URL: ASK_URL,
     pickScope: pickScope,
+    appMode: appMode,
+    suggestionsFor: suggestionsFor,
     cleanQuestion: cleanQuestion,
     retryText: retryText,
     arabicVoice: arabicVoice,

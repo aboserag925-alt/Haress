@@ -18,6 +18,8 @@ import {
   sanitizeAnswer,
   greetingAnswer,
   searchAnswer,
+  APP_NEUTRAL_ANSWER,
+  isPaymentTalk,
   composeMessages,
   loadCatalog,
   resetCatalogCache,
@@ -334,6 +336,28 @@ test('التواصل في الردود عبر صفحات الموقع فقط، �
   const cleaned = sanitizeAnswer('كلمنا على support@example.com أو 01001234567');
   assert.ok(!EMAIL.test(cleaned), cleaned);
   assert.ok(!PHONE.test(cleaned), cleaned);
+});
+
+test('داخل التطبيق: ممنوع أي كلام عن الاشتراك أو السعر أو الدفع', async () => {
+  resetCatalogCache();
+  const app = await payload(await ask(fakeEnv(), { question: 'إزاي أشترك في حارس؟', app: true }));
+  assert.equal(app.mode, 'subscription');
+  assert.equal(app.answer, APP_NEUTRAL_ANSWER);
+  assert.equal(app.sources.length, 0);
+  assert.ok(!isPaymentTalk(app.answer), 'رد التطبيق بلا كلام مالي');
+
+  // سؤال محتوى داخل التطبيق: مواد الاشتراك لا تدخل الفهرس أصلًا
+  const catalog = buildCatalog({ texts: textsIndex(), audio: audioArchive() });
+  const inApp = retrieve('الاشتراك والسعر', catalog, { scope: 'site', app: true });
+  assert.ok(inApp.every((item) => !/subscription|refund|terms/.test(item.url)), 'صفحات الدفع مستبعدة');
+  const onWeb = retrieve('الاشتراك والسعر', catalog, { scope: 'site' });
+  assert.ok(onWeb.some((item) => /subscription/.test(item.url)), 'وعلى الويب تفضل موجودة');
+
+  // وكلام مالي يطلع من النموذج يُستبدل بالجملة المحايدة
+  const env = fakeEnv({ AI: { run: async () => ({ response: 'الاشتراك الشهري ٥ دولارات والدفع من صفحة الاشتراك.' }) } });
+  const filtered = await payload(await ask(env, { question: 'فين تسجيل مجلس صحيح مسلم؟', app: true }));
+  assert.equal(filtered.answer, APP_NEUTRAL_ANSWER);
+  assert.ok(!isPaymentTalk(filtered.answer));
 });
 
 test('رسالة النموذج تحمل قواعد المنع ومواد الفهرس فقط', () => {

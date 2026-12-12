@@ -60,6 +60,19 @@ test('شرائح الأسئلة الجاهزة: بين ٤ و٦، وكلها أس
   assert.match(chat.TEXT.note, /مش بيفتي/);
 });
 
+test('داخل التطبيق: شريحة الاشتراك تختفي، وعلى الويب تفضل', () => {
+  const appDoc = { documentElement: { getAttribute: (name) => (name === 'data-haress-app' ? 'true' : null) } };
+  const webDoc = { documentElement: { getAttribute: () => null } };
+  assert.equal(chat.appMode(appDoc), true);
+  assert.equal(chat.appMode(webDoc), false);
+  const inApp = chat.suggestionsFor(true);
+  const onWeb = chat.suggestionsFor(false);
+  assert.equal(onWeb.length, chat.SUGGESTIONS.length);
+  assert.equal(inApp.length, chat.SUGGESTIONS.length - 1);
+  assert.ok(inApp.every((text) => text.indexOf('أشترك') < 0));
+  assert.ok(onWeb.some((text) => text.indexOf('أشترك') >= 0));
+});
+
 test('الوحدة تُحمَّل في صفحة حقيقية: التهيئة لا تنفجر بلا DOM كامل', () => {
   // نسخة قارئ Play تُنهي التهيئة من أول سطر، فتكفي لفحص أن الوحدة تصل إلى الجذر الصحيح.
   const before = globalThis.document;
