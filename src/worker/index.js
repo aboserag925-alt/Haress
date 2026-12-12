@@ -511,13 +511,15 @@ export async function fetchTelegramArchive(fetchImpl, pages) {
 }
 
 /**
- * The audio archive as the members section serves it. Cached in the Worker's edge cache for
- * ten minutes so a member's page load does not call t.me, and so the list is the same one the
- * public archive shows.
+ * The audio archive as the members section serves it: the same recordings the public archive
+ * plays, read from the site's own index (/v3/archive-audio.json) and linked to the lesson page
+ * that plays them inside the site. No Telegram read and no Telegram link: a member's copy of a
+ * majlis plays from Haress itself.
+ * Cached in the Worker's edge cache for ten minutes so a member's page load reads the asset once.
  */
-async function memberArchiveItems(env, fetchImpl) {
+export async function memberArchiveItems(env, origin) {
   const cacheStore = typeof caches !== 'undefined' && caches && caches.default ? caches.default : null;
-  const cacheKey = new Request('https://cache.haress.invalid/member-archive');
+  const cacheKey = new Request('https://cache.haress.invalid/member-archive-v2');
   if (cacheStore) {
     try {
       const hit = await cacheStore.match(cacheKey);
@@ -527,10 +529,16 @@ async function memberArchiveItems(env, fetchImpl) {
       }
     } catch { /* cache is optional */ }
   }
-  const { items } = await fetchTelegramArchive(fetchImpl, 6);
-  const archive = items
-    .filter((item) => item.type === 'audio')
-    .map(({ id, title, duration, by, url }) => ({ id, title, duration, by, url }));
+  const { state, lessons } = await loadArchiveLessons(env, origin);
+  const archive = state === 'ok' ? lessons
+    .filter((lesson) => lesson.kind === 'audio' && lesson.audioUrl && lessonHref(lesson))
+    .map((lesson) => ({
+      id: lesson.id,
+      title: lesson.title,
+      duration: durationLabel(lesson.durationSeconds),
+      by: AUDIO_AUTHOR_NAME,
+      url: lessonHref(lesson)
+    })) : [];
   if (cacheStore && archive.length) {
     try {
       await cacheStore.put(cacheKey, new Response(JSON.stringify({ items: archive }), {
@@ -578,7 +586,7 @@ import { cairoDay, dayOffset, trackNameProblem } from './site-stats.js';
 import { approvalApiRoute } from './approval-api.js';
 import { mediaWebhookRoute } from './media-bot.js';
 import { groupArchive } from './youtube-series.js';
-import { lessonPageRoute, lessonOgImageRoute } from './lesson-page.js';
+import { lessonPageRoute, lessonOgImageRoute, lessonHref, loadArchiveLessons, durationLabel } from './lesson-page.js';
 import { v3ViewHeadRoute } from './v3-view-head.js';
 import { lessonCatalog, lessonsApiRoute, sitemapRoute } from './lessons-api.js';
 import { lessonIndexRoute } from './lesson-index.js';
@@ -883,7 +891,7 @@ async function routeRequest(request, env, fetchImpl, ctx) {
   if (ownedBooks) return ownedBooks;
 
   const member = await memberApiRoute(request, env, fetchImpl, {
-    archive: () => memberArchiveItems(env, fetchImpl)
+    archive: () => memberArchiveItems(env, new URL(request.url).origin)
   });
   if (member) return member;
 
