@@ -54,8 +54,11 @@ main h3{line-height:1.55}
 /* ── ٣ تجربة الموبايل ───────────────────────────────────────────────────────── */
 @media(max-width:680px){
   /* فهرس الأقسام سطر واحد يتسحب بالعرض بدل كتلة بتزق المحتوى */
-  .workspace .side-nav{flex-wrap:nowrap!important;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;padding:8px!important;border-radius:16px!important;
-    -webkit-mask-image:linear-gradient(to left,#000 88%,transparent);mask-image:linear-gradient(to left,#000 88%,transparent)}
+  .workspace .side-nav{flex-wrap:nowrap!important;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;padding:8px 18px!important;margin-inline:-8px;max-width:calc(100% + 16px);width:100%;min-width:0;border-radius:16px!important;
+    -webkit-mask-image:linear-gradient(to left,#000 90%,transparent);mask-image:linear-gradient(to left,#000 90%,transparent);
+    scroll-padding-inline:18px;touch-action:pan-x pan-y}
+  .workspace .side-nav:before,.workspace .side-nav:after{content:"";flex:0 0 10px}
+  .workspace .side-nav:after{border-inline-start:1px solid var(--line);opacity:.65}
   .workspace .side-nav::-webkit-scrollbar{display:none}
   .workspace .side-nav .nav-item{flex:0 0 auto;white-space:nowrap;scroll-snap-align:start;border-radius:999px}
   /* الشريط السفلي: المكان الحالي واضح بلون وخط علوي */
