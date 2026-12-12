@@ -1,0 +1,330 @@
+// مساعد حارس: الاسترجاع، والنطاقين المنفصلين، وحدود الاستخدام، وردّ «اسأل الشيخ»،
+// والصياغة بـWorkers AI مع بديل بلا نموذج. كل الاختبارات بلا شبكة: ملفات الموقع تُحاكى.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import {
+  ASK_PATH,
+  NOT_FOUND,
+  SUBSCRIPTION_ANSWER,
+  SITE_FACTS,
+  assistantRoute,
+  buildCatalog,
+  classifyQuestion,
+  normalize,
+  tokenize,
+  questionTokens,
+  retrieve,
+  sanitizeAnswer,
+  composeMessages,
+  loadCatalog,
+  resetCatalogCache,
+  subscriptionSources
+} from './assistant.js';
+
+const require = createRequire(import.meta.url);
+const librarySearch = require('../../app/v3/library-search.js');
+
+const ORIGIN = 'https://horrass96.com';
+
+function textsIndex() {
+  return {
+    sections: [
+      { id: 'hadith', title: 'الحديث والسنة' },
+      { id: 'aqida', title: 'العقيدة' },
+      { id: 'shia', title: 'كتب الشيعة الإمامية' }
+    ],
+    books: [
+      { id: 'sahih-bukhari', title: 'صحيح البخاري', author: 'الإمام البخاري', subject: 'الحديث', section: 'hadith', chunks: 300 },
+      { id: 'al-aqida-al-wasitiyya', title: 'العقيدة الواسطية', author: 'ابن تيمية', subject: 'العقيدة', section: 'aqida', chunks: 20 },
+      { id: 'al-kafi', title: 'الكافي', author: 'الكليني', subject: 'حديث شيعي', section: 'shia', chunks: 120 }
+    ]
+  };
+}
+
+function audioArchive() {
+  return {
+    published: true,
+    collections: [
+      { id: 'muslim', title: 'صحيح مسلم' },
+      { id: 'hidden-one', title: 'مجموعة مسودة', hidden: true }
+    ],
+    items: [
+      { release: true, file: 'majlis-041.mp3', title: 'مجلس صحيح مسلم رقم 41', sheikh: 'الدكتور خالد الحارس', group: 'مجلس قراءة صحيح مسلم', number: 41, collection: 'muslim' },
+      { release: false, file: 'majlis-042.mp3', title: 'مجلس صحيح مسلم رقم 42', sheikh: 'الدكتور خالد الحارس', collection: 'muslim' },
+      { release: true, file: 'majlis-099.mp3', title: 'مجلس مسودة', sheikh: 'الدكتور خالد الحارس', collection: 'hidden-one' },
+      { release: true, file: 'ملف غير صالح.mp3', title: 'ملف غريب', sheikh: 'الدكتور خالد الحارس', collection: 'muslim' }
+    ]
+  };
+}
+
+function fakeAssets(map) {
+  return {
+    async fetch(request) {
+      const path = new URL(request.url).pathname;
+      const body = map[path];
+      if (!body) return new Response('not found', { status: 404 });
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+  };
+}
+
+function fakeEnv(extra) {
+  return {
+    ASSETS: fakeAssets({
+      '/v3/texts/index.json': textsIndex(),
+      '/books.json': [{ id: 'columbia_aco001785', title: 'منهاج السنة النبوية', author: 'ابن تيمية', pages: 568 }],
+      '/v3/archive-audio.json': audioArchive(),
+      '/v3/archive/archive-data.json': { subjects: [{ title: 'العقيدة', lessons: [{ title: 'شرح الواسطية', resources: [{ title: 'الدرس الأول من شرح الواسطية', url: '/v3/lesson/wasitiyya-1', type: 'video' }] }] }] },
+      '/v3/library-videos.json': { sections: { bukhari: { 147: { id: 'LzZ4qIDRWJY', title: 'مجلس قراءة صحيح البخاري 147' } } } }
+    }),
+    ...extra
+  };
+}
+
+function ask(env, body, headers) {
+  return assistantRoute(new Request(ORIGIN + ASK_PATH, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': '203.0.113.7', ...(headers || {}) },
+    body: JSON.stringify(body)
+  }), env, globalThis.fetch);
+}
+
+async function payload(response) {
+  assert.equal(response.status, 200);
+  return response.json();
+}
+
+test('التطبيع والتقطيع نفس محرّك المكتبة، فلا يختلف تطبيعان في موقع واحد', () => {
+  const samples = [
+    'صحيح البخاري',
+    'العقيدةُ الواسطية',
+    'إستَراحة أهل الأَثَر',
+    'مُجَلَّد ١٢ من الكَفَارات',
+    'شرح صحيح مسلم ٤١',
+    'كتاب التوحيد ـ باب',
+    'Kitaab al-Tawheed',
+    'أصول الفقه'
+  ];
+  samples.forEach((sample) => {
+    assert.equal(normalize(sample), librarySearch.normalize(sample), sample);
+    assert.deepEqual(tokenize(sample), librarySearch.tokenize(sample), sample);
+  });
+});
+
+test('الفهرس يفصل النطاقين ويستبعد غير المنشور والروابط غير الصالحة', () => {
+  const catalog = buildCatalog({
+    texts: textsIndex(),
+    audio: audioArchive(),
+    books: [{ id: 'columbia_aco001785', title: 'منهاج السنة النبوية', author: 'ابن تيمية', pages: 568 }]
+  });
+  const shia = catalog.filter((item) => item.scope === 'shia');
+  assert.equal(shia.length, 1);
+  assert.equal(shia[0].title, 'الكافي');
+
+  const titles = catalog.map((item) => item.title);
+  assert.ok(titles.includes('صحيح البخاري'));
+  assert.ok(titles.includes('مجلس صحيح مسلم رقم 41'));
+  assert.ok(!titles.includes('مجلس صحيح مسلم رقم 42'), 'التسجيل غير المنشور لا يدخل');
+  assert.ok(!titles.includes('مجلس مسودة'), 'المجموعة المخفية لا تدخل');
+  assert.ok(!titles.includes('ملف غريب'), 'اسم ملف غير صالح لا يُبنى منه رابط');
+
+  catalog.forEach((item) => {
+    assert.ok(/^(https:\/\/|\/)/.test(item.url), 'كل رابط إما https أو مسار داخلي: ' + item.url);
+  });
+});
+
+test('الاسترجاع: النطاق العام لا يرى كتب الشيعة، ونطاقها لا يرى غيره', () => {
+  const catalog = buildCatalog({ texts: textsIndex(), audio: audioArchive() });
+  const site = retrieve('الكافي الكليني', catalog, { scope: 'site' });
+  assert.equal(site.length, 0);
+
+  const shia = retrieve('الكافي الكليني', catalog, { scope: 'shia' });
+  assert.equal(shia.length, 1);
+  assert.equal(shia[0].title, 'الكافي');
+
+  const majlis = retrieve('فين تسجيل مجلس صحيح مسلم', catalog, { scope: 'site' });
+  assert.ok(majlis.length >= 1);
+  assert.match(majlis[0].title, /صحيح مسلم/);
+});
+
+test('الأسئلة الجاهزة كلها ترجع مواد من الموقع', () => {
+  const catalog = buildCatalog({ texts: textsIndex(), audio: audioArchive() });
+  const suggestions = [
+    'إيه الجديد في المكتبة؟',
+    'فين تسجيل مجلس صحيح مسلم؟',
+    'فين درس شرح صحيح البخاري؟',
+    'مين الدكتور خالد الحارس؟'
+  ];
+  suggestions.forEach((question) => {
+    const found = retrieve(question, catalog, { scope: 'site' });
+    assert.ok(found.length >= 1, 'لا نتيجة للسؤال: ' + question);
+  });
+});
+
+test('التصنيف: الحكم الشرعي لا يذهب للنموذج، والاشتراك والتحية لهما ردّ ثابت', () => {
+  assert.equal(classifyQuestion('ما حكم صلاة الجماعة؟'), 'ruling');
+  assert.equal(classifyQuestion('هل يجوز التصوير؟'), 'ruling');
+  assert.equal(classifyQuestion('عايز فتوى في الطلاق'), 'ruling');
+  assert.equal(classifyQuestion('إزاي أشترك في حارس؟'), 'subscription');
+  assert.equal(classifyQuestion('الاشتراك بكام؟'), 'subscription');
+  assert.equal(classifyQuestion('السلام عليكم'), 'greeting');
+  assert.equal(classifyQuestion('فين تسجيل مجلس صحيح مسلم؟'), 'content');
+});
+
+test('سؤال حكم: الجملة الثابتة، ولا استدعاء للنموذج، ويُسجَّل للمراجعة', async () => {
+  resetCatalogCache();
+  let aiCalls = 0;
+  const logged = [];
+  const env = fakeEnv({
+    AI: { run: async () => { aiCalls += 1; return { response: 'لا يجوز' }; } },
+    ASSISTANT_LOG: { idFromName: (name) => name, get: () => ({ fetch: async (url, init) => { logged.push(JSON.parse(init.body)); return new Response('{}'); } }) }
+  });
+  const data = await payload(await ask(env, { question: 'ما حكم صلاة الجماعة؟' }));
+  assert.equal(data.mode, 'ruling');
+  assert.equal(data.answer, NOT_FOUND);
+  assert.equal(aiCalls, 0, 'الحكم لا يصل للنموذج أصلًا');
+  assert.equal(logged.length, 1);
+  assert.equal(logged[0].reason, 'ruling');
+});
+
+test('سؤال الاشتراك: خطة وسعر وصفحة اشتراك، وبلا أي طلب لبيانات كارت', async () => {
+  resetCatalogCache();
+  const data = await payload(await ask(fakeEnv(), { question: 'إزاي أشترك في حارس؟' }));
+  assert.equal(data.mode, 'subscription');
+  assert.match(data.answer, /٥ دولارات/);
+  assert.match(data.answer, /٥٠ دولارًا/);
+  assert.match(data.answer, /مش بياخد بيانات كارت/);
+  assert.equal(data.answer, SUBSCRIPTION_ANSWER);
+  const urls = data.sources.map((source) => source.url);
+  assert.ok(urls.includes('/v3/subscription.html'));
+  assert.ok(urls.includes('/v3/refund.html'));
+  assert.deepEqual(subscriptionSources().map((source) => source.url), urls);
+});
+
+test('سؤال في المحتوى: إجابة من النموذج مع مصادر من الفهرس وحده', async () => {
+  resetCatalogCache();
+  const env = fakeEnv({
+    AI: {
+      run: async (model, options) => {
+        assert.equal(options.messages.length, 2);
+        assert.match(options.messages[0].content, /ممنوع إصدار حكم شرعي/);
+        assert.match(options.messages[1].content, /صحيح مسلم/);
+        return { response: 'عندنا مجلس صحيح مسلم رقم 41 كامل في المكتبة [1]، وتقدر تسمعه من صفحة المكتبة.' };
+      }
+    }
+  });
+  const data = await payload(await ask(env, { question: 'فين تسجيل مجلس صحيح مسلم؟' }));
+  assert.equal(data.mode, 'content');
+  assert.ok(data.sources.length >= 1);
+  assert.match(data.sources[0].title, /صحيح مسلم/);
+  data.sources.forEach((source) => {
+    assert.ok(/^(https:\/\/|\/)/.test(source.url));
+  });
+});
+
+test('النموذج لو قال «مش عندي» يُسجَّل السؤال ويُعاد الرد الثابت', async () => {
+  resetCatalogCache();
+  const logged = [];
+  const env = fakeEnv({
+    AI: { run: async () => ({ response: NOT_FOUND }) },
+    ASSISTANT_LOG: { idFromName: (name) => name, get: () => ({ fetch: async (url, init) => { logged.push(JSON.parse(init.body)); return new Response('{}'); } }) }
+  });
+  const data = await payload(await ask(env, { question: 'فين تسجيل مجلس صحيح مسلم؟' }));
+  assert.equal(data.mode, 'notfound');
+  assert.equal(data.answer, NOT_FOUND);
+  assert.equal(logged.length, 1);
+  assert.equal(logged[0].reason, 'model_notfound');
+});
+
+test('بلا نموذج (أو بعد فشله) المساعد يعرض المواد نفسها ولا يتعطل', async () => {
+  resetCatalogCache();
+  const data = await payload(await ask(fakeEnv(), { question: 'فين تسجيل مجلس صحيح مسلم؟' }));
+  assert.equal(data.mode, 'search');
+  assert.match(data.answer, /صحيح مسلم/);
+  assert.ok(data.sources.length >= 1);
+
+  resetCatalogCache();
+  const failing = fakeEnv({ AI: { run: async () => { throw new Error('quota'); } } });
+  const afterFailure = await payload(await ask(failing, { question: 'فين تسجيل مجلس صحيح مسلم؟' }));
+  assert.equal(afterFailure.mode, 'search');
+});
+
+test('سؤال خارج المحتوى: «مش عندي إجابة مؤكدة» وطريق الشيخ، ويُسجَّل', async () => {
+  resetCatalogCache();
+  const logged = [];
+  const env = fakeEnv({
+    ASSISTANT_LOG: { idFromName: (name) => name, get: () => ({ fetch: async (url, init) => { logged.push(JSON.parse(init.body)); return new Response('{}'); } }) }
+  });
+  const data = await payload(await ask(env, { question: 'عايز أعرف أسعار الذهب النهاردة' }));
+  assert.equal(data.mode, 'notfound');
+  assert.equal(data.answer, NOT_FOUND);
+  assert.equal(data.sources[0].url, '/v3/questions');
+  assert.equal(logged.length, 1);
+  assert.equal(logged[0].reason, 'nomatch');
+});
+
+test('حد الاستخدام لكل عنوان IP: الحادي عشر في النافذة يُرفض برسالة عربية', async () => {
+  resetCatalogCache();
+  const env = fakeEnv();
+  for (let i = 0; i < 10; i += 1) {
+    const response = await ask(env, { question: 'فين تسجيل مجلس صحيح مسلم؟' }, { 'cf-connecting-ip': '198.51.100.9' });
+    assert.equal(response.status, 200);
+  }
+  const blocked = await ask(env, { question: 'فين تسجيل مجلس صحيح مسلم؟' }, { 'cf-connecting-ip': '198.51.100.9' });
+  assert.equal(blocked.status, 429);
+  const body = await blocked.json();
+  assert.match(body.error, /عدد الأسئلة كبير/);
+  assert.ok(body.retryAfterSeconds > 0);
+
+  const other = await ask(env, { question: 'فين تسجيل مجلس صحيح مسلم؟' }, { 'cf-connecting-ip': '198.51.100.10' });
+  assert.equal(other.status, 200, 'عنوان آخر له عدّاده');
+});
+
+test('حدود الطلب: طلب غير POST، وسؤال قصير، وجسم كبير', async () => {
+  const env = fakeEnv();
+  const get = await assistantRoute(new Request(ORIGIN + ASK_PATH, { method: 'GET' }), env, globalThis.fetch);
+  assert.equal(get.status, 405);
+
+  const short = await ask(env, { question: '؟' });
+  assert.equal(short.status, 400);
+
+  const huge = await assistantRoute(new Request(ORIGIN + ASK_PATH, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question: 'ا'.repeat(6000) })
+  }), env, globalThis.fetch);
+  assert.equal(huge.status, 413);
+
+  const other = await assistantRoute(new Request(ORIGIN + '/api/library', { method: 'POST' }), env, globalThis.fetch);
+  assert.equal(other, null, 'المسار لا يلتقط غيره');
+});
+
+test('تنظيف الإجابة: لا روابط من النموذج، والطول محدود', () => {
+  assert.equal(sanitizeAnswer('شوف https://example.com/x و /v3/library كمان'), 'شوف و كمان');
+  assert.equal(sanitizeAnswer('  نص   فيه  مسافات  '), 'نص فيه مسافات');
+  assert.equal(sanitizeAnswer('ا'.repeat(2000)).length, 900);
+});
+
+test('رسالة النموذج تحمل قواعد المنع ومواد الفهرس فقط', () => {
+  const items = retrieve('صحيح مسلم', buildCatalog({ audio: audioArchive() }), { scope: 'site' });
+  const messages = composeMessages('فين تسجيل مجلس صحيح مسلم؟', items);
+  assert.equal(messages[0].role, 'system');
+  assert.match(messages[0].content, /المواد/);
+  assert.match(messages[0].content, new RegExp(NOT_FOUND.slice(0, 20)));
+  assert.match(messages[1].content, /<<</);
+  assert.match(messages[1].content, /\[1\]/);
+});
+
+test('الفهرس يتجاوز الملفات الناقصة: ملف فشل لا يُسقط المساعد', async () => {
+  resetCatalogCache();
+  const env = {
+    ASSETS: fakeAssets({ '/v3/texts/index.json': textsIndex() }),
+    AI: null
+  };
+  const catalog = await loadCatalog(env, ORIGIN, globalThis.fetch);
+  assert.ok(catalog.some((item) => item.title === 'صحيح البخاري'));
+  assert.ok(catalog.some((item) => item.kind === 'صفحة'), 'صفحات الموقع تدخل دائمًا');
+  assert.ok(SITE_FACTS.every((fact) => fact.url.startsWith('/v3/')), 'كل معلومة عن الموقع لها صفحة');
+  assert.ok(questionTokens('فين تسجيل مجلس صحيح مسلم').length >= 2);
+});

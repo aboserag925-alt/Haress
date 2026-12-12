@@ -669,6 +669,35 @@ async function usernamesRoute(request, access, pathname, env) {
  * signed-in supervisor. Numbers are Cairo calendar days, the day the sheikh and his students
  * actually live in.
  */
+/* أسئلة مساعد الموقع التي لم يجد لها إجابة: تُقرأ من مخزنه للمراجعة، وبلا عناوين IP. */
+async function assistantLogRoute(request, access, env) {
+  if (request.method !== 'GET') {
+    return jsonResponse(405, { error: METHOD_NOT_SUPPORTED }, { Allow: 'GET, OPTIONS' });
+  }
+  const admin = await access.authenticateAdmin(request);
+  if (!admin) return jsonResponse(403, { error: NOT_ADMIN_STATS });
+
+  const empty = { count: 0, items: [], ready: false };
+  const log = env && env.ASSISTANT_LOG;
+  if (!log) return jsonResponse(200, empty);
+
+  const asked = Number(new URL(request.url).searchParams.get('limit')) || 100;
+  const limit = Math.min(Math.max(asked, 1), 300);
+  try {
+    const stub = log.get(log.idFromName('assistant'));
+    const response = await stub.fetch('https://assistant-log/list?limit=' + limit, { method: 'GET' });
+    if (!response.ok) return jsonResponse(502, { error: 'تعذر قراءة أسئلة المساعد الآن.' });
+    const body = await response.json();
+    return jsonResponse(200, {
+      count: Number(body && body.count) || 0,
+      items: Array.isArray(body && body.items) ? body.items : [],
+      ready: true
+    });
+  } catch {
+    return jsonResponse(502, { error: 'تعذر قراءة أسئلة المساعد الآن.' });
+  }
+}
+
 async function statsRoute(request, access, pathname, env) {
   if (request.method !== 'GET' || pathname !== '/api/admin/stats') {
     return jsonResponse(405, { error: METHOD_NOT_SUPPORTED }, { Allow: 'GET, OPTIONS' });
@@ -748,8 +777,9 @@ export async function adminApiRoute(request, env, fetchImpl) {
     pathname === '/api/admin/early-access' ||
     /^\/api\/admin\/early-access\/[0-9a-f-]{36}$/i.test(pathname);
   const isLibraryRebuild = pathname === '/api/admin/library/rebuild';
+  const isAssistantLog = pathname === '/api/admin/assistant/unanswered';
   const isHealth = pathname === '/api/health';
-  if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isSupervisorAdmin && !isStatsAdmin && !isUsernamesAdmin && !isAuditAdmin && !isAgentCenter && !isAgentChat && !isAgentHealthTargets && !isMembersAdmin && !isLibraryRebuild && !isHealth) return null;
+  if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isSupervisorAdmin && !isStatsAdmin && !isUsernamesAdmin && !isAuditAdmin && !isAgentCenter && !isAgentChat && !isAgentHealthTargets && !isMembersAdmin && !isLibraryRebuild && !isAssistantLog && !isHealth) return null;
 
   const access = supabaseAccess(env, fetchImpl);
   if (!access) return (isAgentCenter || isAgentChat) ? jsonResponse(503,{error:'خدمة الوكلاء غير مهيأة.'},{'Cache-Control':'no-store'}) : null;
@@ -765,6 +795,7 @@ export async function adminApiRoute(request, env, fetchImpl) {
   }
   try {
     if (isLibraryRebuild) return await libraryRebuildRoute(request, access, env, fetchImpl);
+    if (isAssistantLog) return await assistantLogRoute(request, access, env);
     if (isAgentChat) return await agentChatRoute(request, access, env);
     if (isAgentCenter) return await agentCenterRoute(request, access, env);
     if (isAgentHealthTargets) return await agentHealthTargetsRoute(request, access, env);
