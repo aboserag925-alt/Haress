@@ -5,7 +5,7 @@ var SHELL = [
   '/v3/',
   '/v3/index.html',
   '/v3/app-mode.js',
-  '/v3/site.css?v=20261212-ms1',
+  '/v3/site.css?v=20261212-docs5',
   '/v3/manuscript.css?v=20261212-ms1',
   '/v3/nudge-v4.css?v=20261210-contrast1',
   '/v3/nudge-media.js?v=20261203-v4b',

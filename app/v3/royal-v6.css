@@ -370,7 +370,37 @@ mark.library-hit{background:rgba(198,160,86,.22);color:inherit;border-radius:4px
 .shia-chip[aria-pressed="true"]{border-color:var(--gold-pale,#f2d9a4);color:var(--gold-pale,#f2d9a4)}
 .shia-classification{display:inline-block;margin:4px 0 0;padding:2px 10px;border:1px solid var(--gold-pale,#f2d9a4);border-radius:999px;font-size:12px;color:var(--gold-pale,#f2d9a4)}
 .shia-classification.is-unclassified{border-color:var(--line-soft,#2b4a3a);color:var(--muted,#a9b7ae)}
-@media (max-width:520px){.doc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.doc-card{padding:8px}}
+@media (max-width:520px){.doc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.doc-card{padding:8px}}/* الوثائق المصورة: تصنيف بالمجموعة، وملاحظة المصدر، وعارض واحد فوق الصفحة. */
+.doc-more{margin:14px auto 0;display:block}
+.doc-note{margin:10px 0 0;font-size:12px;line-height:1.8;color:var(--muted,#a9b7ae)}
+.doc-chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.doc-chips[hidden]{display:none}
+.doc-chip{padding:7px 14px;border:1px solid var(--line-soft,#2b4a3a);border-radius:999px;background:transparent;color:var(--ink);font-size:12.5px;line-height:1.5;cursor:pointer}
+.doc-chip[aria-pressed="true"]{border-color:var(--gold-pale,#f2d9a4);color:var(--gold-pale,#f2d9a4);background:rgba(198,160,86,.08)}
+.doc-preview{border:0;padding:0;width:100%;cursor:zoom-in;font:inherit;color:inherit}
+.doc-viewer{position:fixed;inset:0;z-index:140;display:grid;grid-template-columns:64px minmax(0,1fr) 64px;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;padding:10px;background:rgba(8,20,14,.96);color:#f6efe0}
+.doc-viewer[hidden]{display:none!important}
+.doc-viewer-bar{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.doc-viewer-title{margin:0;font-size:15px;font-weight:600;line-height:1.7;max-width:min(58ch,100%)}
+.doc-viewer-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.doc-tool{min-height:40px;min-width:40px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(242,217,164,.4);border-radius:10px;background:rgba(255,255,255,.06);color:#f6efe0;font-size:14px;text-decoration:none;cursor:pointer}
+.doc-tool:hover{background:rgba(242,217,164,.16)}
+.doc-zoom-label{min-width:66px;font-variant-numeric:tabular-nums}
+.doc-close{font-size:20px;line-height:1}
+.doc-stage{grid-column:2;grid-row:2;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:pan-y;cursor:zoom-in}
+.doc-stage.is-zoomed{cursor:grab;touch-action:none}
+.doc-viewer-image{max-width:100%;max-height:100%;object-fit:contain;transform-origin:center center;transition:transform .12s ease;user-select:none;-webkit-user-drag:none}
+.doc-viewer-note{position:absolute;inset:auto 12px 12px;margin:0;padding:8px 12px;border-radius:10px;background:rgba(0,0,0,.62);font-size:12.5px;line-height:1.7}
+.doc-viewer-note[hidden]{display:none}
+.doc-nav{grid-row:2;align-self:center;justify-self:center;width:48px;height:64px;border:1px solid rgba(242,217,164,.4);border-radius:12px;background:rgba(255,255,255,.06);color:#f6efe0;font-size:26px;line-height:1;cursor:pointer}
+.doc-nav[hidden]{display:none}
+.doc-nav-prev{grid-column:1}
+.doc-nav-next{grid-column:3}
+.doc-viewer-counter{grid-column:1/-1;margin:0;text-align:center;font-size:12.5px;color:rgba(246,239,224,.75)}
+html.doc-viewer-open,html.doc-viewer-open body{overflow:hidden}
+@media(max-width:640px){.doc-viewer{grid-template-columns:44px minmax(0,1fr) 44px;padding:8px}.doc-viewer-title{font-size:13px}.doc-tool{min-height:38px;min-width:38px;padding:0 8px;font-size:13px}.doc-nav{width:40px;height:56px;font-size:22px}.doc-viewer-tools{gap:4px}}
+
+
 /* A majlis number the archive does not have: kept in series order, clearly not available. */
 .v3-row.is-missing{opacity:.55}
 .v3-row.is-missing .v3-row-number,.v3-row.is-missing .v3-row-title{color:var(--muted,#a9b7ae)}
