@@ -31,7 +31,7 @@ test('manifest declares the local alarm pieces and no push service', function ()
 test('the adhan sound ships with the app', function () {
   const sound = path.join(mainRoot, 'res', 'raw', 'adhan.mp3');
   assert.ok(fs.existsSync(sound), 'res/raw/adhan.mp3 is missing');
-  assert.ok(fs.statSync(sound).size > 200 * 1024, 'the adhan recording looks truncated');
+  assert.ok(fs.statSync(sound).size > 2 * 1024 * 1024, 'the adhan recording looks truncated');
 });
 
 test('gradle uses the Adhan calculation library and drops Firebase', function () {

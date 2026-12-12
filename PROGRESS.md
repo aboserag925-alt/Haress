@@ -12,7 +12,7 @@
 
 ## هوية التطبيق
 - اسم التطبيق الظاهر: «استراحة أهل الأثر» — قرار محمد، ١٠ ديسمبر ٢٠٢٦ (كان «حارس»).
-- الحزمة `com.horass96.haress` — Play app id `4975225267892619880` — versionCode 1 — versionName 1.0.0
+- الحزمة `com.horass96.haress` — Play app id `4975225267892619880` — versionCode 3 — versionName 1.0.2 (كان 1 في المستودع و2 على Play)
 
 ## المفتاح
 - الاسم: v3 (تاريخ 2026-12-08). الـalias: `haress-upload`. نوع الملف PKCS12.

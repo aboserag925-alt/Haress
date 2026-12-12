@@ -35,7 +35,7 @@
     <string name="adhan_volume_note">صوت الأذان بيمشي على درجة صوت المنبّه (Alarm) في الموبايل، فبيطلع كامل حتى لو الموبايل على صامت أو اهتزاز. لو درجة صوت المنبّه على صفر، ارفعها من أزرار الصوت واختار «المنبّه». وفي وضع «عدم الإزعاج» لازم تكون فئة «المنبّهات» مسموحة.</string>
     <string name="adhan_open_app">فتح التطبيق</string>
     <string name="adhan_privacy_note">لا يجمع التطبيق أي بيانات إضافية: المواقيت بتتحسب على جهازك من مكانك التقريبي، ومفيش أي إرسال لموقعك. يمكنك إيقاف الأذان من هنا في أي وقت.</string>
-    <string name="adhan_sound_credit">تسجيل الأذان من Wikimedia Commons برخصة CC0.</string>
+    <string name="adhan_sound_credit">أذان الشيخ محمد صديق المنشاوي رحمه الله، من المسجد الأموي بدمشق.</string>
     <string name="shortcut_adhan_short">إشعارات الأذان</string>
     <string name="shortcut_adhan_long">تشغيل أو إيقاف إشعارات الأذان</string>
 </resources>
