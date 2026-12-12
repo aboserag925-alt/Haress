@@ -446,7 +446,7 @@
       if (!hits) continue;
       var score = hits * 1000 - Math.min(text.length, 900);
       if (!best || score > best.score) {
-        best = { score: score, chunk: Number(entry.c) || 0, page: pageLabel(String(entry.p || '').replace(':', ':')), text: text, offset: Number(entry.o) || 0 };
+        best = { score: score, chunk: Number(entry.c) || 0, page: pageLabel(String(entry.p || '')), text: text, offset: Number(entry.o) || 0 };
       }
     }
     return best;
