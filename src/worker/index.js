@@ -622,9 +622,11 @@ export { AdminDirectory } from './admin-directory.js';
 export { AdminLoginLimiter } from './admin-login-limiter.js';
 export { AgentChat } from './agent-chat.js';
 export { AgentHeartbeat } from './agent-heartbeat.js';
+export { AssistantLimiter, AssistantLog } from './assistant-store.js';
 import { heartbeatRoute } from './agent-heartbeat.js';
 import { DOCUMENT_CHANNELS, fetchTelegramDocuments, documentImageResponse } from './telegram-documents.js';
 import { runHealthProbe } from './agent-health-probe.js';
+import { assistantRoute } from './assistant.js';
 import { dhikrGuardRoute } from './dhikr-guard.js';
 
 // Book PDFs are ~10-13 MB parts. Workers static assets answer a Range request for them with the
@@ -972,6 +974,10 @@ async function routeRequest(request, env, fetchImpl, ctx) {
   if (telemetry) return telemetry;
   const nativeAdmin = await adminApiRoute(request, env, fetchImpl);
   if (nativeAdmin) return nativeAdmin;
+
+  // مساعد حارس: سؤال الزائر -> إجابة من مواد الموقع وحدها، بحد استخدام لكل عنوان IP.
+  const assistant = await assistantRoute(request, env, fetchImpl);
+  if (assistant) return assistant;
   const nativeApproval = await approvalApiRoute(request, env, fetchImpl);
   if (nativeApproval) return nativeApproval;
 

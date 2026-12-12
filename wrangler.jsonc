@@ -18,7 +18,9 @@
       { "name": "ADMIN_DIRECTORY", "class_name": "AdminDirectory" },
       { "name": "ADMIN_LOGIN_LIMITER", "class_name": "AdminLoginLimiter" },
       { "name": "AGENT_HEARTBEAT", "class_name": "AgentHeartbeat" },
-      { "name": "AGENT_CHAT", "class_name": "AgentChat" }
+      { "name": "AGENT_CHAT", "class_name": "AgentChat" },
+      { "name": "ASSISTANT_LIMITER", "class_name": "AssistantLimiter" },
+      { "name": "ASSISTANT_LOG", "class_name": "AssistantLog" }
     ]
   },
   "migrations": [
@@ -27,8 +29,12 @@
     { "tag": "admin-directory-v1", "new_sqlite_classes": ["AdminDirectory"] },
     { "tag": "agent-heartbeat-v1", "new_sqlite_classes": ["AgentHeartbeat"] },
     { "tag": "agent-chat-v1", "new_sqlite_classes": ["AgentChat"] },
-    { "tag": "admin-login-limiter-v1", "new_sqlite_classes": ["AdminLoginLimiter"] }
+    { "tag": "admin-login-limiter-v1", "new_sqlite_classes": ["AdminLoginLimiter"] },
+    { "tag": "assistant-v1", "new_sqlite_classes": ["AssistantLimiter", "AssistantLog"] }
   ],
+  "ai": {
+    "binding": "AI"
+  },
   "observability": {
     "enabled": true
   },
