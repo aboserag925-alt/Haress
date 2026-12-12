@@ -2,4 +2,28 @@
 <resources>
     <string name="app_name">استراحة أهل الأثر</string>
     <string name="asset_statements" translatable="false">[{&quot;include&quot;: &quot;https://play.horrass96.com/.well-known/assetlinks.json&quot;}]</string>
+
+    <!-- Adhan notifications -->
+    <string name="channel_adhan">الأذان</string>
+    <string name="channel_adhan_description">تنبيه الأذان بصوت كامل</string>
+    <string name="channel_updates">تنبيهات عامة</string>
+    <string name="channel_updates_description">تنبيهات الدروس والبث</string>
+    <string name="adhan_title">الأذان</string>
+    <string name="adhan_body">حان وقت الصلاة</string>
+    <string name="adhan_body_named">حان وقت صلاة %1$s</string>
+    <string name="prayer_sample">الظهر</string>
+    <string name="adhan_settings_title">إشعارات الأذان</string>
+    <string name="adhan_settings_intro">عند وصول تنبيه الأذان يشغّل التطبيق تسجيل الأذان كاملًا، حتى لو كان التطبيق مغلقًا. يحتاج التطبيق إذن الإشعارات فقط.</string>
+    <string name="adhan_toggle_label">تفعيل إشعارات الأذان</string>
+    <string name="adhan_status_on">الإشعارات مفعّلة على هذا الجهاز.</string>
+    <string name="adhan_status_off">الإشعارات متوقفة.</string>
+    <string name="adhan_status_blocked">الإشعارات ممنوعة من إعدادات النظام، فلن يظهر صوت الأذان.</string>
+    <string name="adhan_status_unavailable">إشعارات الأذان غير مهيّأة في هذه النسخة من التطبيق.</string>
+    <string name="adhan_open_settings">فتح إعدادات إشعارات النظام</string>
+    <string name="adhan_test">تجربة صوت الأذان</string>
+    <string name="adhan_open_app">فتح التطبيق</string>
+    <string name="adhan_privacy_note">لا يجمع التطبيق أي بيانات إضافية: يتلقّى جهازك تنبيهات الأذان فقط، ويمكنك إيقافها من هنا في أي وقت.</string>
+    <string name="adhan_sound_credit">تسجيل الأذان من Wikimedia Commons برخصة CC0.</string>
+    <string name="shortcut_adhan_short">إشعارات الأذان</string>
+    <string name="shortcut_adhan_long">تشغيل أو إيقاف إشعارات الأذان</string>
 </resources>
