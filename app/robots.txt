@@ -15,8 +15,6 @@ Disallow: /admin.html
 
 User-agent: GPTBot
 User-agent: ClaudeBot
-Allow: /
-Disallow: /api/
-Disallow: /admin.html
+Disallow: /
 
 Sitemap: https://horrass96.com/sitemap.xml
