@@ -554,11 +554,17 @@ async function reserveAiCall(env, day) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ day })
     });
-    if (!response.ok) return 'budget_error';
+    /* العدّاد لو مش متاح على العامل (namespace مش مطبَّق مثلًا) لا يمنع الإجابة:
+       الحد الحقيقي المتبقي هو عدّاد الأسئلة لكل عنوان IP، والسبب يُكتب في السجل. */
+    if (!response.ok) {
+      console.error('assistant budget unavailable:', response.status);
+      return 'ok';
+    }
     const result = await response.json();
     return result.allowed === true ? 'ok' : 'budget_denied';
   } catch (error) {
-    return 'budget_error: ' + text(error && error.message).slice(0, 120);
+    console.error('assistant budget failure:', (error && error.message) || error);
+    return 'ok';
   }
 }
 
