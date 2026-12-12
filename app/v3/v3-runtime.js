@@ -272,6 +272,49 @@
     return loadLocation() ? 'manual' : 'auto';
   }
   function markManualLocation() { store(LOCATION_SOURCE_KEY, 'manual'); }
+  /*
+   * اختيار المدينة/المحافظة من قائمة جاهزة (محافظات مصر ومدن بره مصر).
+   * الاختيار ده بيتحفظ زي الموقع اليدوي بالظبط: إحداثيات على جهاز الزائر، ويغلب
+   * المكان التلقائي اللي جاي من شبكة الاستضافة، وبيسجّل اسم المكان عشان يظهر
+   * في سطر الحالة. القائمة نفسها في /v3/prayer-places.js.
+   */
+  var LOCATION_PLACE_KEY = 'ahl-athar-location-place';
+  function prayerPlaces() {
+    var places = window.HaressPrayerPlaces;
+    return places && typeof places.byId === 'function' ? places : null;
+  }
+  function placeLabel(place) {
+    var places = prayerPlaces();
+    if (places && typeof places.labelOf === 'function') return places.labelOf(place);
+    return place && place.name ? place.name : '';
+  }
+  /* القائمة بتتبني من نفس المصدر اللي بيتحسب منه المكان، فمفيش نسخة تانية من الأسماء. */
+  function fillCityChoices() {
+    var select = $('cityChoice'); if (!select) return;
+    var places = prayerPlaces();
+    if (!places) {
+      var field = select.closest ? select.closest('.field') : null;
+      if (field) field.hidden = true;
+      return;
+    }
+    function addGroup(title, list) {
+      if (!list || !list.length) return;
+      var group = document.createElement('optgroup');
+      group.label = title;
+      list.forEach(function (place) {
+        var option = document.createElement('option');
+        option.value = place.id; option.textContent = placeLabel(place);
+        group.appendChild(option);
+      });
+      select.appendChild(group);
+    }
+    addGroup('محافظات مصر', places.EGYPT);
+    addGroup('مدن خارج مصر', places.WORLD);
+  }
+  function resetCityChoice() {
+    clearStore(LOCATION_PLACE_KEY);
+    if ($('cityChoice')) $('cityChoice').value = '';
+  }
   function clearStore(key) {
     var storage = safeStorage(); if (!storage) return;
     try { storage.removeItem(key); } catch (e) {}
@@ -314,6 +357,7 @@
   function useAutoLocation() {
     store(LOCATION_SOURCE_KEY, 'auto');
     clearStore('ahl-athar-latitude'); clearStore('ahl-athar-longitude');
+    resetCityChoice();
     state.location = null; state.locationAuto = false; state.locationLabel = '';
     setTimezone(deviceTz);
     if ($('latitude')) $('latitude').value = ''; if ($('longitude')) $('longitude').value = '';
@@ -477,9 +521,23 @@
     }
     if (!store('ahl-athar-latitude',String(lat)) || !store('ahl-athar-longitude',String(lon))) return;
     markManualLocation();
+    resetCityChoice();
     setTimezone(deviceTz);
     state.location = { latitude:lat, longitude:lon }; state.locationAuto=false; state.locationLabel='';
     updateLocationStatus('تم حفظ الموقع'); updatePrayerTimes(); updateQibla();
+  }
+  /* اختيار المدينة من القائمة: نفس أثر الموقع اليدوي، ومعاه اسم المكان ومنطقته الزمنية. */
+  function chooseCity(id) {
+    var places = prayerPlaces(), place = places && places.byId(id);
+    if (!place) return;
+    if (!store('ahl-athar-latitude',String(place.latitude)) || !store('ahl-athar-longitude',String(place.longitude))) return;
+    markManualLocation(); store(LOCATION_PLACE_KEY, place.id);
+    setTimezone(place.timezone || deviceTz);
+    state.location = { latitude:place.latitude, longitude:place.longitude };
+    state.locationAuto = false; state.locationLabel = placeLabel(place);
+    if ($('latitude')) $('latitude').value = place.latitude;
+    if ($('longitude')) $('longitude').value = place.longitude;
+    updateLocationStatus('تم اختيار المدينة'); updatePrayerTimes(); updateQibla();
   }
   function locate() {
     if (!navigator.geolocation) { status('locationStatus','تحديد الموقع غير متاح. أدخل الإحداثيات يدويًا.',true); return; }
@@ -488,7 +546,7 @@
       state.location = { latitude:position.coords.latitude, longitude:position.coords.longitude };
       $('latitude').value = state.location.latitude.toFixed(6); $('longitude').value = state.location.longitude.toFixed(6);
       store('ahl-athar-latitude',String(state.location.latitude)); store('ahl-athar-longitude',String(state.location.longitude));
-      markManualLocation(); setTimezone(deviceTz); state.locationAuto=false; state.locationLabel='';
+      markManualLocation(); resetCityChoice(); setTimezone(deviceTz); state.locationAuto=false; state.locationLabel='';
       updateLocationStatus('تم تحديد الموقع بإذنك'); updatePrayerTimes(); updateQibla();
     }, function (error) {
       status('locationStatus',({1:'لم يُسمح بالوصول إلى الموقع. أدخل الإحداثيات يدويًا.',2:'تعذر تحديد الموقع الآن.',3:'انتهت مهلة تحديد الموقع.'})[error.code] || 'تعذر تحديد الموقع.',true);
@@ -1715,7 +1773,11 @@
     $('calcMethod').value=readStore('ahl-athar-calculation-method')||'auto';
     $('asrMadhab').value=readStore('ahl-athar-asr-madhab')||'shafi';
     state.location = locationSource()==='manual' ? loadLocation() : null;
-    if(state.location){$('latitude').value=state.location.latitude;$('longitude').value=state.location.longitude;updateLocationStatus('الموقع المحفوظ');}
+    if(state.location){
+      var savedPlace = prayerPlaces() ? prayerPlaces().byId(readStore(LOCATION_PLACE_KEY)) : null;
+      if(savedPlace){state.locationLabel=placeLabel(savedPlace);if(savedPlace.timezone)setTimezone(savedPlace.timezone);if($('cityChoice'))$('cityChoice').value=savedPlace.id;}
+      $('latitude').value=state.location.latitude;$('longitude').value=state.location.longitude;updateLocationStatus('الموقع المحفوظ');
+    }
     else detectAutoLocation();
     $('calcMethod').addEventListener('change',function(){store('ahl-athar-calculation-method',this.value);updatePrayerTimes();scheduleSync();});
     $('asrMadhab').addEventListener('change',function(){store('ahl-athar-asr-madhab',this.value);updatePrayerTimes();scheduleSync();});
@@ -1725,6 +1787,8 @@
     }
     $('saveLocation').addEventListener('click',saveLocation);$('locateBtn').addEventListener('click',locate);$('qiblaLocateBtn').addEventListener('click',locate);$('compassBtn').addEventListener('click',startCompass);
     if($('autoLocationBtn'))$('autoLocationBtn').addEventListener('click',useAutoLocation);
+    fillCityChoices();
+    if($('cityChoice'))$('cityChoice').addEventListener('change',function(){ if(this.value) chooseCity(this.value); });
     $('morningBtn').addEventListener('click',function(){selectPeriod('morning');});$('eveningBtn').addEventListener('click',function(){selectPeriod('evening');});
     $('librarySearch').addEventListener('input',function(){ $('librarySearchClear').disabled=!this.value; scheduleLibrarySearch(); syncLibrarySearchUrl(); });
     $('librarySearchClear').addEventListener('click',function(){ $('librarySearch').value=''; this.disabled=true; applyLibrarySearch(); syncLibrarySearchUrl(); $('librarySearch').focus(); });

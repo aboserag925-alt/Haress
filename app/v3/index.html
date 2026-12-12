@@ -46,6 +46,7 @@
 <script defer src="/v3/library-unified-ui.js?v=20261212-unified1"></script>
 <script defer src="/v3/lecture-recordings.js?v=20261207-rec1"></script>
 <script defer src="/v3/user-data-sync.js?v=20261208-sync1"></script>
+<script defer src="/v3/prayer-places.js?v=20261212-places1"></script>
 <script defer src="/v3/visitor-location.js?v=20261212-autoloc1"></script>
 <script defer src="/v3/answered-questions.js?v=20261212-qa1"></script>
 <script defer src="/v3/v3-runtime.js?v=20261212-radio2"></script>
@@ -210,13 +211,14 @@
             <details class="prayer-settings">
               <summary>الموقع اليدوي وطريقة الحساب</summary>
               <div class="settings-grid">
+                <label class="field" for="cityChoice">المدينة أو المحافظة<select id="cityChoice"><option value="">اختر مدينتك من القائمة</option></select></label>
                 <label class="field" for="calcMethod">طريقة حساب المواقيت<select id="calcMethod"><option value="auto">تلقائي حسب المنطقة الزمنية</option><option value="egypt">الهيئة المصرية العامة للمساحة</option><option value="umm">أم القرى</option><option value="mwl">رابطة العالم الإسلامي</option></select></label>
                 <label class="field" for="asrMadhab">طريقة حساب العصر<select id="asrMadhab"><option value="shafi">الشافعي والمالكي والحنبلي</option><option value="hanafi">الحنفي</option></select></label>
                 <label class="field" for="latitude">خط العرض<input id="latitude" type="number" step="any" inputmode="decimal" placeholder="30.0444"></label>
                 <label class="field" for="longitude">خط الطول<input id="longitude" type="number" step="any" inputmode="decimal" placeholder="31.2357"></label>
               </div>
               <p class="status">المنطقة الزمنية: <span id="timezoneLabel">حسب إعدادات جهازك</span></p>
-              <button class="outline-action" id="saveLocation" type="button">حفظ الموقع</button><button class="outline-action" id="autoLocationBtn" type="button">استخدام الموقع التلقائي</button><p id="prayerNotice" class="notice">المواقيت تُحسب على مكانك التقريبي اللي بيوصله الموقع من شبكة الاستضافة (المدينة والمنطقة الزمنية) من غير أي إذن، ولا يُخزّن على الخادم. اختيارك اليدوي يُحفظ على جهازك فقط ويغلب التلقائي.</p>
+              <button class="outline-action" id="saveLocation" type="button">حفظ الموقع</button><button class="outline-action" id="autoLocationBtn" type="button">استخدام الموقع التلقائي</button><p id="prayerNotice" class="notice">المواقيت تُحسب على مكانك التقريبي اللي بيوصله الموقع من شبكة الاستضافة (المدينة والمنطقة الزمنية) من غير أي إذن، ولا يُخزّن على الخادم. اختيارك اليدوي يُحفظ على جهازك فقط ويغلب التلقائي. اختيار المدينة من القائمة بيشتغل بنفس الطريقة: بيتحفظ على جهازك ويغلب التلقائي، و«استخدام الموقع التلقائي» بيرجّعك للتلقائي.</p>
             </details>
           </div>
           <div class="scene-card"><h3>تنبيه الأذان</h3><label class="field" for="adhanUrl">رابط ملف صوت الأذان<input id="adhanUrl" type="url" inputmode="url" placeholder="https://…"></label><button class="outline-action" id="saveAdhan" type="button">حفظ رابط الأذان</button><audio id="adhanAudio" class="audio-player" controls preload="none" hidden></audio><p id="audioStatus" class="status" role="status" aria-live="polite"></p></div>
