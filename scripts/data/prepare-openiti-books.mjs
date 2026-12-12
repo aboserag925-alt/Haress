@@ -10,6 +10,8 @@ import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseOpenITI, chunkBlocks, buildToc } from './openiti-parse.mjs';
+import { buildBookIndex } from './book-search-index.mjs';
+import { buildInvertedIndex, shardTokens, sizeReport } from './book-inverted-index.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const manifestPath = join(root, 'content', 'openiti-books.json');
@@ -38,6 +40,7 @@ await rm(outDir, { recursive: true, force: true });
 await mkdir(outDir, { recursive: true });
 const index = [];
 const failed = [];
+const searchFiles = [];
 let bytes = 0;
 for (const entry of manifest.entries) {
   try {
@@ -69,6 +72,37 @@ for (const entry of manifest.entries) {
       shamela_url: meta.LibURL || '', chunks: chunks.length, toc: buildToc(chunks)
     };
     await writeFile(join(dir, 'meta.json'), JSON.stringify(info));
+    /* فهرس البحث داخل النص: مقاطع ثابتة (٧٠٠ حرف) مع الجزء والصفحة.
+       القياس على النصوص الحقيقية (Dec 12, 2026): حجم الفهرس ≈ ١.١× حجم النص نفسه
+       (٣ كتب كبرى = ٤٤٠ ألف مقطع ≈ ١٥٥ ميجابايت)، وأكبر كتاب وحده (بحار الأنوار) ≈ ١٠٠ ميجابايت —
+       أي فوق حد Cloudflare البالغ ٢٥ ميجابايت للملف الواحد. لذلك الكتابة مقصورة على تشغيل
+       صريح (BOOK_SEARCH_INDEX=1) حتى يُختار تصميم أصغر (تقسيم إضافي أو فهرس معكوس أو بحث في العامل). */
+    if (process.env.BOOK_SEARCH_INDEX === '1') {
+      /* الفهرس المعكوس: كلمة → أرقام كتل، والشظايا تحت ٢٠ ميجابايت، ونص كل كتلة في ملف
+         صغير يُطلب عند البحث فقط. index.json يبقى صغيرًا (حدود الكتل + بداية كل شظية). */
+      const segments = buildBookIndex({ id: info.id, title: info.title, author: info.author }, chunks).segments;
+      const inverted = buildInvertedIndex(segments);
+      const shards = shardTokens(inverted);
+      await mkdir(join(dir, 'tokens'), { recursive: true });
+      await mkdir(join(dir, 'blocks'), { recursive: true });
+      for (const shard of shards) await writeFile(join(dir, 'tokens', shard.name), JSON.stringify(shard.tokens));
+      for (let b = 0; b < inverted.blocks.length; b += 1) {
+        const [start, end] = inverted.blocks[b];
+        const rows = [];
+        for (let i = start; i < end; i += 1) {
+          const row = inverted.segments[i];
+          rows.push([row[0], row[1], row[2], row[3], segments[i].t]);
+        }
+        await writeFile(join(dir, 'blocks', b + '.json'), JSON.stringify(rows));
+      }
+      await writeFile(join(dir, 'index.json'), JSON.stringify({
+        block_size: inverted.block_size,
+        blocks: inverted.blocks,
+        shards: shards.map((shard) => ({ name: shard.name, from: Object.keys(shard.tokens).sort()[0] || '' }))
+      }));
+      const report = sizeReport(inverted);
+      searchFiles.push({ id: info.id, segments: segments.length, blocks: report.blocks, tokens: report.tokens, index_bytes: report.index_bytes, shards: report.shards, largest_shard_bytes: report.largest_shard_bytes });
+    }
     index.push({
       id: info.id, title: info.title, author: info.author, died_ah: info.died_ah,
       subject: info.subject, section: info.section, chunks: info.chunks,
@@ -82,6 +116,18 @@ for (const entry of manifest.entries) {
   }
 }
 const sections = (manifest.sections || []).filter((s) => index.some((b) => b.section === s.id));
+/* بيان فهارس البحث: عدد المقاطع وحجم كل كتاب، ومجموع المكتبة — يُطبع في سجل البناء
+   ويُكتب ملفًا صغيرًا تقرأه الصفحة لتعرف أي كتاب له فهرس قبل أن تطلبه. */
+const searchTotals = searchFiles.reduce((acc, entry) => ({ segments: acc.segments + entry.segments, bytes: acc.bytes + entry.bytes }), { segments: 0, bytes: 0 });
+if (searchFiles.length) {
+  await writeFile(join(outDir, 'search-manifest.json'), JSON.stringify({
+    segment_chars: 700,
+    books: searchFiles,
+    total_segments: searchTotals.segments,
+    total_bytes: searchTotals.bytes
+  }));
+  console.log(`search index: ${searchTotals.segments} segments, ${(searchTotals.bytes / 1048576).toFixed(1)} MB (${searchFiles.length} books)`);
+}
 await writeFile(join(outDir, 'index.json'), JSON.stringify({
   source: manifest.source, terms: manifest.terms, copyright_position: manifest.copyright_position,
   sections, books: index
