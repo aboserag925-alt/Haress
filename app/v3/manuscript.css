@@ -135,3 +135,7 @@ h1,h2,.opening h1,.wordmark b{font-weight:700}
 :root[data-theme=light] .live-now{background:var(--ms-night)!important;color:var(--ms-night-ink)!important;border-color:var(--ms-night-line)!important;box-shadow:0 14px 34px rgba(15,31,25,.18)!important}
 :root[data-theme=light] .live-now :is(h2,p,b),:root[data-theme=light] #liveNowBody{color:var(--ms-night-ink)!important}
 :root[data-theme=light] .live-trial{color:#F2E2B8!important;border-color:var(--ms-night-gold)!important}
+
+/* بحث المكتبة الموحّد على الورق */
+:root[data-theme=light] .unified-search{background:var(--ms-card);border-color:var(--ms-line)}
+:root[data-theme=light] .usearch-field input{background:var(--ms-paper);border-color:var(--ms-line);color:var(--ms-ink)}
