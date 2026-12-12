@@ -572,6 +572,32 @@ async function telegramLibraryRoute(request, fetchImpl) {
   return response;
 }
 
+async function telegramDocumentsRoute(request, fetchImpl) {
+  const url = new URL(request.url);
+  if (url.pathname !== '/api/telegram-documents') return null;
+  const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' };
+  if (request.method !== 'GET') return new Response(JSON.stringify({ error: 'method' }), { status: 405, headers });
+  // التخزين من pages والموضع فقط: أي معامل آخر لا يفتح نسخة جديدة.
+  const pages = Math.min(10, Math.max(1, parseInt(url.searchParams.get('pages') || '2', 10) || 2));
+  // before=h1:123,h2:456 — موضع التصفّح لكل قناة، والفهرس يُقرأ على دفعات.
+  const cursors = {};
+  for (const pair of String(url.searchParams.get('before') || '').split(',')) {
+    const [handle, id] = pair.split(':');
+    if (/^[A-Za-z0-9_]{1,64}$/.test(handle || '') && /^\d{1,12}$/.test(id || '')) cursors[handle] = Number(id);
+  }
+  const cacheStore = typeof caches !== 'undefined' && caches && caches.default ? caches.default : null;
+  const cacheKey = new Request(`${url.origin}/api/telegram-documents?pages=${pages}&before=${Object.keys(cursors).sort().map((k) => k + ':' + cursors[k]).join(',')}`, { method: 'GET' });
+  if (cacheStore) {
+    try { const hit = await cacheStore.match(cacheKey); if (hit) return hit; } catch { /* no cache */ }
+  }
+  const loaded = await fetchTelegramDocuments(fetchImpl, pages, DOCUMENT_CHANNELS, cursors);
+  const response = new Response(JSON.stringify({ ok: loaded.ok, channels: DOCUMENT_CHANNELS, items: loaded.items, next: loaded.next, more: loaded.more }), { status: 200, headers: { ...headers, 'Cache-Control': 'public, max-age=43200' } });
+  if (cacheStore && loaded.ok && loaded.items.length) {
+    try { await cacheStore.put(cacheKey, response.clone()); } catch { /* cache is optional */ }
+  }
+  return response;
+}
+
 import { paytabsRoute } from './paytabs.js';
 import { publicApiRoute } from './public-api.js';
 import { authGateRoute } from './auth-gate.js';
@@ -598,6 +624,7 @@ export { AgentChat } from './agent-chat.js';
 export { AgentHeartbeat } from './agent-heartbeat.js';
 export { AssistantLimiter, AssistantLog } from './assistant-store.js';
 import { heartbeatRoute } from './agent-heartbeat.js';
+import { DOCUMENT_CHANNELS, fetchTelegramDocuments, documentImageResponse } from './telegram-documents.js';
 import { runHealthProbe } from './agent-health-probe.js';
 import { assistantRoute } from './assistant.js';
 import { dhikrGuardRoute } from './dhikr-guard.js';
@@ -872,6 +899,10 @@ async function routeRequest(request, env, fetchImpl, ctx) {
   if (paytabs) return paytabs;
   const telegramLibrary = await telegramLibraryRoute(request, fetchImpl);
   if (telegramLibrary) return telegramLibrary;
+  const telegramDocuments = await telegramDocumentsRoute(request, fetchImpl);
+  if (telegramDocuments) return telegramDocuments;
+  const documentImage = await documentImageResponse(request, fetchImpl);
+  if (documentImage) return documentImage;
 
   const mediaWebhook = await mediaWebhookRoute(request, env, ctx);
   if (mediaWebhook) return mediaWebhook;
