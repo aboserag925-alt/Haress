@@ -196,6 +196,23 @@ test('الفهرس المعكوس: صور الكلمة وتقاطع الكتل',
   assert.deepEqual(missing.missing, ['زززز']);
 });
 
+test('القسم الشيعي لا يظهر في البحث الموحّد، وله بحثه الخاص في الصفحة', () => {
+  const docs = U.buildIndex({
+    sections: [{ id: 'hadith', title: 'الحديث' }, { id: 'shia', title: 'كتب الشيعة الإمامية' }],
+    textBooks: [
+      { id: 'bukhari', title: 'صحيح البخاري', author: 'البخاري', section: 'hadith', chunks: 3 },
+      { id: 'kafi', title: 'الكافي', author: 'الكليني', section: 'shia', chunks: 5 }
+    ]
+  });
+  assert.equal(docs.book.length, 1);
+  assert.equal(docs.book[0].id, 'text:bukhari');
+  const result = U.search(docs, 'الكافي');
+  assert.equal(result.counts.book, 0);
+  /* الاستثناء متاح للاختبار ولأي شاشة تخصّ القسم نفسه. */
+  const withShia = U.buildIndex({ textBooks: [{ id: 'kafi', title: 'الكافي', section: 'shia', chunks: 1 }], includeShia: true });
+  assert.equal(withShia.book.length, 1);
+});
+
 test('أول عشر نتائج فقط مع عدد الباقي', () => {
   const hits = Array.from({ length: 23 }, (value, i) => ({ doc: { id: String(i) }, tier: 1, score: 1, index: i }));
   const first = U.page(hits, 10, 0);

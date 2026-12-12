@@ -148,9 +148,11 @@
       audioPromise
     ]).then(function (parts) {
       var texts = parts[0] || {};
+      /* كتب القسم الشيعي لا تدخل البحث الموحّد: القسم له قسمه وحقل بحثه الخاص
+         (#shiaSearch)، والفصل مطلوب صراحةً — لا خلط بين القسمين في نتيجة واحدة. */
       state.index = U.buildIndex({
         sections: texts.sections || [],
-        textBooks: texts.books || [],
+        textBooks: (texts.books || []).filter(function (book) { return String(book && book.section || '') !== 'shia'; }),
         pdfBooks: Array.isArray(parts[1]) ? parts[1] : [],
         audio: parts[2] || [],
         lessons: []
