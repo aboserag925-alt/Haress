@@ -8,7 +8,7 @@
 
   function setTheme(theme) {
     root.setAttribute('data-theme', theme);
-    if (themeMeta) themeMeta.setAttribute('content', theme === 'dark' ? '#0F1F19' : '#FBF8F1');
+    if (themeMeta) themeMeta.setAttribute('content', theme === 'dark' ? '#15221C' : '#F6F2E9');
     if (themeButton) {
       themeButton.setAttribute('aria-label', theme === 'dark' ? 'تفعيل المظهر الفاتح' : 'تفعيل المظهر الداكن');
       themeButton.textContent = theme === 'dark' ? '☼' : '◐';

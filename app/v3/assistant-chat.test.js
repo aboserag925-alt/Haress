@@ -108,5 +108,6 @@ test('الواجهة تبني العناصر بلا HTML من نص، وتُحم�
 
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   assert.match(html, /<script defer src="\/v3\/assistant-chat\.js\?v=/);
-  assert.match(html, /<link rel="stylesheet" href="\/v3\/assistant-chat\.css\?v=/);
+  // التنسيق داخل حزمة site.css (طلب واحد بدل ملف منفصل).
+  assert.ok(fs.readFileSync(path.join(__dirname, '..', '..', 'scripts', 'build', 'build-v3-css.mjs'), 'utf8').includes("'assistant-chat.css'"));
 });

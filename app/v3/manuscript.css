@@ -4,11 +4,13 @@
    المظهر الداكن من زر المظهر يبقى «ليل المجلس» في كل الصفحات. يُحمَّل آخر ملف. */
 
 :root{
-  --ms-paper:#FBF8F1; --ms-paper-2:#F4EFE3; --ms-card:#FFFFFF;
-  --ms-ink:#1D2B24; --ms-muted:#55605A; --ms-green:#173F35; --ms-green-2:#0F2E26;
-  --ms-gold:#B08A3E; --ms-gold-ink:#7A5A1E; --ms-line:#E2D9C6; --ms-line-2:#ECE5D5;
-  --ms-night:#0F1F19; --ms-night-2:#16291F; --ms-night-3:#1B3328; --ms-night-ink:#EDE6D6;
-  --ms-night-gold:#D4B062; --ms-night-line:rgba(212,176,98,.30);
+  /* ألوان غائمة: ذهبي عتيق وأخضر هادي، وتباين نص مريح (كل نص ≥ 4.5:1) من غير أبيض ناصع */
+  --ms-paper:#F6F2E9; --ms-paper-2:#EFE9DC; --ms-card:#FCFAF5;
+  --ms-ink:#29352F; --ms-muted:#5C665F; --ms-green:#33574A; --ms-green-2:#264237;
+  --ms-gold:#AE9663; --ms-gold-ink:#7A6539; --ms-line:#E3DBCB; --ms-line-2:#ECE6D9;
+  --ms-night:#18251F; --ms-night-2:#1F2F28; --ms-night-3:#26382F; --ms-night-ink:#E4DDCC;
+  --ms-night-gold:#C8AD78; --ms-night-line:rgba(200,173,120,.28);
+  --ms-night-cream:#ECE4D2; --ms-night-pale:#E9DCBC; --ms-night-muted:#A8B1A6; --ms-night-soft:#DCCB9F;
   --font-display:'Amiri','Noto Naskh Arabic',serif;
 }
 
@@ -36,7 +38,7 @@ h1,h2,.opening h1,.wordmark b{font-weight:700}
   --panel:var(--ms-card); --surface:var(--ms-paper-2);
   --ink:var(--ms-ink); --cream:var(--ms-green); --muted:var(--ms-muted);
   --navy:var(--ms-green); --navy-2:var(--ms-green-2); --royal:var(--ms-green);
-  --forest:var(--ms-green); --forest-2:var(--ms-green-2); --forest-soft:rgba(23,63,53,.07);
+  --forest:var(--ms-green); --forest-2:var(--ms-green-2); --forest-soft:rgba(51,87,74,.08);
   --gold:var(--ms-gold); --gold-2:var(--ms-gold-ink); --gold-soft:var(--ms-gold-ink);
   --gold-pale:var(--ms-green); --gold-deep:var(--ms-gold-ink);
   --bronze:var(--ms-gold-ink); --bronze-soft:var(--ms-gold);
@@ -71,7 +73,7 @@ h1,h2,.opening h1,.wordmark b{font-weight:700}
 /* الواجهة الرئيسية */
 :root[data-theme=light] .opening::before{background:var(--ms-paper)}
 :root[data-theme=light] :is(.opening-copy,.opening-aside){--cream:var(--ms-green);--muted:var(--ms-muted);--ink:var(--ms-ink);--forest:var(--ms-green);--panel:var(--ms-card);--id-gold-pale:var(--ms-green);--id-gold-soft:var(--ms-gold-ink);color:var(--ms-ink)}
-:root[data-theme=light] .opening-copy{background:var(--ms-card);border:1px solid var(--ms-line);box-shadow:0 1px 0 var(--ms-line-2),0 14px 34px rgba(29,43,36,.07)}
+:root[data-theme=light] .opening-copy{background:var(--ms-card);border:1px solid var(--ms-line);box-shadow:0 1px 0 var(--ms-line-2),0 14px 34px rgba(41,53,47,.07)}
 :root[data-theme=light] .opening-aside{box-shadow:none}
 :root[data-theme=light] .opening h1{color:var(--ms-green)}
 :root[data-theme=light] .opening h1 em{background:none;color:var(--ms-gold-ink);-webkit-text-fill-color:currentColor}
@@ -84,7 +86,7 @@ h1,h2,.opening h1,.wordmark b{font-weight:700}
 :root[data-theme=light] .signal-row{background:var(--ms-card);border-color:var(--ms-line);color:var(--ms-ink)}
 :root[data-theme=light] .daily-prayer,:root[data-theme=light] .prayer-up-next{background:var(--ms-card);color:var(--ms-ink);border:1px solid var(--ms-line)}
 :root[data-theme=light] .daily-prayer-times div{background:var(--ms-paper);border-color:var(--ms-line)}
-:root[data-theme=light] .daily-prayer-times div[aria-current]{background:rgba(23,63,53,.08);box-shadow:inset 0 -2px var(--ms-gold)}
+:root[data-theme=light] .daily-prayer-times div[aria-current]{background:rgba(51,87,74,.09);box-shadow:inset 0 -2px var(--ms-gold)}
 :root[data-theme=light] .daily-prayer-action{background:var(--ms-green);color:var(--ms-paper)}
 :root[data-theme=light] .daily-links > :is(a,button),
 :root[data-theme=light] .daily-links > :is(a,button):nth-child(n){background:var(--ms-card);color:var(--ms-ink);border-color:var(--ms-line)}
@@ -98,7 +100,7 @@ h1,h2,.opening h1,.wordmark b{font-weight:700}
 :root[data-theme=light] .colophon{background:var(--ms-paper-2);box-shadow:0 0 0 100vmax var(--ms-paper-2);border-top-color:var(--ms-line)}
 :root[data-theme=light] .drawer-panel{background:var(--ms-paper);border-color:var(--ms-line)}
 :root[data-theme=light] .drawer-theme{background:var(--ms-card)}
-:root[data-theme=light] .sponsor-tile{box-shadow:0 4px 14px rgba(29,43,36,.08);border-color:var(--ms-line)}
+:root[data-theme=light] .sponsor-tile{box-shadow:0 4px 14px rgba(41,53,47,.08);border-color:var(--ms-line)}
 :root[data-theme=light] #prayers .scene-heading{background:transparent!important}
 
 /* صفحة المكتبة وصفحة الدرس على الورق */
@@ -111,29 +113,29 @@ h1,h2,.opening h1,.wordmark b{font-weight:700}
 :root[data-theme=light] :is(.library-results:has(> #lectureItems),.library-results:has(> #mediaItems),.yt-library,.v3-collection,.library-player,.v3-video-modal,.live-now,.lesson-frame,.lesson-audio){
   --paper:var(--ms-night); --paper-deep:var(--ms-night-2); --paper-white:var(--ms-night-2);
   --panel:var(--ms-night-2); --surface:var(--ms-night-3);
-  --ink:var(--ms-night-ink); --cream:#F3ECDA; --muted:#A9B3A8;
-  --forest:#F3ECDA; --forest-soft:rgba(212,176,98,.12);
-  --gold:var(--ms-night-gold); --gold-2:#A98431; --gold-soft:#E4C983; --gold-pale:#F2E2B8; --gold-deep:#E4C983;
-  --line:var(--ms-night-line); --line-soft:rgba(212,176,98,.16); --gold-grad:var(--ms-night-gold);
-  --id-ink:var(--ms-night-ink); --id-cream:#F3ECDA; --id-muted:#A9B3A8;
-  --id-gold:var(--ms-night-gold); --id-gold-soft:#E4C983; --id-gold-pale:#F2E2B8;
-  --id-line:var(--ms-night-line); --id-line-soft:rgba(212,176,98,.16);
-  --id-green-950:#0B1813; --id-green-900:var(--ms-night); --id-green-800:var(--ms-night-2); --id-green-700:var(--ms-night-3);
+  --ink:var(--ms-night-ink); --cream:var(--ms-night-cream); --muted:var(--ms-night-muted);
+  --forest:var(--ms-night-cream); --forest-soft:rgba(200,173,120,.12);
+  --gold:var(--ms-night-gold); --gold-2:#A8915F; --gold-soft:var(--ms-night-soft); --gold-pale:var(--ms-night-pale); --gold-deep:var(--ms-night-soft);
+  --line:var(--ms-night-line); --line-soft:rgba(200,173,120,.15); --gold-grad:var(--ms-night-gold);
+  --id-ink:var(--ms-night-ink); --id-cream:var(--ms-night-cream); --id-muted:var(--ms-night-muted);
+  --id-gold:var(--ms-night-gold); --id-gold-soft:var(--ms-night-soft); --id-gold-pale:var(--ms-night-pale);
+  --id-line:var(--ms-night-line); --id-line-soft:rgba(200,173,120,.15);
+  --id-green-950:#131E19; --id-green-900:var(--ms-night); --id-green-800:var(--ms-night-2); --id-green-700:var(--ms-night-3);
   color:var(--ms-night-ink);
 }
 :root[data-theme=light] :is(.library-results:has(> #lectureItems),.library-results:has(> #mediaItems),.yt-library){
   background:var(--ms-night); border:1px solid var(--ms-night-line); border-radius:22px; padding:clamp(16px,3vw,26px);
 }
-:root[data-theme=light] :is(.library-results:has(> #lectureItems),.library-results:has(> #mediaItems),.yt-library) h3{color:#F2E2B8}
+:root[data-theme=light] :is(.library-results:has(> #lectureItems),.library-results:has(> #mediaItems),.yt-library) h3{color:var(--ms-night-pale)}
 :root[data-theme=light] .v3-collection{background:var(--ms-night);border-color:var(--ms-night-line)}
-:root[data-theme=light] .v3-collection .v3-collection-toggle{background:var(--ms-night-2);color:#F3ECDA}
-:root[data-theme=light] :is(.library-results:has(> #lectureItems),.library-results:has(> #mediaItems)) .v3-library-entry{background:var(--ms-night-2);border-color:rgba(212,176,98,.16);border-top-color:var(--ms-night-line)}
+:root[data-theme=light] .v3-collection .v3-collection-toggle{background:var(--ms-night-2);color:var(--ms-night-cream)}
+:root[data-theme=light] :is(.library-results:has(> #lectureItems),.library-results:has(> #mediaItems)) .v3-library-entry{background:var(--ms-night-2);border-color:rgba(200,173,120,.15);border-top-color:var(--ms-night-line)}
 :root[data-theme=light] :is(.library-results:has(> #lectureItems),.library-results:has(> #mediaItems),.yt-library,.library-player,.live-now) .gold-action{background:var(--ms-night-gold);color:var(--ms-night)}
-:root[data-theme=light] :is(.library-results:has(> #lectureItems),.library-results:has(> #mediaItems),.yt-library,.library-player,.live-now) .outline-action{color:#F2E2B8;border-color:var(--ms-night-line)}
+:root[data-theme=light] :is(.library-results:has(> #lectureItems),.library-results:has(> #mediaItems),.yt-library,.library-player,.live-now) .outline-action{color:var(--ms-night-pale);border-color:var(--ms-night-line)}
 :root[data-theme=light] .library-player{background:var(--ms-night);border-color:var(--ms-night-line)}
-:root[data-theme=light] .live-now{background:var(--ms-night)!important;color:var(--ms-night-ink)!important;border-color:var(--ms-night-line)!important;box-shadow:0 14px 34px rgba(15,31,25,.18)!important}
+:root[data-theme=light] .live-now{background:var(--ms-night)!important;color:var(--ms-night-ink)!important;border-color:var(--ms-night-line)!important;box-shadow:0 14px 34px rgba(24,37,31,.16)!important}
 :root[data-theme=light] .live-now :is(h2,p,b),:root[data-theme=light] #liveNowBody{color:var(--ms-night-ink)!important}
-:root[data-theme=light] .live-trial{color:#F2E2B8!important;border-color:var(--ms-night-gold)!important}
+:root[data-theme=light] .live-trial{color:var(--ms-night-pale)!important;border-color:var(--ms-night-gold)!important}
 
 /* بحث المكتبة الموحّد على الورق */
 :root[data-theme=light] .unified-search{background:var(--ms-card);border-color:var(--ms-line)}

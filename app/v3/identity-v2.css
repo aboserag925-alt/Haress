@@ -1,0 +1,98 @@
+/* هوية «ورق المخطوط» ٢: نفس الاتجاه، بلمسة أحدث.
+   ١ ألوان غائمة في الوضع الداكن كمان (الفاتح في manuscript.css).
+   ٢ تدرج خطوط واحد، وأصغر خط مقروء على الموبايل ١٢px.
+   ٣ تجربة موبايل: فهرس الأقسام شريط أفقي، وشريط سفلي يوضّح مكانك.
+   ٤ حركات خفيفة تحترم «تقليل الحركة». آخر ملف في الحزمة. */
+
+:root{
+  --fs-xs:12.5px; --fs-sm:14px; --fs-base:16px; --fs-md:17.5px; --fs-lg:20px;
+  --fs-xl:clamp(22px,1.1rem + 1.2vw,26px); --fs-2xl:clamp(26px,1.2rem + 2.2vw,34px); --fs-3xl:clamp(30px,1.3rem + 3.4vw,46px);
+  --lh-text:1.9; --lh-head:1.5;
+  --ease-out:cubic-bezier(.2,.8,.2,1);
+  --ring:var(--ms-gold-ink);
+  --shadow-soft:0 1px 0 rgba(41,53,47,.04),0 10px 26px -12px rgba(41,53,47,.18);
+  --shadow-lift:0 2px 0 rgba(41,53,47,.04),0 18px 34px -14px rgba(41,53,47,.24);
+}
+
+/* ── ١ الوضع الداكن «ليل المجلس» بنفس الدرجات الهادية ───────────────────────── */
+:root[data-theme=dark]{
+  --navy:#1A2A23; --navy-2:#1F2F28; --royal:#2A4038;
+  --gold:var(--ms-night-gold); --gold-2:#A8915F; --gold-soft:var(--ms-night-soft); --gold-pale:var(--ms-night-pale); --gold-deep:var(--ms-night-soft);
+  --paper:#15221C; --paper-deep:#1A2A23; --paper-white:#1F2F28; --panel:#1F2F28; --surface:#26382F;
+  --cream:var(--ms-night-cream); --ink:var(--ms-night-ink); --muted:var(--ms-night-muted);
+  --forest:#2A4038; --forest-2:#1A2A23; --forest-soft:rgba(200,173,120,.11);
+  --bronze:var(--ms-night-gold); --bronze-soft:var(--ms-night-soft);
+  --line:var(--ms-night-line); --line-soft:rgba(200,173,120,.15);
+  --gold-grad:linear-gradient(135deg,var(--ms-night-pale),var(--ms-night-gold) 60%,#A8915F);
+  --id-cream:var(--ms-night-cream); --id-ink:var(--ms-night-ink); --id-muted:var(--ms-night-muted);
+  --id-gold:var(--ms-night-gold); --id-gold-soft:var(--ms-night-soft); --id-gold-pale:var(--ms-night-pale);
+  --id-line:var(--ms-night-line); --id-line-soft:rgba(200,173,120,.15);
+  --id-green-950:#131E19; --id-green-900:#15221C; --id-green-800:#1A2A23; --id-green-700:#1F2F28;
+  --ring:var(--ms-night-soft);
+  --shadow-soft:0 10px 26px -14px rgba(0,0,0,.5); --shadow-lift:0 18px 34px -16px rgba(0,0,0,.6);
+}
+:root[data-theme=dark],:root[data-theme=dark] body{background:radial-gradient(120% 70% at 50% 0%,#22332B 0%,#1A2A23 45%,#15221C 100%)}
+:root[data-theme=dark] .masthead::before,:root[data-theme=dark] .v3-live::before{background:linear-gradient(120deg,#1E2E27,#1A2A23 55%,#15221C)}
+:root[data-theme=dark] .workspace .side-nav{background:var(--panel)}
+:root[data-theme=dark] .drawer-panel{background:linear-gradient(180deg,#1F2F28,#18251F)}
+:root[data-theme=dark] .masthead .primary-links button[aria-current="page"]{background:var(--ms-night-gold)!important;color:var(--ms-night)!important;border-color:transparent!important}
+
+/* ── ٢ تدرج الخطوط ──────────────────────────────────────────────────────────── */
+:is(.scene-heading,.section-heading,.discovery-heading) :is(h1,h2){font-size:var(--fs-2xl);line-height:var(--lh-head)}
+main h3{line-height:1.55}
+.opening h1{font-size:var(--fs-3xl)!important;line-height:1.45!important}
+:is(.opening-lede,.scene p,.about-meta,.daily-prayer-note){line-height:var(--lh-text)}
+.opening-lede{font-size:var(--fs-md)}
+@media(max-width:680px){
+  .opening-lede,.discovery-card p,.daily-prayer-note,.v3-library-entry p{font-size:var(--fs-sm)!important}
+  :is(.opening-kicker,.eyebrow,.supervision,.art-caption,.wordmark small,.discovery-card small,.signal-copy small,.v3-timeline-slots time){font-size:var(--fs-xs)!important}
+  .discovery-card b{font-size:var(--fs-md)!important}
+  .v4-mobile-nav :is(a,button){font-size:var(--fs-xs)!important}
+  .nav-item{font-size:var(--fs-sm)!important}
+}
+
+/* ── ٣ تجربة الموبايل ───────────────────────────────────────────────────────── */
+@media(max-width:680px){
+  /* فهرس الأقسام سطر واحد يتسحب بالعرض بدل كتلة بتزق المحتوى */
+  .workspace .side-nav{flex-wrap:nowrap!important;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;padding:8px!important;border-radius:16px!important;
+    -webkit-mask-image:linear-gradient(to left,#000 88%,transparent);mask-image:linear-gradient(to left,#000 88%,transparent)}
+  .workspace .side-nav::-webkit-scrollbar{display:none}
+  .workspace .side-nav .nav-item{flex:0 0 auto;white-space:nowrap;scroll-snap-align:start;border-radius:999px}
+  /* الشريط السفلي: المكان الحالي واضح بلون وخط علوي */
+  .v4-mobile-nav{background:color-mix(in srgb,var(--panel) 92%,transparent)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+  .v4-mobile-nav :is(a,button){position:relative;border-radius:14px!important}
+  .v4-mobile-nav [aria-current=page]{box-shadow:none!important;background:var(--forest-soft)!important;color:var(--ms-green)!important}
+  :root[data-theme=dark] .v4-mobile-nav [aria-current=page]{color:var(--ms-night-pale)!important}
+  .v4-mobile-nav [aria-current=page]::before{content:"";position:absolute;top:-8px;inset-inline:30%;height:3px;border-radius:0 0 3px 3px;background:var(--gold)}
+  .v4-mobile-nav button:active{background:var(--forest-soft)!important;color:inherit!important}
+  .drawer-link,.drawer-ask,.drawer-theme{min-height:46px}
+}
+
+/* حلقة تركيز واحدة واضحة لكل العناصر */
+:where(a,button,input,select,textarea,[tabindex]):focus-visible{outline:2px solid var(--ring);outline-offset:3px}
+
+/* ── ٤ حركات خفيفة ──────────────────────────────────────────────────────────── */
+@media(prefers-reduced-motion:no-preference){
+  :where(.gold-action,.outline-action,.radio-launch,.drawer-open,.drawer-link,.drawer-ask,.daily-prayer-action,.daily-links>*,.discovery-card,.v3-library-entry,.doc-card,.nav-item,.v4-mobile-nav :is(a,button),.primary-links button,[data-v3-theme-toggle]){
+    transition:transform .18s var(--ease-out),box-shadow .22s var(--ease-out),background-color .2s,border-color .2s,color .2s}
+  :where(.gold-action,.outline-action,.radio-launch,.drawer-open,.drawer-link,.drawer-ask,.daily-prayer-action,.daily-links>*,.nav-item,.v4-mobile-nav :is(a,button),.primary-links button,[data-v3-theme-toggle]):active{transform:scale(.96)}
+  @media(hover:hover){
+    :is(.discovery-card,.v3-library-entry,.doc-card,.daily-links>*):hover{transform:translateY(-3px);box-shadow:var(--shadow-lift)}
+    :is(.gold-action,.daily-prayer-action):hover{transform:translateY(-1px);box-shadow:var(--shadow-soft)}
+  }
+  /* الانتقال بين الأقسام: ظهور هادي من تحت */
+  :is(.scene,#dailyHome,.sponsors):not([hidden]){animation:ms-rise .34s var(--ease-out) both}
+  /* القائمة: الروابط بتدخل ورا بعض */
+  .site-drawer.is-open :is(.drawer-top,.drawer-links>*){animation:ms-slide .32s var(--ease-out) both}
+  .site-drawer.is-open .drawer-links>:nth-child(1){animation-delay:30ms}.site-drawer.is-open .drawer-links>:nth-child(2){animation-delay:55ms}
+  .site-drawer.is-open .drawer-links>:nth-child(3){animation-delay:80ms}.site-drawer.is-open .drawer-links>:nth-child(4){animation-delay:105ms}
+  .site-drawer.is-open .drawer-links>:nth-child(5){animation-delay:130ms}.site-drawer.is-open .drawer-links>:nth-child(n+6){animation-delay:155ms}
+  .drawer-panel{transition:transform .3s var(--ease-out)!important}
+  /* الشريط السفلي: الأيقونة الحالية بتنط نطة صغيرة */
+  .v4-mobile-nav [aria-current=page] svg{animation:ms-pop .38s var(--ease-out)}
+  .v4-mobile-nav [aria-current=page]::before{animation:ms-grow .3s var(--ease-out) both}
+}
+@keyframes ms-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes ms-slide{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+@keyframes ms-pop{0%{transform:scale(.85)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes ms-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
