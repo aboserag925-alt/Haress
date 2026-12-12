@@ -1960,3 +1960,14 @@ main h3{line-height:1.55}
 @keyframes ms-slide{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
 @keyframes ms-pop{0%{transform:scale(.85)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
 @keyframes ms-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+
+/* ── ٥ ألوان ثابتة قديمة كانت مشبعة: نفس المكان، بالدرجات الهادية ─────────── */
+.opening::before{background:radial-gradient(circle at 24% 42%,rgba(200,173,120,.16),transparent 42%),linear-gradient(180deg,#22332B 0%,#1A2A23 45%,#18251F 100%)!important}
+:root[data-theme=dark] .opening-copy{background:linear-gradient(160deg,#1F2F28,#1A2A23)}
+:root[data-theme=dark] .opening h1 em{background:linear-gradient(180deg,var(--ms-night-pale),var(--ms-night-gold));-webkit-background-clip:text;background-clip:text}
+:root[data-theme=light] :is(.gold-action,.nav-item.is-active){background:var(--ms-green)!important;color:var(--ms-paper)!important;border-color:var(--ms-green)!important}
+:root[data-theme=light] .gold-action:hover{background:var(--ms-green-2)!important}
+:root[data-theme=dark] :is(.gold-action,.nav-item.is-active),
+:root[data-theme=light] :is(.library-results,.yt-library,.library-player,.live-now,.v3-collection) .gold-action{background:var(--ms-night-gold)!important;color:var(--ms-night)!important;border-color:var(--ms-night-gold)!important}
+:root[data-theme=light] .opening .eyebrow{color:var(--ms-gold-ink)!important}
+.v4-audio-tools :is(select,input){accent-color:var(--ms-green)}
