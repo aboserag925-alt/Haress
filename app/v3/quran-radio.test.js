@@ -31,3 +31,14 @@ test('زر الإذاعة يبقى ظاهرًا على الرئيسية اليو
   assert.doesNotMatch(nudge, /#quranRadioButton/);
   assert.match(nudge, /body:has\(\.daily-home:not\(\[hidden\]\)\) \.masthead \.primary-links\{display:none!important\}/);
 });
+
+test('هيكل التطبيق القديم app/ يحمل نفس الزر الواحد، بلا لوحة ولا محطة', () => {
+  const legacy = fs.readFileSync(path.join(dir, '..', 'index.html'), 'utf8');
+  assert.equal((legacy.match(/id="quranRadioButton"/g) || []).length, 1);
+  assert.match(legacy, /<button class="tab radio-tab" id="quranRadioButton"[^>]*aria-pressed="false"/);
+  assert.match(legacy, /<audio id="quranRadioAudio"[^>]*hidden/);
+  assert.doesNotMatch(legacy, /quranRadioPanel|quranRadioStation|quranRadioMute|quranRadioOpen/);
+  const legacyApp = fs.readFileSync(path.join(dir, '..', 'app.js'), 'utf8');
+  assert.doesNotMatch(legacyApp, /quranRadioPanel|quranRadioStation|quranRadioMute|quranRadioOpen/);
+  assert.match(legacyApp, /https:\/\/horrass96\.com\/api\/quran-radio/);
+});

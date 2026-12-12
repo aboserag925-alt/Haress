@@ -1079,99 +1079,44 @@ document.getElementById('adhanAudio').addEventListener('ended', function () {
 });
 
 
-/* Quran Radio: Cairo stream with a graceful official Saudi web-player fallback. */
+/* Quran Radio: one button, the same stream the site serves through its Worker. */
 function initQuranRadio() {
   var button = document.getElementById('quranRadioButton');
-  var panel = document.getElementById('quranRadioPanel');
-  var station = document.getElementById('quranRadioStation');
   var audio = document.getElementById('quranRadioAudio');
-  var openButton = document.getElementById('quranRadioOpen');
-  var muteButton = document.getElementById('quranRadioMute');
   var status = document.getElementById('quranRadioStatus');
-  if (!button || !panel || !station || !audio || !openButton || !muteButton || !status) return;
-
-  var cairoUrl = 'https://stream.radiojar.com/8s5u5tpdtwzuv';
-  var cairoOfficial = 'https://misrquran.gov.eg/';
-  var saudiOfficial = 'https://radioplus.sba.sa/ar/live/4';
-  var volumeTimer = null;
-
-  function setStatus(message) { status.textContent = message; }
-  function syncButton() {
-    button.setAttribute('aria-expanded', panel.hidden ? 'false' : 'true');
-    button.textContent = panel.hidden ? 'إذاعة القرآن الكريم' : 'إغلاق الإذاعة';
+  var glyph = document.getElementById('quranRadioGlyph');
+  if (!button || !audio) return;
+  var stream = 'https://horrass96.com/api/quran-radio';
+  function setStatus(message) { if (status) status.textContent = message; }
+  function paint(on) {
+    button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    button.setAttribute('aria-label', (on ? 'إيقاف' : 'تشغيل') + ' إذاعة القرآن الكريم من القاهرة');
+    if (glyph) glyph.textContent = on ? '❙❙' : '◖';
   }
-  function syncMute() {
-    muteButton.textContent = audio.muted ? 'إلغاء الكتم' : 'كتم الإذاعة';
-    muteButton.setAttribute('aria-pressed', audio.muted ? 'true' : 'false');
-  }
-  function stopAudio() {
-    if (volumeTimer) window.clearTimeout(volumeTimer);
+  function stop() {
     audio.pause();
     audio.removeAttribute('src');
-    audio.load();
-  }
-  function raiseVolumeAfterFiveSeconds() {
-    if (volumeTimer) window.clearTimeout(volumeTimer);
-    volumeTimer = window.setTimeout(function () {
-      if (!audio.paused && !audio.muted && station.value === 'cairo') audio.volume = 0.16;
-    }, 5000);
-  }
-  function playCairo() {
-    stopAudio();
-    audio.src = cairoUrl;
-    audio.volume = 0.06;
-    openButton.href = cairoOfficial;
-    openButton.textContent = 'الموقع الرسمي لإذاعة القاهرة';
-    if (audio.muted) {
-      setStatus('الإذاعة مكتومة. ألغِ الكتم ثم اضغط تشغيل.');
-      return;
-    }
-    var result = audio.play();
-    if (result && typeof result.catch === 'function') {
-      result.then(function () {
-        setStatus('إذاعة القرآن الكريم — القاهرة تعمل بصوت منخفض.');
-        raiseVolumeAfterFiveSeconds();
-        syncButton();
-      }).catch(function () {
-        setStatus('قد يمنع المتصفح التشغيل التلقائي. اضغط تشغيل من مشغل الصوت.');
-      });
-    }
+    try { audio.load(); } catch (error) {}
+    paint(false);
   }
   button.addEventListener('click', function () {
-    panel.hidden = !panel.hidden;
-    syncButton();
-    if (!panel.hidden && station.value === 'cairo' && audio.paused) playCairo();
-  });
-  station.addEventListener('change', function () {
-    if (station.value === 'saudi') {
-      stopAudio();
-      openButton.href = saudiOfficial;
-      openButton.textContent = 'فتح البث الرسمي السعودي';
-      setStatus('البث السعودي الرسمي متاح عبر مشغل هيئة الإذاعة والتلفزيون. افتح الرابط الرسمي؛ لم نعتمد رابط بث مباشر غير موثّق.');
+    if (!audio.paused) { stop(); setStatus('أُوقفت الإذاعة.'); return; }
+    if (!audio.getAttribute('src')) audio.src = stream;
+    var result = audio.play();
+    if (result && typeof result.then === 'function') {
+      result.then(function () { paint(true); setStatus('تعمل إذاعة القرآن الكريم من القاهرة.'); })
+        .catch(function () { paint(false); setStatus('لم يبدأ البث. اضغط الزر مرة أخرى.'); });
     } else {
-      playCairo();
+      paint(true);
     }
-    syncButton();
   });
-  muteButton.addEventListener('click', function () {
-    audio.muted = !audio.muted;
-    syncMute();
-    if (!audio.muted && station.value === 'cairo' && audio.paused) playCairo();
-    else if (audio.muted && volumeTimer) window.clearTimeout(volumeTimer);
-  });
-  audio.addEventListener('play', function () {
-    if (station.value === 'cairo') {
-      setStatus('إذاعة القرآن الكريم — القاهرة تعمل.');
-      raiseVolumeAfterFiveSeconds();
-    }
-    syncButton();
-  });
+  audio.addEventListener('playing', function () { paint(true); });
   audio.addEventListener('error', function () {
-    setStatus('تعذر تحميل بث القاهرة حاليًا. يمكنك فتح الموقع الرسمي للإذاعة.');
+    if (!audio.getAttribute('src')) return;
+    stop();
+    setStatus('تعذّر تشغيل الإذاعة الآن. جرّب بعد قليل.');
   });
-  audio.addEventListener('pause', syncButton);
-  syncMute();
-  openButton.href = cairoOfficial;
+  paint(false);
   /* No autoplay on page load: playback starts only from a visitor click. */
 }
 

@@ -83,23 +83,10 @@
 <button class="tab" id="t6" type="button" aria-pressed="false" data-csp-show="q">الأسئلة</button>
 <button class="tab" id="t7" type="button" aria-pressed="false" data-csp-show="about">عن المجلس</button>
 <button class="tab" id="t8" type="button" aria-pressed="false" data-csp-show="account">حسابي</button>
-<button class="tab radio-tab" id="quranRadioButton" type="button" aria-expanded="false" aria-controls="quranRadioPanel">إذاعة القرآن الكريم</button>
+<button class="tab radio-tab" id="quranRadioButton" type="button" aria-pressed="false" aria-label="تشغيل إذاعة القرآن الكريم من القاهرة">إذاعة القرآن <span id="quranRadioGlyph" aria-hidden="true">◖</span></button>
 </nav>
-<section class="radio-panel" id="quranRadioPanel" hidden aria-label="مشغل إذاعة القرآن الكريم">
-  <div class="radio-panel-head"><strong>إذاعة القرآن الكريم</strong><span>القاهرة — مصر افتراضيًا</span></div>
-  <label class="field" for="quranRadioStation">اختر الإذاعة
-    <select id="quranRadioStation">
-      <option value="cairo" selected>إذاعة القرآن الكريم — القاهرة</option>
-      <option value="saudi">إذاعة القرآن الكريم — السعودية (الموقع الرسمي)</option>
-    </select>
-  </label>
-  <audio id="quranRadioAudio" controls preload="none" playsinline aria-label="بث إذاعة القرآن الكريم من القاهرة"></audio>
-  <div class="radio-controls">
-    <button class="btn" id="quranRadioMute" type="button" aria-pressed="false">كتم الإذاعة</button>
-    <a class="btn radio-official" id="quranRadioOpen" href="https://misrquran.gov.eg/" target="_blank" rel="noopener noreferrer">الموقع الرسمي للإذاعة</a>
-  </div>
-  <p id="quranRadioStatus" class="status" role="status" aria-live="polite">محاولة تشغيل إذاعة القاهرة. إذا منع المتصفح التشغيل التلقائي، اضغط تشغيل من المشغل.</p>
-</section>
+<audio id="quranRadioAudio" preload="none" playsinline hidden></audio>
+<p id="quranRadioStatus" class="status" role="status" aria-live="polite"></p>
 <section id="sched" aria-label="جدول الدروس الأسبوعي"></section>
 <section id="prayers" hidden>
 <div class="card">
