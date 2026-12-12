@@ -32,6 +32,7 @@ public class AdhanSettingsActivity extends Activity {
     private TextView status;
     private Button openSystemSettings;
     private boolean updating;
+    private boolean pendingTest;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -83,7 +84,11 @@ public class AdhanSettingsActivity extends Activity {
                 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
         if (granted) {
             AdhanSubscription.apply(this, true);
+            if (pendingTest) {
+                playTestAdhan();
+            }
         }
+        pendingTest = false;
         refresh();
     }
 
@@ -121,11 +126,23 @@ public class AdhanSettingsActivity extends Activity {
         finish();
     }
 
+    /** The test needs the notification permission too, so ask for it on the way. */
     private void tryAdhan() {
-        AdhanNotifications.showAdhan(this, getString(R.string.prayer_sample));
         if (!AdhanSubscription.notificationsAllowed(this)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pendingTest = true;
+                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},
+                        REQUEST_NOTIFICATIONS);
+                return;
+            }
             status.setText(R.string.adhan_status_blocked);
+            return;
         }
+        playTestAdhan();
+    }
+
+    private void playTestAdhan() {
+        AdhanNotifications.showAdhan(this, getString(R.string.prayer_sample));
     }
 
     private int dp(int value) {
