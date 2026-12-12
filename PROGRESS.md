@@ -40,5 +40,5 @@
 - Workflow الفحص: run واحد، فشل في خطوة التوكن (إصلاحها في هذا الـPR). لم يُنشر شيء.
 
 ## إشعارات الأذان (FCM)
-- الفرع: `instinct/feat/adhan-notifications` — للمراجعة فقط. لم يُدمج، ولم يُنشر، ولم تُرفع أي حزمة على Play.
+- PR #350 على فرع `instinct/feat/adhan-notifications` — للمراجعة فقط. لم يُدمج، ولم يُنشر، ولم تُرفع أي حزمة على Play.
 - يحتاج من محمد: مشروع Firebase (مجاني) + `google-services.json` + حساب خدمة FCM للإرسال. التفاصيل في `ANDROID.md` قسم ٥.
