@@ -674,6 +674,8 @@ export function clientAddress(request) {
   return text(direct) || 'unknown';
 }
 
+/* المصادر في الرد النهائي هي كل مواد الفهرس (حتى ٥) ولو النص المولّد ذكر مادة واحدة:
+   النص قصير (≤ ٢٥٠ حرف) فيذكر مادة أو مادتين، والقارئ لازم يلاقي البدائل كلها تحته بروابطها. */
 function sourcesOf(items) {
   return items.slice(0, MAX_SOURCES).map((item) => ({ title: item.title, url: item.url, kind: item.kind }));
 }

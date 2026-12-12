@@ -451,6 +451,20 @@ test('الجواب الطويل يُقص عند ٢٥٠ حرفًا وعند آخ�
   assert.ok(clampAnswer('ا'.repeat(500)).length <= 251);
 });
 
+test('الجواب القصير يفضل معاه كل مصادر الفهرس، مش المصدر اللي ذكره النص وحده', async () => {
+  resetCatalogCache();
+  const env = fakeEnv({ AI: { run: async () => ({ response: 'مجلس صحيح مسلم [1] في قسم المجالس.' }) } });
+  const data = await payload(await ask(env, { question: 'فين تسجيل مجلس صحيح مسلم؟' }, { 'cf-connecting-ip': '198.51.100.31' }));
+  assert.equal(data.mode, 'content');
+  assert.ok(data.answer.length <= 250, 'الطول: ' + data.answer.length);
+  assert.ok(!/\[2\]/.test(data.answer), 'النص المولّد ذكر مادة واحدة');
+  assert.ok(data.sources.length > 1, 'أكتر من المصدر اللي ذكره النص: ' + data.sources.length);
+  assert.ok(data.sources.length >= 3, 'قايمة المواد كاملة مش مصدر واحد');
+  data.sources.forEach((source) => {
+    assert.ok(source.title && source.url, 'كل مصدر بعنوانه ورابطه');
+  });
+});
+
 test('رسالة النموذج تحمل قواعد المنع ومواد الفهرس فقط', () => {
   const items = retrieve('صحيح مسلم', buildCatalog({ audio: audioArchive() }), { scope: 'site' });
   const messages = composeMessages('فين تسجيل مجلس صحيح مسلم؟', items);
