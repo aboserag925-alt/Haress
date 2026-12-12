@@ -6,3 +6,6 @@ keystore.properties
 local.properties
 .gradle/
 build/
+
+# Firebase config (added per build, never committed)
+google-services.json

@@ -12,6 +12,8 @@
  * لا يوجد وكيل خارجي. لا تُطبع أي أسرار ولا تُعاد في أي استجابة.
  */
 
+import { ANSWERED_CATEGORIES } from './answered-questions.js';
+
 const SUPABASE_BUCKET = 'haress-media';
 const LIBRARY_MANIFEST_KEY = 'library/media-index.json';
 const LIBRARY_MANIFEST_MAX_AGE_SECONDS = 60;
@@ -42,6 +44,9 @@ const LIBRARY_EXTENSIONS = new Set([
 
 const MIN_QUESTION_LENGTH = 5;
 const MAX_QUESTION_LENGTH = 1600;
+/* وسيلة تواصل اختيارية مع السؤال: بريد أو حساب تيليجرام، تُرسل إلى مجموعة الفريق وحدها. */
+const MAX_CONTACT_LENGTH = 120;
+const CATEGORY_LABELS = new Map(ANSWERED_CATEGORIES.map(function (entry) { return [entry.slug, entry.label]; }));
 const MAX_BODY_BYTES = 16 * 1024;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT = 5;
@@ -436,8 +441,18 @@ async function consumeSharedDailyCap(env, cap, now, fetchImpl) {
   return (await response.json()) === true;
 }
 
-async function sendToTelegram(question, env, fetchImpl) {
-  const message = 'سؤال جديد من الموقع:\n\n' + question;
+/* نص الرسالة كما يقرأه الفريق في تيليجرام: السؤال، ثم تصنيفه، ثم وسيلة التواصل إن وُجدت.
+   الرسالة نص عادي بلا parse_mode، فلا تفسير لرموز داخلها. */
+export function questionMessage(question, category, contact) {
+  const lines = ['سؤال جديد من الموقع:', '', question];
+  const label = CATEGORY_LABELS.get(category);
+  if (label) lines.push('', 'التصنيف: ' + label);
+  if (contact) lines.push('وسيلة التواصل (اختيارية): ' + contact);
+  return lines.join('\n');
+}
+
+async function sendToTelegram(question, category, contact, env, fetchImpl) {
+  const message = questionMessage(question, category, contact);
   let result;
   try {
     result = await fetchImpl('https://api.telegram.org/bot' + cleanValue(env.TELEGRAM_BOT_TOKEN) + '/sendMessage', {
@@ -497,6 +512,25 @@ async function questionsRoute(request, env, fetchImpl) {
     return jsonResponse(400, { error: 'يجب أن يكون السؤال بين 5 و1600 حرف.' });
   }
 
+  /* التصنيف ووسيلة التواصل اختياريان، ولا يُحفظان في الموقع: يمران إلى رسالة تيليجرام فقط. */
+  let category = '';
+  if (body.category !== undefined && body.category !== null && body.category !== '') {
+    if (typeof body.category !== 'string' || !CATEGORY_LABELS.has(body.category)) {
+      return jsonResponse(400, { error: 'التصنيف غير معروف.' });
+    }
+    category = body.category;
+  }
+  let contact = '';
+  if (body.contact !== undefined && body.contact !== null && body.contact !== '') {
+    if (typeof body.contact !== 'string') {
+      return jsonResponse(400, { error: 'وسيلة التواصل غير صالحة.' });
+    }
+    contact = body.contact.replace(/[\u0000-\u001F\u007F]+/g, ' ').trim();
+    if (contact.length < 3 || contact.length > MAX_CONTACT_LENGTH) {
+      return jsonResponse(400, { error: 'وسيلة التواصل يجب أن تكون بين 3 و120 حرفًا.' });
+    }
+  }
+
   const turnstileEnabled = (env.DEPLOYMENT_ENV === 'production') ||
     env.TURNSTILE_ENABLED === 'true' || Boolean(env.TURNSTILE_SECRET_KEY);
   if (turnstileEnabled) {
@@ -522,7 +556,7 @@ async function questionsRoute(request, env, fetchImpl) {
   }
 
   try {
-    await sendToTelegram(question, env, fetchImpl);
+    await sendToTelegram(question, category, contact, env, fetchImpl);
   } catch {
     return jsonResponse(502, { error: 'تعذر تأكيد إرسال السؤال إلى Telegram.', telegramSent: false });
   }

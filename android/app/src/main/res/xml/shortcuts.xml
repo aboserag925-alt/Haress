@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="adhan_settings"
+        android:shortcutLongLabel="@string/shortcut_adhan_long"
+        android:shortcutShortLabel="@string/shortcut_adhan_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.horass96.haress.AdhanSettingsActivity"
+            android:targetPackage="com.horass96.haress" />
+    </shortcut>
+</shortcuts>

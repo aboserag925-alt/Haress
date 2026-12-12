@@ -9,12 +9,12 @@ const page = readPage(path.join(__dirname, 'admin.html'));
 
 test('the admin page splits its sections into tabs, one visible at a time', () => {
   assert.match(page, /id="adminTabs"/);
-  for (const name of ['lectures', 'add', 'supervisors', 'audit', 'stats']) {
+  for (const name of ['lectures', 'add', 'supervisors', 'qa', 'audit', 'stats']) {
     assert.match(page, new RegExp('data-tab="' + name + '"'), name + ' tab button');
     assert.match(page, new RegExp('data-tabpanel="' + name + '"'), name + ' panel');
     assert.match(page, new RegExp('body:not\\(\\[data-active-tab="' + name + '"\\]\\) \\[data-tabpanel="' + name + '"\\]'), name + ' hide rule');
   }
-  for (const label of ['المحاضرات', 'المشرفون', 'سجل الإجراءات']) assert.ok(page.includes('>' + label + '<'), label);
+  for (const label of ['المحاضرات', 'المشرفون', 'الأسئلة والأجوبة', 'سجل الإجراءات']) assert.ok(page.includes('>' + label + '<'), label);
 });
 
 test('each section keeps its original panel, ids and handlers', () => {

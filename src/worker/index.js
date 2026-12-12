@@ -36,7 +36,7 @@ const HOP_BY_HOP_HEADERS = new Set([
 
 // Each section of the v3 site has its own shareable address. They all serve the same page; the page
 // reads the path and opens the matching view (app/v3/routes.js keeps the list in step with this one).
-const V3_VIEW_PATH = /^\/v3\/(?:worship(?:\/(?:qibla|adhkar))?|library(?:\/hadith(?:\/bukhari)?)?|sections|questions|council|account|suggestions|sponsors|greats|lectures|members)\/?$/;
+const V3_VIEW_PATH = /^\/v3\/(?:worship(?:\/(?:qibla|adhkar))?|library(?:\/hadith(?:\/bukhari)?)?|sections|questions(?:\/answered)?|council|account|suggestions|sponsors|greats|lectures|members)\/?$/;
 const STATIC_FONT_PATH = /\.(?:woff2?|ttf|otf)$/i;
 const SHARED_ROOT_SCRIPTS = new Set(['/auth-client.js', '/runtime-config.js', '/supabase-config.js', '/turnstile-config.js', '/onesignal-config.js']);
 const STATIC_IMAGE_PATH = /\.(?:avif|webp|jpe?g|png|gif|svg|ico)$/i;
@@ -600,6 +600,7 @@ async function telegramDocumentsRoute(request, fetchImpl) {
 
 import { paytabsRoute } from './paytabs.js';
 import { publicApiRoute } from './public-api.js';
+import { answeredQuestionsRoute } from './answered-questions.js';
 import { authGateRoute } from './auth-gate.js';
 import { adminApiRoute } from './admin-api.js';
 import { memberApiRoute } from './members.js';
@@ -630,6 +631,7 @@ import { runHealthProbe } from './agent-health-probe.js';
 import { assistantRoute } from './assistant.js';
 import { adhanRoute, runAdhanPush } from './adhan-push.js';
 import { dhikrGuardRoute } from './dhikr-guard.js';
+import { visitorLocationRoute } from './visitor-location.js';
 
 // Book PDFs are ~10-13 MB parts. Workers static assets answer a Range request for them with the
 // whole file (200), so pdf.js had to download every part in full before showing page 1, which
@@ -797,6 +799,44 @@ export async function audioStreamRoute(request, env, fetchImpl = globalThis.fetc
 }
 
 /*
+ * إذاعة القرآن الكريم من القاهرة تبثّ على راديو جار عبر HTTP فقط (stream.radiojar.com يحوّل
+ * إلى عقدة بلا TLS)، والمتصفح يمنع وسيطًا غير مشفّر داخل صفحة مشفّرة، فيُمرَّر البث من هنا
+ * بنفس أصل الموقع. لا يُخزَّن شيء ولا يُعاد توجيه الطلب إلى وجهة يختارها الزائر: المصدر ثابت.
+ */
+const QURAN_RADIO_PATH = '/api/quran-radio';
+const QURAN_RADIO_UPSTREAM = 'http://stream.radiojar.com/8s5u5tpdtwzuv';
+
+export async function quranRadioRoute(request, env, fetchImpl = globalThis.fetch) {
+  if (new URL(request.url).pathname !== QURAN_RADIO_PATH) return null;
+  if (!['GET', 'HEAD'].includes(request.method)) {
+    return new Response(null, { status: 405, headers: { ...SECURITY_HEADERS, Allow: 'GET, HEAD' } });
+  }
+  let upstream = null;
+  try {
+    upstream = await fetchImpl(QURAN_RADIO_UPSTREAM, {
+      method: 'GET',
+      redirect: 'follow',
+      headers: { accept: 'audio/mpeg,*/*', 'accept-encoding': 'identity', 'user-agent': 'HaressRadio/1.0' }
+    });
+  } catch (error) {
+    upstream = null;
+  }
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
+  headers.set('Access-Control-Allow-Origin', '*');
+  headers.set('Cache-Control', 'no-store');
+  if (!upstream || !upstream.ok || !upstream.body) {
+    return new Response(null, { status: 502, headers });
+  }
+  headers.set('Content-Type', 'audio/mpeg');
+  if (request.method === 'HEAD') {
+    if (upstream.body && typeof upstream.body.cancel === 'function') upstream.body.cancel().catch(() => {});
+    return new Response(null, { status: 200, headers });
+  }
+  return new Response(upstream.body, { status: 200, headers });
+}
+
+/*
  * نطاق واحد للموقع: www.horrass96.com يخدم نفس الصفحات بلا تحويل، فتظهر نسختان لكل
  * صفحة في فهرس Google وتتفرّق الإشارات بينهما. التحويل هنا 301 دائم إلى الأصل، ويحفظ
  * المسار والاستعلام. (نطاق العامل نفسه، *.workers.dev، لا يبدأ بـwww فلا يتأثر.)
@@ -884,10 +924,16 @@ async function routeRequest(request, env, fetchImpl, ctx) {
   const dhikrGuard = dhikrGuardRoute(request);
   if (dhikrGuard) return dhikrGuard;
 
+  // مكان الزائر التقريبي من شبكة Cloudflare، عشان مواقيت الصلاة تظهر من غير إذن تحديد موقع.
+  const visitorLocation = visitorLocationRoute(request);
+  if (visitorLocation) return visitorLocation;
+
   const bookPdf = await bookPdfRoute(request, env);
   if (bookPdf) return bookPdf;
   const audioStream = await audioStreamRoute(request, env, fetchImpl);
   if (audioStream) return audioStream;
+  const quranRadio = await quranRadioRoute(request, env, fetchImpl);
+  if (quranRadio) return quranRadio;
   const supabaseProxied = await proxyToSupabaseFunction(request, env, fetchImpl);
   if (supabaseProxied) return supabaseProxied;
 
@@ -916,6 +962,10 @@ async function routeRequest(request, env, fetchImpl, ctx) {
   // وإن نقصت إعداداتها ينتهي الطلب بـ 404 عربي، فلا يوجد وكيل خارجي بعد الآن.
   const nativePublic = await publicApiRoute(request, env, fetchImpl);
   if (nativePublic) return nativePublic;
+
+  // «الأسئلة والأجوبة»: قراءة عامة للأسئلة التي وافق الفريق على نشرها فقط، بلا أي بيانات سائل.
+  const answeredQuestions = await answeredQuestionsRoute(request, env, fetchImpl);
+  if (answeredQuestions) return answeredQuestions;
 
   // قسم المشتركين: كل ما فيه يُقرأ هنا بعد التحقق من رمز الجلسة وحالة الاشتراك،
   // ولا يُكشف محتواه لغير المشترك النشط.

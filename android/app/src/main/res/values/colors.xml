@@ -3,5 +3,6 @@
     <color name="colorPrimary">#08251A</color>
     <color name="colorPrimaryDark">#04170F</color>
     <color name="backgroundColor">#08251A</color>
+    <color name="settingsBackground">#FDFCF8</color>
     <color name="ic_launcher_background">#08251A</color>
 </resources>

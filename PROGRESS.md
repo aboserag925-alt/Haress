@@ -38,3 +38,7 @@
 - horrass96.com: منشور على e662cc2 (#291, #292). #293 مدموج وغير منشور.
 - play.horrass96.com: قديم (محتوى قديم، `app-mode.js` غير موجود). Worker اسمه `hares-play-reader`. نشره بالـworkflow اليدوي بعد موافقة محمد.
 - Workflow الفحص: run واحد، فشل في خطوة التوكن (إصلاحها في هذا الـPR). لم يُنشر شيء.
+
+## إشعارات الأذان (FCM)
+- PR #350 على فرع `instinct/feat/adhan-notifications` — للمراجعة فقط. لم يُدمج، ولم يُنشر، ولم تُرفع أي حزمة على Play.
+- يحتاج من محمد: مشروع Firebase (مجاني) + `google-services.json` + حساب خدمة FCM للإرسال. التفاصيل في `ANDROID.md` قسم ٥.

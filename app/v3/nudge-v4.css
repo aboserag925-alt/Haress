@@ -34,8 +34,9 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--bronze-soft)!import
 
 @media(max-width:680px){
   html{scroll-padding-block-end:calc(82px + env(safe-area-inset-bottom))}
-  body:has(.daily-home:not([hidden])) .masthead .primary-links,
-  body:has(.daily-home:not([hidden])) .masthead #quranRadioButton{display:none!important}
+  /* روابط التنقل تُخفى على الرئيسية اليومية (الوصول السريع يقوم مقامها)، أما زر الإذاعة فيبقى
+     ظاهرًا: هو المشغّل الوحيد بعد أن صار تشغيل الإذاعة زرًّا واحدًا في الشريط العلوي. */
+  body:has(.daily-home:not([hidden])) .masthead .primary-links{display:none!important}
   .daily-home{display:grid;gap:18px;margin-block:16px 22px}
   .daily-home h2{margin:0;font-size:20px;line-height:1.4}
   .daily-prayer{

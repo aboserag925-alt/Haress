@@ -141,6 +141,78 @@
     {
       "id": "al-ihtijaj",
       "source": "مشروع OpenITI"
+    },
+    {
+      "id": "al-muqnia",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "al-shafi-fi-al-imama",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "amali-al-murtada",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "al-intisar",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "al-mabsut",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "al-khilaf",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "al-nihaya",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "amali-al-tusi",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "makarim-al-akhlaq",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "al-sarair",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "iqbal-al-acmal",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "mukhtalaf-al-shia",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "tahrir-al-ahkam",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "qawaid-al-ahkam",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "kashf-al-murad",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "khulasat-al-aqwal",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "al-lumca-al-dimashqiyya",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "tafsir-al-safi",
+      "source": "مشروع OpenITI"
     }
   ]
 }

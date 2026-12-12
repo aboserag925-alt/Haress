@@ -13,7 +13,7 @@ test('the panel has a members tab with its own panel and hide rule', () => {
   assert.match(page, /data-tab="members"/);
   assert.match(page, /id="membersPanel" data-tabpanel="members" hidden/);
   assert.match(page, /body:not\(\[data-active-tab="members"\]\) \[data-tabpanel="members"\]/);
-  assert.match(page, /TABS=\['home','lectures','add','supervisors','members','assistant','audit','stats'\]/);
+  assert.match(page, /TABS=\['home','lectures','add','supervisors','members','assistant','qa','audit','stats'\]/);
 });
 
 test('the tab offers activation, the member list and the early-access form', () => {

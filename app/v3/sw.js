@@ -1,26 +1,25 @@
 'use strict';
 var CACHE_NAMESPACE = 'haress-v3-cache-';
-var CACHE_NAME = CACHE_NAMESPACE + 'library-v11-20261212-adhan2';
+var CACHE_NAME = CACHE_NAMESPACE + 'library-v13-20261212-adhan3';
 var SHELL = [
   '/v3/',
   '/v3/index.html',
   '/v3/app-mode.js',
-  '/v3/site.css?v=20261212-docs5',
-  '/v3/manuscript.css?v=20261212-ms1',
-  '/v3/adhan.css?v=20261212-adhanpush3',
-  '/v3/nudge-v4.css?v=20261210-contrast1',
+  '/v3/site.css?v=20261212-night1',
   '/v3/nudge-media.js?v=20261203-v4b',
   '/v3/hero-featured-400.webp',
   '/v3/council.jpg?v=20261128',
-  '/v3/v3.js?v=20261212-ms1',
+  '/v3/v3.js?v=20261212-ms2',
   '/v3/drawer.js?v=20261204-drawer2',
   '/v3/routes.js?v=20261204-routes1',
   '/v3/yawmi-portrait.webp',
   '/v3/lecture-recordings.js?v=20261207-rec1',
   '/v3/user-data-sync.js?v=20261208-sync1',
-  '/v3/v3-runtime.js?v=20261212-truth1',
+  '/v3/v3-runtime.js?v=20261212-places2',
   '/v3/adhan-audio.js?v=20261212-adhanpush2',
   '/v3/adhan-push.js?v=20261212-adhanpush2',
+  '/v3/prayer-places.js?v=20261212-places1',
+  '/v3/visitor-location.js?v=20261212-autoloc1',
   '/v3/v3-books.js?v=20261208-search1',
   '/v3/library-search.js?v=20261208-search1',
   '/v3/library-media.js?v=20261208-search1',

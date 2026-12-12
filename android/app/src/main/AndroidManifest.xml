@@ -2,8 +2,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- The five daily adhan alarms are scheduled on the device; no push is used. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <application
+        android:name=".HaressApplication"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -37,6 +43,9 @@
             </intent-filter>
 
             <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <meta-data
                 android:name="android.support.customtabs.trusted.DEFAULT_URL"
                 android:value="https://play.horrass96.com/v3/" />
             <meta-data
@@ -55,5 +64,44 @@
                 android:name="android.support.customtabs.trusted.FALLBACK_STRATEGY"
                 android:value="customtabs" />
         </activity>
+
+        <!-- Adhan notifications: on/off screen. Reachable from the launcher shortcut
+             and from the site through haress://adhan. -->
+        <activity
+            android:name=".AdhanSettingsActivity"
+            android:exported="true"
+            android:label="@string/adhan_settings_title"
+            android:theme="@style/Theme.Haress.Settings">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="haress"
+                    android:host="adhan" />
+            </intent-filter>
+        </activity>
+
+        <!-- Rings the adhan when a scheduled prayer alarm fires. -->
+        <receiver
+            android:name=".AdhanAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.horass96.haress.action.ADHAN" />
+                <action android:name="com.horass96.haress.action.RESCHEDULE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Rebuilds the schedule after a restart, a reinstall or a clock change. -->
+        <receiver
+            android:name=".AdhanBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

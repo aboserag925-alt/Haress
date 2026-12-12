@@ -18,7 +18,7 @@ test('the page carries a subscriber badge, the members section and its own addre
     assert.ok(html.includes('id="' + id + '"'), 'missing element: ' + id);
   }
   assert.match(html, /<script data-haress-web-only defer src="\/v3\/members\.js\?v=[\w-]+"><\/script>/);
-  assert.match(html, /<link data-haress-web-only rel="stylesheet" href="\/v3\/members\.css\?v=[\w-]+">/);
+  assert.ok(fs.readFileSync(path.join(__dirname, '..', '..', 'scripts', 'build', 'build-v3-css.mjs'), 'utf8').includes("'members.css'"), 'members.css ships inside the site.css bundle');
   assert.match(html, /data-v3-target="members"/);
   assert.match(routes, /\['members', '\/v3\/members'/);
 });

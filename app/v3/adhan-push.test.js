@@ -121,10 +121,16 @@ test('الصفحة توصّل المفتاح واختيار الصوت والم�
   assert.match(adhanAudioTag, /\bhidden\b/);
   assert.match(html, /اسمع عينة/);
   assert.match(html, /اضغط لتشغيل الأذان/);
-  for (const ref of ['/v3/adhan-audio.js?v=20261212-adhanpush2', '/v3/adhan-push.js?v=20261212-adhanpush2', '/v3/adhan.css?v=20261212-adhanpush3']) {
+  for (const ref of ['/v3/adhan-audio.js?v=20261212-adhanpush2', '/v3/adhan-push.js?v=20261212-adhanpush2']) {
     assert.ok(html.includes(ref), ref + ' in index.html');
     assert.ok(sw.includes(ref), ref + ' in sw.js');
   }
+  // تنسيقات الكارت بتدخل في حزمة site.css زي بقية ملفات v3.
+  const siteCss = fs.readFileSync(path.join(root, 'site.css'), 'utf8');
+  assert.match(siteCss, /\.adhan-reciter/);
+  assert.match(siteCss, /\[data-haress-app="true"\] #adhanPushToggle/);
+  const cssSources = fs.readFileSync(path.join(root, '..', '..', 'scripts', 'build', 'build-v3-css.mjs'), 'utf8');
+  assert.match(cssSources, /'adhan\.css'/);
 });
 
 test('صفحة الخصوصية تشرح ما يُخزَّن في تنبيه الأذان وحذفه عند الإيقاف', () => {
