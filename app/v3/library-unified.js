@@ -146,6 +146,16 @@
     };
   }
 
+  /* أقسام لا تدخل البحث الموحّد: القسم الشيعي له قسمه وبحثه الخاص في الصفحة،
+     وفصلُه عن كتب أهل السنة مطلوب صراحةً (محمد، Dec 12, 2026) — لا خلط في نتيجة واحدة. */
+  var EXCLUDED_SECTIONS = ['shia'];
+
+  function isExcluded(raw, includeExcluded) {
+    if (includeExcluded) return false;
+    var section = clean(raw && raw.section);
+    return EXCLUDED_SECTIONS.indexOf(section) >= 0;
+  }
+
   /* فهرس واحد من المصادر الخام. كل مصدر معطّل (فشل تحميله) يبقى فارغًا بدل أن يوقف البحث. */
   function buildIndex(sources) {
     var input = sources || {};
@@ -153,6 +163,7 @@
     (input.sections || []).forEach(function (section) { if (section && section.id) sections[section.id] = clean(section.title); });
     var books = [];
     (input.textBooks || []).forEach(function (raw) {
+      if (isExcluded(raw, input.includeShia === true)) return;
       var doc = textBookDoc(raw, sections[raw && raw.section] || '');
       if (doc) books.push(doc);
     });
