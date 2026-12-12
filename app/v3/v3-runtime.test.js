@@ -74,11 +74,7 @@ test('Identity offline shell caches the active stylesheet and project image', ()
   assert.match(sw, /'\/v3\/library-media\.js\?v=[\w-]+'/);
   assert.match(sw, /'\/v3\/council\.jpg\?v=\d+'/);
   assert.doesNotMatch(sw, /'\/v3\/v3\.css'/);
-<<<<<<< HEAD
   assert.match(sw, /library-v18-20261213-dusk2/);
-=======
-  assert.match(sw, /library-v11-20261212-adhan2/);
->>>>>>> d4b3669 (تنبيه الأذان: إشعار OneSignal في وقت كل صلاة حسب مكان المشترك)
 });
 
 test('V3.1 page has no root base URL and keeps fragment navigation local', () => {
@@ -190,11 +186,7 @@ test('v3 service worker caches the adhan bundle and other page files from outsid
   assert.match(sw, /'\/vendor\/adhan\.umd\.min\.js\?v=\d+'/);
   assert.match(html, /<script defer src="\/vendor\/adhan\.umd\.min\.js\?v=\d+"><\/script>/);
   assert.match(sw, /isExternal\(url\.pathname\)/);
-<<<<<<< HEAD
   assert.match(sw, /library-v18-20261213-dusk2/);
-=======
-  assert.match(sw, /library-v11-20261212-adhan2/);
->>>>>>> d4b3669 (تنبيه الأذان: إشعار OneSignal في وقت كل صلاة حسب مكان المشترك)
   assert.ok(fs.existsSync(path.join(root, '..', 'vendor', 'adhan.umd.min.js')));
 });
 
