@@ -21,8 +21,9 @@ import android.widget.TextView;
  *
  * Opened on first launch, from the launcher shortcut, or from the site through
  * the haress://adhan link. Turning the switch on asks for the notification
- * permission and subscribes the device to the adhan topic; turning it off
- * unsubscribes and clears any adhan notification that is still showing.
+ * permission (and, on Android 12+, the exact-alarm permission) and arms the five
+ * daily alarms on the device; turning it off cancels them and clears any adhan
+ * notification that is still showing.
  */
 public class AdhanSettingsActivity extends Activity {
 
@@ -30,7 +31,9 @@ public class AdhanSettingsActivity extends Activity {
 
     private Switch toggle;
     private TextView status;
+    private TextView placeLine;
     private Button openSystemSettings;
+    private Button allowExactAlarms;
     private boolean updating;
     private boolean pendingTest;
 
@@ -41,6 +44,7 @@ public class AdhanSettingsActivity extends Activity {
 
         toggle.setOnCheckedChangeListener((button, checked) -> onToggle(checked));
         openSystemSettings.setOnClickListener(view -> openNotificationSettings());
+        allowExactAlarms.setOnClickListener(view -> requestExactAlarms());
     }
 
     @Override
@@ -71,6 +75,8 @@ public class AdhanSettingsActivity extends Activity {
         AdhanSubscription.apply(this, checked);
         if (!checked) {
             AdhanNotifications.cancel(this);
+        } else {
+            AdhanLocation.refresh(this);
         }
         refresh();
     }
@@ -84,6 +90,7 @@ public class AdhanSettingsActivity extends Activity {
                 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
         if (granted) {
             AdhanSubscription.apply(this, true);
+            AdhanLocation.refresh(this);
             if (pendingTest) {
                 playTestAdhan();
             }
@@ -93,25 +100,32 @@ public class AdhanSettingsActivity extends Activity {
     }
 
     private void refresh() {
-        boolean configured = AdhanSubscription.pushConfigured(this);
         boolean allowed = AdhanSubscription.notificationsAllowed(this);
-        boolean enabled = configured && AdhanSubscription.isEnabled(this);
+        boolean enabled = AdhanSubscription.isEnabled(this);
+        boolean exact = AdhanScheduler.exactAllowed(this);
 
         updating = true;
-        toggle.setEnabled(configured);
+        toggle.setEnabled(true);
         toggle.setChecked(enabled);
         updating = false;
 
-        if (!configured) {
-            status.setText(R.string.adhan_status_unavailable);
-        } else if (!enabled) {
+        String place = AdhanSubscription.place(this);
+        placeLine.setText(place == null || place.isEmpty()
+                ? getString(R.string.adhan_place_unknown)
+                : getString(R.string.adhan_place_known, place));
+
+        if (!enabled) {
             status.setText(R.string.adhan_status_off);
         } else if (!allowed) {
             status.setText(R.string.adhan_status_blocked);
         } else {
-            status.setText(R.string.adhan_status_on);
+            long minutes = AdhanScheduler.minutesUntilNext(this);
+            status.setText(minutes > 0
+                    ? getString(R.string.adhan_status_on, minutes)
+                    : getString(R.string.adhan_status_on_soon));
         }
-        openSystemSettings.setVisibility(configured && enabled && !allowed ? View.VISIBLE : View.GONE);
+        openSystemSettings.setVisibility(enabled && !allowed ? View.VISIBLE : View.GONE);
+        allowExactAlarms.setVisibility(enabled && !exact ? View.VISIBLE : View.GONE);
     }
 
     private void openNotificationSettings() {
@@ -119,6 +133,19 @@ public class AdhanSettingsActivity extends Activity {
                 .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         startActivity(intent);
+    }
+
+    /** Android 12+ keeps exact alarms behind a per-app permission. */
+    private void requestExactAlarms() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return;
+        }
+        try {
+            startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                    android.net.Uri.parse("package:" + getPackageName())));
+        } catch (Exception error) {
+            openNotificationSettings();
+        }
     }
 
     private void openApp() {
@@ -201,8 +228,16 @@ public class AdhanSettingsActivity extends Activity {
         content.addView(toggle);
 
         status = label(R.string.adhan_status_off, 14f, 0xFF5B6B62, false);
-        status.setPadding(0, dp(4), 0, dp(12));
+        status.setPadding(0, dp(4), 0, dp(6));
         content.addView(status);
+
+        placeLine = label(R.string.adhan_place_unknown, 13f, 0xFF6B7B72, false);
+        placeLine.setPadding(0, 0, 0, dp(12));
+        content.addView(placeLine);
+
+        allowExactAlarms = action(R.string.adhan_allow_exact, false, view -> requestExactAlarms());
+        allowExactAlarms.setVisibility(View.GONE);
+        content.addView(allowExactAlarms);
 
         openSystemSettings = action(R.string.adhan_open_settings, false,
                 view -> openNotificationSettings());

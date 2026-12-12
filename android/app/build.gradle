@@ -2,12 +2,6 @@ plugins {
     id 'com.android.application'
 }
 
-// Adhan notifications need the Firebase config file. Without it the app still builds
-// and runs as the TWA; the adhan screen then reports that notifications are not set up.
-if (file('google-services.json').exists()) {
-    apply plugin: 'com.google.gms.google-services'
-}
-
 // Signing values come from android/keystore.properties (never committed) or from
 // the KEYSTORE_* environment variables used by CI. Without either, the release
 // build stays unsigned so the project still assembles.
@@ -69,5 +63,6 @@ android {
 
 dependencies {
     implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
-    implementation 'com.google.firebase:firebase-messaging:26.0.3'
+    // Prayer times are computed on the device with the same Adhan library the site uses.
+    implementation 'com.batoulapps.adhan:adhan:1.2.1'
 }

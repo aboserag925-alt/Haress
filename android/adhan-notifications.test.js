@@ -1,7 +1,7 @@
 'use strict';
 
-// Guards the adhan notification setup: the app only plays the full recording when
-// these pieces stay in place.
+// Guards the local adhan scheduling: the app computes the five prayer times on the
+// device and arms an alarm for each one, with no push service involved.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -14,14 +14,18 @@ const manifest = fs.readFileSync(path.join(mainRoot, 'AndroidManifest.xml'), 'ut
 const strings = fs.readFileSync(path.join(mainRoot, 'res', 'values', 'strings.xml'), 'utf8');
 const appGradle = fs.readFileSync(path.join(androidRoot, 'app', 'build.gradle'), 'utf8');
 const javaRoot = path.join(mainRoot, 'java', 'com', 'horass96', 'haress');
+const read = (name) => fs.readFileSync(path.join(javaRoot, name), 'utf8');
 
-test('manifest declares push and the adhan notification pieces', function () {
+test('manifest declares the local alarm pieces and no push service', function () {
   assert.match(manifest, /android\.permission\.POST_NOTIFICATIONS/);
+  assert.match(manifest, /android\.permission\.RECEIVE_BOOT_COMPLETED/);
+  assert.match(manifest, /android\.permission\.SCHEDULE_EXACT_ALARM/);
   assert.match(manifest, /android:name="\.HaressApplication"/);
-  assert.match(manifest, /android:name="\.AdhanMessagingService"[\s\S]*?com\.google\.firebase\.MESSAGING_EVENT/);
+  assert.match(manifest, /android:name="\.AdhanAlarmReceiver"/);
+  assert.match(manifest, /android:name="\.AdhanBootReceiver"[\s\S]*?android\.intent\.action\.BOOT_COMPLETED/);
   assert.match(manifest, /android:name="\.AdhanSettingsActivity"[\s\S]*?android:scheme="haress"[\s\S]*?android:host="adhan"/);
-  assert.match(manifest, /default_notification_channel_id[\s\S]*?haress_updates/);
   assert.match(manifest, /android:name="android\.app\.shortcuts"/);
+  assert.doesNotMatch(manifest, /firebase|MESSAGING_EVENT|default_notification_channel_id/i);
 });
 
 test('the adhan sound ships with the app', function () {
@@ -30,26 +34,66 @@ test('the adhan sound ships with the app', function () {
   assert.ok(fs.statSync(sound).size > 200 * 1024, 'the adhan recording looks truncated');
 });
 
-test('gradle adds Firebase Messaging only when the config file exists', function () {
-  assert.match(appGradle, /com\.google\.firebase:firebase-messaging:/);
-  assert.match(appGradle, /if \(file\('google-services\.json'\)\.exists\(\)\)/);
-  assert.match(appGradle, /apply plugin: 'com\.google\.gms\.google-services'/);
+test('gradle uses the Adhan calculation library and drops Firebase', function () {
+  assert.match(appGradle, /com\.batoulapps\.adhan:adhan:/);
+  assert.doesNotMatch(appGradle, /firebase/i);
+  assert.doesNotMatch(appGradle, /google-services/i);
 });
 
 test('the adhan channel uses the bundled recording on the alarm stream', function () {
-  const notifications = fs.readFileSync(path.join(javaRoot, 'AdhanNotifications.java'), 'utf8');
+  const notifications = read('AdhanNotifications.java');
   assert.match(notifications, /CHANNEL_ADHAN = "adhan_v1"/);
   assert.match(notifications, /R\.raw\.adhan/);
   assert.match(notifications, /AudioAttributes\.USAGE_ALARM/);
   assert.match(notifications, /IMPORTANCE_HIGH/);
 });
 
-test('the adhan screen and topic live in one place', function () {
-  const subscription = fs.readFileSync(path.join(javaRoot, 'AdhanSubscription.java'), 'utf8');
-  assert.match(subscription, /TOPIC = "adhan"/);
-  assert.match(subscription, /subscribeToTopic/);
-  assert.match(subscription, /unsubscribeFromTopic/);
-  assert.ok(fs.existsSync(path.join(javaRoot, 'AdhanSettingsActivity.java')));
+test('prayer times are computed with the same rules the site uses', function () {
+  const times = read('AdhanTimes.java');
+  assert.match(times, /CalculationMethod\.EGYPTIAN/);
+  assert.match(times, /CalculationMethod\.UMM_AL_QURA/);
+  assert.match(times, /CalculationMethod\.MUSLIM_WORLD_LEAGUE/);
+  assert.match(times, /"Africa\/Cairo"/);
+  assert.match(times, /Madhab\.HANAFI/);
+  assert.match(times, /Madhab\.SHAFI/);
+  const siteRuntime = fs.readFileSync(path.join(androidRoot, '..', 'app', 'v3', 'v3-runtime.js'), 'utf8');
+  assert.match(siteRuntime, /Africa\/Cairo'\) return 'egypt'/);
+  assert.ok(siteRuntime.includes('(Riyadh|Makkah|Kuwait|Qatar|Bahrain)'), 'site gulf timezone list changed');
+  assert.ok(siteRuntime.includes("return 'umm'"), 'site Umm al-Qura rule changed');
+});
+
+test('the scheduler arms exact alarms and falls back when the permission is missing', function () {
+  const scheduler = read('AdhanScheduler.java');
+  assert.match(scheduler, /AlarmManager\.RTC_WAKEUP/);
+  assert.match(scheduler, /setExactAndAllowWhileIdle/);
+  assert.match(scheduler, /setAndAllowWhileIdle/);
+  assert.match(scheduler, /canScheduleExactAlarms/);
+  assert.match(scheduler, /ACTION_ADHAN/);
+  assert.match(scheduler, /ACTION_RESCHEDULE/);
+});
+
+test('the schedule is rebuilt after boot, a clock change and every alarm', function () {
+  const boot = read('AdhanBootReceiver.java');
+  assert.match(boot, /ACTION_BOOT_COMPLETED/);
+  assert.match(boot, /ACTION_MY_PACKAGE_REPLACED/);
+  assert.match(boot, /AdhanScheduler\.schedule/);
+  const alarm = read('AdhanAlarmReceiver.java');
+  assert.match(alarm, /AdhanNotifications\.showAdhan/);
+  assert.match(alarm, /AdhanScheduler\.schedule/);
+});
+
+test('the app asks for the notification and exact-alarm permissions', function () {
+  const settings = read('AdhanSettingsActivity.java');
+  assert.match(settings, /POST_NOTIFICATIONS/);
+  assert.match(settings, /ACTION_REQUEST_SCHEDULE_EXACT_ALARM/);
+  assert.match(settings, /AdhanSubscription\.apply/);
+});
+
+test('nothing is pushed to a server and no topic subscription is left', function () {
+  for (const file of ['AdhanSubscription.java', 'HaressApplication.java', 'AdhanScheduler.java']) {
+    assert.doesNotMatch(read(file), /firebase|subscribeToTopic|FirebaseMessaging/i);
+  }
+  assert.ok(!fs.existsSync(path.join(javaRoot, 'AdhanMessagingService.java')));
 });
 
 test('in-app adhan text never mentions a subscription or a price', function () {

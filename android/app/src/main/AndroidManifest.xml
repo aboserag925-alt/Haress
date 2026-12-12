@@ -4,6 +4,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- The five daily adhan alarms are scheduled on the device; no push is used. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <application
         android:name=".HaressApplication"
@@ -17,14 +20,6 @@
         <meta-data
             android:name="asset_statements"
             android:resource="@string/asset_statements" />
-
-        <!-- Channel the system uses when a push arrives as a notification message. -->
-        <meta-data
-            android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="haress_updates" />
-        <meta-data
-            android:name="com.google.firebase.messaging.default_notification_icon"
-            android:resource="@drawable/ic_adhan" />
 
         <activity
             android:name=".MainActivity"
@@ -87,13 +82,26 @@
             </intent-filter>
         </activity>
 
-        <!-- Receives adhan pushes and shows the notification that plays the recording. -->
-        <service
-            android:name=".AdhanMessagingService"
+        <!-- Rings the adhan when a scheduled prayer alarm fires. -->
+        <receiver
+            android:name=".AdhanAlarmReceiver"
             android:exported="false">
             <intent-filter>
-                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+                <action android:name="com.horass96.haress.action.ADHAN" />
+                <action android:name="com.horass96.haress.action.RESCHEDULE" />
             </intent-filter>
-        </service>
+        </receiver>
+
+        <!-- Rebuilds the schedule after a restart, a reinstall or a clock change. -->
+        <receiver
+            android:name=".AdhanBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
