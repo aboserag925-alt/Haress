@@ -27,15 +27,6 @@
       { "name": "ASSISTANT_LOG", "class_name": "AssistantLog" }
     ]
   },
-  "migrations": [
-    { "tag": "media-bot-queue-v1", "new_sqlite_classes": ["MediaBotQueue"] },
-    { "tag": "site-stats-v1", "new_sqlite_classes": ["SiteStats"] },
-    { "tag": "admin-directory-v1", "new_sqlite_classes": ["AdminDirectory"] },
-    { "tag": "agent-heartbeat-v1", "new_sqlite_classes": ["AgentHeartbeat"] },
-    { "tag": "agent-chat-v1", "new_sqlite_classes": ["AgentChat"] },
-    { "tag": "admin-login-limiter-v1", "new_sqlite_classes": ["AdminLoginLimiter"] },
-    { "tag": "assistant-v1", "new_sqlite_classes": ["AssistantLimiter", "AssistantLog"] }
-  ],
   "ai": {
     "binding": "AI"
   },
