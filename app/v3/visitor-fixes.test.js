@@ -29,7 +29,7 @@ test('the Arabic webfont is preloaded', () => {
 test('changed scripts and styles get new cache-busting versions and the service worker follows', () => {
   const html = read('v3/index.html');
   const sw = read('v3/sw.js');
-  for (const ref of ['/v3/site.css?v=20261210-signal1', '/v3/v3-runtime.js?v=20261208-series1', '/v3/nudge-v4.css?v=20261210-contrast1', '/v3/v3.js?v=20261208-daily1', '/v3/lecture-recordings.js?v=20261207-rec1']) {
+  for (const ref of ['/v3/site.css?v=20261210-signal1', '/v3/v3-runtime.js?v=20261212-truth1', '/v3/nudge-v4.css?v=20261210-contrast1', '/v3/v3.js?v=20261208-daily1', '/v3/lecture-recordings.js?v=20261207-rec1']) {
     assert.ok(html.includes(ref), ref + ' in index.html');
     assert.ok(sw.includes(ref), ref + ' in sw.js');
   }

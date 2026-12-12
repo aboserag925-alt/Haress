@@ -123,24 +123,38 @@
     if (source) { audio.src = source; audio.hidden = false; audio.load(); state.prayerAudioLoaded = true; }
   }
 
+  /* A request that never answers must not leave the section loading forever: every step of the
+     archive load gets a deadline, and a timeout ends in the same message a real failure shows. */
+  var ASSET_DEADLINE_MS = 8000;
+  function withDeadline(promise, ms) {
+    return new Promise(function (resolve, reject) {
+      var timer = setTimeout(function () { reject(new Error('asset deadline')); }, ms);
+      promise.then(function (value) { clearTimeout(timer); resolve(value); },
+        function (error) { clearTimeout(timer); reject(error); });
+    });
+  }
   function loadArchiveAssets() {
     if (state.archivePromise) return state.archivePromise;
     state.archivePromise = (async function () {
       var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/v3/archive/archive.css?v=20261128';
-      await new Promise(function (resolve) { css.onload = resolve; css.onerror = resolve; document.head.appendChild(css); });
+      await withDeadline(new Promise(function (resolve) { css.onload = resolve; css.onerror = resolve; document.head.appendChild(css); }), ASSET_DEADLINE_MS);
       var files = ['/v3/archive/youtube.js?v=20261128','/v3/archive/source-links.js?v=20261128',
         '/v3/archive/video-live/model.js?v=20261128','/v3/archive/video-live/player.js?v=20261128',
-        '/v3/archive/v3-archive.js?v=20261128','/v3/archive/archive-init.js?v=20261128'];
+        '/v3/archive/v3-archive.js?v=20261212-truth1','/v3/archive/archive-init.js?v=20261128'];
       for (var i = 0; i < files.length; i++) {
-        await new Promise(function (resolve, reject) {
+        await withDeadline(new Promise(function (resolve, reject) {
           var script = document.createElement('script'); script.src = files[i]; script.async = false;
           script.onload = resolve; script.onerror = function () { reject(new Error('archive asset failed')); };
           document.head.appendChild(script);
-        });
+        }), ASSET_DEADLINE_MS);
       }
-      if (window.HaressV3Archive) window.HaressV3Archive.load();
+      // Scripts that load but leave no module behind would otherwise sit on the loading text.
+      if (!window.HaressV3Archive || typeof window.HaressV3Archive.load !== 'function') throw new Error('archive module missing');
+      var loaded = await window.HaressV3Archive.load();
+      // The data request can fail on its own; forget the promise so opening the section retries.
+      if (loaded === false) state.archivePromise = null;
     })().catch(function () {
-      status('archiveStatus','تعذر تحميل ملفات الأرشيف. حاول فتح القسم مرة أخرى.',true);
+      status('archiveStatus','تعذر تحميل الأقسام الآن. حاول فتح القسم مرة أخرى.',true);
       state.archivePromise = null;
     });
     return state.archivePromise;
@@ -1378,10 +1392,34 @@
     } catch (e) { entry.hidden = true; }
   }
 
+  /* A failed health probe is not a missing config. The login form keeps working without that
+     probe, so the notice says what actually happened instead of claiming the setup is broken. */
+  function showAuthServiceNotice(on) {
+    var box = $('authServiceNotice'); if (!box) return;
+    box.hidden = !on;
+    if (!on) { var text = $('authServiceNoticeText'); if (text) text.textContent = 'تعذّر التحقق من خدمة الحساب الآن، والإعداد موجود. تسجيل الدخول قد يشتغل عادي.'; }
+  }
+  function retryAuthService() {
+    var button = $('authRetryBtn'), text = $('authServiceNoticeText');
+    if (!window.ahlAuth || typeof window.ahlAuth.probe !== 'function') return;
+    if (button) button.disabled = true;
+    if (text) text.textContent = 'جارٍ التحقق من خدمة الحساب…';
+    Promise.resolve(window.ahlAuth.probe()).then(function (ok) {
+      if (button) button.disabled = false;
+      if (ok) { showAuthServiceNotice(false); status('authMessage','خدمة الحساب متاحة. سجّل الدخول أو أنشئ حسابًا.'); }
+      else if (text) text.textContent = 'خدمة الحساب لا تستجيب الآن. الإعداد موجود، والمشكلة في الاتصال أو في الخدمة نفسها.';
+    }, function () {
+      if (button) button.disabled = false;
+      if (text) text.textContent = 'خدمة الحساب لا تستجيب الآن. جرّب تاني بعد شوية.';
+    });
+  }
   function accountState(info) {
     var form=$('authForm'), signed=$('accountSignedIn');
     if(!info.configured){state.account=null;$('authConfigMissing').hidden=false;form.hidden=true;signed.hidden=true;refreshAdminEntry(null);status('authMessage','أضف إعدادات Supabase لتفعيل الحسابات.');return;}
-    $('authConfigMissing').hidden=true;state.account=info.user;
+    $('authConfigMissing').hidden=true;
+    /* Only a notice: the form and the signed-in block stay exactly as the last real auth event left them. */
+    if(info.event==='SERVICE_CHECK_FAILED'){showAuthServiceNotice(true);return;}
+    showAuthServiceNotice(false);state.account=info.user;
     if(info.event==='PASSWORD_RECOVERY'){state.recovery=true;showRecoveryPanel('أدخل كلمة المرور الجديدة لإكمال الاستعادة.');return;}
     if(state.recovery){$('passwordResetPanel').hidden=false;form.hidden=true;signed.hidden=true;refreshAdminEntry(null);return;}
     $('passwordResetPanel').hidden=true;
@@ -1395,7 +1433,7 @@
   }
   /* The auth bundle (~224 KB) is loaded only when needed: a saved session, an auth link
      (recovery / confirmation) or the visitor opening the account tab. */
-  var AUTH_SRC='/auth-client.js?v=20261204-captcha1';
+  var AUTH_SRC='/auth-client.js?v=20261212-status1';
   function loadAuthClient() {
     if(window.ahlAuth)return Promise.resolve(window.ahlAuth);
     if(state.authLoad)return state.authLoad;
@@ -1422,6 +1460,8 @@
   }
   function initAuth() {
     renderAuthProviders();
+    var retryService = $('authRetryBtn');
+    if (retryService) retryService.addEventListener('click', retryAuthService);
     if(recoveryFromUrl()){startAuth();showRecoveryPanel('فتحت رابط الاستعادة.');}
     else if(recoveryErrorFromUrl()){showRecoveryPanel('انتهت صلاحية رابط الاستعادة أو استُخدم من قبل. اطلب رابطًا جديدًا.');$('recoveryRetryBtn').hidden=false;if(siteKey())prepareRecoveryTurnstile();}
     window.addEventListener('haress-v3:navigate',function(event){if(event.detail==='account'){renderAuthProviders();startAuth();}});

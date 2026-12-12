@@ -17,7 +17,7 @@ var SHELL = [
   '/v3/yawmi-portrait.webp',
   '/v3/lecture-recordings.js?v=20261207-rec1',
   '/v3/user-data-sync.js?v=20261208-sync1',
-  '/v3/v3-runtime.js?v=20261208-series1',
+  '/v3/v3-runtime.js?v=20261212-truth1',
   '/v3/v3-books.js?v=20261208-search1',
   '/v3/library-search.js?v=20261208-search1',
   '/v3/library-media.js?v=20261208-search1',

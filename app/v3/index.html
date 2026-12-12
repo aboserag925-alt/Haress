@@ -37,13 +37,13 @@
 <script defer src="/v3/push.js?v=os6"></script>
 <script defer src="/v3/assistant.js?v=as6"></script>
 <script defer src="/v3/greats-preview.js?v=gp5"></script>
-<script defer src="/v3/audio-preview.js?v=ap8"></script>
+<script defer src="/v3/audio-preview.js?v=ap9"></script>
 <script defer src="/v3/v3.js?v=20261208-daily1"></script>
 <script defer src="/v3/library-search.js?v=20261208-search1"></script>
 <script defer src="/v3/library-media.js?v=20261208-search1"></script>
 <script defer src="/v3/lecture-recordings.js?v=20261207-rec1"></script>
 <script defer src="/v3/user-data-sync.js?v=20261208-sync1"></script>
-<script defer src="/v3/v3-runtime.js?v=20261208-series1"></script>
+<script defer src="/v3/v3-runtime.js?v=20261212-truth1"></script>
 <script defer src="/v3/lesson-model.js?v=20261205-lesson1"></script>
 <script defer src="/v3/lesson.js?v=20261205-lesson1"></script>
 <script data-haress-web-only defer src="/v3/members.js?v=20261207-reader1"></script>
@@ -333,7 +333,8 @@
         <section id="account" hidden tabindex="-1" class="scene account-scene">
           <header class="scene-heading"><p class="eyebrow">مساحتك الخاصة</p><h2>حساب <em>المجلس</em></h2><p>حساب مجاني للطلاب والزوار: يزامن طريقة حساب المواقيت ومذهب العصر بين أجهزتك، وتأتي معه مزايا الطلاب لاحقًا بإذن الله.</p></header>
           <div class="scene-card account-card"><div class="account-monogram">أ</div><p id="authMessage" class="status" role="status" aria-live="polite"></p>
-            <div id="authConfigMissing" class="notice" hidden>إعداد Supabase غير مكتمل أو الخدمة غير متاحة حاليًا. تحقق من رابط المشروع والمفتاح العام والاتصال. لا تضع مفتاح service_role هنا.</div>
+            <div id="authConfigMissing" class="notice" hidden>إعداد Supabase غير مكتمل: رابط المشروع أو المفتاح العام غير موجود في هذا النشر. لا تضع مفتاح service_role هنا.</div>
+            <div id="authServiceNotice" class="notice" hidden><span id="authServiceNoticeText">تعذّر التحقق من خدمة الحساب الآن، والإعداد موجود. تسجيل الدخول قد يشتغل عادي.</span> <button id="authRetryBtn" class="outline-action" type="button">إعادة المحاولة</button></div>
             <div class="auth-options" id="authOptions" role="group" aria-label="طرق الدخول">
               <button class="auth-option" type="button" data-provider="google" aria-disabled="true">
                 <span class="auth-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" focusable="false"><path d="M12 11v2.9h4.1c-.2 1.1-1.4 3.2-4.1 3.2A4.1 4.1 0 0 1 12 3.9c1.2 0 2.3.5 3.1 1.2l2.1-2A7.4 7.4 0 0 0 12 1.2 10.8 10.8 0 0 0 12 22.8c5.2 0 8.7-3.6 8.7-8.8 0-.6-.1-1-.2-1.5H12Z" fill="currentColor"/></svg></span>
@@ -426,7 +427,7 @@
         </section>
         <section id="tgaudio" hidden tabindex="-1" class="scene" aria-labelledby="tgaudioTitle">
           <header class="scene-heading"><p class="eyebrow">مجالس صوتية</p><h2 id="tgaudioTitle">التسجيلات الصوتية</h2><p>كل التسجيلات تُشغَّل داخل الموقع مباشرة من ملفاتنا، دون مغادرته.</p></header>
-          <div class="scene-card"><details id="tgaudioBox" open><summary class="summary-bold">قائمة التسجيلات (<b id="tgaudioCount">0</b>)</summary>
+          <div class="scene-card"><details id="tgaudioBox" open><summary class="summary-bold">قائمة التسجيلات (<b id="tgaudioCount"></b>)</summary>
             <div id="tgaudioItems" class="my-8"></div></details></div>
         </section>
         <section id="about" hidden tabindex="-1" class="scene">
