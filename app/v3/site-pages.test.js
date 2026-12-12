@@ -156,7 +156,8 @@ test('Daily design keeps shortcut names beside decorative icons', () => {
   assert.equal((shortcuts.match(/aria-hidden="true" focusable="false"/g) || []).length, labels.length);
   assert.ok(html.indexOf('id="prayerScheduleTitle"') < html.indexOf('class="prayer-location scene-card"'));
   const sw = read('sw.js');
-  ['yawmi-logo.webp','yawmi-portrait.webp'].forEach((asset) => {
+  assert.ok(html.includes('<span class="brand-seal">'), 'the header carries the «حارس» seal inline');
+  ['yawmi-portrait.webp'].forEach((asset) => {
     assert.ok(html.includes('/v3/' + asset));
     assert.ok(sw.includes('/v3/' + asset));
   });

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-theme="dark">
+<html lang="ar" dir="rtl" data-theme="light">
 <head><script src="/v3/app-mode.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -21,14 +21,14 @@
 <link rel="icon" href="/favicon.ico?v=20261203" sizes="48x48 32x32 16x16">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=20261203">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261203">
-<meta name="theme-color" content="#08251A">
+<meta name="theme-color" content="#FBF8F1">
 <title>استراحة أهل الأثر | مجلس العلم والذكر</title>
 <link rel="preload" href="/v3/fonts/plex-arabic-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/v3/fonts/plex-arabic-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/v3/fonts/naskh-arabic-400-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/v3/fonts/amiri-arabic-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/v3/hero-bg.svg" as="image" fetchpriority="high">
 <link rel="preload" as="image" type="image/avif" fetchpriority="high" imagesrcset="/v3/hero-featured-400.avif 400w, /v3/hero-featured-600.avif 600w, /v3/hero-featured-800.avif 800w" imagesizes="(max-width:680px) 92vw, 365px">
-<link rel="stylesheet" href="/v3/site.css?v=20261210-signal1">
+<link rel="stylesheet" href="/v3/site.css?v=20261212-ms1">
 <script defer src="/supabase-config.js"></script>
 <script defer src="/runtime-config.js"></script>
 <script defer src="/vendor/adhan.umd.min.js?v=20261128"></script>
@@ -38,7 +38,7 @@
 <script defer src="/v3/assistant.js?v=as6"></script>
 <script defer src="/v3/greats-preview.js?v=gp5"></script>
 <script defer src="/v3/audio-preview.js?v=ap9"></script>
-<script defer src="/v3/v3.js?v=20261208-daily1"></script>
+<script defer src="/v3/v3.js?v=20261212-ms1"></script>
 <script defer src="/v3/library-search.js?v=20261208-search1"></script>
 <script defer src="/v3/library-media.js?v=20261208-search1"></script>
 <script defer src="/v3/lecture-recordings.js?v=20261207-rec1"></script>
@@ -60,13 +60,14 @@
 <link rel="stylesheet" href="/v3/nudge-v4.css?v=20261210-contrast1">
 <link data-haress-web-only rel="stylesheet" href="/v3/members.css?v=20261205-members1">
 <link rel="stylesheet" href="/v3/lesson.css?v=20261212-audio-retry1">
+<link rel="stylesheet" href="/v3/manuscript.css?v=20261212-ms1">
 </head>
 <body>
 <a class="skip-link" href="#main">تجاوز إلى المحتوى</a>
 <div class="frame editorial-frame">
   <header class="masthead editorial-masthead">
     <button class="drawer-open" id="drawerOpen" type="button" aria-label="فتح القائمة" aria-haspopup="dialog" aria-controls="siteDrawer" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-    <a class="wordmark" href="/v3/" aria-label="أهل الأثر مجلس العلم والذكر، الرئيسية"><span class="shield brand-portrait"><img src="/v3/yawmi-logo.webp" width="54" height="54" alt="" decoding="async"></span>
+    <a class="wordmark" href="/v3/" aria-label="أهل الأثر مجلس العلم والذكر، الرئيسية"><span class="brand-seal"><svg viewBox="0 0 80 80" aria-hidden="true" focusable="false"><g><g class="seal-star" fill="none" stroke-width="2.4" stroke-linejoin="round"><rect x="16" y="16" width="48" height="48" rx="3"/><rect x="16" y="16" width="48" height="48" rx="3" transform="rotate(45 40 40)"/></g><circle class="seal-disc" cx="40" cy="40" r="21"/><circle class="seal-ring" cx="40" cy="40" r="18" fill="none" stroke-width="1"/><path class="seal-text" d="M37.08 39.35Q37.16 39.04 37.42 39.31Q37.68 39.58 37.68 40.19Q37.68 41.38 37.23 42.09Q37.08 42.32 36.81 42.4Q36.27 42.55 35.59 42.04Q35.01 42.99 34.02 42.91Q33.99 43.39 33.9 43.83Q33.81 44.26 33.68 44.66Q33.42 45.42 32.73 45.96Q31.3 47.09 29.64 47.05Q27.58 47 27.07 45.16Q26.92 44.64 27.1 43.75Q27.2 43.29 27.38 42.81Q27.56 42.32 27.83 41.82Q27.91 41.66 28.03 41.72Q28.16 41.8 28.08 41.97Q27.48 43.39 27.62 43.86Q28.02 45.38 29.78 45.38Q32.33 45.39 33.35 43.86Q33.39 43.06 32.76 41.87Q32.65 41.66 32.72 41.5L33.24 40.54Q33.35 40.34 33.57 40.63Q33.68 40.78 33.78 40.95Q33.89 41.12 33.97 41.33Q35.31 41.53 35.68 39.96Q35.75 39.69 35.91 39.7Q36.18 39.73 36.05 40.46Q36.47 40.72 36.97 40.7Q36.97 40.64 36.85 40.45Q36.81 40.37 36.86 40.19ZM41.3 40.42Q41.32 40.31 41.39 40.29Q41.52 40.25 41.78 40.57Q41.98 40.8 42.15 41.15Q42.32 41.49 42.44 41.96Q43.02 44.02 41.71 45.71Q40.94 46.69 39.84 46.99Q39.43 47.1 39.15 46.96Q38.61 46.73 38.19 46.54Q37.77 46.35 37.46 46.2Q37.26 46.09 37.32 45.96Q37.4 45.81 37.59 45.86Q38.43 46.1 38.92 45.98Q39.45 45.85 40.27 45.36Q41.72 44.48 42.02 43.66Q42.04 43.64 42.04 43.59Q41.93 43.01 40.99 42.04Q40.91 41.96 40.94 41.81ZM44.26 35.15Q44.5 34.72 44.56 35.23Q44.82 37.51 44.86 39.4Q44.9 41.32 44.93 41.72Q44.98 42.68 46.1 42.75Q46.48 42.78 46.53 43.12Q46.54 43.18 46.53 43.3Q46.53 43.42 46.5 43.58Q46.45 43.87 46.37 44.05Q46.29 44.23 46.1 44.23Q44.37 44.23 44.26 42.56Q44.23 42.18 44.21 41.53Q44.18 40.88 44.16 39.97Q44.13 39.13 44.03 38.25Q43.93 37.37 43.74 36.42Q43.68 36.1 43.8 35.92ZM49.99 41.12Q50.23 41.23 50.56 41.34Q50.88 41.45 51.3 41.55Q52.12 41.75 52.79 41.74Q53.13 41.75 52.92 42.18L52.54 42.91Q52.42 43.17 52.18 43.15Q51.87 43.11 51.5 43.13Q51.14 43.16 50.74 43.22Q50.33 43.28 49.98 43.37Q49.62 43.47 49.3 43.56Q48.38 43.87 47.8 44.03Q47.23 44.19 46.98 44.21Q46.75 44.23 46.55 44.23Q46.36 44.24 46.2 44.23L46.04 44.2V42.84Q46.15 42.32 46.79 41.38Q47.44 40.41 48.06 40.45Q48.31 40.46 48.79 40.63Q49.26 40.8 49.99 41.12ZM49.08 42.25Q48.42 41.93 47.69 41.93Q46.95 41.93 46.55 42.73Q47.04 42.7 47.68 42.59Q48.31 42.47 49.08 42.25Z"/></g></svg></span>
       <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       <span><b>أهل الأثر</b><small>مجلس العلم والذكر</small></span>
     </a>
@@ -119,7 +120,6 @@
     </section>
     <section class="opening editorial-opening" aria-labelledby="welcomeTitle">
       <div class="opening-copy">
-        <div class="stage-shield" aria-hidden="true"><svg viewBox="0 0 60 70" aria-hidden="true" focusable="false"><path d="M30 2 56 10v22c0 17-11 30-26 36C15 62 4 49 4 32V10z" fill="#0A2418" stroke="#e8c46a" stroke-width="3" stroke-linejoin="round"/><text x="30" y="42" text-anchor="middle" font-size="19" font-weight="700" fill="#f8e29a" font-family="inherit">حارس</text></svg></div>
         <p class="eyebrow"><span class="live-dot"></span> بسم الله الرحمن الرحيم</p>
         <p class="opening-kicker">القرآن والسنة بفهم أهل السنة</p>
         <h1 id="welcomeTitle">المجلس العلمي<br><em>لأهل الأثر</em></h1>
