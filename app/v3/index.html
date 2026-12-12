@@ -46,7 +46,7 @@
 <script defer src="/v3/library-unified-ui.js?v=20261212-unified1"></script>
 <script defer src="/v3/lecture-recordings.js?v=20261207-rec1"></script>
 <script defer src="/v3/user-data-sync.js?v=20261208-sync1"></script>
-<script defer src="/v3/v3-runtime.js?v=20261212-truth1"></script>
+<script defer src="/v3/v3-runtime.js?v=20261212-radio1"></script>
 <script defer src="/v3/lesson-model.js?v=20261205-lesson1"></script>
 <script defer src="/v3/lesson.js?v=20261212-audio-retry1"></script>
 <script data-haress-web-only defer src="/v3/members.js?v=20261207-reader1"></script>
@@ -60,11 +60,11 @@
 <script defer src="/v3/v3-adapter.js?v=20261128"></script>
 
 <link rel="stylesheet" href="home.css">
-<link rel="stylesheet" href="/v3/nudge-v4.css?v=20261210-contrast1">
+<link rel="stylesheet" href="/v3/nudge-v4.css?v=20261212-radio1">
 <link data-haress-web-only rel="stylesheet" href="/v3/members.css?v=20261205-members1">
 <link rel="stylesheet" href="/v3/lesson.css?v=20261212-audio-retry1">
 <link rel="stylesheet" href="/v3/library-unified.css?v=20261212-unified1">
-<link rel="stylesheet" href="/v3/manuscript.css?v=20261212-ms1">
+<link rel="stylesheet" href="/v3/manuscript.css?v=20261212-radio1">
 <link rel="stylesheet" href="/v3/assistant-chat.css?v=20261212-assist1">
 </head>
 <body>
@@ -79,7 +79,7 @@
     <nav class="primary-links" aria-label="التنقل الرئيسي"><button type="button" data-v3-target="sched">الرئيسية</button><button type="button" data-v3-target="media">المكتبة</button><button type="button" data-v3-target="archive">الأقسام</button><button type="button" data-v3-target="about">عن المنصة</button><button type="button" data-v3-target="q">السؤال</button><button type="button" data-v3-target="suggestions">اقتراحات</button><button type="button" data-csp-href="/v3/contact.html">اتصل بنا</button><button type="button" data-haress-web-only data-csp-href="/v3/subscription.html">الاشتراك</button><button type="button" data-v3-target="sponsors">الرعاة</button></nav><div class="masthead-meta">
       <span class="edition">القرآن والسنة بفهم أهل السنة</span>
       <button class="member-chip" id="memberChip" type="button" data-v3-target="members" aria-label="قسم المشتركين" hidden><span class="member-star" aria-hidden="true">✦</span> مشترك</button>
-      <button class="radio-launch" id="quranRadioButton" type="button" aria-expanded="false" aria-controls="quranRadioPanel">استمع إلى القرآن <span aria-hidden="true">◖</span></button>
+      <button class="radio-launch" id="quranRadioButton" type="button" aria-pressed="false" aria-label="تشغيل إذاعة القرآن الكريم من القاهرة" title="إذاعة القرآن الكريم من القاهرة">إذاعة القرآن <span id="quranRadioGlyph" aria-hidden="true">◖</span></button><audio id="quranRadioAudio" preload="none" playsinline hidden></audio><p class="sr-only" id="quranRadioStatus" role="status" aria-live="polite"></p>
       <button class="icon-button" type="button" data-v3-theme-toggle aria-label="تبديل المظهر">◐</button>
       <button class="text-button" type="button" data-csp-action="share">مشاركة <span aria-hidden="true">↗</span></button>
       <button data-haress-web-only class="text-button" type="button" data-csp-action="support-dialog">دعم المجلس <span aria-hidden="true">↗</span></button>
@@ -108,7 +108,6 @@
       <section aria-labelledby="dailyLinksHeading">
         <h2 id="dailyLinksHeading">وصول سريع</h2>
         <div class="daily-links">
-          <button type="button" id="dailyQuranRadio" aria-controls="quranRadioPanel" aria-expanded="false"><span class="yawmi-icon-tile"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7.5" width="18" height="13" rx="2.5"/><path d="m5 7.5 13-4M6.5 12h5M6.5 15h5M6.5 18h5"/><circle cx="16.8" cy="14.6" r="2"/></svg></span><span class="yawmi-icon-label">إذاعة القرآن</span></button>
           <a href="/v3/library/hadith"><span class="yawmi-icon-tile"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5h10a2 2 0 0 1 2 2v13H8a3 3 0 0 1 0-6h12M8 5a3 3 0 0 0-3 3v9M9 8.5h7M9 11h5"/></svg></span><span class="yawmi-icon-label">الحديث</span></a>
           <a href="/v3/worship/adhkar" data-v3-target="adhkar"><span class="yawmi-icon-tile"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17.5v4m-1.5 0h3"/><circle cx="12" cy="11" r="6.5" stroke-dasharray=".8 3.3" stroke-width="2.4"/></svg></span><span class="yawmi-icon-label">الأذكار</span></a>
           <a href="/v3/library#booksHeading"><span class="yawmi-icon-tile"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19c-2.6-2-5.5-2.6-9-2.1V5.8C6.5 5.3 9.4 6 12 8c2.6-2 5.5-2.7 9-2.2v11.1c-3.5-.5-6.4.1-9 2.1Zm0 0V8"/></svg></span><span class="yawmi-icon-label">الكتب</span></a>
@@ -180,13 +179,6 @@
         <span class="index-caption">اختر بابًا للقراءة</span>
       </aside>
       <div class="content-stage">
-        <section class="radio-console" id="quranRadioPanel" hidden aria-label="مشغل إذاعة القرآن الكريم">
-          <div class="console-heading"><span class="eyebrow">بث مباشر</span><strong>إذاعة القرآن الكريم</strong><span class="console-note">القاهرة — مصر افتراضيًا</span></div>
-          <label class="field" for="quranRadioStation">المحطة<select id="quranRadioStation"><option value="cairo" selected>إذاعة القرآن الكريم — القاهرة</option><option value="saudi">إذاعة القرآن الكريم — السعودية (الموقع الرسمي)</option></select></label>
-          <audio id="quranRadioAudio" controls preload="none" playsinline aria-label="بث إذاعة القرآن الكريم من القاهرة"></audio>
-          <div class="radio-controls"><button class="outline-action" id="quranRadioMute" type="button" aria-pressed="false">كتم الإذاعة</button><a class="outline-action" id="quranRadioOpen" href="https://misrquran.gov.eg/" target="_blank" rel="noopener noreferrer">الموقع الرسمي</a></div>
-          <p id="quranRadioStatus" class="status" role="status" aria-live="polite">اضغط تشغيل لبدء إذاعة القاهرة. لا يبدأ الصوت دون ضغطتك. إذا لم يبدأ، اضغط تشغيل من المشغل.</p>
-        </section>
 
         <div class="section-heading"><p class="eyebrow">منهج المجلس</p><h2>مواعيدٌ تُرتّب الوقت، <em>والعلم يزكّي القلب</em></h2><p>برنامج أسبوعي متجدد من السبت إلى الخميس.</p></div>
         <div class="next" aria-live="polite"><span class="next-label">اللقاء التالي</span><b id="nextLessonTitle">موعد الدرس القادم</b></div>

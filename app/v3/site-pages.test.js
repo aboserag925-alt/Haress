@@ -152,7 +152,7 @@ test('Daily design keeps shortcut names beside decorative icons', () => {
   const html = read('index.html');
   const shortcuts = html.split('<div class="daily-links">')[1].split('</div>')[0];
   const labels = [...shortcuts.matchAll(/class="yawmi-icon-label">([^<]+)</g)].map((match) => match[1]);
-  assert.deepEqual(labels, ['إذاعة القرآن', 'الحديث', 'الأذكار', 'الكتب', 'الدروس', 'العظماء']);
+  assert.deepEqual(labels, ['الحديث', 'الأذكار', 'الكتب', 'الدروس', 'العظماء']);
   assert.equal((shortcuts.match(/aria-hidden="true" focusable="false"/g) || []).length, labels.length);
   assert.ok(html.indexOf('id="prayerScheduleTitle"') < html.indexOf('class="prayer-location scene-card"'));
   const sw = read('sw.js');

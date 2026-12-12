@@ -14,7 +14,6 @@ body.is-lesson-page .next,
 body.is-lesson-page #sched,
 body.is-lesson-page #managedLectures,
 body.is-lesson-page #liveNow,
-body.is-lesson-page #quranRadioPanel,
 body.is-lesson-page #pushSoft,
 body.is-lesson-page .scene:not(#lesson){display:none!important}
 

@@ -795,6 +795,44 @@ export async function audioStreamRoute(request, env, fetchImpl = globalThis.fetc
 }
 
 /*
+ * إذاعة القرآن الكريم من القاهرة تبثّ على راديو جار عبر HTTP فقط (stream.radiojar.com يحوّل
+ * إلى عقدة بلا TLS)، والمتصفح يمنع وسيطًا غير مشفّر داخل صفحة مشفّرة، فيُمرَّر البث من هنا
+ * بنفس أصل الموقع. لا يُخزَّن شيء ولا يُعاد توجيه الطلب إلى وجهة يختارها الزائر: المصدر ثابت.
+ */
+const QURAN_RADIO_PATH = '/api/quran-radio';
+const QURAN_RADIO_UPSTREAM = 'http://stream.radiojar.com/8s5u5tpdtwzuv';
+
+export async function quranRadioRoute(request, env, fetchImpl = globalThis.fetch) {
+  if (new URL(request.url).pathname !== QURAN_RADIO_PATH) return null;
+  if (!['GET', 'HEAD'].includes(request.method)) {
+    return new Response(null, { status: 405, headers: { ...SECURITY_HEADERS, Allow: 'GET, HEAD' } });
+  }
+  let upstream = null;
+  try {
+    upstream = await fetchImpl(QURAN_RADIO_UPSTREAM, {
+      method: 'GET',
+      redirect: 'follow',
+      headers: { accept: 'audio/mpeg,*/*', 'accept-encoding': 'identity', 'user-agent': 'HaressRadio/1.0' }
+    });
+  } catch (error) {
+    upstream = null;
+  }
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
+  headers.set('Access-Control-Allow-Origin', '*');
+  headers.set('Cache-Control', 'no-store');
+  if (!upstream || !upstream.ok || !upstream.body) {
+    return new Response(null, { status: 502, headers });
+  }
+  headers.set('Content-Type', 'audio/mpeg');
+  if (request.method === 'HEAD') {
+    if (upstream.body && typeof upstream.body.cancel === 'function') upstream.body.cancel().catch(() => {});
+    return new Response(null, { status: 200, headers });
+  }
+  return new Response(upstream.body, { status: 200, headers });
+}
+
+/*
  * نطاق واحد للموقع: www.horrass96.com يخدم نفس الصفحات بلا تحويل، فتظهر نسختان لكل
  * صفحة في فهرس Google وتتفرّق الإشارات بينهما. التحويل هنا 301 دائم إلى الأصل، ويحفظ
  * المسار والاستعلام. (نطاق العامل نفسه، *.workers.dev، لا يبدأ بـwww فلا يتأثر.)
@@ -886,6 +924,8 @@ async function routeRequest(request, env, fetchImpl, ctx) {
   if (bookPdf) return bookPdf;
   const audioStream = await audioStreamRoute(request, env, fetchImpl);
   if (audioStream) return audioStream;
+  const quranRadio = await quranRadioRoute(request, env, fetchImpl);
+  if (quranRadio) return quranRadio;
   const supabaseProxied = await proxyToSupabaseFunction(request, env, fetchImpl);
   if (supabaseProxied) return supabaseProxied;
 

@@ -202,55 +202,40 @@
   }
   window.addEventListener('haress-v3:navigate', function (event) { navigate(event.detail); });
 
-  /* Quran radio */
+  /* إذاعة القرآن الكريم: زر واحد في الشريط العلوي، يشغّل البث ويوقفه.
+     البث يمرّ عبر العامل (/api/quran-radio) لأن المصدر يبثّ على HTTP فقط،
+     والمتصفح يمنع وسيطًا غير مشفّر داخل صفحة مشفّرة. */
+  var QURAN_RADIO_STREAM = '/api/quran-radio';
   function initRadio() {
-    var button = $('quranRadioButton'), panel = $('quranRadioPanel'), audio = $('quranRadioAudio');
-    var dailyButton = $('dailyQuranRadio');
-    var station = $('quranRadioStation'), open = $('quranRadioOpen'), mute = $('quranRadioMute');
-    if (!button || !panel || !audio || !station) return;
-    var cairoStream = 'https://stream.radiojar.com/8s5u5tpdtwzuv';
-    function stop() { clearTimeout(state.radioTimer); audio.pause(); audio.removeAttribute('src'); audio.load(); }
-    function sync() {
-      button.setAttribute('aria-expanded', String(!panel.hidden));
-      if (dailyButton) dailyButton.setAttribute('aria-expanded', String(!panel.hidden));
-      mute.textContent = audio.muted ? 'إلغاء الكتم' : 'كتم الإذاعة';
-      mute.setAttribute('aria-pressed', String(audio.muted));
+    var button = $('quranRadioButton'), audio = $('quranRadioAudio'), glyph = $('quranRadioGlyph');
+    if (!button || !audio) return;
+    function say(message) { status('quranRadioStatus', message); }
+    function paint(on) {
+      button.setAttribute('aria-pressed', String(on));
+      button.setAttribute('aria-label', (on ? 'إيقاف' : 'تشغيل') + ' إذاعة القرآن الكريم من القاهرة');
+      if (glyph) glyph.textContent = on ? '❙❙' : '◖';
     }
-    function playCairo() {
-      stop(); audio.src = cairoStream; audio.volume = 0.06;
-      open.href = 'https://misrquran.gov.eg/'; open.textContent = 'الموقع الرسمي لإذاعة القاهرة';
-      if (audio.muted) { status('quranRadioStatus','الإذاعة مكتومة. ألغِ الكتم ثم اضغط تشغيل.'); return; }
-      var attempt = audio.play();
-      if (attempt && attempt.then) attempt.then(function () {
-        status('quranRadioStatus','إذاعة القرآن الكريم — القاهرة تعمل بصوت منخفض.');
-        state.radioTimer = setTimeout(function () { if (!audio.paused && !audio.muted) audio.volume = 0.16; }, 5000);
-      }).catch(function () { status('quranRadioStatus','قد يمنع المتصفح التشغيل التلقائي. اضغط تشغيل من المشغل.'); });
+    function stop() {
+      audio.pause();
+      audio.removeAttribute('src');
+      try { audio.load(); } catch (e) {}
+      paint(false);
     }
     button.addEventListener('click', function () {
-      panel.hidden = !panel.hidden; sync();
-      if (!panel.hidden && station.value === 'cairo' && audio.paused) playCairo();
+      if (!audio.paused) { stop(); say('أُوقفت الإذاعة.'); return; }
+      if (!audio.getAttribute('src')) audio.src = QURAN_RADIO_STREAM;
+      var attempt = audio.play();
+      if (attempt && attempt.then) {
+        attempt.then(function () { paint(true); say('تعمل إذاعة القرآن الكريم من القاهرة.'); })
+          .catch(function () { paint(false); say('لم يبدأ البث. اضغط الزر مرة أخرى.'); });
+      } else { paint(true); }
     });
-    if (dailyButton) dailyButton.addEventListener('click', function () {
-      button.click();
-      if (!panel.hidden) {
-        panel.setAttribute('tabindex','-1');
-        panel.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
-        panel.focus({ preventScroll:true });
-      }
+    audio.addEventListener('playing', function () { paint(true); });
+    audio.addEventListener('error', function () {
+      if (!audio.getAttribute('src')) return; /* إيقاف متعمّد، لا خطأ */
+      stop(); say('تعذّر تشغيل الإذاعة الآن. جرّب بعد قليل.');
     });
-    station.addEventListener('change', function () {
-      if (station.value === 'saudi') {
-        stop(); open.href = 'https://radioplus.sba.sa/ar/live/4'; open.textContent = 'فتح البث الرسمي السعودي';
-        status('quranRadioStatus','البث السعودي الرسمي متاح عبر مشغل الهيئة. افتح الرابط الرسمي.');
-      } else playCairo();
-    });
-    mute.addEventListener('click', function () {
-      audio.muted = !audio.muted; sync();
-      if (!audio.muted && station.value === 'cairo' && audio.paused) playCairo();
-      if (audio.muted) clearTimeout(state.radioTimer);
-    });
-    audio.addEventListener('error', function () { status('quranRadioStatus','تعذر تحميل بث القاهرة حاليًا. يمكنك فتح الموقع الرسمي.'); });
-    sync();
+    paint(false);
   }
 
   /* Prayer calculations and Qibla use the existing pinned Adhan browser bundle. */

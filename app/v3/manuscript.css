@@ -141,4 +141,13 @@ h1,h2,.opening h1,.wordmark b{font-weight:700}
 :root[data-theme=light] .usearch-field input{background:var(--ms-paper);border-color:var(--ms-line);color:var(--ms-ink)}
 :root[data-theme=light] .hero-quote p{color:var(--ms-green);text-shadow:none}
 .radio-launch{white-space:nowrap}
+/* زر إذاعة القرآن: زر واحد في الشريط العلوي، وحالة التشغيل من نفس الهوية: حبر أخضر على
+   الورق الفاتح، وذهب ليل المجلس على الداكن — بلا ألوان أو خطوط جديدة. و«!important» لأن
+   nudge-v4 يثبّت خلفية الزر وحدوده. */
+.radio-launch[aria-pressed="true"]{background:var(--gold-grad)!important;color:var(--ms-night)!important;border-color:transparent!important}
+.radio-launch[aria-pressed="true"] span{color:var(--ms-night)}
+:root[data-theme=light] .radio-launch[aria-pressed="true"]{background:var(--gold-grad)!important;color:var(--ms-paper)!important;border-color:var(--ms-green)!important}
+:root[data-theme=light] .radio-launch[aria-pressed="true"] span{color:var(--ms-paper)}
+/* نص لقارئ الشاشة وحده: حالة الإذاعة بلا عنصر مرئي إضافي في الشريط. */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 :root[data-theme=light] .radio-launch span{border:0;background:none}
