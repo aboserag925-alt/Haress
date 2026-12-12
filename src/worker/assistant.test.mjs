@@ -22,6 +22,8 @@ import {
   isPaymentTalk,
   askRecord,
   FEEDBACK_PATH,
+  hasBannedPhrase,
+  clampAnswer,
   composeMessages,
   loadCatalog,
   resetCatalogCache,
@@ -221,7 +223,7 @@ test('سؤال في المحتوى: إجابة من النموذج مع مصاد
       }
     }
   });
-  const data = await payload(await ask(env, { question: 'فين تسجيل مجلس صحيح مسلم؟' }));
+  const data = await payload(await ask(env, { question: 'فين تسجيل مجلس صحيح مسلم؟' }, { 'cf-connecting-ip': '198.51.100.22' }));
   assert.equal(data.mode, 'content');
   assert.ok(data.sources.length >= 1);
   assert.match(data.sources[0].title, /صحيح مسلم/);
@@ -314,7 +316,7 @@ test('حدود الطلب: طلب غير POST، وسؤال قصير، وجسم �
 test('تنظيف الإجابة: لا روابط من النموذج، والطول محدود', () => {
   assert.equal(sanitizeAnswer('شوف https://example.com/x و /v3/library كمان'), 'شوف و كمان');
   assert.equal(sanitizeAnswer('  نص   فيه  مسافات  '), 'نص فيه مسافات');
-  assert.equal(sanitizeAnswer('ا'.repeat(2000)).length, 900);
+  assert.equal(sanitizeAnswer('ا'.repeat(2000)).length, 250);
 });
 
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
@@ -423,6 +425,44 @@ test('كل رد بيتسجل، ومعاه logId، وزرار «سيء» بيرف
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'x' })
   }), env, globalThis.fetch);
   assert.equal(rejected.status, 400);
+});
+
+test('عبارة ممنوعة في جواب النموذج تُستبدل بعرض المواد بلا صياغة', async () => {
+  resetCatalogCache();
+  const env = fakeEnv({ AI: { run: async () => ({ response: 'شرح صحيح البخاري من الكتاب المقدس [1].' }) } });
+  const data = await payload(await ask(env, { question: 'فين درس شرح صحيح البخاري؟' }, { 'cf-connecting-ip': '198.51.100.21' }));
+  assert.equal(data.mode, 'search', 'المواد تُعرض بدل الصياغة');
+  assert.equal(data.ai.reason, 'model_banned_phrase');
+  assert.ok(!/الكتاب المقدس/.test(data.answer), data.answer);
+  assert.ok(data.sources.length >= 1);
+  assert.equal(hasBannedPhrase('الإنجيل يقول'), true);
+  assert.equal(hasBannedPhrase('صحيح البخاري وشرحه'), false);
+});
+
+test('الجواب الطويل يُقص عند ٢٥٠ حرفًا وعند آخر جملة كاملة', async () => {
+  resetCatalogCache();
+  const long = 'هذا شرح طويل جدًا. '.repeat(40);
+  const env = fakeEnv({ AI: { run: async () => ({ response: long }) } });
+  const data = await payload(await ask(env, { question: 'فين تسجيل مجلس صحيح مسلم؟' }, { 'cf-connecting-ip': '198.51.100.22' }));
+  assert.equal(data.mode, 'content');
+  assert.ok(data.answer.length <= 250, 'الطول: ' + data.answer.length);
+  assert.ok(data.answer.endsWith('.') || data.answer.endsWith('…'));
+  assert.equal(clampAnswer('قصير.'), 'قصير.');
+  assert.ok(clampAnswer('ا'.repeat(500)).length <= 251);
+});
+
+test('الجواب القصير يفضل معاه كل مصادر الفهرس، مش المصدر اللي ذكره النص وحده', async () => {
+  resetCatalogCache();
+  const env = fakeEnv({ AI: { run: async () => ({ response: 'مجلس صحيح مسلم [1] في قسم المجالس.' }) } });
+  const data = await payload(await ask(env, { question: 'فين تسجيل مجلس صحيح مسلم؟' }, { 'cf-connecting-ip': '198.51.100.31' }));
+  assert.equal(data.mode, 'content');
+  assert.ok(data.answer.length <= 250, 'الطول: ' + data.answer.length);
+  assert.ok(!/\[2\]/.test(data.answer), 'النص المولّد ذكر مادة واحدة');
+  assert.ok(data.sources.length > 1, 'أكتر من المصدر اللي ذكره النص: ' + data.sources.length);
+  assert.ok(data.sources.length >= 3, 'قايمة المواد كاملة مش مصدر واحد');
+  data.sources.forEach((source) => {
+    assert.ok(source.title && source.url, 'كل مصدر بعنوانه ورابطه');
+  });
 });
 
 test('رسالة النموذج تحمل قواعد المنع ومواد الفهرس فقط', () => {

@@ -46,7 +46,8 @@
 <script defer src="/v3/library-unified-ui.js?v=20261212-unified1"></script>
 <script defer src="/v3/lecture-recordings.js?v=20261207-rec1"></script>
 <script defer src="/v3/user-data-sync.js?v=20261208-sync1"></script>
-<script defer src="/v3/v3-runtime.js?v=20261212-nav1"></script>
+<script defer src="/v3/visitor-location.js?v=20261212-autoloc1"></script>
+<script defer src="/v3/v3-runtime.js?v=20261212-v2loc"></script>
 <script defer src="/v3/lesson-model.js?v=20261205-lesson1"></script>
 <script defer src="/v3/lesson.js?v=20261212-audio-retry1"></script>
 <script data-haress-web-only defer src="/v3/members.js?v=20261207-reader1"></script>
@@ -211,7 +212,7 @@
           <a class="outline-action prayer-qibla-link" href="/v3/worship/qibla" data-v3-target="qibla"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m15.8 8.2-2.2 5.4-5.4 2.2 2.2-5.4z"/></svg>اتجاه القبلة <span aria-hidden="true">←</span></a>
           <div class="prayer-location scene-card">
             <h3>الموقع</h3>
-            <p id="locationStatus" class="status" role="status">اضبط موقعك لعرض المواقيت.</p>
+            <p id="locationStatus" class="status" role="status">جارٍ تحديد مكانك تلقائيًا…</p>
             <button class="gold-action compact" type="button" id="locateBtn">تحديد موقعي بإذنك</button>
             <details class="prayer-settings">
               <summary>الموقع اليدوي وطريقة الحساب</summary>
@@ -222,7 +223,7 @@
                 <label class="field" for="longitude">خط الطول<input id="longitude" type="number" step="any" inputmode="decimal" placeholder="31.2357"></label>
               </div>
               <p class="status">المنطقة الزمنية: <span id="timezoneLabel">حسب إعدادات جهازك</span></p>
-              <button class="outline-action" id="saveLocation" type="button">حفظ الموقع</button><p id="prayerNotice" class="notice">لا يُرسل موقعك إلى الخادم؛ يُحفظ محليًا على جهازك.</p>
+              <button class="outline-action" id="saveLocation" type="button">حفظ الموقع</button><button class="outline-action" id="autoLocationBtn" type="button">استخدام الموقع التلقائي</button><p id="prayerNotice" class="notice">المواقيت تُحسب على مكانك التقريبي اللي بيوصله الموقع من شبكة الاستضافة (المدينة والمنطقة الزمنية) من غير أي إذن، ولا يُخزّن على الخادم. اختيارك اليدوي يُحفظ على جهازك فقط ويغلب التلقائي.</p>
             </details>
           </div>
           <div class="scene-card"><h3>تنبيه الأذان</h3><label class="field" for="adhanUrl">رابط ملف صوت الأذان<input id="adhanUrl" type="url" inputmode="url" placeholder="https://…"></label><button class="outline-action" id="saveAdhan" type="button">حفظ رابط الأذان</button><audio id="adhanAudio" class="audio-player" controls preload="none" hidden></audio><p id="audioStatus" class="status" role="status" aria-live="polite"></p></div>
