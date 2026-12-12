@@ -22,7 +22,6 @@
     <string name="adhan_toggle_label">تفعيل إشعارات الأذان</string>
     <string name="adhan_status_on">الأذان مفعّل · أقرب صلاة بعد %1$d دقيقة.</string>
     <string name="adhan_status_on_soon">الأذان مفعّل · الصلاة القادمة قريبة.</string>
-    <string name="adhan_status_no_location">تعذّر جلب مكانك التقريبي؛ المواقيت على القاهرة.</string>
     <string name="adhan_status_off">الإشعارات متوقفة.</string>
     <string name="adhan_status_blocked">الإشعارات ممنوعة من إعدادات النظام، فلن يظهر صوت الأذان.</string>
     <string name="adhan_open_settings">فتح إعدادات إشعارات النظام</string>
