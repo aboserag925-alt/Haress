@@ -89,7 +89,8 @@
   }
 
   function renderArchive() {
-    var host = $('archiveItems'); if (!host || !data) return;
+    var host = $('archiveItems');
+    if (!host || !data) { status('archiveStatus', 'تعذر عرض الأقسام الآن. حاول مرة أخرى.', true); return; }
     chips($('archiveSubjectFilters'), [['all', 'كل الأقسام']].concat(data.subjects.map(function (s) { return [s.id, s.title]; })), 'subject', renderArchive);
     chips($('archiveProgressFilters'), [['all', 'الكل'], ['ongoing', PROGRESS.ongoing], ['completed', PROGRESS.completed], ['planned', PROGRESS.planned], ['unknown', PROGRESS.unknown]], 'progress', renderArchive);
     chips($('archiveMediaFilters'), [['all', 'كل المواد'], ['video', 'مرئيات'], ['audio', 'صوتيات'], ['transcript', 'مكتوبات'], ['link', 'روابط']], 'mediaType', renderArchive);
@@ -146,16 +147,30 @@
     status('rebuttalStatus', items.length ? 'عدد الردود: ' + arDigits(items.length) : (data.rebuttals.length ? 'لا توجد ردود على هذه المنصة.' : 'لا توجد ردود منشورة بعد.'));
   }
 
+  /* The loading text is a promise to the visitor: every path out of it must replace it, and a
+     request that never answers must fail on a deadline instead of hanging. Returns true when the
+     section was rendered, false when the caller should retry on the next open. */
   async function load() {
+    var host = $('archiveItems');
+    if (!host) {
+      status('archiveStatus', 'تعذر عرض الأقسام: مكان العرض غير موجود في الصفحة.', true);
+      return false;
+    }
     status('archiveStatus', 'جارٍ تحميل الأقسام…'); status('rebuttalStatus', 'جارٍ تحميل الردود…');
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 15000) : null;
     try {
-      var response = await fetch('/v3/archive/archive-data.json', { cache: 'no-store' });
+      var response = await fetch('/v3/archive/archive-data.json', { cache: 'no-store', signal: controller ? controller.signal : undefined });
       var result = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await response.arrayBuffer()));
+      if (timer) clearTimeout(timer);
       if (!response.ok || !Array.isArray(result.subjects) || !Array.isArray(result.rebuttals)) throw new Error('invalid');
       data = result; renderArchive(); renderRebuttals();
+      return true;
     } catch (e) {
+      if (timer) clearTimeout(timer);
       status('archiveStatus', 'تعذر تحميل الأقسام الآن. حاول مرة أخرى.', true);
       status('rebuttalStatus', 'تعذر تحميل الردود الآن. حاول مرة أخرى.', true);
+      return false;
     }
   }
   window.HaressV3Archive = { load: load, render: function (next) { data = next; renderArchive(); renderRebuttals(); } };

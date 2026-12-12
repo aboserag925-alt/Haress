@@ -124,6 +124,31 @@
     active = { el: el, audio: audio, btn: btn };
     audio.play().catch(function () {});
   }
+  /* What the header may say about the number of recordings: a real count, a loading mark, or a
+     dash when the count is unknown. It never shows 0 for "not loaded yet", and never keeps a
+     stale 0 next to an error. */
+  function countLabel(state, count) {
+    if (state === 'loading') return '…';
+    if (state === 'failed') return '—';
+    return arDigits(count);
+  }
+  var AUDIO_TIMEOUT_MS = 12000;
+  /* One request with a deadline: a request that never answers must end in the failure message,
+     not in a list that says it is loading forever. */
+  function fetchAudio() {
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, AUDIO_TIMEOUT_MS) : null;
+    return fetch(AUDIO_URL, { credentials: 'omit', headers: { Accept: 'application/json' }, signal: controller ? controller.signal : undefined })
+      .then(function (response) {
+        if (timer) clearTimeout(timer);
+        if (!response.ok) throw new Error('audio index ' + response.status);
+        return response.json();
+      })
+      .catch(function (error) {
+        if (timer) clearTimeout(timer);
+        throw error;
+      });
+  }
   /* One request per page view. Starts on the first call, retries only after an empty or failed answer. */
   function makeLazyLoader(fetcher, ui) {
     var state = 'idle';
@@ -144,19 +169,20 @@
     try { preview = new URLSearchParams(location.search).get('audio') === 'preview'; } catch (e) { preview = false; }
     if (preview) { if (document.readyState === 'complete') open(); else window.addEventListener('load', open); }
     /* Lazy: the list loads once, the first time the section is opened (nav tap), not on every page load. */
-    var load = makeLazyLoader(function () {
-      return fetch(AUDIO_URL, { credentials: 'omit', headers: { Accept: 'application/json' } }).then(function (r) { return r.ok ? r.json() : null; });
-    }, {
-      start: function () { list.textContent = 'جارٍ التحميل…'; },
+    var load = makeLazyLoader(fetchAudio, {
+      start: function () { if (count) count.textContent = countLabel('loading'); list.textContent = 'جارٍ التحميل…'; },
       done: function (data) {
         var items = itemsFrom(data);
         list.textContent = '';
-        if (count) count.textContent = arDigits(items.length);
-        if (!items.length) { list.textContent = 'لا توجد تسجيلات جاهزة داخل الموقع بعد.'; return false; }
+        if (count) count.textContent = countLabel('ready', items.length);
+        if (!items.length) { list.textContent = 'لا توجد تسجيلات جاهزة داخل الموقع بعد. القائمة الحقيقية فارغة، وليست قيد التحميل.'; return false; }
         items.forEach(function (i) { list.appendChild(row(i)); });
         return true;
       },
-      fail: function () { list.textContent = 'تعذّر تحميل القائمة الآن.'; }
+      fail: function () {
+        if (count) count.textContent = countLabel('failed');
+        list.textContent = 'تعذّر تحميل القائمة الآن. افتح القسم مرة أخرى للمحاولة.';
+      }
     });
     nav.addEventListener('click', load);
     /* الوصول المباشر إلى /v3/lectures يفتح العرض دون نقر على زر القائمة، فتُحمَّل القائمة مع فتح العرض أيضًا. */
@@ -165,5 +191,5 @@
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   }
-  if (typeof module !== 'undefined') module.exports = { makeLazyLoader: makeLazyLoader, AUDIO_URL: AUDIO_URL, sortItems: sortItems, playable: playable, itemsFrom: itemsFrom, durationText: durationText, isPublished: function () { return PUBLISHED; } };
+  if (typeof module !== 'undefined') module.exports = { makeLazyLoader: makeLazyLoader, AUDIO_URL: AUDIO_URL, sortItems: sortItems, playable: playable, itemsFrom: itemsFrom, durationText: durationText, countLabel: countLabel, fetchAudio: fetchAudio, isPublished: function () { return PUBLISHED; } };
 })();
