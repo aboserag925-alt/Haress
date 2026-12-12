@@ -121,7 +121,10 @@ test('الصفحة توصّل المفتاح واختيار الصوت والم�
   assert.match(adhanAudioTag, /\bhidden\b/);
   assert.match(html, /اسمع عينة/);
   assert.match(html, /اضغط لتشغيل الأذان/);
-  for (const ref of ['/v3/adhan-audio.js?v=20261212-adhanpush2', '/v3/adhan-push.js?v=20261212-adhanpush2']) {
+  assert.match(html, /شغّل تنبيه الأذان ليوصلك والموقع مقفول/);
+  assert.doesNotMatch(html, /وصّلني تنبيه الأذان/);
+  assert.match(html, /«اسمع عينة» لتجربة الصوت عند الاختيار فقط/);
+  for (const ref of ['/v3/adhan-audio.js?v=20261212-adhanpush2', '/v3/adhan-push.js?v=20261212-adhanpush3']) {
     assert.ok(html.includes(ref), ref + ' in index.html');
     assert.ok(sw.includes(ref), ref + ' in sw.js');
   }

@@ -6,10 +6,10 @@
   'use strict';
 
   var FLAG = 'ahl-athar-adhan-push';
-  var OFF_LABEL = 'وصّلني تنبيه الأذان حتى والموقع مقفول';
+  var OFF_LABEL = 'شغّل تنبيه الأذان ليوصلك والموقع مقفول';
   var ON_LABEL = 'تنبيه الأذان مفعّل · إيقافه';
   var IOS_NOTE = 'على آيفون يشتغل التنبيه بعد إضافة الموقع إلى الشاشة الرئيسية.';
-  var IDLE_STATUS = 'يصلك إشعار وقت كل صلاة على هذا الجهاز، حتى والموقع مقفول. ' + IOS_NOTE;
+  var IDLE_STATUS = 'إشعار وقت كل صلاة بيوصلك على هذا الجهاز، ولو الموقع مقفول. ' + IOS_NOTE;
   var ON_STATUS = 'تنبيه الأذان مفعّل. تقدر توقفه في أي وقت من هنا.';
 
   function $(id) { return typeof document === 'undefined' ? null : document.getElementById(id); }
