@@ -37,6 +37,25 @@
       });
     });
   }
+  /* معرّف الاشتراك اللي OneSignal أنشأه لهذا المتصفح: هو كل ما يحتاجه الخادم ليبعت تنبيه الأذان.
+     بيظهر بعد إتمام التسجيل، فمن يطلبه بيلف عليه كذا مرة بدل ما يفترض إنه جاهز. */
+  function subscriptionId() {
+    return new Promise(function (resolve) {
+      withOneSignal(function (OneSignal) {
+        var id = '';
+        try { id = (OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.id) || ''; } catch (e) { id = ''; }
+        resolve(String(id || ''));
+      });
+    });
+  }
+  async function optOut() {
+    await loadSdk();
+    return new Promise(function (resolve, reject) {
+      withOneSignal(async function (OneSignal) {
+        try { await OneSignal.User.PushSubscription.optOut(); resolve(true); } catch (e) { reject(e); }
+      });
+    });
+  }
   var DISMISS_KEY = 'ahl_push_dismissed', DISMISS_DAYS = 14, PROMPT_DELAY_MS = 8000;
   function dismissedRecently() {
     try {
@@ -105,5 +124,7 @@
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   }
-  if (typeof module !== 'undefined') module.exports = { loadSdk: loadSdk, subscribe: subscribe, appId: appId, supported: supported, dismissedRecently: dismissedRecently, shouldPrompt: shouldPrompt };
+  if (typeof module !== 'undefined') module.exports = { loadSdk: loadSdk, subscribe: subscribe, subscriptionId: subscriptionId, optOut: optOut, appId: appId, supported: supported, dismissedRecently: dismissedRecently, shouldPrompt: shouldPrompt };
+  // بقية السكربتات (تنبيه الأذان) تستخدم نفس الاشتراك ونفس الإذن بدل ما تحمّل SDK تاني.
+  root.ahlPush = { loadSdk: loadSdk, subscribe: subscribe, subscriptionId: subscriptionId, optOut: optOut, appId: appId, supported: supported };
 })(typeof window !== 'undefined' ? window : globalThis);
