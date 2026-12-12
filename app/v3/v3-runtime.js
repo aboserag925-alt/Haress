@@ -5,11 +5,12 @@
   var apiBase = String(window.AHL_API_BASE_URL || '').replace(/\/+$/, '');
   var api = function (path) { return apiBase + path; };
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  var deviceTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  var tz = deviceTz;
   var state = { location: null, prayerTimes: null, compass: null, period: 'morning',
     media: [], lectures: [], lectureLoadError: false, libraryLoadError: false, libraryFilters: { query: '', category: 'all', sheikh: 'all', sort: 'newest' }, mediaCategory: 'all', libraryPromise: null, lecturePromise: null, activePlayer: null, archivePromise: null, prayerAudioLoaded: false, turnstileId: null, suggestionTurnstileId: null, signupTurnstileId: null, recoveryTurnstileId: null, turnstilePromise: null,
     installPrompt: null, account: null, recovery: false, syncTimer: null, nextPrayer: null,
-    nextPrayerName: '', radioTimer: null, radioMuted: false, recordingIndex: null, recordingPromise: null };
+    nextPrayerName: '', radioTimer: null, radioMuted: false, locationAuto: false, locationLabel: '', autoLocationPending: false, recordingIndex: null, recordingPromise: null };
 
   // عدّاد الزيارات الخاص: يُرسل مرة واحدة عند فتح الصفحة وعند فتح عنصر من المكتبة،
   // ولا ينتظر ردًّا ولا يضع أي كوكيز ولا يعطّل الصفحة إن فشل.
@@ -265,6 +266,69 @@
     } catch (e) {}
     return null;
   }
+  /*
+   * المكان التلقائي: العامل بيقرأ مكان الزائر التقريبي من شبكة Cloudflare
+   * (/api/visitor-location)، فالمواقيت بتظهر من غير ما الزائر يسمح بتحديد الموقع.
+   * اختيار الزائر اليدوي بيتغلب على التلقائي وبيتخزن على جهازه، والقاهرة هي
+   * الافتراضي لو مفيش مكان متاح أصلًا.
+   */
+  var LOCATION_SOURCE_KEY = 'ahl-athar-location-source';
+  var CAIRO_FALLBACK = { latitude:30.0444, longitude:31.2357, timezone:'Africa/Cairo', label:'القاهرة', automatic:true, resolved:false };
+  function locationSource() {
+    var saved = readStore(LOCATION_SOURCE_KEY);
+    if (saved === 'manual' || saved === 'auto') return saved;
+    // إحداثيات محفوظة من قبل الميزة دي كانت اختيارًا يدويًا، فبتفضل كما هي.
+    return loadLocation() ? 'manual' : 'auto';
+  }
+  function markManualLocation() { store(LOCATION_SOURCE_KEY, 'manual'); }
+  function clearStore(key) {
+    var storage = safeStorage(); if (!storage) return;
+    try { storage.removeItem(key); } catch (e) {}
+  }
+  function setTimezone(zone) {
+    if (typeof zone !== 'string' || !zone.trim()) return false;
+    var next = zone.trim();
+    try { new Intl.DateTimeFormat('en-US',{timeZone:next}); } catch (e) { return false; }
+    tz = next; return true;
+  }
+  function normalizeAutoLocation(payload) {
+    var module = window.HaressVisitorLocation;
+    if (module && typeof module.normalize === 'function') return module.normalize(payload);
+    return CAIRO_FALLBACK;
+  }
+  function fetchAutoLocation() {
+    if (typeof fetch !== 'function') return Promise.resolve(CAIRO_FALLBACK);
+    return fetch(api('/api/visitor-location'), { credentials:'omit', cache:'no-store', headers:{Accept:'application/json'} })
+      .then(function (response) { if (!response.ok) throw new Error('status ' + response.status); return response.json(); })
+      .then(normalizeAutoLocation)
+      .catch(function () { return CAIRO_FALLBACK; });
+  }
+  function applyAutoLocation(place) {
+    if (!place || locationSource() === 'manual') return;
+    state.location = { latitude:place.latitude, longitude:place.longitude };
+    state.locationAuto = true;
+    state.locationLabel = place.resolved ? (place.label || '') : '';
+    if (place.timezone) setTimezone(place.timezone);
+    if ($('latitude')) $('latitude').value = state.location.latitude.toFixed(6);
+    if ($('longitude')) $('longitude').value = state.location.longitude.toFixed(6);
+    updateLocationStatus(place.resolved ? 'الموقع التلقائي' : 'تعذر تحديد مكانك تلقائيًا؛ المواقيت على القاهرة');
+    updatePrayerTimes(); updateQibla();
+  }
+  function detectAutoLocation() {
+    if (state.autoLocationPending) return;
+    state.autoLocationPending = true;
+    updateLocationStatus();
+    fetchAutoLocation().then(function (place) { state.autoLocationPending = false; applyAutoLocation(place); });
+  }
+  function useAutoLocation() {
+    store(LOCATION_SOURCE_KEY, 'auto');
+    clearStore('ahl-athar-latitude'); clearStore('ahl-athar-longitude');
+    state.location = null; state.locationAuto = false; state.locationLabel = '';
+    setTimezone(deviceTz);
+    if ($('latitude')) $('latitude').value = ''; if ($('longitude')) $('longitude').value = '';
+    updatePrayerTimes(); updateQibla();
+    detectAutoLocation();
+  }
   function methodName() {
     var saved = $('calcMethod').value;
     if (saved !== 'auto') return saved;
@@ -279,16 +343,24 @@
     return params;
   }
   function updateLocationStatus(message) {
-    status('locationStatus', state.location ? (message || 'الموقع محفوظ محليًا') + ' · ' +
-      state.location.latitude.toFixed(4) + ', ' + state.location.longitude.toFixed(4) :
-      'أدخل موقعك يدويًا (خط العرض وخط الطول) ثم احفظه، أو اسمح بتحديده تلقائيًا.');
+    if (!state.location) {
+      status('locationStatus','جارٍ تحديد مكانك تلقائيًا… ويمكنك إدخال الموقع يدويًا من الإعدادات.');
+      return;
+    }
+    status('locationStatus', (message || 'الموقع محفوظ محليًا') + ' · ' +
+      (state.locationLabel ? state.locationLabel + ' · ' : '') +
+      state.location.latitude.toFixed(4) + ', ' + state.location.longitude.toFixed(4));
   }
   function computePrayerTimes(date) {
     return new window.adhan.PrayerTimes(new window.adhan.Coordinates(state.location.latitude, state.location.longitude), date, prayerParams());
   }
-  var prayerTimeFormat = new Intl.DateTimeFormat('ar-EG',{hour:'numeric',minute:'2-digit',timeZone:tz});
+  var prayerTimeFormats = {};
+  function prayerTimeFormat(zone) {
+    if (!prayerTimeFormats[zone]) prayerTimeFormats[zone] = new Intl.DateTimeFormat('ar-EG',{hour:'numeric',minute:'2-digit',timeZone:zone});
+    return prayerTimeFormats[zone];
+  }
   function formatPrayerTime(date) {
-    return prayerTimeFormat.format(date);
+    return prayerTimeFormat(tz).format(date);
   }
   var prayerDay = 0;
   function setPrayerDay(day) {
@@ -413,7 +485,10 @@
       status('locationStatus','أدخل خط عرض بين -90 و90 وخط طول بين -180 و180.',true); return;
     }
     if (!store('ahl-athar-latitude',String(lat)) || !store('ahl-athar-longitude',String(lon))) return;
-    state.location = { latitude:lat, longitude:lon }; updateLocationStatus('تم حفظ الموقع'); updatePrayerTimes(); updateQibla();
+    markManualLocation();
+    setTimezone(deviceTz);
+    state.location = { latitude:lat, longitude:lon }; state.locationAuto=false; state.locationLabel='';
+    updateLocationStatus('تم حفظ الموقع'); updatePrayerTimes(); updateQibla();
   }
   function locate() {
     if (!navigator.geolocation) { status('locationStatus','تحديد الموقع غير متاح. أدخل الإحداثيات يدويًا.',true); return; }
@@ -422,6 +497,7 @@
       state.location = { latitude:position.coords.latitude, longitude:position.coords.longitude };
       $('latitude').value = state.location.latitude.toFixed(6); $('longitude').value = state.location.longitude.toFixed(6);
       store('ahl-athar-latitude',String(state.location.latitude)); store('ahl-athar-longitude',String(state.location.longitude));
+      markManualLocation(); setTimezone(deviceTz); state.locationAuto=false; state.locationLabel='';
       updateLocationStatus('تم تحديد الموقع بإذنك'); updatePrayerTimes(); updateQibla();
     }, function (error) {
       status('locationStatus',({1:'لم يُسمح بالوصول إلى الموقع. أدخل الإحداثيات يدويًا.',2:'تعذر تحديد الموقع الآن.',3:'انتهت مهلة تحديد الموقع.'})[error.code] || 'تعذر تحديد الموقع.',true);
@@ -1642,8 +1718,9 @@
     renderSchedule(); updateScheduleClock(); Promise.all([loadLectures(), loadLibrary()]);
     $('calcMethod').value=readStore('ahl-athar-calculation-method')||'auto';
     $('asrMadhab').value=readStore('ahl-athar-asr-madhab')||'shafi';
-    state.location=loadLocation();
-    if(state.location){$('latitude').value=state.location.latitude;$('longitude').value=state.location.longitude;updateLocationStatus();}
+    state.location = locationSource()==='manual' ? loadLocation() : null;
+    if(state.location){$('latitude').value=state.location.latitude;$('longitude').value=state.location.longitude;updateLocationStatus('الموقع المحفوظ');}
+    else detectAutoLocation();
     $('calcMethod').addEventListener('change',function(){store('ahl-athar-calculation-method',this.value);updatePrayerTimes();scheduleSync();});
     $('asrMadhab').addEventListener('change',function(){store('ahl-athar-asr-madhab',this.value);updatePrayerTimes();scheduleSync();});
     if ($('prayerToday') && $('prayerTomorrow')) {
@@ -1651,6 +1728,7 @@
       $('prayerTomorrow').addEventListener('click',function(){setPrayerDay(1);});
     }
     $('saveLocation').addEventListener('click',saveLocation);$('locateBtn').addEventListener('click',locate);$('qiblaLocateBtn').addEventListener('click',locate);$('compassBtn').addEventListener('click',startCompass);
+    if($('autoLocationBtn'))$('autoLocationBtn').addEventListener('click',useAutoLocation);
     $('morningBtn').addEventListener('click',function(){selectPeriod('morning');});$('eveningBtn').addEventListener('click',function(){selectPeriod('evening');});
     $('librarySearch').addEventListener('input',function(){ $('librarySearchClear').disabled=!this.value; scheduleLibrarySearch(); syncLibrarySearchUrl(); });
     $('librarySearchClear').addEventListener('click',function(){ $('librarySearch').value=''; this.disabled=true; applyLibrarySearch(); syncLibrarySearchUrl(); $('librarySearch').focus(); });
