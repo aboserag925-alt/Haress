@@ -36,7 +36,7 @@ const HOP_BY_HOP_HEADERS = new Set([
 
 // Each section of the v3 site has its own shareable address. They all serve the same page; the page
 // reads the path and opens the matching view (app/v3/routes.js keeps the list in step with this one).
-const V3_VIEW_PATH = /^\/v3\/(?:worship(?:\/(?:qibla|adhkar))?|library(?:\/hadith(?:\/bukhari)?)?|sections|questions|council|account|suggestions|sponsors|greats|lectures|members)\/?$/;
+const V3_VIEW_PATH = /^\/v3\/(?:worship(?:\/(?:qibla|adhkar))?|library(?:\/hadith(?:\/bukhari)?)?|sections|questions(?:\/answered)?|council|account|suggestions|sponsors|greats|lectures|members)\/?$/;
 const STATIC_FONT_PATH = /\.(?:woff2?|ttf|otf)$/i;
 const SHARED_ROOT_SCRIPTS = new Set(['/auth-client.js', '/runtime-config.js', '/supabase-config.js', '/turnstile-config.js', '/onesignal-config.js']);
 const STATIC_IMAGE_PATH = /\.(?:avif|webp|jpe?g|png|gif|svg|ico)$/i;
@@ -600,6 +600,7 @@ async function telegramDocumentsRoute(request, fetchImpl) {
 
 import { paytabsRoute } from './paytabs.js';
 import { publicApiRoute } from './public-api.js';
+import { answeredQuestionsRoute } from './answered-questions.js';
 import { authGateRoute } from './auth-gate.js';
 import { adminApiRoute } from './admin-api.js';
 import { memberApiRoute } from './members.js';
@@ -959,6 +960,10 @@ async function routeRequest(request, env, fetchImpl, ctx) {
   // وإن نقصت إعداداتها ينتهي الطلب بـ 404 عربي، فلا يوجد وكيل خارجي بعد الآن.
   const nativePublic = await publicApiRoute(request, env, fetchImpl);
   if (nativePublic) return nativePublic;
+
+  // «الأسئلة والأجوبة»: قراءة عامة للأسئلة التي وافق الفريق على نشرها فقط، بلا أي بيانات سائل.
+  const answeredQuestions = await answeredQuestionsRoute(request, env, fetchImpl);
+  if (answeredQuestions) return answeredQuestions;
 
   // قسم المشتركين: كل ما فيه يُقرأ هنا بعد التحقق من رمز الجلسة وحالة الاشتراك،
   // ولا يُكشف محتواه لغير المشترك النشط.

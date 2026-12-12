@@ -74,7 +74,7 @@ test('Identity offline shell caches the active stylesheet and project image', ()
   assert.match(sw, /'\/v3\/library-media\.js\?v=[\w-]+'/);
   assert.match(sw, /'\/v3\/council\.jpg\?v=\d+'/);
   assert.doesNotMatch(sw, /'\/v3\/v3\.css'/);
-  assert.match(sw, /library-v11-20261212-radio1/);
+  assert.match(sw, /library-v12-20261212-radio2/);
 });
 
 test('V3.1 page has no root base URL and keeps fragment navigation local', () => {
@@ -186,7 +186,7 @@ test('v3 service worker caches the adhan bundle and other page files from outsid
   assert.match(sw, /'\/vendor\/adhan\.umd\.min\.js\?v=\d+'/);
   assert.match(html, /<script defer src="\/vendor\/adhan\.umd\.min\.js\?v=\d+"><\/script>/);
   assert.match(sw, /isExternal\(url\.pathname\)/);
-  assert.match(sw, /library-v11-20261212-radio1/);
+  assert.match(sw, /library-v12-20261212-radio2/);
   assert.ok(fs.existsSync(path.join(root, '..', 'vendor', 'adhan.umd.min.js')));
 });
 
@@ -230,9 +230,13 @@ test('archive assets stay deferred and media sources are assigned only after an 
   assert.doesNotMatch(runtime, /activateMediaSources|data-src/);
 });
 
-test('question section tells the visitor plainly that no answer can be sent to them', () => {
+test('question section says plainly that contact is optional and answers are published without asker data', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(html, /id="questionNoReply"[^>]*>[\s\S]*لا توجد حاليًا وسيلة لإرسال الجواب إليك/);
+  const runtime = fs.readFileSync(path.join(root, 'v3-runtime.js'), 'utf8');
+  assert.match(html, /id="questionNoReply"[^>]*>[\s\S]*وسيلة التواصل اختيارية/);
+  assert.match(html, /id="questionNoReply"[^>]*>[\s\S]*لا تُحفظ وسيلة تواصلك في الموقع/);
+  assert.match(html, /id="questionNoReply"[^>]*>[\s\S]*لا يحمل اسمًا ولا بريدًا ولا حسابًا/);
+  assert.match(runtime, /var contact=\$\(\'questionContact\'\)/);
   assert.doesNotMatch(html, /اعتماد أي رد/);
 });
 
