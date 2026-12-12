@@ -1,6 +1,6 @@
 {
-  "updated": "2026-12-11",
-  "note": "الكتب الستة الأولى نصوص كاملة داخل الموقع من مشروع OpenITI (المصدر هنا اسم المشروع، لا اسم المؤلف). والعناوين الجديدة روابط مباشرة لنسخها على شبكة الفكر (alfeker.net) لأن مفيش إذن إعادة نشر متحقق لنُسخها؛ كل رابط اتحقق منه في 11 ديسمبر 2026 واتطابق عنوان الكتاب ومؤلفه مع الصفحة.",
+  "updated": "2026-12-12",
+  "note": "كل كتاب في هذا القسم نصه الكامل داخل الموقع من مشروع OpenITI (المصدر هنا اسم المشروع، لا اسم المؤلف)، والقراءة والبحث في النص نفسه. أما الكتب الخمسة الباقية فرابط مباشر لنسختها على شبكة الفكر (alfeker.net) لأن مفيش إذن إعادة نشر متحقق لنُسخها؛ كل رابط اتحقق منه في 11 ديسمبر 2026 واتطابق عنوان الكتاب ومؤلفه مع الصفحة. القسم منفصل تمامًا عن قسم «كتب للقراءة داخل الموقع» السنّي: لا يظهر أي كتاب شيعي في شبكته ولا في فهرسه.",
   "items": [
     {
       "id": "al-kafi",
@@ -28,115 +28,59 @@
     },
     {
       "id": "irshad-al-mufid",
-      "title": "الإرشاد في معرفة حجج الله على العباد",
-      "author": "الشيخ المفيد محمد بن محمد بن النعمان العكبري البغدادي",
-      "subject": "العقيدة",
-      "source": "شبكة الفكر",
-      "href": "https://alfeker.net/b/3120/"
+      "source": "مشروع OpenITI"
     },
     {
       "id": "ghayba-al-numani",
-      "title": "الغيبة",
-      "author": "الشيخ محمد بن إبراهيم بن جعفر النعماني",
-      "subject": "العقيدة",
-      "source": "شبكة الفكر",
-      "href": "https://alfeker.net/b/1878/"
+      "source": "مشروع OpenITI"
     },
     {
       "id": "kamal-al-din",
-      "title": "كمال الدين وتمام النعمة",
-      "author": "الشيخ الصدوق أبو جعفر محمد بن علي بن بابويه القمي",
-      "subject": "العقيدة",
-      "source": "شبكة الفكر",
-      "href": "https://alfeker.net/b/2038/"
+      "source": "مشروع OpenITI"
     },
     {
       "id": "uyun-akhbar-al-rida",
-      "title": "عيون أخبار الرضا عليه السلام",
-      "author": "الشيخ الصدوق أبو جعفر محمد بن علي بن بابويه القمي",
-      "subject": "الحديث",
-      "source": "شبكة الفكر",
-      "href": "https://alfeker.net/b/5792/"
+      "source": "مشروع OpenITI"
     },
     {
       "id": "ilal-al-sharai",
-      "title": "علل الشرائع",
-      "author": "الشيخ الصدوق أبو جعفر محمد بن علي بن بابويه القمي",
-      "subject": "الحديث",
-      "source": "شبكة الفكر",
-      "href": "https://alfeker.net/b/3126/"
+      "source": "مشروع OpenITI"
     },
     {
       "id": "al-khisal",
-      "title": "الخصال",
-      "author": "الشيخ الصدوق أبو جعفر محمد بن علي بن بابويه القمي",
-      "subject": "الحديث",
-      "source": "شبكة الفكر",
-      "href": "https://alfeker.net/b/1968/"
+      "source": "مشروع OpenITI"
     },
     {
       "id": "al-tawhid-al-saduq",
-      "title": "التوحيد",
-      "author": "الشيخ الصدوق أبو جعفر محمد بن علي بن بابويه القمي",
-      "subject": "العقيدة",
-      "source": "شبكة الفكر",
-      "href": "https://alfeker.net/b/1451/"
+      "source": "مشروع OpenITI"
     },
     {
       "id": "amali-al-saduq",
-      "title": "أمالي الصدوق",
-      "author": "الشيخ الصدوق أبو جعفر محمد بن علي بن بابويه القمي",
-      "subject": "الحديث",
-      "source": "شبكة الفكر",
-      "href": "https://alfeker.net/b/2052/"
+      "source": "مشروع OpenITI"
     },
     {
       "id": "ghayba-al-tusi",
-      "title": "الغيبة",
-      "author": "شيخ الطائفة أبو جعفر محمد بن الحسن الطوسي",
-      "subject": "العقيدة",
-      "source": "شبكة الفكر",
-      "href": "https://alfeker.net/b/2037/"
+      "source": "مشروع OpenITI"
     },
     {
       "id": "rijal-al-kashshi",
-      "title": "اختيار معرفة الرجال (رجال الكشي)",
-      "author": "شيخ الطائفة أبو جعفر محمد بن الحسن الطوسي",
-      "subject": "الرجال",
-      "source": "شبكة الفكر",
-      "href": "https://alfeker.net/b/2009/"
+      "source": "مشروع OpenITI"
     },
     {
       "id": "al-tibyan",
-      "title": "التبيان في تفسير القرآن",
-      "author": "شيخ الطائفة أبو جعفر محمد بن الحسن الطوسي",
-      "subject": "التفسير",
-      "source": "شبكة الفكر",
-      "href": "https://alfeker.net/b/6157/"
+      "source": "مشروع OpenITI"
     },
     {
       "id": "majma-al-bayan",
-      "title": "مجمع البيان في تفسير القرآن",
-      "author": "أمين الإسلام أبي علي الفضل بن الحسن الطبرسي",
-      "subject": "التفسير",
-      "source": "شبكة الفكر",
-      "href": "https://alfeker.net/b/6490/"
+      "source": "مشروع OpenITI"
     },
     {
       "id": "ilam-al-wara",
-      "title": "إعلام الورى بأعلام الهدى",
-      "author": "الشيخ الفضل بن الحسن الطبرسي",
-      "subject": "التاريخ والسير",
-      "source": "شبكة الفكر",
-      "href": "https://alfeker.net/b/5128/"
+      "source": "مشروع OpenITI"
     },
     {
       "id": "manaqib-ibn-shahrashub",
-      "title": "مناقب آل أبي طالب",
-      "author": "أبي جعفر محمد بن علي بن شهرأشوب السروي المازندراني",
-      "subject": "التاريخ والسير",
-      "source": "شبكة الفكر",
-      "href": "https://alfeker.net/b/2321/"
+      "source": "مشروع OpenITI"
     },
     {
       "id": "kamil-al-ziyarat",
@@ -148,11 +92,7 @@
     },
     {
       "id": "al-malhuf",
-      "title": "الملهوف على قتلى الطفوف",
-      "author": "السيد علي بن موسى بن طاوس",
-      "subject": "التاريخ والسير",
-      "source": "شبكة الفكر",
-      "href": "https://alfeker.net/b/5270/"
+      "source": "مشروع OpenITI"
     },
     {
       "id": "kashf-al-ghumma",
@@ -188,35 +128,19 @@
     },
     {
       "id": "al-sahifa-al-sajjadiyya",
-      "title": "الصحيفة السجادية الكاملة",
-      "author": "الإمام علي بن الحسين زين العابدين عليه السلام",
-      "subject": "الأدب والدعاء",
-      "source": "شبكة الفكر",
-      "href": "https://alfeker.net/b/1331/"
+      "source": "مشروع OpenITI"
     },
     {
       "id": "tafsir-al-qummi",
-      "title": "تفسير القمي",
-      "author": "أبي الحسن علي بن إبراهيم القمي",
-      "subject": "التفسير",
-      "source": "شبكة الفكر",
-      "href": "https://alfeker.net/b/2303/"
+      "source": "مشروع OpenITI"
     },
     {
       "id": "rijal-al-najashi",
-      "title": "رجال النجاشي",
-      "author": "الشيخ أبو العباس أحمد بن علي بن أحمد بن العباس النجاشي الأسدي الكوفي",
-      "subject": "الرجال",
-      "source": "شبكة الفكر",
-      "href": "https://alfeker.net/b/2042/"
+      "source": "مشروع OpenITI"
     },
     {
       "id": "al-ihtijaj",
-      "title": "الاحتجاج",
-      "author": "العلامة أبي منصور أحمد بن علي بن أبي طالب الطبرسي",
-      "subject": "العقيدة",
-      "source": "شبكة الفكر",
-      "href": "https://alfeker.net/b/1338/"
+      "source": "مشروع OpenITI"
     }
   ]
 }
