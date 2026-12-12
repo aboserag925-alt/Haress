@@ -42,7 +42,7 @@ test('v3 manifest describes an installable app rooted at /v3/', function () {
 
 test('v3 page carries the install and iOS home-screen metadata', function () {
   assert.match(html, /<link rel="manifest" href="\/v3\/manifest\.json/);
-  assert.match(html, /name="theme-color" content="#08251A"/);
+  assert.match(html, /name="theme-color" content="#FBF8F1"/);
   assert.equal((html.match(/name="theme-color"/g) || []).length, 1, 'one theme-color only');
   assert.match(html, /name="mobile-web-app-capable" content="yes"/);
   assert.match(html, /name="apple-mobile-web-app-capable" content="yes"/);

@@ -8,19 +8,20 @@
 
   function setTheme(theme) {
     root.setAttribute('data-theme', theme);
-    if (themeMeta) themeMeta.setAttribute('content', theme === 'dark' ? '#181818' : '#f3f3f3');
+    if (themeMeta) themeMeta.setAttribute('content', theme === 'dark' ? '#0F1F19' : '#FBF8F1');
     if (themeButton) {
       themeButton.setAttribute('aria-label', theme === 'dark' ? 'تفعيل المظهر الفاتح' : 'تفعيل المظهر الداكن');
       themeButton.textContent = theme === 'dark' ? '☼' : '◐';
     }
-    try { localStorage.setItem('haress-v3-theme', theme); } catch (error) {}
+    try { localStorage.setItem('haress-v3-theme-ms', theme); } catch (error) {}
   }
 
   try {
-    var saved = localStorage.getItem('haress-v3-theme');
+    // مفتاح جديد مع هوية «ورق المخطوط»: الورق الفاتح هو البداية للجميع، والليل باختيار الزائر.
+    var saved = localStorage.getItem('haress-v3-theme-ms');
     if (saved === 'light' || saved === 'dark') setTheme(saved);
-    else setTheme('dark');
-  } catch (error) { setTheme('dark'); }
+    else setTheme('light');
+  } catch (error) { setTheme('light'); }
 
   if (themeButton) themeButton.addEventListener('click', function () {
     setTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
