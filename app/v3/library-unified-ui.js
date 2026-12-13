@@ -86,6 +86,10 @@
       var type = button.getAttribute('data-type');
       if (!type || type === state.type) return;
       state.type = type;
+      if (state.offsets.lesson && state.local) {
+        state.offsets.lesson = 0;
+        loadLessons(state.query, ++state.lessonSeq);
+      }
       state.offsets = { book: 0, audio: 0, lesson: 0 };
       paintChips();
       render();
@@ -113,6 +117,7 @@
       select.addEventListener('change', function () {
         state.filters[field[0]] = select.value;
         state.offsets = { book: 0, audio: 0, lesson: 0 };
+        if (state.local) loadLessons(state.query, ++state.lessonSeq);
         paintChips();
         render();
       });
@@ -131,7 +136,7 @@
   }
 
   function updatePeople() {
-    var names = new Set();
+    var names = new Set(state.lessons.people || []);
     ['book', 'audio', 'lesson'].forEach(function (type) {
       rawHits(type).forEach(function (hit) {
         var name = hit.doc.author || hit.doc.speaker;
@@ -157,7 +162,7 @@
   }
 
   function lessonCount() {
-    if (state.lessons.status === 'ok') return hasFilters() ? hitsFor('lesson').length : state.lessons.total;
+    if (state.lessons.status === 'ok') return state.lessons.total;
     if (state.lessons.status === 'loading') return null;
     return 0;
   }
@@ -223,17 +228,23 @@
     if (state.lessonAbort) state.lessonAbort.abort();
     var controller = typeof AbortController === 'function' ? new AbortController() : null;
     state.lessonAbort = controller;
-    state.lessons = { status: 'loading', hits: [], total: 0, error: false };
+    var people = state.lessons.people || [];
+    state.lessons = { status: 'loading', hits: [], total: 0, error: false, people: people };
     paintChips();
-    var url = '/api/lessons/search?limit=25&q=' + encodeURIComponent(query);
+    var params = new URLSearchParams({ q: query, limit: PAGE_SIZE, offset: state.offsets.lesson });
+    Object.keys(state.filters).forEach(function (key) {
+      if (state.filters[key]) params.set(key, state.filters[key]);
+    });
+    var url = '/api/lessons/search?' + params.toString();
     return fetch(url, { credentials: 'omit', headers: { Accept: 'application/json' }, signal: controller ? controller.signal : undefined })
       .then(function (response) { return response && response.ok ? response.json() : null; })
       .then(function (data) {
         if (seq !== state.lessonSeq) return;
-        var items = data && Array.isArray(data.results) ? data.results : [];
-        var local = U.buildIndex({ lessons: items });
-        var ranked = U.search({ book: [], audio: [], lesson: local.lesson }, query, { minQuery: false });
-        state.lessons = { status: 'ok', hits: ranked.groups.lesson, total: Number(data && data.total) || ranked.groups.lesson.length, error: false };
+        if (!data || !Array.isArray(data.results)) throw new Error('Missing lesson results');
+        var local = U.buildIndex({ lessons: data.results });
+        var hits = local.lesson.map(function (doc) { return { doc: doc }; });
+        state.lessons = { status: 'ok', hits: hits, total: Number(data.total) || hits.length,
+          error: false, people: Array.isArray(data.people) ? data.people : people };
       })
       .catch(function (error) {
         if (seq !== state.lessonSeq || (error && error.name === 'AbortError')) return;
@@ -295,7 +306,7 @@
 
   function hitsFor(type) {
     var hits = rawHits(type);
-    if (!hasFilters()) return hits;
+    if (type === 'lesson' || !hasFilters()) return hits;
     var now = Date.now();
     return hits.filter(function (hit) { return U.matchesFilters(hit.doc, state.filters, now); });
   }
@@ -303,9 +314,7 @@
   function render() {
     if (!state.local) return;
     updatePeople();
-    els.filterNote.textContent = hasFilters() && state.lessons.total > rawHits('lesson').length
-      ? 'تُطبّق الفلاتر على نتائج الدروس المسترجعة فقط.'
-      : 'تصفية التاريخ تشمل المواد التي لها تاريخ مسجّل.';
+    els.filterNote.textContent = 'تصفية التاريخ تشمل المواد التي لها تاريخ مسجّل.';
     els.results.replaceChildren();
     var query = state.query;
     var lessons = lessonCount();
@@ -322,25 +331,39 @@
     if (state.type === 'all') {
       U.overview({ groups: { book: hitsFor('book'), audio: hitsFor('audio'), lesson: hitsFor('lesson') }, counts: {} }, GROUP_SIZE)
         .forEach(function (group) {
-          els.results.appendChild(groupBlock(group.type, group.label, group.items, group.total, group.more));
+          var count = group.type === 'lesson' && lessons !== null ? lessons : group.total;
+          els.results.appendChild(groupBlock(group.type, group.label, group.items, count, count - group.items.length));
         });
       if (state.lessons.status === 'loading') els.results.appendChild(loadingRow('دروس'));
       if (state.lessons.status === 'error') els.results.appendChild(errorRow('الدروس'));
     } else {
       var hits = hitsFor(state.type);
       var offset = state.offsets[state.type] || 0;
-      var slice = U.page(hits, PAGE_SIZE, offset);
+      var slice = state.type === 'lesson'
+        ? { items: hits, total: lessons, more: Math.max(0, lessons - offset - hits.length) }
+        : U.page(hits, PAGE_SIZE, offset);
       if (!slice.total) {
         els.results.appendChild(el('p', 'status', state.lessons.status === 'loading' && state.type === 'lesson'
           ? 'جارٍ البحث في الدروس…'
           : 'لا نتائج في ' + U.LABELS[state.type] + ' عن «' + query + '».'));
       }
       slice.items.forEach(function (hit) { els.results.appendChild(hitCard(hit, query)); });
+      if (offset && state.type === 'lesson' && state.lessons.status === 'ok') {
+        var back = el('button', 'outline-action usearch-more', 'النتائج السابقة');
+        back.type = 'button';
+        back.addEventListener('click', function () {
+          state.offsets.lesson = Math.max(0, offset - PAGE_SIZE);
+          loadLessons(query, ++state.lessonSeq);
+          render();
+        });
+        els.results.appendChild(back);
+      }
       if (slice.more) {
         var more = el('button', 'outline-action usearch-more', 'عرض ' + ar(Math.min(PAGE_SIZE, slice.more)) + ' نتيجة أخرى');
         more.type = 'button';
         more.addEventListener('click', function () {
           state.offsets[state.type] = (state.offsets[state.type] || 0) + PAGE_SIZE;
+          if (state.type === 'lesson') loadLessons(query, ++state.lessonSeq);
           render();
         });
         els.results.appendChild(more);
