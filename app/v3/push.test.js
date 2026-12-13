@@ -41,3 +41,32 @@ test('OneSignal is initialised once even when subscribe runs several times', asy
   await p.subscribe(); await p.subscribe(); await p.subscribe();
   assert.equal(inits, 1);
 });
+test('following tags one series after permission and unfollowing removes only that tag', async () => {
+  const tag = 'haress_series_muslim';
+  const tags = { haress_series_bukhari: '1' };
+  let optedIn = 0;
+  const fake = {
+    init: async () => {},
+    Notifications: { permission: false, requestPermission: async () => {} },
+    User: {
+      PushSubscription: { optIn: async () => { optedIn++; } },
+      getTags: () => tags,
+      addTag: (key, value) => { tags[key] = value; },
+      removeTag: key => { delete tags[key]; }
+    }
+  };
+  global.OneSignalDeferred = { push: fn => fn(fake) };
+  global.__ahlOsLoaded = true;
+  global.Notification.permission = 'granted';
+  delete global.__ahlOsInit;
+  const { seriesPush } = require('./push.js');
+  assert.equal(await seriesPush.setFollowed(tag, true), false);
+  assert.equal(optedIn, 0);
+  fake.Notifications.permission = true;
+  assert.equal(await seriesPush.setFollowed(tag, true), true);
+  assert.equal(optedIn, 1);
+  assert.equal(await seriesPush.followed(tag), true);
+  assert.equal(await seriesPush.setFollowed(tag, false), true);
+  assert.equal(await seriesPush.followed(tag), false);
+  assert.equal(tags.haress_series_bukhari, '1');
+});

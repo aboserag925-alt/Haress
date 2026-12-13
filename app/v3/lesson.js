@@ -231,6 +231,45 @@
     }
   }
 
+  function addSeriesFollow(panel, slug) {
+    var push = window.HaressSeriesPush;
+    if (!push || !push.available()) return;
+    fetch('/api/lesson/' + encodeURIComponent(slug), { headers: { Accept: 'application/json' } })
+      .then(function (response) { return response.ok ? response.json() : null; })
+      .then(async function (data) {
+        var tag = data && data.lesson && data.lesson.seriesTag;
+        if (!tag || !panel.isConnected) return;
+        var button = make('button', 'outline-action');
+        button.type = 'button';
+        var status = make('p', 'status');
+        status.setAttribute('role', 'status');
+        var followed = false;
+        function update() {
+          button.textContent = followed ? 'إلغاء متابعة السلسلة' : 'تابع السلسلة';
+          button.setAttribute('aria-pressed', String(followed));
+        }
+        button.disabled = true;
+        update();
+        panel.append(button, status);
+        try { followed = await push.followed(tag); }
+        catch (error) { status.textContent = 'تعذّر التحقق من المتابعة. أعد تحميل الصفحة.'; return; }
+        update();
+        button.disabled = false;
+        button.addEventListener('click', async function () {
+          button.disabled = true;
+          status.textContent = '';
+          try {
+            if (await push.setFollowed(tag, !followed)) {
+              followed = !followed;
+              update();
+              status.textContent = followed ? 'تمت متابعة السلسلة.' : 'أُلغيت متابعة السلسلة.';
+            } else status.textContent = 'فعّل إذن التنبيهات في المتصفح لمتابعة السلسلة.';
+          } catch (error) { status.textContent = 'تعذّر حفظ المتابعة. حاول مرة أخرى.'; }
+          finally { button.disabled = false; }
+        });
+      }).catch(function () { /* The episode list stays available if notifications cannot load. */ });
+  }
+
   function renderSeries(item) {
     var nav = $('lessonNav');
     if (!nav) return;
@@ -245,13 +284,14 @@
       seen.add(key);
       return true;
     }) : [];
-    if (!episodes.length) return;
+    if (!collection) return;
     panel = make('details', 'lesson-series');
     panel.id = 'lessonSeries';
     panel.appendChild(make('summary', '', MODEL.seriesOf(item) || 'حلقات السلسلة'));
     var list = make('ol');
     panel.appendChild(list);
     nav.after(panel);
+    addSeriesFollow(panel, current);
     episodes.push(item);
     var latest = MODEL.latest(episodes, 1)[0];
     episodes.sort(function (a, b) {

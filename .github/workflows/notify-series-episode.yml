@@ -1,0 +1,33 @@
+name: Notify series followers
+
+on:
+  workflow_dispatch:
+    inputs:
+      episode_slug:
+        description: 'Slug of the published lesson'
+        required: true
+        type: string
+      send:
+        description: 'Send a real push to followers (unchecked runs a preview)'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Preview or send the episode notification
+        env:
+          HARESS_EPISODE_SLUG: ${{ inputs.episode_slug }}
+          HARESS_SEND_NOTIFICATION: ${{ inputs.send }}
+          ONESIGNAL_REST_API_KEY: ${{ secrets.ONESIGNAL_REST_API_KEY }}
+        run: node scripts/ops/notify-series-episode.mjs

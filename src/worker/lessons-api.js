@@ -424,10 +424,13 @@ async function lessonRoute(request, env, fetchImpl, options) {
     return json(404, { error: 'الدرس غير موجود.', slug });
   }
   let catalog = { lessons: [] };
-  if (result.meta.collection) {
+  if (result.meta.collection || result.meta.youtubeId) {
     try { catalog = await lessonCatalog(request, env, fetchImpl, options); } catch { catalog = { lessons: [] }; }
   }
   const payload = lessonPayload(result.meta, catalog.lessons);
+  const entry = catalog.lessons.find(item => slugForItem(item) === slug && item.collection);
+  const collection = result.meta.collection || (entry && entry.collection) || '';
+  if (/^[a-z0-9_-]{1,64}$/.test(collection)) payload.lesson.seriesTag = 'haress_series_' + collection;
   const body = request.method === 'HEAD' ? null : JSON.stringify(payload);
   return new Response(body, {
     status: 200,
