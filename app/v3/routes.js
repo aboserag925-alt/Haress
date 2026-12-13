@@ -44,6 +44,11 @@
   window.addEventListener('haress-v3:navigate', function (event) {
     if (quiet) return;
     var route = byId[event.detail]; if (!route) return;
+    // Internal pages have the home section stripped by the Worker.
+    if (event.detail === 'sched' && !document.getElementById('dailyHome')) {
+      location.assign(route[1]);
+      return;
+    }
     if (normal(location.pathname) !== route[1]) history.pushState({ view: route[0] }, '', route[1] + location.search);
     document.title = route[0] === 'sched' ? SITE + ' | مجلس العلم والذكر' : route[2] + ' | ' + SITE;
   });

@@ -148,17 +148,22 @@ test('the subscription (payment) page links both legal pages the payment gateway
   assert.match(sub, /<h2>بياناتك والدفع<\/h2>/);
 });
 
-test('Daily design keeps shortcut names beside decorative icons', () => {
+test('Home shows direct links to the five primary destinations', () => {
   const html = read('index.html');
-  const shortcuts = html.split('<div class="daily-links">')[1].split('</div>')[0];
-  const labels = [...shortcuts.matchAll(/class="yawmi-icon-label">([^<]+)</g)].map((match) => match[1]);
-  assert.deepEqual(labels, ['الحديث', 'الأذكار', 'الكتب', 'الدروس', 'العظماء']);
-  assert.equal((shortcuts.match(/aria-hidden="true" focusable="false"/g) || []).length, labels.length);
+  const shortcuts = html.split('<div class="home-links">')[1].split('</div>')[0];
+  const links = [...shortcuts.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map((match) => match.slice(1));
+  assert.deepEqual(links, [
+    ['/v3/library', 'المكتبة العلمية'],
+    ['/v3/lectures', 'المحاضرات والصوتيات'],
+    ['/v3/library#textBooksSection', 'كتب للقراءة'],
+    ['/v3/worship', 'مواقيت الصلاة والأذكار'],
+    ['/v3/questions', 'اطرح سؤالًا']
+  ]);
   assert.ok(html.indexOf('id="prayerScheduleTitle"') < html.indexOf('class="prayer-location scene-card"'));
   const sw = read('sw.js');
   assert.ok(html.includes('<span class="brand-seal">'), 'the header carries the «حارس» seal inline');
   ['yawmi-portrait.webp'].forEach((asset) => {
-    assert.ok(html.includes('/v3/' + asset));
+    assert.ok(read('home.js').includes('/v3/' + asset));
     assert.ok(sw.includes('/v3/' + asset));
   });
 });
