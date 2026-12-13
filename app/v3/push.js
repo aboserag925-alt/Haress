@@ -22,7 +22,7 @@
     return root.__ahlOsPromise;
   }
   function withOneSignal(fn) { root.OneSignalDeferred.push(fn); }
-  async function subscribe() {
+  async function useOneSignal(operation) {
     await loadSdk();
     return new Promise(function (resolve, reject) {
       withOneSignal(async function (OneSignal) {
@@ -31,12 +31,40 @@
             root.__ahlOsInit = OneSignal.init({ appId: appId(), serviceWorkerPath: '/OneSignalSDK.sw.js', serviceWorkerParam: { scope: '/' }, allowLocalhostAsSecureOrigin: false });
           }
           await root.__ahlOsInit;
-          await OneSignal.Notifications.requestPermission();
-          resolve(!!OneSignal.Notifications.permission);
-        } catch (e) { root.__ahlOsInit = null; reject(e); }
+        } catch (error) { root.__ahlOsInit = null; reject(error); return; }
+        try { resolve(await operation(OneSignal)); } catch (error) { reject(error); }
       });
     });
   }
+  function subscribe() {
+    return useOneSignal(async function (OneSignal) {
+      await OneSignal.Notifications.requestPermission();
+      return !!OneSignal.Notifications.permission;
+    });
+  }
+  function setSeriesFollow(tag, follow) {
+    if (!/^haress_series_[a-z0-9_-]{1,64}$/.test(tag)) return Promise.reject(new Error('invalid series'));
+    return useOneSignal(async function (OneSignal) {
+      if (follow) {
+        if (!OneSignal.Notifications.permission) await OneSignal.Notifications.requestPermission();
+        if (!OneSignal.Notifications.permission) return false;
+        await OneSignal.User.PushSubscription.optIn();
+        await OneSignal.User.addTag(tag, '1');
+      } else {
+        await OneSignal.User.removeTag(tag);
+      }
+      return true;
+    });
+  }
+  var seriesPush = {
+    available: function () { return !!appId() && supported(); },
+    followed: function (tag) {
+      if (root.Notification.permission !== 'granted') return Promise.resolve(false);
+      return useOneSignal(function (OneSignal) { return OneSignal.User.getTags()[tag] === '1'; });
+    },
+    setFollowed: setSeriesFollow
+  };
+  root.HaressSeriesPush = seriesPush;
   var DISMISS_KEY = 'ahl_push_dismissed', DISMISS_DAYS = 14, PROMPT_DELAY_MS = 8000;
   function dismissedRecently() {
     try {
@@ -105,5 +133,5 @@
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   }
-  if (typeof module !== 'undefined') module.exports = { loadSdk: loadSdk, subscribe: subscribe, appId: appId, supported: supported, dismissedRecently: dismissedRecently, shouldPrompt: shouldPrompt };
+  if (typeof module !== 'undefined') module.exports = { seriesPush: seriesPush, loadSdk: loadSdk, subscribe: subscribe, appId: appId, supported: supported, dismissedRecently: dismissedRecently, shouldPrompt: shouldPrompt };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -80,6 +80,7 @@ describe('GET /api/lesson/<id>', () => {
     assert.match(response.headers.get('cache-control'), /max-age=300/);
     const body = await response.json();
     assert.equal(body.lesson.slug, 'majlis-008');
+    assert.equal(body.lesson.seriesTag, 'haress_series_bukhari');
     assert.equal(body.lesson.url, 'https://horrass96.com/v3/lesson/majlis-008');
     assert.equal(body.lesson.title, 'مجلس صحيح البخاري رقم 52 · استراحة أهل الأثر');
     assert.equal(body.lesson.category, 'صحيح البخاري');
