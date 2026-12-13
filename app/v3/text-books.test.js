@@ -142,3 +142,33 @@ test('a failed index shows «تعذّر تحميل الكتب» with a retry tha
   assert.ok(grid, 'the books are rendered after a successful retry');
   assert.equal(grid.children.length, 1);
 });
+
+test('invalid index and wholly invalid records offer retry', async () => {
+  for (const body of [{}, { books: null }, { books: [null, { id: 'bad!', title: 'Bad', chunks: 1 }] }]) {
+    const { page } = boot([{ body }]);
+    await flush();
+    assert.match(page.document.getElementById('textBooksStatus').textContent, /تعذّر تحميل الكتب/);
+    assert.equal(page.document.getElementById('textBooksRetry').hidden, false);
+  }
+});
+test('mixed records preserve valid books', async () => {
+  const { page } = boot([{ body: { books: [null, ...indexWithBooks.body.books] } }]);
+  await flush();
+  assert.equal(page.document.getElementById('textBooksStatus').textContent, '');
+  assert.equal(page.nodes.textBookItems.children[0].children.length, 1);
+});
+test('category without matches is not an empty library', async () => {
+  const { page } = boot([indexWithBooks]);
+  page.nodes.libraryCategoryFilter.value = 'fiqh';
+  await flush();
+  assert.match(page.document.getElementById('textBooksStatus').textContent, /تطابق البحث أو التصفية/);
+  assert.equal(page.document.getElementById('textBooksRetry').hidden, true);
+  page.nodes.libraryCategoryFilter.value = 'all';
+  page.nodes.textBookSearch.listeners.input();
+  assert.equal(page.document.getElementById('textBooksStatus').textContent, '');
+});
+test('Shia-only index is empty for the separate text books section', async () => {
+  const { page } = boot([{ body: { books: [{ ...indexWithBooks.body.books[0], section: 'shia' }] } }]);
+  await flush();
+  assert.equal(page.document.getElementById('textBooksStatus').textContent, 'لا توجد كتب منشورة حاليًا.');
+});
