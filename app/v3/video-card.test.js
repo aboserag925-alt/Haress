@@ -99,3 +99,12 @@ test('no video without a real id can be drawn, and nothing is fetched or stored'
   assert.doesNotMatch(src, /fetch\(|XMLHttpRequest|localStorage|sessionStorage/);
   assert.doesNotMatch(src, /dQw4w9WgXcQ/);
 });
+
+test('a long title from a video with no known series gets two lines, not one cramped line', () => withDocument(() => {
+  const one = VC.create({ id: 'lCNSMeE23Eo', title: 'حلقة', label: 'صحيح مسلم 74', durationSeconds: 100 });
+  assert.equal(one.children[1].className, 'video-card-title', 'a short label stays on one line');
+  const two = VC.create({ id: 'lCNSMeE23Eo', title: 'قيمة الإسناد في أمة محمد التي تفردت به عن سائر الأمم', label: 'قيمة الإسناد في أمة محمد التي تفردت به عن سائر الأمم', lines: 2 });
+  assert.equal(two.children[1].className, 'video-card-title is-two-lines', 'a long title takes two lines');
+  assert.match(css, /\.video-card-title\.is-two-lines\{[^}]*-webkit-line-clamp:2/, 'clamped at the second line');
+  assert.match(css, /\.video-card-title\.is-two-lines\{[^}]*white-space:normal/, 'and allowed to wrap');
+}));

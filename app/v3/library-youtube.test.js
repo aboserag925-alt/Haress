@@ -60,3 +60,8 @@ test('a video with no series still gets a short label, and the card never breaks
   assert.match(src, /if \(el\) grid\.appendChild\(el\)/, 'a card that cannot be drawn is skipped, not left empty');
   assert.match(read('v3/index.html'), /id="ytItems" class="video-grid"/);
 });
+
+test('series episodes keep one line, every other video title gets two', () => {
+  assert.match(src, /lines: shortKnown \? 1 : 2/, 'the card knows which title is long');
+  assert.match(src, /var shortKnown = Boolean\(series && series\.short && item\.episode\)/, 'a known series and episode means a short label');
+});

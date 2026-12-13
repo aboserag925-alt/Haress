@@ -56,10 +56,14 @@
   function card(item) {
     var VC = typeof window !== 'undefined' ? window.HaressVideoCard : null;
     if (!VC || typeof VC.create !== 'function') return null;
+    /* سلسلة معروفة ورقم حلقة = عنوان قصير على سطر واحد. غير كده العنوان طويل فياخد سطرين. */
+    var series = item && item.series ? state.seriesById[item.series] : null;
+    var shortKnown = Boolean(series && series.short && item.episode);
     return VC.create({
       id: item.id,
       title: item.title,
       label: shortLabel(item),
+      lines: shortKnown ? 1 : 2,
       durationSeconds: item.durationSeconds,
       href: '/v3/lesson/youtube-' + item.id,
       fallbackLabel: 'يوتيوب',

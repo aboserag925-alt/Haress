@@ -54,13 +54,14 @@
     return box;
   }
 
-  /* create({ id, title, label, durationSeconds, href, tight, eager, onPlay, fallbackLabel })
+  /* create({ id, title, label, durationSeconds, href, tight, eager, lines, onPlay, fallbackLabel })
      - id: معرّف يوتيوب (11 حرفًا).
      - title: العنوان الكامل — للقراءة الصوتية ولنافذة الفيديو.
      - label: العنوان القصير الذي يظهر على البطاقة (سطر واحد)؛ لو مش موجود نستعمل العنوان الكامل.
      - durationSeconds: المدة الحقيقية بالثواني من يوتيوب؛ صفر أو غيابها يعني بلا شارة.
      - href: لو موجود، العنوان رابط لصفحة الدرس على الموقع (والتشغيل من زر الصورة).
              لو مش موجود، البطاقة كلها زر واحد مثل «عظماء الإسلام».
+     - lines: ١ (افتراضي) عنوان قصير على سطر واحد، أو ٢ لعنوان طويل بلا سلسلة معروفة فيأخذ سطرين.
      - onPlay: يُنادى بالزر عند الضغط. */
   function create(opts) {
     var o = opts || {};
@@ -69,6 +70,8 @@
     var label = String(o.label || o.title || '');
     var length = formatDuration(o.durationSeconds);
     var aria = 'تشغيل الفيديو: ' + title + (length ? ' — المدة ' + length : '');
+    /* الفيديو اللي مش تابع لسلسلة معروفة عنوانه طويل، فياخد سطرين بدل ما يتقصّر في سطر واحد. */
+    var titleClass = 'video-card-title' + (Number(o.lines) > 1 ? ' is-two-lines' : '');
     var box = thumb(id, { tight: o.tight, eager: o.eager, durationSeconds: o.durationSeconds, fallbackLabel: o.fallbackLabel });
     var el, stage;
     if (o.href) {
@@ -80,7 +83,7 @@
       stage.setAttribute('aria-label', aria);
       stage.appendChild(box);
       var link = document.createElement('a');
-      link.className = 'video-card-title';
+      link.className = titleClass;
       link.href = String(o.href);
       link.textContent = label;
       link.title = title;
@@ -93,7 +96,7 @@
       el.setAttribute('aria-label', aria);
       stage = el;
       var name = document.createElement('span');
-      name.className = 'video-card-title';
+      name.className = titleClass;
       name.textContent = label;
       name.title = title;
       el.appendChild(box);
