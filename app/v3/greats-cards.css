@@ -13,10 +13,13 @@
 .greats-thumb.is-tight img{--greats-zoom:1.8}
 .greats-btn:hover .greats-thumb img,.greats-btn:focus-visible .greats-thumb img{transform:scale(calc(var(--greats-zoom) * 1.07))}
 .greats-btn:active .greats-thumb img{transform:scale(calc(var(--greats-zoom) * 1.09))}
-.greats-play{position:absolute;z-index:2;inset-block-end:7px;inset-inline-start:7px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#F7F2E4;background:rgba(6,28,20,.58);border:1px solid rgba(242,226,184,.55);box-shadow:0 4px 14px rgba(0,0,0,.35);transition:transform .25s var(--ease),background-color .2s,color .2s,border-color .2s}
+.greats-play{position:absolute;z-index:2;bottom:7px;right:7px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#F7F2E4;background:rgba(6,28,20,.58);border:1px solid rgba(242,226,184,.55);box-shadow:0 4px 14px rgba(0,0,0,.35);transition:transform .25s var(--ease),background-color .2s,color .2s,border-color .2s}
 .greats-play svg{width:15px;height:15px;fill:currentColor}
 .greats-btn:hover .greats-play,.greats-btn:focus-visible .greats-play{background:rgba(201,162,75,.94);border-color:#F2E2B8;color:#08251A;transform:scale(1.08)}
 .greats-btn:active .greats-play{transform:scale(.94)}
+/* مدة الحلقة الحقيقية على يوتيوب: شارة صغيرة في الزاوية المقابلة لعلامة التشغيل، بنفس الأخضر الغامق والحد الذهبي. */
+.greats-duration{position:absolute;z-index:2;bottom:7px;left:7px;padding:0 6px;border-radius:7px;font-size:11px;line-height:18px;font-weight:600;letter-spacing:.02em;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;color:#F7F2E4;background:rgba(6,28,20,.74);border:1px solid rgba(242,226,184,.42);box-shadow:0 2px 8px rgba(0,0,0,.28);pointer-events:none}
+@media(max-width:360px){.greats-duration{font-size:10px;line-height:16px;bottom:6px;left:6px}}
 .greats-title{display:block;padding:9px 10px 11px;font-size:12px;line-height:1.65;font-weight:500;color:var(--ink)}
 @media(max-width:360px){#greatsItems.greats-list{gap:9px}.greats-title{font-size:11px;padding:8px 8px 10px}}
 @media(prefers-reduced-motion:reduce){.greats-btn,.greats-thumb img,.greats-play{transition:none}}
