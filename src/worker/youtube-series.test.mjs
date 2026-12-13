@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { seriesOf, episodeOf, groupArchive } from './youtube-series.js';
-import { handleRequest } from './index.js';
+import { handleRequest, parseIsoDuration } from './index.js';
 
 describe('youtube series grouping', () => {
   it('groups only titles that name a series', () => {
@@ -21,7 +21,7 @@ describe('youtube series grouping', () => {
   });
   it('counts series and leaves unmatched videos ungrouped', () => {
     const g = groupArchive([{ id: 'aaaaaaaaaaa', title: 'مجلس قراءة صحيح مسلم 5' }, { id: 'bbbbbbbbbbb', title: 'درس عام' }]);
-    assert.deepEqual(g.series, [{ id: 'muslim', name: 'قراءة وشرح صحيح مسلم', kind: 'series', count: 1 }]);
+    assert.deepEqual(g.series, [{ id: 'muslim', name: 'قراءة وشرح صحيح مسلم', short: 'صحيح مسلم', kind: 'series', count: 1 }]);
     assert.equal(g.items[1].series, '');
   });
   it('puts debates and refutations in their own group, marked as debates', () => {
@@ -31,7 +31,46 @@ describe('youtube series grouping', () => {
     // a teaching episode stays with its series even when the title also reads like a refutation
     assert.equal(seriesOf('شرح العقيدة الواسطية | الرد على شبهة الجهمية 12'), 'wasitiyya');
     const g = groupArchive([{ id: 'aaaaaaaaaaa', title: 'الرد على طعن أحمد الإمامي' }]);
-    assert.deepEqual(g.series, [{ id: 'munazarat', name: 'المناظرات والحوارات', kind: 'debate', count: 1 }]);
+    assert.deepEqual(g.series, [{ id: 'munazarat', name: 'المناظرات والحوارات', short: 'مناظرات', kind: 'debate', count: 1 }]);
+  });
+});
+
+describe('video lengths', () => {
+  it('reads the ISO length YouTube returns', () => {
+    assert.equal(parseIsoDuration('PT49M14S'), 2954);
+    assert.equal(parseIsoDuration('PT1H49M17S'), 6557);
+    assert.equal(parseIsoDuration('PT1H'), 3600);
+    assert.equal(parseIsoDuration('P0D'), 0, 'a live or empty length is no length');
+    assert.equal(parseIsoDuration(''), 0);
+    assert.equal(parseIsoDuration('nonsense'), 0);
+  });
+  it('asks the videos endpoint for real lengths in batches and keeps the key out of the answer', async () => {
+    const seen = [];
+    const playlist = (ids, next) => new Response(JSON.stringify({ nextPageToken: next, items: ids.map((id, n) => ({ snippet: { title: 'مجلس قراءة صحيح مسلم ' + (n + 1), publishedAt: '2026-01-01T00:00:00Z', resourceId: { videoId: id } } })) }), { status: 200 });
+    const f = async (u) => {
+      const url = String(u);
+      seen.push(url);
+      if (url.includes('/videos?')) {
+        const ids = new URL(url).searchParams.get('id').split(',');
+        return new Response(JSON.stringify({ items: ids.map((id, n) => ({ id, contentDetails: { duration: n === 0 ? 'PT49M14S' : 'PT1H2M3S' } })) }), { status: 200 });
+      }
+      return playlist(['aaaaaaaaaaa', 'bbbbbbbbbbb'], '');
+    };
+    const res = await handleRequest(new Request('https://x.test/api/youtube-archive'), { YOUTUBE_API_KEY: 'SECRETKEY' }, f);
+    const text = await res.text();
+    const body = JSON.parse(text);
+    assert.deepEqual(body.items.map((i) => i.durationSeconds), [2954, 3723], 'every card gets its own real length');
+    assert.ok(!text.includes('SECRETKEY'));
+    assert.ok(seen.some((u) => u.includes('part=contentDetails')));
+    assert.ok(seen.some((u) => decodeURIComponent(u).includes('id=aaaaaaaaaaa,bbbbbbbbbbb')), 'ids are batched, one call per 50');
+  });
+  it('still returns the shelf when the length call fails', async () => {
+    const playlist = () => new Response(JSON.stringify({ items: [{ snippet: { title: 'درس', publishedAt: '2026-01-01T00:00:00Z', resourceId: { videoId: 'aaaaaaaaaaa' } } }] }), { status: 200 });
+    const f = async (u) => String(u).includes('/videos?') ? new Response('{}', { status: 403 }) : playlist();
+    const body = await (await handleRequest(new Request('https://x.test/api/youtube-archive'), { YOUTUBE_API_KEY: 'k' }, f)).json();
+    assert.equal(body.ok, true);
+    assert.equal(body.items.length, 1);
+    assert.equal(body.items[0].durationSeconds, 0);
   });
 });
 
@@ -45,7 +84,9 @@ describe('/api/youtube-archive', () => {
     assert.equal(body.ok, true);
     assert.equal(body.total, 2);
     assert.equal(body.series[0].id, 'muslim');
-    assert.equal(calls.length, 2);
+    assert.equal(calls.filter((u) => String(u).includes('/playlistItems')).length, 2, 'two playlist pages');
+    assert.equal(calls.filter((u) => String(u).includes('/videos?')).length, 1, 'one batched length call for the page');
+    assert.equal(body.items[0].durationSeconds, 0, 'no length when the API gives none');
     assert.ok(!JSON.stringify(body).includes('key='));
   });
   it('says so plainly without a key and returns no videos', async () => {
