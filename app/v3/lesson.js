@@ -231,6 +231,44 @@
     }
   }
 
+  function renderSeries(item) {
+    var nav = $('lessonNav');
+    if (!nav) return;
+    var panel = $('lessonSeries');
+    if (panel) panel.remove();
+    var collection = item.collection || item.group;
+    var current = MODEL.slugFor(item);
+    var seen = new Set([current]);
+    var episodes = collection ? state.media.filter(function (entry) {
+      var key = MODEL.slugFor(entry);
+      if (!key || seen.has(key) || (entry.collection || entry.group) !== collection) return false;
+      seen.add(key);
+      return true;
+    }) : [];
+    if (!episodes.length) return;
+    panel = make('details', 'lesson-series');
+    panel.id = 'lessonSeries';
+    panel.appendChild(make('summary', '', MODEL.seriesOf(item) || 'حلقات السلسلة'));
+    var list = make('ol');
+    panel.appendChild(list);
+    nav.after(panel);
+    episodes.push(item);
+    var latest = MODEL.latest(episodes, 1)[0];
+    episodes.sort(function (a, b) {
+      return (Number(a.number) || Infinity) - (Number(b.number) || Infinity)
+        || String(a.title).localeCompare(String(b.title), 'ar');
+    });
+    episodes.forEach(function (episode) {
+      var row = make('li');
+      var entry = link('', MODEL.lessonPath(episode));
+      entry.textContent = episode.title;
+      if (MODEL.slugFor(episode) === current) entry.setAttribute('aria-current', 'page');
+      row.appendChild(entry);
+      if (episode === latest) row.appendChild(make('small', 'series-latest', 'الأحدث'));
+      list.appendChild(row);
+    });
+  }
+
   function renderRail(item) {
     var list = $('lessonRailList');
     if (!list) return;
@@ -274,6 +312,7 @@
     renderPlayer(item);
     renderShare(item);
     renderNeighbors(item);
+    renderSeries(item);
     renderRail(item);
     var loading = $('lessonStatus');
     if (loading) loading.hidden = true;

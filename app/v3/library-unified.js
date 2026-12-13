@@ -140,7 +140,8 @@
       series: clean(raw.series || raw.section || ''),
       section: clean(raw.section || raw.category || ''),
       description: clean(raw.description || raw.summary || ''),
-      date: clean(raw.starts_at || raw.startsAt || raw.date || ''),
+      date: clean(raw.publishedAt || raw.starts_at || raw.startsAt || raw.date || ''),
+      kind: clean(raw.kind),
       url: clean(raw.url || raw.href || ''),
       playUrl: clean(raw.recording_url || raw.stream_url || '')
     };
@@ -292,6 +293,25 @@
   }
 
   /* البحث في فهرس واحد: عدد لكل نوع، ومجموعة مرتّبة لكل نوع. */
+  function matchesFilters(doc, filters, now) {
+    var format = doc.source === 'pdf' || doc.source === 'text' ? doc.source : doc.kind;
+    if (filters.format && format !== filters.format) return false;
+    var person = normalize(doc.author || doc.speaker);
+    if (filters.person && person !== normalize(filters.person)) return false;
+    if (filters.topic) {
+      var topicWords = tokenize(filters.topic);
+      var itemWords = tokenize([doc.title, doc.series, doc.section].join(' '));
+      if (!topicWords.some(function (word) {
+        return itemWords.some(function (candidate) { return candidate.indexOf(word) >= 0; });
+      })) return false;
+    }
+    if (filters.days) {
+      var date = Date.parse(doc.date);
+      if (!Number.isFinite(date) || date > now || now - date > Number(filters.days) * 86400000) return false;
+    }
+    return true;
+  }
+
   function search(index, query, options) {
     var opts = options || {};
     var text = clean(query);
@@ -519,6 +539,7 @@
   }
 
   return {
+    matchesFilters: matchesFilters,
     TYPES: TYPES,
     LABELS: LABELS,
     MIN_QUERY: MIN_QUERY,

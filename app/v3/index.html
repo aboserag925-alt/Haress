@@ -29,7 +29,7 @@
 <link rel="preload" href="/v3/hero-bg.svg" as="image" fetchpriority="high">
 <link rel="preload" as="image" type="image/avif" fetchpriority="high" imagesrcset="/v3/hero-featured-400.avif 400w, /v3/hero-featured-600.avif 600w, /v3/hero-featured-800.avif 800w" imagesizes="(max-width:680px) 120px, 220px">
 <link rel="stylesheet" href="/v3/site.css?v=20261213-vcard2">
-<link rel="stylesheet" href="/v3/home-layout.css?v=1">
+<link rel="stylesheet" href="/v3/home-layout.css?v=2">
 <script defer src="/supabase-config.js"></script>
 <script defer src="/runtime-config.js"></script>
 <script defer src="/vendor/adhan.umd.min.js?v=20261128"></script>
@@ -44,8 +44,8 @@
 <script defer src="/v3/v3.js?v=20261212-ms2"></script>
 <script defer src="/v3/library-search.js?v=20261208-search1"></script>
 <script defer src="/v3/library-media.js?v=20261208-search1"></script>
-<script defer src="/v3/library-unified.js?v=20261212-unified1"></script>
-<script defer src="/v3/library-unified-ui.js?v=20261213-header1"></script>
+<script defer src="/v3/library-unified.js?v=20261213-filters1"></script>
+<script defer src="/v3/library-unified-ui.js?v=20261213-filters1"></script>
 <script defer src="/v3/lecture-recordings.js?v=20261207-rec1"></script>
 <script defer src="/v3/user-data-sync.js?v=20261208-sync1"></script>
 <script defer src="/v3/prayer-places.js?v=20261212-places1"></script>
@@ -54,7 +54,7 @@
 <script defer src="/v3/v3-runtime.js?v=20261213-greats1"></script>
 <script defer src="/v3/lesson-model.js?v=20261205-lesson1"></script>
 <script defer src="/v3/home.js?v=1"></script>
-<script defer src="/v3/lesson.js?v=20261212-audio-retry1"></script>
+<script defer src="/v3/lesson.js?v=20261213-series1"></script>
 <script data-haress-web-only defer src="/v3/members.js?v=20261207-reader1"></script>
 <script defer src="/v3/owned-books.js?v=20261210-books3"></script>
 <script defer src="/v3/live-now.js?v=20261202-live2"></script>
@@ -233,6 +233,9 @@
         <section id="media" hidden tabindex="-1" class="scene">
           <header class="scene-heading"><p class="eyebrow">أرشيف المعرفة</p><h2>مكتبة <em>المجلس</em></h2><p>مواد صوتية ومرئية، تُنشر بعد المراجعة والاعتماد.</p></header>
           <div class="library-tools"><div class="library-index">المكتبة والمحاضرات <b>01</b></div></div>
+          <label class="field library-view-choice" for="libraryView">طريقة عرض المكتبة
+            <select id="libraryView"><option value="grid">شبكة</option><option value="list">قائمة</option></select>
+          </label>
           <section id="unifiedSearch" class="unified-search" aria-labelledby="unifiedSearchTitle">
             <h3 id="unifiedSearchTitle" class="unified-search-title">بحث واحد في الكتب والصوت والدروس</h3>
           </section>
