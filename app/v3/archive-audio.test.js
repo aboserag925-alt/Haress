@@ -16,11 +16,15 @@ test('no item carries a Telegram source link; playback stays in the site', () =>
   assert.doesNotMatch(runtime, /library-source-link|v3-row-src|المصدر على تيليجرام/);
   assert.doesNotMatch(media.__src || '', /t\.me/);
 });
-test('wiring: the in-site player is loaded, the youtube source link is untouched', () => {
+test('wiring: the in-site player is loaded, and every video keeps a way back to its YouTube source', () => {
   assert.match(html, /audio-preview\.js\?v=/);
   assert.doesNotMatch(html, /audio-inline\.js/);
-  assert.match(yt, /yt-source/);
   assert.match(yt, /youtube-nocookie\.com\/embed/);
+  /* بطاقة الفيديو بقت صورة ومدة وعنوان على سطر واحد (نفس شكل «عظماء الإسلام»)، فرابط المصدر
+     انتقل إلى نافذة الفيديو وإلى صفحة الدرس — ولم يُحذف من الموقع. */
+  assert.match(runtime, /فتح الفيديو على يوتيوب/);
+  const lesson = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'worker', 'lesson-page.js'), 'utf8');
+  assert.match(lesson, /المصدر على يوتيوب/);
 });
 test('coverage lists present and missing numbers; groups follow groupOrder', () => {
   const c = media.coverage([{ number: 1 }, { number: 3 }, { number: 3 }, { number: 0 }]);

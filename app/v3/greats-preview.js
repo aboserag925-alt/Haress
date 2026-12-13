@@ -6,6 +6,9 @@
    on YouTube instead. */
 (function () {
   'use strict';
+  /* البطاقة نفسها التي يستعملها رفّ المكتبة (app/v3/video-card.js) — مكوّن واحد لكل فيديوهات الموقع.
+     في المتصفح تُقرأ من window، وفي الاختبارات من الملف مباشرة. */
+  var VC = (typeof module !== 'undefined' && module.exports) ? require('./video-card.js') : (typeof window !== 'undefined' ? window.HaressVideoCard : null);
   /* عدّاد الحلقات يُكتب بالأرقام العربية مثل بقية الصفحة؛ الدالة محلية هنا حتى لا تعتمد على نطاق وحدة أخرى. */
   function arDigits(value) { return String(value).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; }); }
   /* لكل حلقة ثلاثة أشياء: العنوان الكامل كما هو على يوتيوب (يُقرأ في aria-label وفي نافذة الفيديو)،
@@ -81,18 +84,8 @@
     "title": "عظماء الإسلام: أورانج زايب عالم قير"
   }
 ];
-  var PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6.05v11.9c0 .57.62.92 1.11.63l9.35-5.95a.74.74 0 0 0 0-1.26L10.11 5.42A.74.74 0 0 0 9 6.05Z"/></svg>';
-  /* صورة الغلاف هي صورة الحلقة نفسها على يوتيوب؛ لا واجهة برمجية ولا مفتاح ولا طلب إلى حساب. */
-  function thumbUrl(id) { return 'https://i.ytimg.com/vi/' + encodeURIComponent(id) + '/hqdefault.jpg'; }
-  /* المدة كساعة:دقيقة:ثانية، أو دقيقة:ثانية لما تقل عن ساعة — بأرقام لاتينية كساعة مشغّل الفيديو في الموقع. */
-  function durationText(seconds) {
-    var total = Math.round(Number(seconds));
-    if (!isFinite(total) || total <= 0) return '';
-    var h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
-    var ss = s < 10 ? '0' + s : String(s);
-    if (h > 0) return h + ':' + (m < 10 ? '0' + m : String(m)) + ':' + ss;
-    return m + ':' + ss;
-  }
+  /* المدة وتنسيقها من المكوّن المشترك نفسه، فلا يختلف شكلها بين قسم وقسم. */
+  function durationText(seconds) { return VC ? VC.formatDuration(seconds) : ''; }
   function enabled() { return true; }
   function previewFlag() {
     try { return new URLSearchParams(location.search).get('greats') === 'preview'; } catch (e) { return false; }
@@ -111,37 +104,17 @@
     return name || String((item && item.title) || '');
   }
   function card(item, index) {
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'greats-btn';
-    var length = durationText(item.duration);
-    b.setAttribute('aria-label', 'تشغيل الحلقة داخل الموقع: ' + item.title + (length ? ' — المدة ' + length : ''));
-    var thumb = document.createElement('span'); thumb.className = 'greats-thumb';
-    /* حلقتان غلافهما صورة طولية داخل إطار عريض، فنقرّب الصورة عليهما بدل هامش فاضي. */
-    if (item.tight) thumb.classList.add('is-tight');
-    var img = document.createElement('img');
-    img.src = thumbUrl(item.id);
-    img.alt = '';
-    img.width = 480; img.height = 360;
-    img.loading = index < 4 ? 'eager' : 'lazy';
-    img.decoding = 'async';
-    /* لو حُجبت صورة يوتيوب تبقى البطاقة خضراء بعلامة تشغيل، لا فارغة. */
-    img.addEventListener('error', function () { thumb.classList.add('is-fallback'); if (img.parentNode) img.parentNode.removeChild(img); });
-    var play = document.createElement('span'); play.className = 'greats-play'; play.setAttribute('aria-hidden', 'true');
-    play.innerHTML = PLAY_ICON;
-    thumb.appendChild(img); thumb.appendChild(play);
-    /* مدة الفيديو الحقيقية في الزاوية المقابلة لعلامة التشغيل، بنفس ستايل شارة صغيرة على الصورة. */
-    if (length) {
-      var badge = document.createElement('span');
-      badge.className = 'greats-duration';
-      badge.setAttribute('aria-hidden', 'true');
-      badge.textContent = length;
-      thumb.appendChild(badge);
-    }
-    var name = document.createElement('span'); name.className = 'greats-title'; name.textContent = episodeName(item);
-    b.appendChild(thumb); b.appendChild(name);
-    b.addEventListener('click', function () { openEpisode(item, b); });
-    return b;
+    if (!VC) return document.createElement('span');
+    return VC.create({
+      id: item.id,
+      title: item.title,
+      label: episodeName(item),
+      durationSeconds: item.duration,
+      tight: Boolean(item.tight),
+      eager: index < 4,
+      fallbackLabel: 'عظماء الإسلام',
+      onPlay: function (stage) { openEpisode(item, stage); }
+    });
   }
   function init() {
     if (!enabled()) return;
