@@ -454,6 +454,14 @@ async function searchRoute(request, env, fetchImpl, options) {
   } catch {
     return json(503, { error: 'تعذر البحث الآن.' });
   }
+  const offsetValue = Number(url.searchParams.get('offset'));
+  const offset = Number.isSafeInteger(offsetValue) && offsetValue > 0 ? offsetValue : 0;
+  const format = url.searchParams.get('format') || '';
+  const person = normalizeText((url.searchParams.get('person') || '').slice(0, 200));
+  const topics = normalizeText((url.searchParams.get('topic') || '').slice(0, 100)).split(/\s+/).filter(Boolean);
+  const days = Number(url.searchParams.get('days'));
+  const now = Date.now();
+  const people = new Set();
   const needle = normalizeText(query);
   const scored = [];
   const seen = {};
@@ -469,17 +477,26 @@ async function searchRoute(request, env, fetchImpl, options) {
     else if (rest.indexOf(needle) >= 0) score = 30;
     if (!score) return;
     seen[slug] = true;
+    if (item.sheikh) people.add(String(item.sheikh));
+    if (format && item.kind !== format) return;
+    if (person && normalizeText(item.sheikh) !== person) return;
+    const subject = normalizeText([item.title, item.series, item.section].join(' '));
+    if (topics.length && !topics.some(topic => subject.includes(topic))) return;
+    if (days === 7 || days === 30) {
+      const date = Date.parse(item.date);
+      if (!Number.isFinite(date) || date > now || now - date > days * 86400000) return;
+    }
     scored.push({ score, item, slug });
   });
   scored.sort(function (a, b) {
     return b.score - a.score || String(b.item.date || '').localeCompare(String(a.item.date || ''));
   });
-  const results = scored.slice(0, limit).map(function (entry) {
+  const results = scored.slice(offset, offset + limit).map(function (entry) {
     const summary = summarize(entry.item);
     summary.score = entry.score;
     return summary;
   });
-  const body = request.method === 'HEAD' ? null : JSON.stringify({ query, count: results.length, total: scored.length, results });
+  const body = request.method === 'HEAD' ? null : JSON.stringify({ query, count: results.length, total: scored.length, results, people: [...people].sort((a, b) => a.localeCompare(b, 'ar')) });
   return new Response(body, {
     status: 200,
     headers: {

@@ -1,6 +1,6 @@
 'use strict';
 var CACHE_NAMESPACE = 'haress-v3-cache-';
-var CACHE_NAME = CACHE_NAMESPACE + 'library-v16-20261213-vcard2-home1-library-mobile';
+var CACHE_NAME = CACHE_NAMESPACE + 'library-v16-20261213-vcard2-home1-library-mobile-search';
 var SHELL = [
   '/v3/',
   '/v3/index.html',
@@ -9,7 +9,7 @@ var SHELL = [
   '/v3/home-layout.css?v=2',
   '/v3/home.js?v=1',
   '/v3/library-unified.js?v=20261213-filters1',
-  '/v3/library-unified-ui.js?v=20261213-filters1',
+  '/v3/library-unified-ui.js?v=20261213-filters2',
   '/v3/nudge-media.js?v=20261203-v4b',
   '/v3/hero-featured-400.webp',
   '/v3/council.jpg?v=20261128',

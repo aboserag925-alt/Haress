@@ -148,6 +148,34 @@ describe('GET /api/lessons/search', () => {
     assert.ok(body.results.some((item) => item.slug === 'youtube-WTSeLwu3qI8'));
   });
 
+  it('filters the whole catalog before applying the page limit', async () => {
+    const items = Array.from({ length: 35 }, (_, index) => ({
+      id: 'lesson' + String(index).padStart(5, '0'),
+      title: 'درس مقرر ' + index,
+      published: index === 34 ? '2024-01-01' : new Date().toISOString().slice(0, 10),
+      series: index >= 33 ? 'fiqh' : 'hadith'
+    }));
+    const settings = { ...options, loadYoutube: async () => ({
+      items,
+      series: [{ id: 'hadith', name: 'الحديث' }, { id: 'fiqh', name: 'الفقه' }]
+    }) };
+    const search = async (params) => {
+      const query = new URLSearchParams({ q: 'درس مقرر', ...params });
+      const response = await lessonsApiRoute(new Request('https://horrass96.com/api/lessons/search?' + query), env, fetch, settings);
+      return response.json();
+    };
+    const first = await search({ limit: '25' });
+    const second = await search({ limit: '25', offset: '25' });
+    assert.equal(first.total, 35);
+    assert.equal(first.results.length, 25);
+    assert.equal(second.results.length, 10);
+    assert.equal(new Set([...first.results, ...second.results].map(lesson => lesson.slug)).size, 35);
+    const filtered = await search({ format: 'video', topic: 'فقه', person: DEFAULT_SHEIKH, days: '7', limit: '1' });
+    assert.equal(filtered.total, 1);
+    assert.equal(filtered.results[0].title, 'درس مقرر 33');
+    assert.ok(filtered.people.includes(DEFAULT_SHEIKH));
+  });
+
   it('حد النتائج محترم، والاستعلام القصير مرفوض', async () => {
     const many = await (await call('/api/lessons/search?q=' + encodeURIComponent('مجلس') + '&limit=1')).json();
     assert.equal(many.results.length, 1);
