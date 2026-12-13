@@ -54,7 +54,11 @@ main h3{line-height:1.55}
 /* ── ٣ تجربة الموبايل ───────────────────────────────────────────────────────── */
 @media(max-width:680px){
   /* فهرس الأقسام سطر واحد يتسحب بالعرض بدل كتلة بتزق المحتوى */
-  .workspace .side-nav{flex-wrap:nowrap!important;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;padding:8px!important;border-radius:16px!important;
+  /* align-self:start من القاعدة الأساسية بيخلي الشريط shrink-to-fit بعرض محتواه (١٠٨٧px جوه ٣٩٠)،
+     فـoverflow-x ما بتشتغلش والتبويبات الأخيرة بتطلع بره الشاشة. stretch + width:100% + min-width:0
+     بيرجّعه لعرض الشاشة ويسيب السحب الأفقي شغال. */
+  .workspace .side-nav{align-self:stretch!important;width:100%;max-width:100%;min-width:0;flex-wrap:nowrap!important;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;padding:8px 12px!important;border-radius:16px!important;
+    scroll-padding-inline:12px;touch-action:pan-x pan-y;
     -webkit-mask-image:linear-gradient(to left,#000 88%,transparent);mask-image:linear-gradient(to left,#000 88%,transparent)}
   .workspace .side-nav::-webkit-scrollbar{display:none}
   .workspace .side-nav .nav-item{flex:0 0 auto;white-space:nowrap;scroll-snap-align:start;border-radius:999px}
