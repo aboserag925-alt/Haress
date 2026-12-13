@@ -1221,7 +1221,10 @@
     share.textContent = 'مشاركة'; share.setAttribute('aria-label', 'مشاركة الفيديو');
     var close = document.createElement('button'); close.type = 'button'; close.className = 'v3-video-btn v3-video-close';
     close.textContent = '\u00d7'; close.setAttribute('aria-label', 'إغلاق الفيديو');
-    bar.append(title, share, close);
+    var external = document.createElement('a'); external.className = 'v3-video-btn v3-video-external';
+    external.href = watchUrl; external.target = '_blank'; external.rel = 'noopener noreferrer';
+    external.textContent = 'يوتيوب \u2197'; external.setAttribute('aria-label', 'فتح الفيديو على يوتيوب');
+    bar.append(title, share, external, close);
     var frame = document.createElement('div'); frame.className = 'v3-video-frame';
     var iframe = document.createElement('iframe');
     iframe.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) + '?autoplay=1&rel=0';
@@ -1248,6 +1251,9 @@
     var opener = m._opener; m.remove(); document.body.classList.remove('v3-video-open');
     if (opener && opener.focus) { try { opener.focus({ preventScroll: true }); } catch (e) {} }
   }
+  /* نافذة الفيديو متاحة لبقية وحدات الصفحة (قسم «عظماء الإسلام» وغيره) حتى تُشغّل الحلقة
+     داخل الموقع بدل تحويل الزائر إلى يوتيوب. */
+  if (typeof window !== 'undefined') window.HaressVideoModal = { open: function (item, opener) { openVideoRow(null, item || {}, opener || null); } };
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeVideoModal(); });
 
   function closeMediaPlayer() {

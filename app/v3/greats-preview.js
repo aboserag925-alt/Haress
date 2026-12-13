@@ -1,5 +1,7 @@
 /* "عظماء الإسلام". Shown to all visitors; ?greats=preview also opens it on load.
-   Public YouTube videos from the sheikh's own channel, shown as a list of buttons. No lock, no storage, no API calls. */
+   Public YouTube videos from the sheikh's own channel, shown as a list of buttons. No lock, no storage, no API calls.
+   Every episode plays inside the site, in the same video modal the library uses; the visitor is never sent
+   away to YouTube. If that modal is unavailable for any reason, the episode opens on YouTube instead. */
 (function () {
   'use strict';
   /* عدّاد الحلقات يُكتب بالأرقام العربية مثل بقية الصفحة؛ الدالة محلية هنا حتى لا تعتمد على نطاق وحدة أخرى. */
@@ -54,13 +56,20 @@
   function previewFlag() {
     try { return new URLSearchParams(location.search).get('greats') === 'preview'; } catch (e) { return false; }
   }
+  /* التشغيل جوّه الموقع: نافذة الفيديو نفسها التي تستعملها المكتبة (مشغّل يوتيوب المضمّن). */
+  function openEpisode(item, opener) {
+    var modal = typeof window !== 'undefined' ? window.HaressVideoModal : null;
+    if (modal && typeof modal.open === 'function') { modal.open({ youtubeId: item.id, title: item.title }, opener); return; }
+    try { window.open('https://www.youtube.com/watch?v=' + item.id, '_blank', 'noopener'); } catch (e) {}
+  }
   function button(item) {
-    var a = document.createElement('a');
-    a.className = 'outline-action greats-btn';
-    a.href = 'https://www.youtube.com/watch?v=' + item.id;
-    a.target = '_blank'; a.rel = 'noopener noreferrer';
-    a.textContent = item.title + ' \u2197';
-    return a;
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'outline-action greats-btn';
+    b.textContent = item.title;
+    b.setAttribute('aria-label', 'تشغيل الحلقة داخل الموقع: ' + item.title);
+    b.addEventListener('click', function () { openEpisode(item, b); });
+    return b;
   }
   function init() {
     if (!enabled()) return;
