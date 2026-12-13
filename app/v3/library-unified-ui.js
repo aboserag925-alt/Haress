@@ -27,6 +27,7 @@
     lessonSeq: 0,
     lessonAbort: null,
     timers: {},
+    filters: {},
     offsets: { book: 0, audio: 0, lesson: 0 }
   };
 
@@ -67,7 +68,7 @@
     var results = el('div', 'usearch-results');
     results.hidden = true;
 
-    box.append(label, chips, status, results);
+    box.append(label, buildFilters(), chips, status, results);
     host.appendChild(box);
     els.input = input;
     els.chips = chips;
@@ -91,6 +92,60 @@
     });
   }
 
+  function buildFilters() {
+    var section = el('details', 'usearch-filters');
+    section.appendChild(el('summary', '', 'تصفية نتائج البحث'));
+    var controls = el('div', 'usearch-filter-fields');
+    [
+      ['format', 'نوع المادة', [['', 'كل الأنواع'], ['audio', 'درس صوتي'], ['video', 'فيديو'], ['text', 'كتاب نصّي'], ['pdf', 'كتاب PDF']]],
+      ['topic', 'الموضوع', [['', 'كل الموضوعات'], ['عقيدة عقائد توحيد', 'العقيدة'], ['حديث محدثين مسلم بخاري', 'الحديث'], ['تفسير', 'التفسير'], ['فقه', 'الفقه'], ['سير سيرة تراجم', 'السير'], ['أذكار', 'الأذكار']]],
+      ['person', 'الشيخ أو المؤلف', [['', 'الجميع']]],
+      ['days', 'تاريخ الإضافة', [['', 'كل التواريخ'], ['7', 'آخر سبعة أيام'], ['30', 'آخر ثلاثين يومًا']]]
+    ].forEach(function (field) {
+      var label = el('label', 'field', field[1]);
+      var select = el('select');
+      field[2].forEach(function (option) {
+        var node = el('option', '', option[1]);
+        node.value = option[0];
+        select.appendChild(node);
+      });
+      if (field[0] === 'person') els.person = select;
+      select.addEventListener('change', function () {
+        state.filters[field[0]] = select.value;
+        state.offsets = { book: 0, audio: 0, lesson: 0 };
+        paintChips();
+        render();
+      });
+      label.appendChild(select);
+      controls.appendChild(label);
+    });
+    section.appendChild(controls);
+    els.filterNote = el('p', 'status');
+    els.filterNote.textContent = 'اكتب كلمة بحث أولًا. تصفية التاريخ تشمل المواد التي لها تاريخ مسجّل.';
+    section.appendChild(els.filterNote);
+    return section;
+  }
+
+  function hasFilters() {
+    return Object.values(state.filters).some(Boolean);
+  }
+
+  function updatePeople() {
+    var names = new Set();
+    ['book', 'audio', 'lesson'].forEach(function (type) {
+      rawHits(type).forEach(function (hit) {
+        var name = hit.doc.author || hit.doc.speaker;
+        if (name) names.add(name);
+      });
+    });
+    if (state.filters.person) names.add(state.filters.person);
+    var options = Array.from(names).sort(function (a, b) { return a.localeCompare(b, 'ar'); });
+    els.person.replaceChildren(el('option', '', 'الجميع'));
+    els.person.firstChild.value = '';
+    options.forEach(function (name) { els.person.appendChild(el('option', '', name)); });
+    els.person.value = state.filters.person || '';
+  }
+
   function chipButton(type, label) {
     var button = el('button', 'usearch-chip');
     button.type = 'button';
@@ -102,13 +157,13 @@
   }
 
   function lessonCount() {
-    if (state.lessons.status === 'ok') return state.lessons.total;
+    if (state.lessons.status === 'ok') return hasFilters() ? hitsFor('lesson').length : state.lessons.total;
     if (state.lessons.status === 'loading') return null;
     return 0;
   }
 
   function paintChips() {
-    var counts = state.local ? state.local.counts : { all: 0, book: 0, audio: 0, lesson: 0 };
+    var counts = { book: hitsFor('book').length, audio: hitsFor('audio').length };
     var lessons = lessonCount();
     var values = {
       all: lessons === null ? null : counts.book + counts.audio + lessons,
@@ -213,6 +268,7 @@
       scene.classList.remove('is-unified-searching');
       els.status.textContent = query ? 'اكتب حرفين على الأقل للبحث.' : '';
       paintChips();
+      updatePeople();
       return;
     }
     scene.classList.add('is-unified-searching');
@@ -231,21 +287,34 @@
 
   /* ── الرسم ─────────────────────────────────────────────────────────── */
 
-  function hitsFor(type) {
+  function rawHits(type) {
     var local = state.local ? state.local.groups[type] || [] : [];
     if (type !== 'lesson') return local;
     return state.lessons.status === 'ok' ? state.lessons.hits : [];
   }
 
+  function hitsFor(type) {
+    var hits = rawHits(type);
+    if (!hasFilters()) return hits;
+    var now = Date.now();
+    return hits.filter(function (hit) { return U.matchesFilters(hit.doc, state.filters, now); });
+  }
+
   function render() {
     if (!state.local) return;
+    updatePeople();
+    els.filterNote.textContent = hasFilters() && state.lessons.total > rawHits('lesson').length
+      ? 'تُطبّق الفلاتر على نتائج الدروس المسترجعة فقط.'
+      : 'تصفية التاريخ تشمل المواد التي لها تاريخ مسجّل.';
     els.results.replaceChildren();
     var query = state.query;
     var lessons = lessonCount();
-    var total = lessons === null ? null : state.local.counts.book + state.local.counts.audio + lessons;
-    if (total === 0) {
+    var total = lessons === null ? null : hitsFor('book').length + hitsFor('audio').length + lessons;
+    els.results.classList.toggle('is-single-type', state.type !== 'all');
+    if (total === 0 && state.lessons.status !== 'error') {
       els.results.hidden = true;
-      els.status.textContent = 'لا نتائج في المكتبة عن «' + query + '». جرّب كلمة من العنوان أو اسم المؤلف أو السلسلة.';
+      els.status.textContent = hasFilters() ? 'لا نتائج تطابق الفلاتر المحددة.' :
+        'لا نتائج في المكتبة عن «' + query + '». جرّب كلمة من العنوان أو اسم المؤلف أو السلسلة.';
       return;
     }
     els.results.hidden = false;
@@ -614,6 +683,17 @@
           panel.hidden = !panel.childElementCount;
         });
       }, DEBOUNCE_MS);
+    });
+  }
+
+  var view = document.getElementById('libraryView');
+  if (view) {
+    var preference = 'haress-library-view';
+    try { view.value = localStorage.getItem(preference) === 'list' ? 'list' : 'grid'; } catch (error) {}
+    scene.dataset.libraryView = view.value;
+    view.addEventListener('change', function () {
+      scene.dataset.libraryView = view.value;
+      try { localStorage.setItem(preference, view.value); } catch (error) {}
     });
   }
 
