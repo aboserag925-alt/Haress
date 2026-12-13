@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const html = readPage(path.join(__dirname, 'index.html'));
 const src = fs.readFileSync(path.join(__dirname, 'greats-preview.js'), 'utf8');
+const card = fs.readFileSync(path.join(__dirname, 'video-card.js'), 'utf8');
 const runtime = fs.readFileSync(path.join(__dirname, 'v3-runtime.js'), 'utf8');
 const G = require('./greats-preview.js');
 test('11 verified episodes with valid unique YouTube ids', () => {
@@ -38,20 +39,22 @@ test('no network calls, storage, lock or payment code', () => {
   assert.doesNotMatch(src, /fetch\(|XMLHttpRequest|localStorage|sessionStorage|supabase|paymob|subscri/i);
 });
 test('every card shows the episode\'s own YouTube cover image', () => {
-  /* الصورة من يوتيوب نفسه: لا واجهة برمجية ولا مفتاح، وصورة الغلاف hqdefault موجودة لكل فيديو. */
-  assert.match(src, /https:\/\/i\.ytimg\.com\/vi\//);
-  assert.match(src, /\/hqdefault\.jpg/);
-  assert.match(src, /greats-thumb/);
-  assert.match(src, /greats-play/);
-  assert.match(src, /classList\.add\('is-fallback'\)/);
+  /* الصورة من يوتيوب نفسه: لا واجهة برمجية ولا مفتاح، وصورة الغلاف hqdefault موجودة لكل فيديو.
+     الرسم نفسه في المكوّن المشترك video-card.js، فيبقى الشكل واحدًا في كل أقسام الموقع. */
+  assert.match(card, /https:\/\/i\.ytimg\.com\/vi\//);
+  assert.match(card, /\/hqdefault\.jpg/);
+  assert.match(card, /video-card-thumb/);
+  assert.match(card, /video-card-play/);
+  assert.match(card, /classList\.add\('is-fallback'\)/);
+  assert.match(src, /require\('\.\/video-card\.js'\)|window\.HaressVideoCard/, 'the section draws with the shared card');
+  assert.match(src, /VC\.create\(/, 'and does not rebuild the card itself');
 });
 test('every episode plays inside the site, in the shared video modal, not by leaving for YouTube', () => {
-  assert.match(src, /greats-btn/);
   assert.match(src, /window\.HaressVideoModal/);
   assert.match(src, /youtubeId: item\.id/);
   assert.doesNotMatch(src, /iframe|yt-card|yt-stage/);
   assert.doesNotMatch(src, /a\.href = 'https:\/\/www\.youtube\.com\/watch/);
-  assert.match(html, /id="greatsItems" class="greats-list(?: [^"]*)?"/);
+  assert.match(html, /id="greatsItems" class="video-grid(?: [^"]*)?"/);
   assert.match(runtime, /window\.HaressVideoModal = \{ open:/);
   assert.match(runtime, /youtube-nocookie\.com\/embed\//);
 });
@@ -68,9 +71,9 @@ test('the episode counter is written in Arabic digits, with no ReferenceError', 
     greatsItems: { children: [], appendChild(node) { this.children.push(node); } },
     greatsCount: { textContent: '؟' }
   };
-  const makeNode = () => {
+  const makeNode = (tag) => {
     const node = {
-      className: '', href: '', type: '', textContent: '', innerHTML: '', src: '', alt: '',
+      tag, className: '', href: '', type: '', textContent: '', innerHTML: '', src: '', alt: '', title: '',
       width: 0, height: 0, loading: '', decoding: '', children: [],
       classList: {
         add(cls) { node.className = (node.className + ' ' + cls).trim(); },
@@ -91,18 +94,21 @@ test('the episode counter is written in Arabic digits, with no ReferenceError', 
   };
   const sandbox = { document, location: { search: '' }, console };
   sandbox.window = sandbox;
+  /* المكوّن المشترك يُحمَّل قبل القسم، كما في الصفحة نفسها. */
+  vm.runInNewContext(card, sandbox);
   vm.runInNewContext(src, sandbox);
   assert.equal(nodes.greatsItems.children.length, 11, 'every episode is listed');
   assert.equal(nodes.greatsCount.textContent, '١١', 'the counter shows Arabic digits');
   const first = nodes.greatsItems.children[0];
   const thumb = first.children[0];
   const img = thumb.children[0];
-  assert.equal(thumb.className, 'greats-thumb', 'the card carries a cover image holder');
+  assert.equal(first.className, 'video-card', 'the shared card draws every episode');
+  assert.equal(thumb.className, 'video-card-thumb', 'the card carries a cover image holder');
   assert.match(img.src, /^https:\/\/i\.ytimg\.com\/vi\/lCNSMeE23Eo\/hqdefault\.jpg$/, 'the cover is that episode\'s own image');
-  assert.equal(thumb.children[1].className, 'greats-play', 'the cover carries a play badge');
-  assert.equal(nodes.greatsItems.children[3].children[0].className, 'greats-thumb is-tight', 'a portrait-only cover is zoomed in instead of leaving flat margins');
+  assert.equal(thumb.children[1].className, 'video-card-play', 'the cover carries a play badge');
+  assert.equal(nodes.greatsItems.children[3].children[0].className, 'video-card-thumb is-tight', 'a portrait-only cover is zoomed in instead of leaving flat margins');
   assert.equal(first.children[1].textContent, 'الشيخ أحمد ديدات', 'the card shows the person\'s name only');
-  assert.equal(thumb.children[2].className, 'greats-duration', 'the cover carries the real length badge');
+  assert.equal(thumb.children[2].className, 'video-card-duration', 'the cover carries the real length badge');
   assert.equal(thumb.children[2].textContent, '49:14', 'the badge shows the real YouTube length');
   assert.match(first.attrs['aria-label'], /الشيخ أحمد ديدات رحمه الله تعالى/, 'the full title stays in the accessible label');
 });
