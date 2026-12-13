@@ -43,7 +43,7 @@ test('real index: published, every archived recording plus a video row, five sec
   assert.equal(new Set(audio.map((i) => (i.release === true ? 'release:' : 'archive:') + i.file)).size, 280);
   const groups = new Set(real.items.map((i) => i.group));
   assert.equal(groups.size, 5);
-  assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, 281);
+  assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, 282);
 });
 
 test('real index: the Minshawi archive is its own section, played in place', () => {
@@ -98,6 +98,7 @@ test('collections are data: order, titles and a video entry all come from the fi
 });
 test('video opens in a modal with close and share; audio keeps the in-row player', () => {
   assert.match(runtime, /function openVideoRow[\s\S]*v3VideoModal[\s\S]*youtube-nocookie\.com\/embed\/[\s\S]*autoplay=1/);
+  assert.match(runtime, /function openVideoRow[\s\S]*startSeconds[\s\S]*&start=/);
   assert.match(runtime, /v3-video-close/);
   assert.match(runtime, /v3-video-share/);
   assert.match(runtime, /e\.key === 'Escape'\) closeVideoModal/);

@@ -22,7 +22,8 @@ const ARCHIVE = {
   items: [
     { release: true, file: 'majlis-008.mp3', title: 'مجلس صحيح البخاري رقم 52 · استراحة أهل الأثر', sheikh: 'الدكتور خالد الحارس', group: 'مجلس قراءة صحيح البخاري', number: 52, durationSeconds: 5168, date: '2026-12-01', collection: 'bukhari', telegramId: 8 },
     { release: true, file: 'majlis-009.mp3', title: 'مجلس صحيح البخاري رقم 53 · استراحة أهل الأثر', sheikh: 'الدكتور خالد الحارس', group: 'مجلس قراءة صحيح البخاري', number: 53, durationSeconds: 3600, date: '2026-12-02', collection: 'bukhari' },
-    { kind: 'video', youtubeId: 'aAggUKw5cLI', title: 'مجلس صحيح مسلم رقم 54 · استراحة أهل الأثر', group: 'مجلس قراءة صحيح مسلم', number: 54, date: '2026-10-08', collection: 'muslim' }
+    { kind: 'video', youtubeId: 'aAggUKw5cLI', title: 'مجلس صحيح مسلم رقم 54 · استراحة أهل الأثر', group: 'مجلس قراءة صحيح مسلم', number: 54, date: '2026-10-08', collection: 'muslim' },
+    { kind: 'video', youtubeId: 'sL3WCpcGkII', startSeconds: 770, title: 'مجلس صحيح مسلم رقم 72 · استراحة أهل الأثر', group: 'مجلس قراءة صحيح مسلم', number: 72, durationSeconds: 7168, collection: 'muslim' }
   ]
 };
 
@@ -119,6 +120,13 @@ describe('GET /api/lesson/<id>', () => {
     assert.equal(body.lesson.mediaUrl, 'https://www.youtube.com/watch?v=aAggUKw5cLI');
     assert.equal(body.lesson.embedUrl, 'https://www.youtube-nocookie.com/embed/aAggUKw5cLI?rel=0');
     assert.equal(body.lesson.thumbnail, 'https://horrass96.com/api/og/lesson/youtube-aAggUKw5cLI.jpg');
+  });
+
+  it('درس يبدأ من منتصفه: رابط المشاهدة والتضمين يحملان بداية المجلس', async () => {
+    const body = await (await call('/api/lesson/youtube-sL3WCpcGkII')).json();
+    assert.equal(body.lesson.kind, 'video');
+    assert.equal(body.lesson.mediaUrl, 'https://www.youtube.com/watch?v=sL3WCpcGkII&t=770s');
+    assert.equal(body.lesson.embedUrl, 'https://www.youtube-nocookie.com/embed/sL3WCpcGkII?rel=0&start=770');
   });
 
   it('غير الموجود 404، والطريقة غير GET 405', async () => {

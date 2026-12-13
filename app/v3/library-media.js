@@ -141,6 +141,7 @@
         category: video ? 'video' : 'audio',
         kind: video ? 'video' : 'audio',
         youtubeId: youtubeId,
+        startSeconds: Number(entry.startSeconds) > 0 ? Math.round(Number(entry.startSeconds)) : 0,
         collection: collectionId,
         collectionTitle: declared ? declared.title : (entry.group ? String(entry.group).trim() : ''),
         group: entry.group ? String(entry.group).trim() : '',

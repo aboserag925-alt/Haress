@@ -3660,6 +3660,19 @@
       "collection": "muslim"
     },
     {
+      "release": false,
+      "kind": "video",
+      "youtubeId": "sL3WCpcGkII",
+      "startSeconds": 770,
+      "title": "مجلس صحيح مسلم رقم 72 · استراحة أهل الأثر",
+      "sheikh": "الدكتور خالد الحارس",
+      "group": "مجلس قراءة صحيح مسلم",
+      "groupOrder": 2,
+      "number": 72,
+      "durationSeconds": 7168,
+      "collection": "muslim"
+    },
+    {
       "identifier": "sharh-sahih-muslim-alhares",
       "file": "majlis-073.mp3",
       "title": "مجلس صحيح مسلم رقم 73 · استراحة أهل الأثر",

@@ -103,6 +103,7 @@ export function archiveLessons(data) {
     lessons.push({
       id,
       youtubeId,
+      startSeconds: Number(entry.startSeconds) > 0 ? Math.round(Number(entry.startSeconds)) : 0,
       title,
       kind: video ? 'video' : 'audio',
       number: Number(entry.number) > 0 ? Number(entry.number) : 0,
@@ -133,6 +134,7 @@ function normalize(item, slug) {
     description: String(item.description || '').trim(),
     kind: kind === 'video' || kind === 'audio' ? kind : 'document',
     youtubeId: YOUTUBE_ID.test(youtubeId) ? youtubeId : '',
+    startSeconds: Number(item.startSeconds) > 0 ? Math.round(Number(item.startSeconds)) : 0,
     audioUrl: String(item.audioUrl || item.recording_url || item.stream_url || item.url || ''),
     date,
     section,
@@ -561,9 +563,10 @@ export function lessonPlayerHtml(meta) {
   const youtubeId = String((meta && meta.youtubeId) || '');
   if (YOUTUBE_ID.test(youtubeId)) {
     const id = encodeURIComponent(youtubeId);
+    const start = Math.round(Number(meta && meta.startSeconds) || 0);
     return '<div class="lesson-frame"><iframe src="https://www.youtube-nocookie.com/embed/' + id +
-      '?rel=0" title="' + title + '" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>' +
-      '<p class="lesson-note">الفيديو من قناة الشيخ على يوتيوب. <a class="lesson-inline-link" href="https://www.youtube.com/watch?v=' + id + '">المصدر على يوتيوب ↗</a></p>';
+      '?rel=0' + (start > 0 ? '&start=' + start : '') + '" title="' + title + '" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>' +
+      '<p class="lesson-note">الفيديو من قناة الشيخ على يوتيوب. <a class="lesson-inline-link" href="https://www.youtube.com/watch?v=' + id + (start > 0 ? '&t=' + start + 's' : '') + '">المصدر على يوتيوب ↗</a></p>';
   }
   const audioUrl = safeMediaUrl(meta && meta.audioUrl);
   if (audioUrl) {
