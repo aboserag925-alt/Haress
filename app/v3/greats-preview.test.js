@@ -23,10 +23,20 @@ test('section and nav entry are hidden by default and wired', () => {
 test('no network, storage, lock or payment code', () => {
   assert.doesNotMatch(src, /fetch\(|XMLHttpRequest|localStorage|sessionStorage|supabase|paymob|subscri/i);
 });
-test('episodes are plain buttons that open the video, not thumbnail cards', () => {
+test('every episode plays inside the site, in the shared video modal, not by leaving for YouTube', () => {
   assert.match(src, /greats-btn/);
+  assert.match(src, /window\.HaressVideoModal/);
+  assert.match(src, /youtubeId: item\.id/);
   assert.doesNotMatch(src, /iframe|ytimg|yt-card|yt-stage/);
+  assert.doesNotMatch(src, /a\.href = 'https:\/\/www\.youtube\.com\/watch/);
   assert.match(html, /id="greatsItems" class="greats-list(?: [^"]*)?"/);
+  assert.match(runtime, /window\.HaressVideoModal = \{ open:/);
+  assert.match(runtime, /youtube-nocookie\.com\/embed\//);
+});
+
+test('the modal offers a YouTube link for anyone whose browser blocks the embed', () => {
+  assert.match(runtime, /v3-video-external/);
+  assert.match(runtime, /فتح الفيديو على يوتيوب/);
 });
 test('the episode counter is written in Arabic digits, with no ReferenceError', () => {
   const vm = require('node:vm');
@@ -39,7 +49,7 @@ test('the episode counter is written in Arabic digits, with no ReferenceError', 
   const document = {
     readyState: 'complete',
     getElementById: (id) => nodes[id] || null,
-    createElement: () => ({ className: '', href: '', textContent: '', setAttribute() {} }),
+    createElement: () => ({ className: '', href: '', type: '', textContent: '', setAttribute() {}, addEventListener() {} }),
     addEventListener() {}
   };
   const sandbox = { document, location: { search: '' }, console };
