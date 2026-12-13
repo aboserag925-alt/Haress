@@ -426,7 +426,9 @@ async function youtubeArchiveRoute(request, fetchImpl, env) {
   const base = { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff' };
   if (request.method !== 'GET') return new Response(JSON.stringify({ error: 'method' }), { status: 405, headers: base });
   const cacheStore = typeof caches !== 'undefined' && caches && caches.default ? caches.default : null;
-  const cacheKey = new Request('https://cache.haress.invalid/api/youtube-archive');
+  // نسخة في مفتاح الكاش: رفع الرقم بيبطّل الردّ القديم المخزّن عند أول طلب بعد النشر،
+  // فالتغيير في شكل الأرشيف (زي المدد) بيبان على طول بدل ما يستنى ست ساعات.
+  const cacheKey = new Request('https://cache.haress.invalid/api/youtube-archive/v2');
   if (cacheStore) {
     try { const hit = await cacheStore.match(cacheKey); if (hit) return hit; } catch { /* ignore */ }
   }
