@@ -169,9 +169,8 @@ jobs:
         run: |
           bash ./scripts/build/vendor-pdfjs.sh
           python -m pip install PyMuPDF==1.26.7 pikepdf==9.5.2
-          cp app/books.json /tmp/books.committed.json
           python scripts/data/prepare-pdf-books.py
-          cp /tmp/books.committed.json app/books.json
+          node scripts/build/verify-pdf-catalog.mjs app
           test "$(find app/books -name '*.pdf' | wc -l)" = "35"
           test -z "$(find app/books -name '*.pdf' -size +20M)"
 
@@ -181,16 +180,21 @@ jobs:
         uses: actions/cache@v4
         with:
           path: app/v3/texts
-          key: openiti-texts-${{ hashFiles('content/openiti-books.json') }}
+          key: openiti-texts-${{ hashFiles('content/openiti-books.json', 'scripts/data/prepare-openiti-books.mjs', 'scripts/data/openiti-parse.mjs') }}
 
       - name: Build readable text books (deploy only)
         if: inputs.deploy == true && steps.texts-cache.outputs.cache-hit != 'true'
-        continue-on-error: true
         run: node scripts/data/prepare-openiti-books.mjs
 
       - name: Build deployable dist (deploy only)
         if: inputs.deploy == true
         run: npm run build:dist
+
+      - name: Verify staged Play reader library (deploy only)
+        if: inputs.deploy == true
+        run: |
+          node scripts/ops/check-play-library.mjs --build dist
+          node scripts/build/verify-pdf-catalog.mjs dist
 
       - name: Deploy play Worker with Wrangler (deploy only)
         if: inputs.deploy == true
@@ -208,6 +212,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Live HTTP checks
         run: |
           [ "${{ inputs.deploy }}" = "true" ] && sleep 10
@@ -232,6 +240,7 @@ jobs:
           done
           has "privacy has the YouTube paragraph" 'youtube-nocookie' /v3/privacy
           has "privacy has the third-party exception" 'we do not control that processing' /v3/privacy
+          if ! node scripts/ops/check-play-library.mjs; then fail=1; fi
           if [ "$fail" = 1 ]; then
             if [ "${{ inputs.deploy }}" = "true" ]; then echo "Content check failed after deploy: roll back with the id printed in the infrastructure job."; exit 1; fi
             echo "NOTE: some published content differs from main. This is the published site, not an infrastructure failure. Check-only mode reports it and does not fail."

@@ -164,3 +164,23 @@ describe('documents: the image proxy', () => {
     assert.equal(res.status, 502);
   });
 });
+
+it('keeps archive documents available on the Play reader without opening checkout', async () => {
+  const host = 'play.horrass96.com';
+  const env = { PLAY_READER_HOST: host };
+  const network = async (value) => {
+    const src = new URL(value);
+    assert.equal(src.origin, 'https://t.me');
+    const handle = src.pathname.split('/').at(-1);
+    return new Response(post(11, photo(IMG)).replace('data-post="chan/', `data-post="${handle}/`));
+  };
+  let response = await handleRequest(new Request(`https://${host}/api/telegram-documents?pages=1`), env, network);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.ok, true);
+  assert.ok(body.items.length > 0);
+  response = await handleRequest(new Request(`https://${host}/api/checkout`), env, async () => {
+    throw Error('checkout must not reach a backend');
+  });
+  assert.equal(response.status, 404);
+});

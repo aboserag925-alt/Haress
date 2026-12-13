@@ -167,3 +167,11 @@ test('each page adds its documents once and the cursor moves forward until it st
   assert.equal(docs.nextCursor({ c: 2 }, seenCursors), '', 'the same cursor is never followed twice');
   assert.equal(docs.nextCursor({ c: 0 }, seenCursors), '', 'a zero cursor means the archive ended');
 });
+
+test('a failed or empty source produces a settled status instead of permanent loading', () => {
+  assert.equal(docs.documentPhase({ items: [], loading: true }, 0), 'loading');
+  assert.equal(docs.documentPhase({ items: [], failed: true, loading: false }, 0), 'failed');
+  assert.equal(docs.documentPhase({ items: [], failed: false, loading: false }, 0), 'empty');
+  assert.equal(docs.documentPhase({ items: api.items }, 0), 'no-matches');
+  assert.equal(docs.documentPhase({ items: api.items, failed: true }, 1), 'ready');
+});

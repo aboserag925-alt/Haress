@@ -44,7 +44,7 @@
 <script defer src="/v3/library-search.js?v=20261208-search1"></script>
 <script defer src="/v3/library-media.js?v=20261208-search1"></script>
 <script defer src="/v3/library-unified.js?v=20261212-unified1"></script>
-<script defer src="/v3/library-unified-ui.js?v=20261212-unified1"></script>
+<script defer src="/v3/library-unified-ui.js?v=20261213-unified2"></script>
 <script defer src="/v3/lecture-recordings.js?v=20261207-rec1"></script>
 <script defer src="/v3/user-data-sync.js?v=20261208-sync1"></script>
 <script defer src="/v3/prayer-places.js?v=20261212-places1"></script>
@@ -60,7 +60,7 @@
 <script defer src="/v3/v3-books.js?v=20261208-search1"></script>
 <script defer src="/v3/text-books.js?v=20261212-books-status1"></script>
 <script defer src="/v3/shia-library.js?v=20261212-books-status1"></script>
-<script defer src="/v3/documents.js?v=20261212-docs5"></script>
+<script defer src="/v3/documents.js?v=20261213-docs6"></script>
 <script defer src="/v3/v3-adapter.js?v=20261128"></script>
 
 </head>
@@ -241,6 +241,7 @@
           <div class="library-tools"><div class="library-index">المكتبة والمحاضرات <b>01</b></div></div>
           <section id="unifiedSearch" class="unified-search" aria-labelledby="unifiedSearchTitle">
             <h3 id="unifiedSearchTitle" class="unified-search-title">بحث واحد في الكتب والصوت والدروس</h3>
+            <p>للمكتبة الشيعية والوثائق المصورة بحث منفصل داخل كل قسم.</p>
           </section>
           <section class="scene-card" id="assistCard" aria-labelledby="assistTitle">
             <h3 id="assistTitle">اسأل مساعد المكتبة</h3>
@@ -269,7 +270,7 @@
             <ul id="ownedBookItems" class="member-list"></ul>
           </section>
           <section class="library-results" aria-labelledby="booksHeading"><h3 id="booksHeading" tabindex="-1">كتب PDF</h3><p>نسخ مصورة من مقتنيات المكتبات الجامعية، مع بيان نطاق كل نسخة ومصدرها.</p><div class="library-controls"><label class="field section-search" for="bookSearch">بحث في كتب PDF<input id="bookSearch" type="search" inputmode="search" enterkeyhint="search" placeholder="عنوان الكتاب أو المؤلف" autocomplete="off"></label></div><p id="booksStatus" class="status" role="status" aria-live="polite">جارٍ تحميل الكتب…</p><div id="bookItems" class="editorial-library"></div></section>
-          <section class="library-results" id="documentsSection" aria-labelledby="documentsHeading" hidden><h3 id="documentsHeading">الوثائق المصورة</h3><p>مخطوطات وصور ووثائق من أرشيف عام على تليجرام، تُعرض بمعاينة مصغّرة وتُفتح في عارض واحد: تكبير وتصغير، وتنقّل بين الصور، وتحميل.</p><div class="library-controls"><label class="field section-search" for="documentSearch">بحث في الوثائق<input id="documentSearch" type="search" inputmode="search" enterkeyhint="search" placeholder="عنوان الوثيقة أو وصفها أو مصدرها" autocomplete="off"></label><label class="field" for="documentTypeFilter">النوع<select id="documentTypeFilter"><option value="all">الكل</option><option value="image">صور ومخطوطات</option><option value="pdf">ملفات PDF</option></select></label></div><div class="doc-chips" id="documentSuggestions" role="group" aria-label="كلمات مشهورة" hidden></div><div class="doc-chips" id="documentCollections" role="group" aria-label="المجموعة" hidden></div><p id="documentsStatus" class="status" role="status" aria-live="polite"></p><div id="documentItems" class="doc-grid"></div><button type="button" class="outline-action doc-more" id="documentMore" hidden>تحميل المزيد من الأرشيف</button><p class="doc-note">الصور تُحمَّل من مصدرها وتُعرض في هذا القسم وحده؛ ولكل وثيقة رابط منشورها الأصلي في العارض.</p></section>
+          <section class="library-results" id="documentsSection" aria-labelledby="documentsHeading" hidden><h3 id="documentsHeading">الوثائق المصورة</h3><p>مخطوطات وصور ووثائق من أرشيف عام على تليجرام، تُعرض بمعاينة مصغّرة وتُفتح في عارض واحد: تكبير وتصغير، وتنقّل بين الصور، وتحميل.</p><div class="library-controls"><label class="field section-search" for="documentSearch">بحث في الوثائق<input id="documentSearch" type="search" inputmode="search" enterkeyhint="search" placeholder="عنوان الوثيقة أو وصفها أو مصدرها" autocomplete="off"></label><label class="field" for="documentTypeFilter">النوع<select id="documentTypeFilter"><option value="all">الكل</option><option value="image">صور ومخطوطات</option><option value="pdf">ملفات PDF</option></select></label></div><div class="doc-chips" id="documentSuggestions" role="group" aria-label="كلمات مشهورة" hidden></div><div class="doc-chips" id="documentCollections" role="group" aria-label="المجموعة" hidden></div><p id="documentsStatus" class="status" role="status" aria-live="polite"></p><button type="button" id="documentRetry" class="outline-action compact" hidden>إعادة تحميل الوثائق</button><div id="documentItems" class="doc-grid"></div><button type="button" class="outline-action doc-more" id="documentMore" hidden>تحميل المزيد من الأرشيف</button><p class="doc-note">الصور تُحمَّل من مصدرها وتُعرض في هذا القسم وحده؛ ولكل وثيقة رابط منشورها الأصلي في العارض.</p></section>
           <section class="library-results yt-library" id="ytSection" aria-labelledby="ytHeading" hidden><h3 id="ytHeading">فيديوهات من قناة الشيخ على يوتيوب</h3><div id="ytItems" class="video-grid"></div><a class="outline-action yt-all" href="https://www.youtube.com/@Khaled_Najm" target="_blank" rel="noopener noreferrer">كل الفيديوهات على يوتيوب ↗</a></section>
           <section class="library-results" aria-labelledby="mediaHeading"><h3 id="mediaHeading">مواد المكتبة</h3><p id="mediaStatus" class="status" role="status" aria-live="polite">جارٍ تحميل المكتبة…</p><div id="mediaItems" class="editorial-library"></div></section>
 

@@ -42,7 +42,7 @@
     var box = el('div', 'usearch');
     var label = el('label', 'field usearch-field');
     label.setAttribute('for', 'unifiedSearchInput');
-    label.appendChild(el('span', '', 'ابحث في المكتبة كلها'));
+    label.appendChild(el('span', '', 'ابحث في الكتب العامة والصوت والدروس'));
     var input = document.createElement('input');
     input.id = 'unifiedSearchInput';
     input.type = 'search';

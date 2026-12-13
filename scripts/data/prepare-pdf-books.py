@@ -4,7 +4,10 @@ Run: python3 scripts/prepare-pdf-books.py. Requires PyMuPDF and pikepdf. No uplo
 import io,json,pathlib,hashlib,fitz,pikepdf,shutil,urllib.request
 cache=pathlib.Path('/tmp/haress-pdf-originals');cache.mkdir(exist_ok=True)
 root=pathlib.Path(__file__).resolve().parents[2];m=json.load(open(root/'content/pdf-source-manifest.json')); out=root/'app/books';out.mkdir(exist_ok=True)
-titles={'columbia_aco001785':('منهاج السنة النبوية','المجلدان ١–٢ فقط حسب فهرس النسخة، وليست نسخة كاملة'), 'columbia_aco003751':('صحيح مسلم، الجزء الأول','الجزء الأول، مصر: عيسى البابي الحلبي وشركاه، ١٣٤٩هـ / ١٩٣١م'), 'columbia_aco003752':('صحيح مسلم، الجزء الثاني','الجزء الثاني، مصر: عيسى البابي الحلبي، ١٣٤٩هـ / ١٩٣١م'), 'columbia_aco003165':('صحيح البخاري مع حاشية السندي','المجلدان ١–٢ فقط حسب فهرس النسخة، وليست نسخة كاملة')}
+catalog_path=root/'app/books.json'
+editorial={entry['id']:entry for entry in json.loads(catalog_path.read_text())}
+if set(editorial) != {entry['id'] for entry in m['entries']}:
+ raise ValueError('the PDF source and editorial catalogs must have exactly the same book IDs')
 def pack(data):
  # Put page dictionaries into compressed object streams so they sit together at the end of the file.
  # Without this, pdf.js must read every page dictionary (one per page image) just to open a part,
@@ -26,7 +29,10 @@ for e in m['entries']:
    if len(data)<20*1024*1024:break
    end=start+max(1,(end-start)//2)
   name=e['id']+'-part-'+str(index)+'.pdf';(out/name).write_bytes(data);parts.append({'file':'/books/'+name,'start':start+1,'end':end,'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()});start=end;index+=1
- title,scope=titles[e['id']];books.append({'id':e['id'],'title':title,'scope':scope,'pages':len(doc),'parts':parts,'source':e['aco_page'],'sourceLabel':'NYU Arabic Collections Online / Columbia University Libraries','note':'صور صفحات، بلا بحث نصي. قُسّم الملف إلى أجزاء للعرض دون إعادة تصوير الصفحات.','rights':'تقدير NYU: المواد في الملك العام، مع مسار لطلب الإزالة.','originalSha256':e['lo_sha256']});print(e['id'],len(doc),len(parts),sum(x['bytes'] for x in parts),flush=True)
+ book=editorial[e['id']]
+ if book['source'] != e['aco_page'] or book['originalSha256'] != e['lo_sha256'] or book['pages'] != len(doc):
+  raise ValueError(f"PDF source differs from the editorial catalog: {e['id']}")
+ books.append({**book,'parts':parts})
+ print(e['id'],len(doc),len(parts),sum(x['bytes'] for x in parts),flush=True)
  doc.close()
-(root/'app/books.json').write_text(json.dumps(books,ensure_ascii=False,indent=2))
-(root/'content/pdf-source-manifest.json').write_text(json.dumps(m,ensure_ascii=False,indent=2))
+catalog_path.write_text(json.dumps(books,ensure_ascii=False,indent=2)+'\n')

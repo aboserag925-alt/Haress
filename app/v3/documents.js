@@ -263,6 +263,12 @@
     return percent.replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; }) + '٪';
   }
 
+  function documentPhase(state, matches) {
+    if (!state.items.length && state.loading) return 'loading';
+    if (!state.items.length) return state.failed ? 'failed' : 'empty';
+    return matches ? 'ready' : 'no-matches';
+  }
+
   /* ---- العرض في الصفحة ---- */
   function mount() {
     if (typeof document === 'undefined') return null;
@@ -274,7 +280,8 @@
     var chipsHost = document.getElementById('documentCollections');
     var statusLine = document.getElementById('documentsStatus');
     var moreButton = document.getElementById('documentMore');
-    var state = { items: [], type: ALL, collection: ALL, localQuery: '', externalQuery: '', loaded: false, loading: false };
+    var retryButton = document.getElementById('documentRetry');
+    var state = { items: [], type: ALL, collection: ALL, localQuery: '', externalQuery: '', failed: false, loading: true };
     var viewer = null;
 
     function arDigits(value) { return String(value).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; }); }
@@ -343,17 +350,19 @@
         var kindCount = Object.keys(kinds).length;
         typeSelect.closest('label').hidden = kindCount < 2;
       }
-      var query = String(state.externalQuery || state.localQuery || '').trim();
+      var phase = documentPhase(state, list.length);
+      if (retryButton) retryButton.hidden = !state.failed || state.loading;
       if (statusLine) {
-        if (!state.loaded) statusLine.textContent = 'جارٍ تحميل الوثائق…';
-        else if (!state.items.length) statusLine.textContent = 'لا وثائق متاحة الآن؛ المصدر لم يُرجع صورًا.';
-        else if (!list.length) statusLine.textContent = 'لا وثائق تطابق البحث أو التصفية.';
+        if (phase === 'loading') statusLine.textContent = 'جارٍ تحميل الوثائق…';
+        else if (phase === 'failed') statusLine.textContent = 'تعذّر تحميل الوثائق الآن. جرّب إعادة التحميل.';
+        else if (phase === 'empty') statusLine.textContent = 'لا وثائق متاحة الآن؛ المصدر لم يُرجع صورًا.';
+        else if (phase === 'no-matches') statusLine.textContent = 'لا وثائق تطابق البحث أو التصفية.';
         else {
           statusLine.textContent = 'عدد الوثائق: ' + arDigits(list.length) + ' من ' + arDigits(state.items.length) +
-            (state.loading ? ' · جارٍ تحميل بقية الأرشيف…' : '');
+            (state.loading ? ' · جارٍ تحميل بقية الأرشيف…' : state.failed ? ' · تعذّر تحميل بقية الأرشيف.' : '');
         }
       }
-      section.hidden = !state.loaded ? false : (query ? !list.length : !state.items.length);
+      section.hidden = Boolean(String(state.externalQuery || '').trim() && !list.length);
       /* الوثائق تُحمَّل بعد البحث أحيانًا: يُحدَّث سطر النتائج حين يصل الفهرس. */
       if (state.externalQuery && window.HaressV3Runtime && typeof window.HaressV3Runtime.refreshLibrarySearch === 'function') {
         window.HaressV3Runtime.refreshLibrarySearch();
@@ -603,12 +612,6 @@
     if (input) input.addEventListener('input', function () { state.localQuery = input.value; render(); });
     if (typeSelect) typeSelect.addEventListener('change', function () { state.type = typeSelect.value; render(); });
 
-    function finish(items) {
-      state.items = items;
-      state.loaded = true;
-      render();
-    }
-
     function readCurated() {
       return fetch('/v3/documents.json', { headers: { Accept: 'application/json' } })
         .then(function (response) { return response.ok ? response.json() : null; })
@@ -616,7 +619,7 @@
         .catch(function () { return []; });
     }
 
-    /* الأرشيف على دفعات: بذرة ثابتة (لو موجودة) ثم أول صفحتين فورًا، والباقي بالخلفية
+    /* الأرشيف على دفعات: الفهرس المحلي ثم أول صفحتين فورًا، والباقي بالخلفية
        مع زر «تحميل المزيد» حين يتوقف التحميل التلقائي. */
     var MAX_ROUNDS = 4;
     var seenIds = {};
@@ -632,9 +635,11 @@
         return fetch(url, { headers: { Accept: 'application/json' } })
           .then(function (response) { return response.ok ? response.json() : null; })
           .then(function (data) {
-            if (!data) { state.loading = false; state.more = false; render(); return; }
+            if (!data || data.ok !== true || !Array.isArray(data.items)) {
+              state.failed = true; state.loading = false; state.more = false; render(); return;
+            }
             merge(normalizeApiIndex(data));
-            state.loaded = true;
+            state.failed = false;
             state.next = data.next || {};
             var moreCursor = data.more ? nextCursor(data.next, chainCursors) : '';
             state.more = !!moreCursor;
@@ -642,7 +647,7 @@
             render();
             if (state.loading) return round(moreCursor);
           })
-          .catch(function () { state.loading = false; state.more = false; render(); });
+          .catch(function () { state.failed = true; state.loading = false; state.more = false; render(); });
       }
       return round(before || '');
     }
@@ -652,18 +657,20 @@
       .then(function (data) { setSynonyms(data && data.groups); renderSuggestions(); })
       .catch(function () { renderSuggestions(); });
 
+    if (retryButton) retryButton.addEventListener('click', function () {
+      if (state.loading || !state.failed) return;
+      state.loading = true;
+      state.failed = false;
+      render();
+      loadLive('', true);
+    });
+
+    render();
     readCurated().then(function (curated) {
-      return fetch('/v3/documents-index.json', { headers: { Accept: 'application/json' } })
-        .then(function (response) { return response.ok ? response.json() : null; })
-        .then(function (seed) { return normalizeApiIndex(seed); })
-        .catch(function () { return []; })
-        .then(function (seed) {
-          merge(seed);
-          merge(curated);
-          if (state.items.length) { state.loaded = true; render(); }
-          return loadLive('', true);
-        });
-    }).catch(function () { return loadLive('', true); });
+      merge(curated);
+      if (state.items.length) render();
+      return loadLive('', true);
+    });
 
     window.HaressDocumentsApply = function (query) { state.externalQuery = String(query || ''); render(); };
     return state;
@@ -676,6 +683,7 @@
 
   return {
     TYPE_LABELS: TYPE_LABELS,
+    documentPhase: documentPhase,
     safeUrl: safeUrl,
     normalizeItem: normalizeItem,
     normalizeIndex: normalizeIndex,
