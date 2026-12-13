@@ -339,6 +339,44 @@ async function youtubeApiList(env, fetchImpl, pageToken) {
     return { items, nextPageToken: next };
   } catch { return null; }
 }
+// Real video lengths. The uploads playlist only carries publish details, never a duration, so the
+// archive asks the videos endpoint for contentDetails in batches of 50 ids (1 quota unit each).
+// 783 videos = 16 extra calls on a cold cache; the merged archive is then cached at the edge for 6
+// hours, so the cost is paid once per cache fill, not per visitor. A missing length only hides the
+// badge on that card; it never blocks the shelf.
+export function parseIsoDuration(value) {
+  const match = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(String(value || ''));
+  if (!match) return 0;
+  const days = Number(match[1] || 0), hours = Number(match[2] || 0), minutes = Number(match[3] || 0), seconds = Number(match[4] || 0);
+  const total = days * 86400 + hours * 3600 + minutes * 60 + seconds;
+  return Number.isFinite(total) && total > 0 ? total : 0;
+}
+
+async function youtubeDurations(env, fetchImpl, ids) {
+  const key = env && typeof env.YOUTUBE_API_KEY === 'string' ? env.YOUTUBE_API_KEY.trim() : '';
+  const list = Array.from(new Set((Array.isArray(ids) ? ids : []).filter((id) => /^[A-Za-z0-9_-]{11}$/.test(String(id || '')))));
+  const out = {};
+  if (!key || !list.length) return out;
+  for (let i = 0; i < list.length; i += 50) {
+    const api = new URL('https://www.googleapis.com/youtube/v3/videos');
+    api.searchParams.set('part', 'contentDetails');
+    api.searchParams.set('id', list.slice(i, i + 50).join(','));
+    api.searchParams.set('maxResults', '50');
+    api.searchParams.set('key', key);
+    try {
+      const res = await fetchImpl(api.href, { signal: AbortSignal.timeout(5000) });
+      if (!res || !res.ok) continue;
+      const json = await res.json();
+      for (const row of (json && Array.isArray(json.items) ? json.items : [])) {
+        const id = row && row.id;
+        const seconds = parseIsoDuration(row && row.contentDetails && row.contentDetails.duration);
+        if (/^[A-Za-z0-9_-]{11}$/.test(String(id || '')) && seconds > 0) out[id] = seconds;
+      }
+    } catch { /* the shelf still works without lengths */ }
+  }
+  return out;
+}
+
 async function youtubeVideosRoute(request, fetchImpl, env) {
   const url = new URL(request.url);
   if (url.pathname !== '/api/youtube-videos') return null;
@@ -348,7 +386,9 @@ async function youtubeVideosRoute(request, fetchImpl, env) {
   let ok = false;
   const viaApi = await youtubeApiList(env, fetchImpl, url.searchParams.get('page'));
   if (viaApi) {
-    return new Response(JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: true, source: 'api', items: viaApi.items, nextPageToken: viaApi.nextPageToken }), { status: 200, headers });
+    const lengths = await youtubeDurations(env, fetchImpl, viaApi.items.map((v) => v.id));
+    const items = viaApi.items.map((v) => ({ ...v, durationSeconds: lengths[v.id] || 0 }));
+    return new Response(JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: true, source: 'api', items, nextPageToken: viaApi.nextPageToken }), { status: 200, headers });
   }
   try {
     const res = await fetchImpl(`https://www.youtube.com/feeds/videos.xml?channel_id=${LIVE_CHANNEL_ID}`, {
@@ -405,7 +445,8 @@ async function youtubeArchiveRoute(request, fetchImpl, env) {
   const seen = new Set();
   const unique = all.filter((v) => (seen.has(v.id) ? false : (seen.add(v.id), true)));
   const grouped = groupArchive(unique);
-  const body = JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: true, source: 'api', total: grouped.items.length, series: grouped.series, items: grouped.items.map(({ id, title, published, duration, series, episode }) => ({ id, title, published, duration: duration || '', series, episode, url: `https://www.youtube.com/watch?v=${id}` })) });
+  const lengths = await youtubeDurations(env, fetchImpl, grouped.items.map((v) => v.id));
+  const body = JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: true, source: 'api', total: grouped.items.length, series: grouped.series, items: grouped.items.map(({ id, title, published, duration, series, episode }) => ({ id, title, published, duration: duration || '', durationSeconds: lengths[id] || 0, series, episode, url: `https://www.youtube.com/watch?v=${id}` })) });
   const response = new Response(body, { status: 200, headers: { ...base, 'Cache-Control': `public, max-age=${ARCHIVE_TTL}` } });
   if (cacheStore) { try { await cacheStore.put(cacheKey, response.clone()); } catch { /* ignore */ } }
   return response;
