@@ -1,24 +1,30 @@
-/* مسار تعلّم تجريبي: كارت في المكتبة وشريط تحت مشغل الدرس. */
+/* مسار تعلّم تجريبي: كارت في المكتبة بصور الدروس، وشريط تحت مشغل الدرس. */
 .learning-path { display: grid; gap: 14px; width: 100%; }
 .path-head h3 { margin: 4px 0 6px; font-size: 20px; }
-.path-summary { margin: 0; color: var(--v3-muted, #6b6357); font-size: 14px; line-height: 1.8; }
+.path-summary { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.8; }
 .path-progress { display: grid; gap: 8px; }
 .path-count { font-size: 14px; font-weight: 600; }
-.path-bar { display: block; height: 8px; border-radius: 999px; background: #eee7db; overflow: hidden; }
-.path-bar i { display: block; height: 100%; background: #b08b4f; border-radius: 999px; }
+.path-bar { display: block; height: 8px; border-radius: 999px; background: var(--line-soft, #eee7db); overflow: hidden; }
+.path-bar i { display: block; height: 100%; background: var(--bronze-soft, #b08b4f); border-radius: 999px; }
 .path-cta { justify-self: start; min-height: 44px; display: inline-flex; align-items: center; padding: 0 18px; }
-.path-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.path-steps li { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--v3-line, #eee7db); }
-.path-step-link { display: grid; gap: 2px; min-height: 44px; align-content: center; color: inherit; text-decoration: none; }
-.path-step-link b { font-size: 13px; color: var(--v3-muted, #6b6357); }
-.path-step-link span { font-size: 15px; line-height: 1.7; }
-.path-steps small { color: var(--v3-muted, #6b6357); font-size: 12px; }
-.path-steps li.is-done .path-step-link span { text-decoration: line-through; text-decoration-thickness: 1px; opacity: .72; }
-.lesson-path { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin: 14px 0; padding: 12px 14px; border: 1px solid var(--v3-line, #e3ddd2); border-radius: 14px; background: var(--v3-card, #fffdf8); }
+
+/* الدروس بصورها: صورة الفيديو نفسها من يوتيوب عبر بطاقة الفيديو، وعنوان قصير تحتها. */
+.path-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 4px; }
+.path-item { position: relative; min-width: 0; }
+.path-item .video-card { width: 100%; }
+.path-item.is-done .video-card-thumb { filter: grayscale(.35); opacity: .72; }
+.path-done-badge { position: absolute; inset-block-start: 8px; inset-inline-start: 8px; padding: 4px 10px; border-radius: 999px; background: var(--forest, #1f5c43); color: var(--paper-white, #fff); font-size: 12px; font-weight: 600; }
+.path-fallback-card { display: grid; gap: 4px; min-height: 44px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; color: inherit; text-decoration: none; }
+
+.lesson-path { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin: 14px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.lesson-path-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.lesson-path-thumb { width: 96px; height: 54px; flex: 0 0 auto; object-fit: cover; border-radius: 8px; background: #0a2418; }
+.lesson-path-text { display: grid; gap: 2px; min-width: 0; }
 .lesson-path-label { font-size: 14px; font-weight: 600; }
+.lesson-path-next { font-size: 12px; color: var(--muted); }
 .lesson-path-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .lesson-path-actions .gold-action { min-height: 44px; display: inline-flex; align-items: center; padding: 0 16px; }
-.lesson-path-later { font-size: 13px; color: var(--v3-muted, #6b6357); }
 .lesson-path-done { font-size: 14px; font-weight: 600; }
-@media (min-width: 720px) { .learning-path { padding: 22px; } }
+
+@media (min-width: 520px) { .path-grid { grid-template-columns: 1fr 1fr; } }
 .learning-path[hidden], .lesson-path[hidden] { display: none; }

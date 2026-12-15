@@ -61,3 +61,11 @@ test('الأرشيف العام يرسل معرّف الفيديو وحده في
   assert.equal(steps[0].href, '/v3/lesson/youtube-WvkYRm0z5jI');
   assert.equal(path.durationLabel(steps[0].durationSeconds), 'ساعة و١٢ دقيقة');
 });
+
+test('صورة الغلاف وعنوان قصير لكل درس', () => {
+  assert.equal(path.thumbUrl('WvkYRm0z5jI'), 'https://i.ytimg.com/vi/WvkYRm0z5jI/hqdefault.jpg');
+  assert.equal(path.thumbUrl('bad id!'), '');
+  assert.equal(path.thumbUrl(''), '');
+  assert.equal(path.lessonLabel({ episode: 3 }), 'الدرس ٣ · مناهج البيان');
+  assert.equal(path.lessonLabel({}), '');
+});
