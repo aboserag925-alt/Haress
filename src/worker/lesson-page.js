@@ -619,6 +619,7 @@ export function lessonBodyHtml(meta, lessons) {
     '<h1 class="lesson-title" id="lessonTitle">' + title + '</h1>' +
     (metaLine ? '<p class="lesson-meta" id="lessonMeta">' + escapeHtml(metaLine) + '</p>' : '<p class="lesson-meta" id="lessonMeta" hidden></p>') +
     '<div class="lesson-player" id="lessonPlayer">' + lessonPlayerHtml(meta) + '</div>' +
+    '<div class="lesson-path" id="lessonPath" hidden></div>' +
     (description ? '<p class="lesson-desc" id="lessonDesc">' + escapeHtml(description) + '</p>' : '<p class="lesson-desc" id="lessonDesc" hidden></p>') +
     '<div class="lesson-share" id="lessonShare" aria-label="مشاركة الدرس"></div>' +
     '<div class="lesson-nav" id="lessonNav" aria-label="المجلس السابق والتالي">' + steps + '</div>' +
