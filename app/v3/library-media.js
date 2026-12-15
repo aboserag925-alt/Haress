@@ -64,8 +64,9 @@
     var kind = text(item && item.kind);
     var mime = text(item && item.mimeType);
     var url = text(item && (item.recording_url || item.stream_url || item.url || item.fileName));
-    if (kind === 'audio' || mime.indexOf('audio/') === 0 || /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac)(?:$|[?#])/.test(url)) return 'audio';
-    if (kind === 'video' || mime.indexOf('video/') === 0 || /\.(mp4|m4v|webm|mov|m3u8|mpd)(?:$|[?#])/.test(url) || /youtube\.com|youtu\.be|vimeo\.com/.test(url)) return 'video';
+    if (kind === 'audio' || kind === 'video') return kind;
+    if (mime.indexOf('audio/') === 0 || /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac)(?:$|[?#])/.test(url)) return 'audio';
+    if (mime.indexOf('video/') === 0 || /\.(mp4|m4v|webm|mov|m3u8|mpd)(?:$|[?#])/.test(url) || /youtube\.com|youtu\.be|vimeo\.com/.test(url)) return 'video';
     return 'document';
   }
   function durationLabel(item) {
@@ -148,8 +149,7 @@
         part: Number(entry.part) > 0 ? Number(entry.part) : 0,
         groupOrder: declared ? declared.order : (Number(entry.groupOrder) > 0 ? Number(entry.groupOrder) : 0),
         description: parts.join(' · '),
-        kind: video ? 'video' : 'audio',
-        mimeType: /\.m4a$/i.test(file) ? 'audio/mp4' : 'audio/mpeg',
+        mimeType: video ? '' : /\.m4a$/i.test(file) ? 'audio/mp4' : 'audio/mpeg',
         url: video ? '' : (onRelease ? RELEASE_BASE + file : 'https://archive.org/download/' + identifier + '/' + encodeURIComponent(file)),
         detailsUrl: onRelease ? 'https://github.com/aboserag925-alt/haress-audio/releases/tag/majalis' : 'https://archive.org/details/' + identifier,
         durationSeconds: Number.isFinite(duration) && duration > 0 ? duration : 0,

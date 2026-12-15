@@ -127,3 +127,17 @@ test('a series without numbers is left exactly as it came', () => {
   assert.equal(rows.some(r => r.gap), false);
   assert.deepEqual(media.sequence([]), []);
 });
+
+test('archive YouTube entries never advertise audio', () => {
+  const [clip] = media.archiveAudioItems({ published: true, items: [
+    { kind: 'video', youtubeId: 'Abcd1234_xY', title: 'درس' }
+  ] });
+  assert.equal(media.mediaType(clip), 'video');
+  assert.equal(clip.mimeType, '');
+  assert.equal(clip.url, '');
+});
+
+test('explicit video kind takes priority over a stale audio hint', () => {
+  assert.equal(media.mediaType({ kind: 'video', mimeType: 'audio/mpeg', url: 'old.mp3' }), 'video');
+  assert.equal(media.mediaType({ kind: 'audio', mimeType: 'video/mp4' }), 'audio');
+});
