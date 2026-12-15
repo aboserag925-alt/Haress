@@ -322,6 +322,15 @@ describe('جسم الدرس يُكتب على السيرفر', () => {
     assert.match(html, /youtube\.com\/watch\?v=aAggUKw5cLI/);
   });
 
+  it('الصفحة تحمل مكان شريط مسار التعلّم فارغًا ومخفيًا بعد المشغل', () => {
+    const archive = archiveLessons(ARCHIVE);
+    const video = pickLesson('youtube-aAggUKw5cLI', { archive });
+    const html = lessonBodyHtml(video, archive);
+    assert.match(html, /<div class="lesson-path" id="lessonPath" hidden><\/div>/);
+    assert.ok(html.indexOf('id="lessonPlayer"') < html.indexOf('id="lessonPath"'));
+    assert.ok(html.indexOf('id="lessonPath"') < html.indexOf('id="lessonDesc"'));
+  });
+
   it('درس بلا وسائط: ملاحظة صريحة لا مشغل مزيّف', () => {
     const html = lessonBodyHtml({ slug: 'x-1', title: 'درس بلا تسجيل' }, []);
     assert.match(html, /لم يُرفق تسجيل/);
