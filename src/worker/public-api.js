@@ -13,6 +13,7 @@
  */
 
 import { ANSWERED_CATEGORIES } from './answered-questions.js';
+import { CATEGORY_PREFIX, CONTACT_PREFIX, QUESTION_HEADER } from './question-replies.js';
 
 const SUPABASE_BUCKET = 'haress-media';
 const LIBRARY_MANIFEST_KEY = 'library/media-index.json';
@@ -444,10 +445,11 @@ async function consumeSharedDailyCap(env, cap, now, fetchImpl) {
 /* نص الرسالة كما يقرأه الفريق في تيليجرام: السؤال، ثم تصنيفه، ثم وسيلة التواصل إن وُجدت.
    الرسالة نص عادي بلا parse_mode، فلا تفسير لرموز داخلها. */
 export function questionMessage(question, category, contact) {
-  const lines = ['سؤال جديد من الموقع:', '', question];
+  // الترتيب ده بيقراه question-replies.js لما المشرف يرد على الرسالة، فسطر التواصل يفضل الأخير.
+  const lines = [QUESTION_HEADER, '', question];
   const label = CATEGORY_LABELS.get(category);
-  if (label) lines.push('', 'التصنيف: ' + label);
-  if (contact) lines.push('وسيلة التواصل (اختيارية): ' + contact);
+  if (label) lines.push('', CATEGORY_PREFIX + label);
+  if (contact) lines.push(CONTACT_PREFIX + contact);
   return lines.join('\n');
 }
 
