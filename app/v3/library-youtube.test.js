@@ -5,6 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const src = fs.readFileSync(path.join(__dirname, 'library-youtube.js'), 'utf8');
+const { readPage: readRaw } = require('../page-source.js');
+const read = (p) => readRaw(path.join(__dirname, '..', p));
 
 test('the YouTube shelf only accepts a real video: id, title and a link carrying that id', () => {
   assert.match(src, /function realVideo\(item\)/);
@@ -39,4 +41,27 @@ test('debates and refutations are rendered as their own block, apart from the te
   assert.match(src, /s\.kind === 'debate' && s\.count > 0/);
   assert.match(src, /head\.textContent = 'المناظرات والحوارات'/);
   assert.match(src, /box\.className = 'yt-debates'/);
+});
+
+test('the shelf draws every video with the shared video card, not its own markup', () => {
+  assert.match(src, /window\.HaressVideoCard/, 'the shared component from video-card.js');
+  assert.match(src, /VC\.create\(\{/, 'one card component for the whole site');
+  assert.match(src, /href: '\/v3\/lesson\/youtube-' \+ item\.id/, 'the title still links to the lesson page on the site');
+  assert.match(src, /durationSeconds: item\.durationSeconds/, 'the real length comes from the archive response');
+  assert.match(src, /window\.HaressVideoModal/, 'the card plays in the site video modal');
+  assert.match(src, /function shortLabel\(item\)/, 'the card title is short: series name and episode number');
+  assert.match(src, /series\.short/, 'short names come from the archive response');
+  assert.match(src, /state\.seriesById/, 'the series map is built from the response, not typed in');
+});
+
+test('a video with no series still gets a short label, and the card never breaks the grid', () => {
+  assert.match(src, /return text\.trim\(\) \|\| title/, 'the long title is trimmed of the speaker credit');
+  assert.match(src, /indexOf\(series\.name\) === 0/, 'a known series name is not repeated on the card');
+  assert.match(src, /if \(el\) grid\.appendChild\(el\)/, 'a card that cannot be drawn is skipped, not left empty');
+  assert.match(read('v3/index.html'), /id="ytItems" class="video-grid"/);
+});
+
+test('series episodes keep one line, every other video title gets two', () => {
+  assert.match(src, /lines: shortKnown \? 1 : 2/, 'the card knows which title is long');
+  assert.match(src, /var shortKnown = Boolean\(series && series\.short && item\.episode\)/, 'a known series and episode means a short label');
 });

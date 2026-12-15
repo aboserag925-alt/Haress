@@ -1,0 +1,13 @@
+# Repeats the heartbeat every 60 seconds, well inside the 120 second freshness window the route
+# and the collector both apply. `%i` is the agent name: hermes, crewai, opencode or center.
+[Unit]
+Description=Haress agent heartbeat every 60 seconds (%i)
+
+[Timer]
+OnBootSec=20s
+OnUnitActiveSec=60s
+AccuracySec=5s
+Unit=haress-heartbeat@%i.service
+
+[Install]
+WantedBy=timers.target

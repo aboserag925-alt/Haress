@@ -1,4 +1,5 @@
 import { el, setText } from './dom.js';
+import { linePoints } from '../agent-metrics.mjs';
 
 // رسم أعمدة SVG بلا مكتبات. يُحدَّث فقط إذا تغيّرت البيانات أو المدى المختار.
 export function barChart({ title, hint }) {
@@ -14,12 +15,15 @@ export function barChart({ title, hint }) {
     hintNode,
     svg
   ]);
-  let signature = '';
-  return {
+  let signature = '', mode='bar', last=null;
+  const toggle=el('button',{type:'button',class:'btn',text:'عرض خطي','aria-pressed':'false'});
+  node.insertBefore(toggle,svg);
+  const component={
     el: node,
     update({ points, label }) {
+      last={points,label};
       const data = Array.isArray(points) ? points : [];
-      const next = JSON.stringify(data.map((p) => [p.day, p.hits])) + '|' + (label || '');
+      const next = JSON.stringify(data.map((p) => [p.day, p.hits])) + '|' + (label || '')+'|'+mode;
       if (next === signature) return;
       signature = next;
       const max = Math.max(1, ...data.map((p) => Number(p.hits) || 0));
@@ -27,6 +31,14 @@ export function barChart({ title, hint }) {
       setText(total, new Intl.NumberFormat('ar-EG').format(sum));
       setText(hintNode, label || '');
       while (svg.firstChild) svg.removeChild(svg.firstChild);
+      svg.setAttribute('aria-label',title+' · '+(label||''));
+      if(mode==='line'){
+        const plotted=linePoints(data);
+        const ns='http://www.w3.org/2000/svg';
+        if(plotted.length>1){const line=document.createElementNS(ns,'polyline');line.setAttribute('points',plotted.map(p=>p.x+','+p.y).join(' '));line.setAttribute('class','chart-line');svg.appendChild(line);}
+        for(const p of plotted){const dot=document.createElementNS(ns,'circle');dot.setAttribute('cx',p.x);dot.setAttribute('cy',p.y);dot.setAttribute('r','3');dot.setAttribute('class','chart-point');const t=document.createElementNS(ns,'title');t.textContent=p.day+' · '+p.hits;dot.appendChild(t);svg.appendChild(dot);}
+        return;
+      }
       const width = 320;
       const gap = data.length > 20 ? 1 : 3;
       const barWidth = Math.max(1, (width - gap * (data.length - 1)) / Math.max(1, data.length));
@@ -47,4 +59,6 @@ export function barChart({ title, hint }) {
       });
     }
   };
+  toggle.addEventListener('click',()=>{mode=mode==='bar'?'line':'bar';toggle.setAttribute('aria-pressed',String(mode==='line'));setText(toggle,mode==='line'?'عرض أعمدة':'عرض خطي');if(last)component.update(last);});
+  return component;
 }

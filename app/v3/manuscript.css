@@ -1,0 +1,161 @@
+/* هوية «ورق المخطوط»: نظام واحد بسطحين.
+   الورق الفاتح للكتب والدروس والصفحات، و«ليل المجلس» للتسجيلات والمشغّل والفيديو.
+   نفس الخطوط (Amiri للعناوين، IBM Plex Sans Arabic للنص) ونفس الشبكة في السطحين.
+   المظهر الداكن من زر المظهر يبقى «ليل المجلس» في كل الصفحات. يُحمَّل آخر ملف. */
+
+:root{
+  /* ألوان غائمة: ذهبي عتيق وأخضر هادي، وتباين نص مريح (كل نص ≥ 4.5:1) من غير أبيض ناصع */
+  --ms-paper:#F6F2E9; --ms-paper-2:#EFE9DC; --ms-card:#FCFAF5;
+  --ms-ink:#29352F; --ms-muted:#5C665F; --ms-green:#33574A; --ms-green-2:#264237;
+  --ms-gold:#AE9663; --ms-gold-ink:#7A6539; --ms-line:#E3DBCB; --ms-line-2:#ECE6D9;
+  --ms-night:#18251F; --ms-night-2:#1F2F28; --ms-night-3:#26382F; --ms-night-ink:#E4DDCC;
+  --ms-night-gold:#C8AD78; --ms-night-line:rgba(200,173,120,.28);
+  --ms-night-cream:#ECE4D2; --ms-night-pale:#E9DCBC; --ms-night-muted:#A8B1A6; --ms-night-soft:#DCCB9F;
+  --font-display:'Amiri','Noto Naskh Arabic',serif;
+}
+
+/* ── الخطوط والعلامة: واحدة في الوضعين ─────────────────────────────────────── */
+h1,h2,h3,h4,.scene-heading h2,.section-title,.discovery-heading h2,.opening h1,.wordmark b,.about-manifesto p,.account-monogram{
+  font-family:var(--font-display); letter-spacing:0;
+}
+h1,h2,.opening h1,.wordmark b{font-weight:700}
+.wordmark b,.wordmark small{white-space:nowrap}
+.primary-links button{white-space:nowrap}
+.brand-seal{flex:none;display:block;width:52px;height:52px;
+  --seal-ink:var(--ms-green); --seal-gold:var(--ms-gold); --seal-text:var(--ms-paper)}
+.brand-seal svg{display:block;width:100%;height:100%}
+.brand-seal .seal-star{stroke:var(--seal-ink)}
+.brand-seal .seal-disc{fill:var(--seal-ink)}
+.brand-seal .seal-ring{stroke:var(--seal-gold)}
+.brand-seal .seal-text{fill:var(--seal-text)}
+:root[data-theme=dark] .brand-seal{--seal-ink:var(--ms-night-gold); --seal-gold:var(--ms-night-gold); --seal-text:var(--ms-night)}
+@media(max-width:680px){.brand-seal{width:44px;height:44px}}
+
+/* ── السطح الفاتح: ورق المخطوط ─────────────────────────────────────────────── */
+:root[data-theme=light]{
+  color-scheme:light;
+  --paper:var(--ms-paper); --paper-deep:var(--ms-paper-2); --paper-white:var(--ms-card);
+  --panel:var(--ms-card); --surface:var(--ms-paper-2);
+  --ink:var(--ms-ink); --cream:var(--ms-green); --muted:var(--ms-muted);
+  --navy:var(--ms-green); --navy-2:var(--ms-green-2); --royal:var(--ms-green);
+  --forest:var(--ms-green); --forest-2:var(--ms-green-2); --forest-soft:rgba(51,87,74,.08);
+  --gold:var(--ms-gold); --gold-2:var(--ms-gold-ink); --gold-soft:var(--ms-gold-ink);
+  --gold-pale:var(--ms-green); --gold-deep:var(--ms-gold-ink);
+  --bronze:var(--ms-gold-ink); --bronze-soft:var(--ms-gold);
+  --line:var(--ms-line); --line-soft:var(--ms-line-2); --gold-grad:var(--ms-green);
+  --id-ink:var(--ms-ink); --id-cream:var(--ms-green); --id-muted:var(--ms-muted);
+  --id-gold:var(--ms-gold); --id-gold-soft:var(--ms-gold-ink); --id-gold-pale:var(--ms-green);
+  --id-line:var(--ms-line); --id-line-soft:var(--ms-line-2);
+  --id-green-950:var(--ms-paper); --id-green-900:var(--ms-paper);
+  --id-green-800:var(--ms-paper-2); --id-green-700:var(--ms-paper-2);
+}
+:root[data-theme=light],:root[data-theme=light] body,
+:root[data-theme=light] body:has(#media:not([hidden])){background:var(--ms-paper);color:var(--ms-ink)}
+
+/* الشريط العلوي والقائمة */
+:root[data-theme=light] .masthead::before,:root[data-theme=light] .editorial-masthead{background:var(--ms-paper)!important;border-color:var(--ms-line)!important}
+:root[data-theme=light] .v3-live::before{background:var(--ms-paper-2);border-bottom:1px solid var(--ms-line)}
+:root[data-theme=light] .masthead .wordmark b{color:var(--ms-green)!important}
+:root[data-theme=light] .masthead .wordmark small{color:var(--ms-gold-ink)!important}
+:root[data-theme=light] .masthead .drawer-open{background:var(--ms-card)!important;border-color:var(--ms-line)!important;color:var(--ms-green)!important}
+:root[data-theme=light] .primary-links button{color:var(--ms-ink)}
+:root[data-theme=light] .primary-links button:hover{background:var(--forest-soft);color:var(--ms-green);border-color:var(--ms-line)}
+:root[data-theme=light] .primary-links button[aria-current="page"],
+:root[data-theme=light] .primary-links button.is-active{background:var(--ms-green);color:var(--ms-paper);border-color:transparent}
+:root[data-theme=light] .radio-launch,:root[data-theme=light] .radio-launch span{color:var(--ms-green);border-color:var(--ms-gold)}
+
+/* الأزرار: زر أساسي أخضر بحبر الورق، وزر ثانوي بإطار ذهبي */
+:root[data-theme=light] .gold-action,:root[data-theme=light] .drawer-ask{background:var(--ms-green);color:var(--ms-paper);box-shadow:none}
+:root[data-theme=light] .gold-action:hover,:root[data-theme=light] .drawer-ask:hover{background:var(--ms-green-2)}
+:root[data-theme=light] .outline-action{color:var(--ms-green);border-color:var(--ms-gold)}
+:root[data-theme=light] .outline-action:hover{background:rgba(176,138,62,.10)}
+
+/* الواجهة الرئيسية */
+:root[data-theme=light] .opening::before{background:var(--ms-paper)}
+:root[data-theme=light] :is(.opening-copy,.opening-aside){--cream:var(--ms-green);--muted:var(--ms-muted);--ink:var(--ms-ink);--forest:var(--ms-green);--panel:var(--ms-card);--id-gold-pale:var(--ms-green);--id-gold-soft:var(--ms-gold-ink);color:var(--ms-ink)}
+:root[data-theme=light] .opening-copy{background:var(--ms-card);border:1px solid var(--ms-line);box-shadow:0 1px 0 var(--ms-line-2),0 14px 34px rgba(41,53,47,.07)}
+:root[data-theme=light] .opening-aside{box-shadow:none}
+:root[data-theme=light] .opening h1{color:var(--ms-green)}
+:root[data-theme=light] .opening h1 em{background:none;color:var(--ms-gold-ink);-webkit-text-fill-color:currentColor}
+:root[data-theme=light] .hero-quote{color:var(--ms-ink);border-color:var(--ms-gold)}
+:root[data-theme=light] .supervision{color:var(--ms-gold-ink)}
+:root[data-theme=light] .art-caption{background:var(--ms-green)!important;color:var(--ms-paper)!important;border-color:var(--ms-green)!important}
+:root[data-theme=light] .discovery-card{background:var(--ms-card);border-color:var(--ms-line)}
+:root[data-theme=light] .discovery-card:hover{border-color:var(--ms-gold)}
+:root[data-theme=light] .discovery-icon{background:var(--forest-soft);color:var(--ms-green)}
+:root[data-theme=light] .signal-row{background:var(--ms-card);border-color:var(--ms-line);color:var(--ms-ink)}
+:root[data-theme=light] .daily-prayer,:root[data-theme=light] .prayer-up-next{background:var(--ms-card);color:var(--ms-ink);border:1px solid var(--ms-line)}
+:root[data-theme=light] .daily-prayer-times div{background:var(--ms-paper);border-color:var(--ms-line)}
+:root[data-theme=light] .daily-prayer-times div[aria-current]{background:rgba(51,87,74,.09);box-shadow:inset 0 -2px var(--ms-gold)}
+:root[data-theme=light] .daily-prayer-action{background:var(--ms-green);color:var(--ms-paper)}
+:root[data-theme=light] .daily-links > :is(a,button),
+:root[data-theme=light] .daily-links > :is(a,button):nth-child(n){background:var(--ms-card);color:var(--ms-ink);border-color:var(--ms-line)}
+
+/* الأقسام والكتب والقائمة الجانبية والتذييل */
+:root[data-theme=light] .v3-subject-head{background:var(--ms-green);border-color:var(--ms-green)}
+:root[data-theme=light] .workspace .side-nav{background:var(--ms-card);border-color:var(--ms-line)}
+:root[data-theme=light] .side-nav .nav-item.is-active,:root[data-theme=light] .side-nav button.is-active{background:var(--forest-soft);color:var(--ms-green);border-color:var(--ms-line)}
+:root[data-theme=light] .v3-library-entry{background:var(--ms-card);border:1px solid var(--ms-line);border-top:2px solid var(--ms-gold)}
+:root[data-theme=light] .doc-card{background:var(--ms-card)}
+:root[data-theme=light] .colophon{background:var(--ms-paper-2);box-shadow:0 0 0 100vmax var(--ms-paper-2);border-top-color:var(--ms-line)}
+:root[data-theme=light] .drawer-panel{background:var(--ms-paper);border-color:var(--ms-line)}
+:root[data-theme=light] .drawer-theme{background:var(--ms-card)}
+:root[data-theme=light] .sponsor-tile{box-shadow:0 4px 14px rgba(41,53,47,.08);border-color:var(--ms-line)}
+:root[data-theme=light] #prayers .scene-heading{background:transparent!important}
+
+/* صفحة المكتبة وصفحة الدرس على الورق */
+:root[data-theme=light] #media.scene,:root[data-theme=light] #lesson.scene{background:transparent;border-color:transparent;box-shadow:none}
+:root[data-theme=light] #media.scene::before,:root[data-theme=light] #media.scene::after{border-color:var(--ms-gold)}
+:root[data-theme=light] #media .scene-heading h2{background:none;color:var(--ms-green);-webkit-text-fill-color:currentColor;animation:none}
+:root[data-theme=light] .scene-heading h1:after{background:var(--ms-gold)}
+
+/* ── السطح الداكن داخل الورق: ليل المجلس للتسجيلات والمشغّل والفيديو ─────────── */
+:root[data-theme=light] :is(.library-results:has(> #lectureItems),.library-results:has(> #mediaItems),.yt-library,.v3-collection,.library-player,.v3-video-modal,.live-now,.lesson-frame,.lesson-audio){
+  --paper:var(--ms-night); --paper-deep:var(--ms-night-2); --paper-white:var(--ms-night-2);
+  --panel:var(--ms-night-2); --surface:var(--ms-night-3);
+  --ink:var(--ms-night-ink); --cream:var(--ms-night-cream); --muted:var(--ms-night-muted);
+  --forest:var(--ms-night-cream); --forest-soft:rgba(200,173,120,.12);
+  --gold:var(--ms-night-gold); --gold-2:#A8915F; --gold-soft:var(--ms-night-soft); --gold-pale:var(--ms-night-pale); --gold-deep:var(--ms-night-soft);
+  --line:var(--ms-night-line); --line-soft:rgba(200,173,120,.15); --gold-grad:var(--ms-night-gold);
+  --id-ink:var(--ms-night-ink); --id-cream:var(--ms-night-cream); --id-muted:var(--ms-night-muted);
+  --id-gold:var(--ms-night-gold); --id-gold-soft:var(--ms-night-soft); --id-gold-pale:var(--ms-night-pale);
+  --id-line:var(--ms-night-line); --id-line-soft:rgba(200,173,120,.15);
+  --id-green-950:#131E19; --id-green-900:var(--ms-night); --id-green-800:var(--ms-night-2); --id-green-700:var(--ms-night-3);
+  color:var(--ms-night-ink);
+}
+:root[data-theme=light] :is(.library-results:has(> #lectureItems),.library-results:has(> #mediaItems),.yt-library){
+  background:var(--ms-night); border:1px solid var(--ms-night-line); border-radius:22px; padding:clamp(16px,3vw,26px);
+}
+:root[data-theme=light] :is(.library-results:has(> #lectureItems),.library-results:has(> #mediaItems),.yt-library) h3{color:var(--ms-night-pale)}
+:root[data-theme=light] .v3-collection{background:var(--ms-night);border-color:var(--ms-night-line)}
+:root[data-theme=light] .v3-collection .v3-collection-toggle{background:var(--ms-night-2);color:var(--ms-night-cream)}
+:root[data-theme=light] :is(.library-results:has(> #lectureItems),.library-results:has(> #mediaItems)) .v3-library-entry{background:var(--ms-night-2);border-color:rgba(200,173,120,.15);border-top-color:var(--ms-night-line)}
+:root[data-theme=light] :is(.library-results:has(> #lectureItems),.library-results:has(> #mediaItems),.yt-library,.library-player,.live-now) .gold-action{background:var(--ms-night-gold);color:var(--ms-night)}
+:root[data-theme=light] :is(.library-results:has(> #lectureItems),.library-results:has(> #mediaItems),.yt-library,.library-player,.live-now) .outline-action{color:var(--ms-night-pale);border-color:var(--ms-night-line)}
+:root[data-theme=light] .library-player{background:var(--ms-night);border-color:var(--ms-night-line)}
+:root[data-theme=light] .live-now{background:var(--ms-night)!important;color:var(--ms-night-ink)!important;border-color:var(--ms-night-line)!important;box-shadow:0 14px 34px rgba(24,37,31,.16)!important}
+:root[data-theme=light] .live-now :is(h2,p,b),:root[data-theme=light] #liveNowBody{color:var(--ms-night-ink)!important}
+:root[data-theme=light] .live-trial{color:var(--ms-night-pale)!important;border-color:var(--ms-night-gold)!important}
+
+/* بحث المكتبة الموحّد على الورق */
+:root[data-theme=light] .unified-search{background:var(--ms-card);border-color:var(--ms-line)}
+:root[data-theme=light] .usearch-field input{background:var(--ms-paper);border-color:var(--ms-line);color:var(--ms-ink)}
+:root[data-theme=light] .hero-quote p{color:var(--ms-green);text-shadow:none}
+.radio-launch{white-space:nowrap}
+/* زر إذاعة القرآن: زر واحد في الشريط العلوي، وحالة التشغيل من نفس الهوية: حبر أخضر على
+   الورق الفاتح، وذهب ليل المجلس على الداكن — بلا ألوان أو خطوط جديدة. و«!important» لأن
+   nudge-v4 يثبّت خلفية الزر وحدوده. */
+.radio-launch[aria-pressed="true"]{background:var(--gold-grad)!important;color:var(--ms-night)!important;border-color:transparent!important}
+.radio-launch[aria-pressed="true"] span{color:var(--ms-night)}
+:root[data-theme=light] .radio-launch[aria-pressed="true"]{background:var(--gold-grad)!important;color:var(--ms-paper)!important;border-color:var(--ms-green)!important}
+:root[data-theme=light] .radio-launch[aria-pressed="true"] span{color:var(--ms-paper)}
+/* نص لقارئ الشاشة وحده: حالة الإذاعة بلا عنصر مرئي إضافي في الشريط. */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+:root[data-theme=light] .radio-launch span{border:0;background:none}
+
+/* شريط التنقل: الزر الحالي وحده يتلوّن، ونصه مقروء على خلفيته. وعلى الموبايل القائمة في زر الثلاث شرط */
+.masthead .primary-links button:first-child:not([aria-current="page"]){background:transparent!important;border-color:transparent!important;color:var(--ink)!important;font-weight:inherit!important}
+:root[data-theme=light] .masthead .primary-links button:first-child:not([aria-current="page"]){color:var(--ms-ink)!important}
+body:has(#media:not([hidden])) .masthead .primary-links button:first-child:not([aria-current="page"]){color:var(--id-cream)!important}
+:root[data-theme=light] .masthead .primary-links button[aria-current="page"]{background:var(--ms-green)!important;color:var(--ms-paper)!important;border-color:transparent!important}
+@media(max-width:680px){.masthead .primary-links{display:none!important}}

@@ -38,3 +38,52 @@ test('all PWA manifest and offline-cache files exist within the app', function (
     assert.ok(fs.existsSync(path.join(appDirectory, asset.replace(/^\.\//, ''))), asset);
   }
 });
+
+test('v3 precache references the same asset versions as its page', function () {
+  const v3Directory = path.join(appDirectory, 'v3');
+  const worker = fs.readFileSync(path.join(v3Directory, 'sw.js'), 'utf8');
+  const page = fs.readFileSync(path.join(v3Directory, 'index.html'), 'utf8')
+    .replace(/<!--[\s\S]*?-->/g, '');
+  const shell = require('node:vm').runInNewContext(worker + '\nSHELL;', {
+    self: { addEventListener() {} },
+  });
+  const base = new URL('https://precache.test/v3/');
+  const pageReferences = new Map();
+
+  for (const [, tag] of page.matchAll(/<[a-z][\w:-]*\b((?:[^"'<>]|"[^"]*"|'[^']*')*)>/gi)) {
+    for (const [, attribute, , value] of tag.matchAll(/\s(src|href|srcset|imagesrcset)\s*=\s*(["'])(.*?)\2/gis)) {
+      const candidates = /srcset$/i.test(attribute)
+        ? value.split(',').map((candidate) => candidate.trim().split(/\s+/)[0])
+        : [value.trim()];
+      for (const candidate of candidates) {
+        if (!candidate || candidate.startsWith('#')) continue;
+        const url = new URL(candidate.replace(/&amp;/g, '&'), base);
+        if (url.origin !== base.origin) continue;
+        if (!pageReferences.has(url.pathname)) pageReferences.set(url.pathname, new Set());
+        pageReferences.get(url.pathname).add(url.searchParams.get('v'));
+      }
+    }
+  }
+
+  // Entries the page never links itself: the worker serves them, or the manifest asks for them.
+  const exceptions = new Map([
+    ['/v3/', 'Canonical entry point for offline navigation'],
+    ['/v3/index.html', 'Offline navigation fallback'],
+    ['/v3/council.jpg?v=20261128', 'Retained legacy image URL for older clients'],
+    ['/v3/offline.html', 'Offline fallback page the worker serves, never linked from the page'],
+    ['/icons/icon-192.png', 'Manifest icon precached without a version query so it resolves offline'],
+  ]);
+  assert.ok(shell.length > 0, 'SHELL must not be empty');
+  for (const asset of shell) {
+    const url = new URL(asset, base);
+    assert.equal(url.origin, base.origin, `SHELL entry must be local: ${asset}`);
+    if (exceptions.has(asset)) continue;
+    const versions = pageReferences.get(url.pathname);
+    if (!versions) {
+      assert.ok(exceptions.has(asset), `SHELL entry not referenced in v3/index.html: ${asset}`);
+    } else {
+      assert.deepEqual([...versions], [url.searchParams.get('v')],
+        `SHELL asset version differs from v3/index.html: ${asset}`);
+    }
+  }
+});

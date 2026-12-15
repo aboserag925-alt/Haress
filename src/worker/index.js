@@ -36,17 +36,18 @@ const HOP_BY_HOP_HEADERS = new Set([
 
 // Each section of the v3 site has its own shareable address. They all serve the same page; the page
 // reads the path and opens the matching view (app/v3/routes.js keeps the list in step with this one).
-const V3_VIEW_PATH = /^\/v3\/(?:worship(?:\/(?:qibla|adhkar))?|library(?:\/hadith(?:\/bukhari)?)?|sections|questions|council|account|suggestions|sponsors|greats|lectures|members)\/?$/;
+const V3_VIEW_PATH = /^\/v3\/(?:worship(?:\/(?:qibla|adhkar))?|library(?:\/hadith(?:\/bukhari)?)?|sections|questions(?:\/answered)?|council|account|suggestions|sponsors|greats|lectures|members)\/?$/;
 const STATIC_FONT_PATH = /\.(?:woff2?|ttf|otf)$/i;
 const SHARED_ROOT_SCRIPTS = new Set(['/auth-client.js', '/runtime-config.js', '/supabase-config.js', '/turnstile-config.js', '/onesignal-config.js']);
 const STATIC_IMAGE_PATH = /\.(?:avif|webp|jpe?g|png|gif|svg|ico)$/i;
 
 // Keep this policy identical to server/security-headers.js (a parity test enforces it).
-// 'unsafe-inline' for scripts is a temporary concession: app/index.html, index.html and
-// app/admin.html still use inline <script> blocks and onclick="" handlers. Remove it after
-// moving them to external files, then switch script-src to 'self' only.
+// Neither scripts nor styles allow 'unsafe-inline': the pages carry no inline <script>, no inline
+// <style> and no onclick="" handler. Inline code lives in the page's own .js/.css file, and clicks
+// go through data-csp-* attributes handled by app/csp-actions.js. A new inline script or style
+// attribute will be blocked by the browser, so add it as a file instead.
 export const SECURITY_HEADERS = {
-  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://www.youtube.com https://static.cloudflareinsights.com https://cdn.onesignal.com https://api.onesignal.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' https:; connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com https://cloudflareinsights.com https://onesignal.com https://api.onesignal.com; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://www.youtube.com https://static.cloudflareinsights.com https://cdn.onesignal.com https://api.onesignal.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' https:; connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com https://cloudflareinsights.com https://onesignal.com https://api.onesignal.com; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -168,97 +169,6 @@ function withPublicGetCache(request, response, pathname) {
     headers.set('Vary', [vary, 'Authorization', 'Cookie'].filter(Boolean).join(', '));
   }
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
-}
-
-async function proxyToBackend(request, backendUrl, fetchImpl, env, cacheRequest = request) {
-  const requestUrl = new URL(request.url);
-  const apiPath = apiPathFrom(requestUrl.pathname);
-  if (!apiPath) return null;
-
-  if (!isSecureBackendUrl(backendUrl)) {
-    return new Response(
-      JSON.stringify({ error: 'خادم الواجهة الخلفية غير مضبط بشكل آمن.' }),
-      {
-        status: 503,
-        headers: {
-          'Content-Type': 'application/json; charset=utf-8',
-          'X-Content-Type-Options': 'nosniff'
-        }
-      }
-    );
-  }
-
-  const targetUrl = new URL(apiPath, backendUrl);
-  // Preserve query parameters used by filtered, paginated, and searched API requests.
-  targetUrl.search = requestUrl.search;
-  const target = targetUrl.href;
-
-  // Remove any client-supplied x-client-ip, then inject real IP + proxy secret
-  const headers = copyHeaders(request.headers);
-  const realIp = request.headers.get('cf-connecting-ip') || '';
-  if (realIp) {
-    headers.set('x-client-ip', realIp);
-  }
-  if (env && env.PROXY_SHARED_SECRET) {
-    headers.set('x-proxy-secret', env.PROXY_SHARED_SECRET);
-  }
-
-  const init = {
-    method: request.method,
-    headers: headers,
-    body: request.body,
-    signal: request.signal
-  };
-
-  try {
-    const response = await fetchImpl(target, init);
-    const outHeaders = {};
-    for (const [key, value] of response.headers.entries()) {
-      const lower = key.toLowerCase();
-      if (HOP_BY_HOP_HEADERS.has(lower)) continue;
-      outHeaders[key] = value;
-    }
-    // Add security headers to API responses too
-    outHeaders['X-Content-Type-Options'] = 'nosniff';
-    const proxiedResponse = new Response(response.body, {
-      status: response.status,
-      statusText: response.statusText,
-      headers: outHeaders
-    });
-    return withPublicGetCache(cacheRequest, proxiedResponse, requestUrl.pathname);
-  } catch {
-    return new Response(
-      JSON.stringify({ error: 'تعذر الاتصال بالخادم الخلفي.' }),
-      {
-        status: 502,
-        headers: {
-          'Content-Type': 'application/json; charset=utf-8',
-          'X-Content-Type-Options': 'nosniff'
-        }
-      }
-    );
-  }
-}
-
-const LIBRARY_BACKEND_ORIGIN = 'https://haress-production.up.railway.app';
-const LIBRARY_PATH = /^\/api\/library(?:\/files\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/i;
-
-async function proxyPublicLibraryRoutes(request, env, fetchImpl, url) {
-  if (!env || env.DEPLOYMENT_ENV !== 'production' || !env.LIBRARY_BACKEND_URL) return null;
-  const isLibrary = LIBRARY_PATH.test(url.pathname);
-  const isQuestions = url.pathname === '/api/questions';
-  if (!isLibrary && !isQuestions) return null;
-  const allowed = isLibrary ? ['GET', 'HEAD'] : ['POST'];
-  if (!allowed.includes(request.method)) {
-    return new Response(null, { status: 405, headers: { Allow: allowed.join(', ') } });
-  }
-  // Only the recovered existing source, not an arbitrary destination.
-  if (String(env.LIBRARY_BACKEND_URL) !== LIBRARY_BACKEND_ORIGIN) return new Response(null, { status: 503 });
-  const forwarded = new Request(request);
-  forwarded.headers.delete('authorization');
-  forwarded.headers.delete('cookie');
-  forwarded.headers.delete('apikey');
-  return proxyToBackend(forwarded, LIBRARY_BACKEND_ORIGIN, fetchImpl, {}, request);
 }
 
 // Only explicitly public, static representations participate in negotiation.
@@ -404,7 +314,9 @@ export function parseYouTubeApiItems(json) {
     const id = sn && sn.resourceId && sn.resourceId.videoId;
     const title = sn && typeof sn.title === 'string' ? sn.title.trim() : '';
     if (!/^[A-Za-z0-9_-]{11}$/.test(id || '') || !title || /^(Private|Deleted) video$/i.test(title)) continue;
-    items.push({ id, title, published: sn.publishedAt || '', url: `https://www.youtube.com/watch?v=${id}` });
+    const details = row && row.contentDetails;
+    const duration = details && typeof details.duration === 'string' ? details.duration : '';
+    items.push({ id, title, published: sn.publishedAt || '', duration, url: `https://www.youtube.com/watch?v=${id}` });
   }
   return items;
 }
@@ -412,7 +324,7 @@ async function youtubeApiList(env, fetchImpl, pageToken) {
   const key = env && typeof env.YOUTUBE_API_KEY === 'string' ? env.YOUTUBE_API_KEY.trim() : '';
   if (!key) return null;
   const api = new URL('https://www.googleapis.com/youtube/v3/playlistItems');
-  api.searchParams.set('part', 'snippet');
+  api.searchParams.set('part', 'snippet,contentDetails');
   api.searchParams.set('maxResults', '50');
   api.searchParams.set('playlistId', 'UU' + LIVE_CHANNEL_ID.slice(2));
   if (/^[A-Za-z0-9_-]{1,100}$/.test(pageToken || '')) api.searchParams.set('pageToken', pageToken);
@@ -427,6 +339,44 @@ async function youtubeApiList(env, fetchImpl, pageToken) {
     return { items, nextPageToken: next };
   } catch { return null; }
 }
+// Real video lengths. The uploads playlist only carries publish details, never a duration, so the
+// archive asks the videos endpoint for contentDetails in batches of 50 ids (1 quota unit each).
+// 783 videos = 16 extra calls on a cold cache; the merged archive is then cached at the edge for 6
+// hours, so the cost is paid once per cache fill, not per visitor. A missing length only hides the
+// badge on that card; it never blocks the shelf.
+export function parseIsoDuration(value) {
+  const match = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(String(value || ''));
+  if (!match) return 0;
+  const days = Number(match[1] || 0), hours = Number(match[2] || 0), minutes = Number(match[3] || 0), seconds = Number(match[4] || 0);
+  const total = days * 86400 + hours * 3600 + minutes * 60 + seconds;
+  return Number.isFinite(total) && total > 0 ? total : 0;
+}
+
+async function youtubeDurations(env, fetchImpl, ids) {
+  const key = env && typeof env.YOUTUBE_API_KEY === 'string' ? env.YOUTUBE_API_KEY.trim() : '';
+  const list = Array.from(new Set((Array.isArray(ids) ? ids : []).filter((id) => /^[A-Za-z0-9_-]{11}$/.test(String(id || '')))));
+  const out = {};
+  if (!key || !list.length) return out;
+  for (let i = 0; i < list.length; i += 50) {
+    const api = new URL('https://www.googleapis.com/youtube/v3/videos');
+    api.searchParams.set('part', 'contentDetails');
+    api.searchParams.set('id', list.slice(i, i + 50).join(','));
+    api.searchParams.set('maxResults', '50');
+    api.searchParams.set('key', key);
+    try {
+      const res = await fetchImpl(api.href, { signal: AbortSignal.timeout(5000) });
+      if (!res || !res.ok) continue;
+      const json = await res.json();
+      for (const row of (json && Array.isArray(json.items) ? json.items : [])) {
+        const id = row && row.id;
+        const seconds = parseIsoDuration(row && row.contentDetails && row.contentDetails.duration);
+        if (/^[A-Za-z0-9_-]{11}$/.test(String(id || '')) && seconds > 0) out[id] = seconds;
+      }
+    } catch { /* the shelf still works without lengths */ }
+  }
+  return out;
+}
+
 async function youtubeVideosRoute(request, fetchImpl, env) {
   const url = new URL(request.url);
   if (url.pathname !== '/api/youtube-videos') return null;
@@ -436,7 +386,9 @@ async function youtubeVideosRoute(request, fetchImpl, env) {
   let ok = false;
   const viaApi = await youtubeApiList(env, fetchImpl, url.searchParams.get('page'));
   if (viaApi) {
-    return new Response(JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: true, source: 'api', items: viaApi.items, nextPageToken: viaApi.nextPageToken }), { status: 200, headers });
+    const lengths = await youtubeDurations(env, fetchImpl, viaApi.items.map((v) => v.id));
+    const items = viaApi.items.map((v) => ({ ...v, durationSeconds: lengths[v.id] || 0 }));
+    return new Response(JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: true, source: 'api', items, nextPageToken: viaApi.nextPageToken }), { status: 200, headers });
   }
   try {
     const res = await fetchImpl(`https://www.youtube.com/feeds/videos.xml?channel_id=${LIVE_CHANNEL_ID}`, {
@@ -474,7 +426,9 @@ async function youtubeArchiveRoute(request, fetchImpl, env) {
   const base = { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff' };
   if (request.method !== 'GET') return new Response(JSON.stringify({ error: 'method' }), { status: 405, headers: base });
   const cacheStore = typeof caches !== 'undefined' && caches && caches.default ? caches.default : null;
-  const cacheKey = new Request('https://cache.haress.invalid/api/youtube-archive');
+  // نسخة في مفتاح الكاش: رفع الرقم بيبطّل الردّ القديم المخزّن عند أول طلب بعد النشر،
+  // فالتغيير في شكل الأرشيف (زي المدد) بيبان على طول بدل ما يستنى ست ساعات.
+  const cacheKey = new Request('https://cache.haress.invalid/api/youtube-archive/v2');
   if (cacheStore) {
     try { const hit = await cacheStore.match(cacheKey); if (hit) return hit; } catch { /* ignore */ }
   }
@@ -493,7 +447,8 @@ async function youtubeArchiveRoute(request, fetchImpl, env) {
   const seen = new Set();
   const unique = all.filter((v) => (seen.has(v.id) ? false : (seen.add(v.id), true)));
   const grouped = groupArchive(unique);
-  const body = JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: true, source: 'api', total: grouped.items.length, series: grouped.series, items: grouped.items.map(({ id, title, published, series, episode }) => ({ id, title, published, series, episode, url: `https://www.youtube.com/watch?v=${id}` })) });
+  const lengths = await youtubeDurations(env, fetchImpl, grouped.items.map((v) => v.id));
+  const body = JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: true, source: 'api', total: grouped.items.length, series: grouped.series, items: grouped.items.map(({ id, title, published, duration, series, episode }) => ({ id, title, published, duration: duration || '', durationSeconds: lengths[id] || 0, series, episode, url: `https://www.youtube.com/watch?v=${id}` })) });
   const response = new Response(body, { status: 200, headers: { ...base, 'Cache-Control': `public, max-age=${ARCHIVE_TTL}` } });
   if (cacheStore) { try { await cacheStore.put(cacheKey, response.clone()); } catch { /* ignore */ } }
   return response;
@@ -507,6 +462,28 @@ function decodeTelegramText(value) {
     .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'")
     .replace(/\s+/g, ' ').trim().slice(0, 200);
 }
+// اسم واحد للشيخ في قائمة التسجيلات: صيغ القناة والاسم الثلاث كانت تظهر للزائر كأنها
+// ثلاث جهات، والصيغة الناقصة «إستراحة اهل الأثر» فيها خطأ في همزتي «استراحة» و«أهل».
+const AUDIO_AUTHOR_NAME = 'د. خالد الحارس';
+function normalizeAudioAuthor(value) {
+  const text = String(value || '').replace(/\s+/g, ' ').trim();
+  if (!text) return '';
+  if (/خالد|الحارس|حارس\s*السن|استراحة|إستراحة|اهل\s*الأثر|أهل\s*الأثر/.test(text)) return AUDIO_AUTHOR_NAME;
+  return text;
+}
+// «مجلس قراءة صحيح مسلم 40» و«(9)» و«برقم 55» و«رقم ٦١» كلها الشيء نفسه: صيغة واحدة برقم عربي هندي.
+function normalizeAudioTitle(value) {
+  const text = String(value || '').replace(/\s+/g, ' ').trim();
+  if (!text) return text;
+  if (/^تسجيل صوتي/.test(text)) return text; // عنوان مولّد للمنشور بلا اسم، لا يُعاد تشكيله
+  const match = text.match(/^(.+?)[\s(]*(?:برقم|رقم|جلسة\s*رقم)?[\s(]*([0-9\u0660-\u0669]{1,3})[)\]]?$/);
+  if (!match) return text;
+  const base = match[1].replace(/[\s(]+$/, '').trim();
+  if (!base || /^[0-9\u0660-\u0669]+$/.test(base)) return text;
+  const digits = String(match[2]).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+  return base + ' — ' + digits;
+}
+
 export function parseTelegramLibrary(html, channel = TELEGRAM_LIBRARY_CHANNEL) {
   const items = [];
   const posts = String(html || '').split('tgme_widget_message_wrap').slice(1);
@@ -534,7 +511,8 @@ export function parseTelegramLibrary(html, channel = TELEGRAM_LIBRARY_CHANNEL) {
     if (!type || type === 'file') continue;
     const by = type === 'audio' && !duration && extra && !/^[\d.,]+\s?(B|KB|MB|GB)$/i.test(extra.trim()) ? decodeTelegramText(extra) : '';
     if (type === 'audio' && !title && !text) title = 'تسجيل صوتي رقم ' + id;
-    items.push({ id: Number(id), type, title: title || text || 'بدون عنوان', note: text && text !== title ? text : '', duration, by, url: `https://t.me/${channel}/${id}` });
+    const cleanTitle = type === 'audio' ? normalizeAudioTitle(title || text || 'بدون عنوان') : (title || text || 'بدون عنوان');
+    items.push({ id: Number(id), type, title: cleanTitle, note: text && text !== cleanTitle ? text : '', duration, by: type === 'audio' ? normalizeAudioAuthor(by) : by, url: `https://t.me/${channel}/${id}` });
   }
   return items.reverse();
 }
@@ -564,17 +542,27 @@ export async function fetchTelegramArchive(fetchImpl, pages) {
     }
   } catch { /* keep what was read */ }
   const seen = new Set();
-  return { ok, items: items.filter((i) => !seen.has(i.id) && seen.add(i.id)) };
+  const unique = items.filter((i) => !seen.has(i.id) && seen.add(i.id));
+  /* المجلس نفسه قد يُرفع مرتين على القناة: يبقى أحدث منشور لكل عنوان، فلا تتكرر الصفوف. */
+  const byTitle = new Map();
+  for (const item of unique) {
+    const key = `${item.type}|${item.title}`;
+    const kept = byTitle.get(key);
+    if (!kept || item.id > kept.id) byTitle.set(key, item);
+  }
+  return { ok, items: [...byTitle.values()] };
 }
 
 /**
- * The audio archive as the members section serves it. Cached in the Worker's edge cache for
- * ten minutes so a member's page load does not call t.me, and so the list is the same one the
- * public archive shows.
+ * The audio archive as the members section serves it: the same recordings the public archive
+ * plays, read from the site's own index (/v3/archive-audio.json) and linked to the lesson page
+ * that plays them inside the site. No Telegram read and no Telegram link: a member's copy of a
+ * majlis plays from Haress itself.
+ * Cached in the Worker's edge cache for ten minutes so a member's page load reads the asset once.
  */
-async function memberArchiveItems(env, fetchImpl) {
+export async function memberArchiveItems(env, origin) {
   const cacheStore = typeof caches !== 'undefined' && caches && caches.default ? caches.default : null;
-  const cacheKey = new Request('https://cache.haress.invalid/member-archive');
+  const cacheKey = new Request('https://cache.haress.invalid/member-archive-v2');
   if (cacheStore) {
     try {
       const hit = await cacheStore.match(cacheKey);
@@ -584,10 +572,16 @@ async function memberArchiveItems(env, fetchImpl) {
       }
     } catch { /* cache is optional */ }
   }
-  const { items } = await fetchTelegramArchive(fetchImpl, 6);
-  const archive = items
-    .filter((item) => item.type === 'audio')
-    .map(({ id, title, duration, by, url }) => ({ id, title, duration, by, url }));
+  const { state, lessons } = await loadArchiveLessons(env, origin);
+  const archive = state === 'ok' ? lessons
+    .filter((lesson) => lesson.kind === 'audio' && lesson.audioUrl && lessonHref(lesson))
+    .map((lesson) => ({
+      id: lesson.id,
+      title: lesson.title,
+      duration: durationLabel(lesson.durationSeconds),
+      by: AUDIO_AUTHOR_NAME,
+      url: lessonHref(lesson)
+    })) : [];
   if (cacheStore && archive.length) {
     try {
       await cacheStore.put(cacheKey, new Response(JSON.stringify({ items: archive }), {
@@ -621,21 +615,64 @@ async function telegramLibraryRoute(request, fetchImpl) {
   return response;
 }
 
+async function telegramDocumentsRoute(request, fetchImpl) {
+  const url = new URL(request.url);
+  if (url.pathname !== '/api/telegram-documents') return null;
+  const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' };
+  if (request.method !== 'GET') return new Response(JSON.stringify({ error: 'method' }), { status: 405, headers });
+  // التخزين من pages والموضع فقط: أي معامل آخر لا يفتح نسخة جديدة.
+  const pages = Math.min(10, Math.max(1, parseInt(url.searchParams.get('pages') || '2', 10) || 2));
+  // before=h1:123,h2:456 — موضع التصفّح لكل قناة، والفهرس يُقرأ على دفعات.
+  const cursors = {};
+  for (const pair of String(url.searchParams.get('before') || '').split(',')) {
+    const [handle, id] = pair.split(':');
+    if (/^[A-Za-z0-9_]{1,64}$/.test(handle || '') && /^\d{1,12}$/.test(id || '')) cursors[handle] = Number(id);
+  }
+  const cacheStore = typeof caches !== 'undefined' && caches && caches.default ? caches.default : null;
+  const cacheKey = new Request(`${url.origin}/api/telegram-documents?pages=${pages}&before=${Object.keys(cursors).sort().map((k) => k + ':' + cursors[k]).join(',')}`, { method: 'GET' });
+  if (cacheStore) {
+    try { const hit = await cacheStore.match(cacheKey); if (hit) return hit; } catch { /* no cache */ }
+  }
+  const loaded = await fetchTelegramDocuments(fetchImpl, pages, DOCUMENT_CHANNELS, cursors);
+  const response = new Response(JSON.stringify({ ok: loaded.ok, channels: DOCUMENT_CHANNELS, items: loaded.items, next: loaded.next, more: loaded.more }), { status: 200, headers: { ...headers, 'Cache-Control': 'public, max-age=43200' } });
+  if (cacheStore && loaded.ok && loaded.items.length) {
+    try { await cacheStore.put(cacheKey, response.clone()); } catch { /* cache is optional */ }
+  }
+  return response;
+}
+
 import { paytabsRoute } from './paytabs.js';
 import { publicApiRoute } from './public-api.js';
+import { answeredQuestionsRoute } from './answered-questions.js';
 import { authGateRoute } from './auth-gate.js';
 import { adminApiRoute } from './admin-api.js';
 import { memberApiRoute } from './members.js';
+import { bookOwnershipRoute } from './book-ownership.js';
+import { accountDeletionRoute } from './account-deletion.js';
+import { readerRequestMode, readerPathBlocked, readerUnavailable, readerPage } from './play-reader.js';
+import { ASSETLINKS } from './assetlinks.js';
 import { adminLoginRoute } from './admin-login.js';
 import { cairoDay, dayOffset, trackNameProblem } from './site-stats.js';
 import { approvalApiRoute } from './approval-api.js';
 import { mediaWebhookRoute } from './media-bot.js';
 import { groupArchive } from './youtube-series.js';
-import { lessonPageRoute, lessonOgImageRoute } from './lesson-page.js';
-import { lessonsApiRoute, sitemapRoute } from './lessons-api.js';
+import { lessonPageRoute, lessonOgImageRoute, lessonHref, loadArchiveLessons, durationLabel } from './lesson-page.js';
+import { v3ViewHeadRoute } from './v3-view-head.js';
+import { lessonCatalog, lessonsApiRoute, sitemapRoute } from './lessons-api.js';
+import { lessonIndexRoute } from './lesson-index.js';
 export { MediaBotQueue } from './media-bot.js';
 export { SiteStats } from './site-stats.js';
 export { AdminDirectory } from './admin-directory.js';
+export { AdminLoginLimiter } from './admin-login-limiter.js';
+export { AgentChat } from './agent-chat.js';
+export { AgentHeartbeat } from './agent-heartbeat.js';
+export { AssistantLimiter, AssistantLog } from './assistant-store.js';
+import { heartbeatRoute } from './agent-heartbeat.js';
+import { DOCUMENT_CHANNELS, fetchTelegramDocuments, documentImageResponse } from './telegram-documents.js';
+import { runHealthProbe } from './agent-health-probe.js';
+import { assistantRoute } from './assistant.js';
+import { dhikrGuardRoute } from './dhikr-guard.js';
+import { visitorLocationRoute } from './visitor-location.js';
 
 // Book PDFs are ~10-13 MB parts. Workers static assets answer a Range request for them with the
 // whole file (200), so pdf.js had to download every part in full before showing page 1, which
@@ -728,11 +765,33 @@ export async function bookPdfRoute(request, env) {
 }
 
 // Audio is streamed from the release assets through the Worker, not linked directly, so the
-// response is real audio/mpeg with range support and no attachment disposition. Safari on iOS
+// response is real audio with range support and no attachment disposition. Safari on iOS
 // refuses to play a release asset inline (octet-stream + Content-Disposition: attachment), and
 // the asset host sends no CORS header, so a direct link only plays in Chrome.
-const AUDIO_STREAM_PATH = /^\/audio\/((?:majlis-[0-9]{3,4}|estraha-[0-9]{3,6}|academy-[0-9]{3,6}|recrdings-[0-9]{1,6})\.(?:mp3|m4a))$/;
+const AUDIO_STREAM_PATH = /^\/audio\/((?:majlis-[0-9]{3,4}|estraha-[0-9]{3,6}|academy-[0-9]{3,6}|recrdings-[0-9]{1,6})(?:-faststart)?\.(?:mp3|m4a))$/;
 const AUDIO_RELEASE_BASE = 'https://github.com/aboserag925-alt/haress-audio/releases/download/majalis/';
+
+// The type follows the file, never a single constant: an .m4a served as audio/mpeg makes the
+// browser pick the MP3 demuxer, so the recording never reaches metadata and the player sits at 0:00.
+export function audioContentType(name) {
+  return /\.m4a$/i.test(String(name)) ? 'audio/mp4' : 'audio/mpeg';
+}
+
+// GitHub's release CDN answers a suffix range (bytes=-N) with 501, and that is exactly the request
+// a browser sends to read the tail of an MP4 whose moov atom sits at the end: without it the player
+// never reaches metadata and the recording sits at 0:00. The suffix is turned into an explicit
+// range from the asset's real length, so the same file streams like any other.
+const SUFFIX_RANGE = /^bytes=-(\d+)$/;
+
+async function releaseLength(name, fetchImpl) {
+  try {
+    const head = await fetchImpl(AUDIO_RELEASE_BASE + name, { method: 'HEAD', redirect: 'follow' });
+    const length = Number(head.headers.get('content-length'));
+    return Number.isFinite(length) && length > 0 ? Math.floor(length) : 0;
+  } catch (error) {
+    return 0;
+  }
+}
 
 export async function audioStreamRoute(request, env, fetchImpl = globalThis.fetch) {
   const url = new URL(request.url);
@@ -743,7 +802,13 @@ export async function audioStreamRoute(request, env, fetchImpl = globalThis.fetc
   }
   // Only a name from the fixed release, never an arbitrary destination.
   const upstreamHeaders = new Headers();
-  const range = request.headers.get('range');
+  let range = request.headers.get('range');
+  const suffix = range ? SUFFIX_RANGE.exec(range.trim()) : null;
+  if (suffix) {
+    const size = await releaseLength(match[1], fetchImpl);
+    const wanted = Math.min(Number(suffix[1]), size);
+    range = size > 0 && wanted > 0 ? 'bytes=' + (size - wanted) + '-' + (size - 1) : null;
+  }
   if (range) upstreamHeaders.set('range', range);
   upstreamHeaders.set('accept', '*/*');
   upstreamHeaders.set('accept-encoding', 'identity');
@@ -759,7 +824,7 @@ export async function audioStreamRoute(request, env, fetchImpl = globalThis.fetc
   }
   const headers = new Headers();
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
-  headers.set('Content-Type', 'audio/mpeg');
+  headers.set('Content-Type', audioContentType(match[1]));
   headers.set('Accept-Ranges', 'bytes');
   headers.set('Access-Control-Allow-Origin', '*');
   headers.set('Cache-Control', 'public, max-age=86400');
@@ -774,7 +839,90 @@ export async function audioStreamRoute(request, env, fetchImpl = globalThis.fetc
   return new Response(upstream.body, { status: upstream.status, headers });
 }
 
+/*
+ * إذاعة القرآن الكريم من القاهرة تبثّ على راديو جار عبر HTTP فقط (stream.radiojar.com يحوّل
+ * إلى عقدة بلا TLS)، والمتصفح يمنع وسيطًا غير مشفّر داخل صفحة مشفّرة، فيُمرَّر البث من هنا
+ * بنفس أصل الموقع. لا يُخزَّن شيء ولا يُعاد توجيه الطلب إلى وجهة يختارها الزائر: المصدر ثابت.
+ */
+const QURAN_RADIO_PATH = '/api/quran-radio';
+const QURAN_RADIO_UPSTREAM = 'http://stream.radiojar.com/8s5u5tpdtwzuv';
+
+export async function quranRadioRoute(request, env, fetchImpl = globalThis.fetch) {
+  if (new URL(request.url).pathname !== QURAN_RADIO_PATH) return null;
+  if (!['GET', 'HEAD'].includes(request.method)) {
+    return new Response(null, { status: 405, headers: { ...SECURITY_HEADERS, Allow: 'GET, HEAD' } });
+  }
+  let upstream = null;
+  try {
+    upstream = await fetchImpl(QURAN_RADIO_UPSTREAM, {
+      method: 'GET',
+      redirect: 'follow',
+      headers: { accept: 'audio/mpeg,*/*', 'accept-encoding': 'identity', 'user-agent': 'HaressRadio/1.0' }
+    });
+  } catch (error) {
+    upstream = null;
+  }
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
+  headers.set('Access-Control-Allow-Origin', '*');
+  headers.set('Cache-Control', 'no-store');
+  if (!upstream || !upstream.ok || !upstream.body) {
+    return new Response(null, { status: 502, headers });
+  }
+  headers.set('Content-Type', 'audio/mpeg');
+  if (request.method === 'HEAD') {
+    if (upstream.body && typeof upstream.body.cancel === 'function') upstream.body.cancel().catch(() => {});
+    return new Response(null, { status: 200, headers });
+  }
+  return new Response(upstream.body, { status: 200, headers });
+}
+
+/*
+ * نطاق واحد للموقع: www.horrass96.com يخدم نفس الصفحات بلا تحويل، فتظهر نسختان لكل
+ * صفحة في فهرس Google وتتفرّق الإشارات بينهما. التحويل هنا 301 دائم إلى الأصل، ويحفظ
+ * المسار والاستعلام. (نطاق العامل نفسه، *.workers.dev، لا يبدأ بـwww فلا يتأثر.)
+ */
+export function wwwRedirect(url, method) {
+  const host = String(url.hostname || '').toLowerCase();
+  if (host.indexOf('www.') !== 0 || host.length <= 4) return null;
+  const target = new URL(url.href);
+  target.hostname = host.slice(4);
+  const permanent = method === 'GET' || method === 'HEAD' || !method;
+  return new Response(null, {
+    status: permanent ? 301 : 308,
+    headers: {
+      Location: target.href,
+      'Cache-Control': 'public, max-age=3600',
+      'X-Content-Type-Options': 'nosniff'
+    }
+  });
+}
+
 export async function handleRequest(request, env, fetchImpl = globalThis.fetch, ctx) {
+  const url = new URL(request.url);
+  const redirected = wwwRedirect(url, request.method);
+  if (redirected) return redirected;
+  const mode = readerRequestMode(url, env);
+  if (url.pathname === '/.well-known/assetlinks.json' && ['GET', 'HEAD'].includes(request.method)) {
+    return new Response(request.method === 'HEAD' ? null : ASSETLINKS, {status: 200, headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'public, max-age=300',
+      'X-Content-Type-Options': 'nosniff'
+    }});
+  }
+  if (mode === 'disabled') return readerUnavailable(503);
+  if (mode === 'reader' && readerPathBlocked(url.pathname)) return readerUnavailable(404);
+  if (mode === 'reader' && (request.headers.has('If-None-Match') || request.headers.has('If-Modified-Since'))) {
+    const headers = new Headers(request.headers);
+    headers.delete('If-None-Match');
+    headers.delete('If-Modified-Since');
+    request = new Request(request, {headers});
+  }
+  const response = await routeRequest(request, env, fetchImpl, ctx);
+  return mode === 'reader' ? readerPage(response, url) : response;
+}
+
+async function routeRequest(request, env, fetchImpl, ctx) {
   // لوحة المشرف صفحة مستقلة لها عنوان قصير نظيف (/dashboard) بدل امتداد الملف.
   if (['GET', 'HEAD'].includes(request.method)) {
     const dashboardUrl = new URL(request.url);
@@ -786,6 +934,19 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   // خريطة الموقع تُبنى من البيانات نفسها: الصفحات الثابتة وكل صفحة درس.
   const sitemap = await sitemapRoute(request, env, fetchImpl, { channelId: LIVE_CHANNEL_ID, loadYoutube: () => youtubeItemsForApi(env, fetchImpl) });
   if (sitemap) return sitemap;
+
+  /*
+   * فهرس الدروس: صفحة HTML من العامل فيها رابط <a> لكل صفحة درس، مقسّمة صفحات.
+   * من هنا يصل الزاحف إلى الدروس بروابط داخلية، لا من خريطة الموقع وحدها.
+   */
+  const lessonIndex = await lessonIndexRoute(request, env, fetchImpl, {
+    securityHeaders: SECURITY_HEADERS,
+    loadLessons: async () => {
+      const catalog = await lessonCatalog(request, env, fetchImpl, { channelId: LIVE_CHANNEL_ID, loadYoutube: () => youtubeItemsForApi(env, fetchImpl) });
+      return catalog.lessons;
+    }
+  });
+  if (lessonIndex) return lessonIndex;
 
   const discovery = await publicDiscovery(request, env);
   if (discovery) return discovery;
@@ -800,15 +961,23 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
       Link: '</.well-known/api-catalog>; rel="api-catalog", </docs/api.md>; rel="service-doc"; type="text/markdown", </index.md>; rel="alternate"; type="text/markdown"'
     }});
   }
+  // عدّادات الأذكار تفضل على الجهاز: الخادم يرفض كتابتها أو إرجاعها بدل ما يحفظها.
+  const dhikrGuard = dhikrGuardRoute(request);
+  if (dhikrGuard) return dhikrGuard;
+
+  // مكان الزائر التقريبي من شبكة Cloudflare، عشان مواقيت الصلاة تظهر من غير إذن تحديد موقع.
+  const visitorLocation = visitorLocationRoute(request);
+  if (visitorLocation) return visitorLocation;
+
   const bookPdf = await bookPdfRoute(request, env);
   if (bookPdf) return bookPdf;
   const audioStream = await audioStreamRoute(request, env, fetchImpl);
   if (audioStream) return audioStream;
+  const quranRadio = await quranRadioRoute(request, env, fetchImpl);
+  if (quranRadio) return quranRadio;
   const supabaseProxied = await proxyToSupabaseFunction(request, env, fetchImpl);
   if (supabaseProxied) return supabaseProxied;
 
-  // Production-only public routes (library list/files, question form) go to the recovered
-  // Railway service. They drop credentials and never receive the proxy secret.
   const liveStatus = await liveStatusRoute(request, fetchImpl, env);
   if (liveStatus) return liveStatus;
   const youtubeVideos = await youtubeVideosRoute(request, fetchImpl, env);
@@ -819,22 +988,36 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   if (paytabs) return paytabs;
   const telegramLibrary = await telegramLibraryRoute(request, fetchImpl);
   if (telegramLibrary) return telegramLibrary;
+  const telegramDocuments = await telegramDocumentsRoute(request, fetchImpl);
+  if (telegramDocuments) return telegramDocuments;
+  const documentImage = await documentImageResponse(request, fetchImpl);
+  if (documentImage) return documentImage;
 
-  // المسارات العامة الثلاثة (المكتبة وملفاتها وسؤال الزائر) تُخدم من العامل نفسه
-  // عندما تكتمل إعداداتها؛ وإلا يكمل الطلب إلى وكيل Railway الحالي كما هو.
   const mediaWebhook = await mediaWebhookRoute(request, env, ctx);
   if (mediaWebhook) return mediaWebhook;
 
   const authGate = await authGateRoute(request, env, fetchImpl);
   if (authGate) return authGate;
 
+  // المسارات العامة الثلاثة (المكتبة وملفاتها وسؤال الزائر) تُخدم من العامل نفسه؛
+  // وإن نقصت إعداداتها ينتهي الطلب بـ 404 عربي، فلا يوجد وكيل خارجي بعد الآن.
   const nativePublic = await publicApiRoute(request, env, fetchImpl);
   if (nativePublic) return nativePublic;
 
+  // «الأسئلة والأجوبة»: قراءة عامة للأسئلة التي وافق الفريق على نشرها فقط، بلا أي بيانات سائل.
+  const answeredQuestions = await answeredQuestionsRoute(request, env, fetchImpl);
+  if (answeredQuestions) return answeredQuestions;
+
   // قسم المشتركين: كل ما فيه يُقرأ هنا بعد التحقق من رمز الجلسة وحالة الاشتراك،
   // ولا يُكشف محتواه لغير المشترك النشط.
+  const deletion = await accountDeletionRoute(request, env, fetchImpl);
+  if (deletion) return deletion;
+
+  const ownedBooks = await bookOwnershipRoute(request, env, fetchImpl);
+  if (ownedBooks) return ownedBooks;
+
   const member = await memberApiRoute(request, env, fetchImpl, {
-    archive: () => memberArchiveItems(env, fetchImpl)
+    archive: () => memberArchiveItems(env, new URL(request.url).origin)
   });
   if (member) return member;
 
@@ -879,14 +1062,17 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   // /api/admin/lookup is gone: it falls through to the native /api 404 below.
 
   // Lectures, admin and health routes: served by the Worker once the public Supabase key is
-  // configured; otherwise they continue to the Railway proxy below.
+  // configured; otherwise the request ends at the native /api 404 below.
+  const telemetry = await heartbeatRoute(request, env);
+  if (telemetry) return telemetry;
   const nativeAdmin = await adminApiRoute(request, env, fetchImpl);
   if (nativeAdmin) return nativeAdmin;
+
+  // مساعد حارس: سؤال الزائر -> إجابة من مواد الموقع وحدها، بحد استخدام لكل عنوان IP.
+  const assistant = await assistantRoute(request, env, fetchImpl);
+  if (assistant) return assistant;
   const nativeApproval = await approvalApiRoute(request, env, fetchImpl);
   if (nativeApproval) return nativeApproval;
-
-  const libraryPublic = await proxyPublicLibraryRoutes(request, env, fetchImpl, entryUrl);
-  if (libraryPublic) return libraryPublic;
 
   // Unknown /api/* paths end here with a native 404. There is no catch-all proxy any more, so
   // nothing under /api/ can silently reach another service. /api/admin/audit, /api/admin/lookup
@@ -897,6 +1083,10 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   // كل درس له عنوانه: الصفحة نفسها، ورأسها يحمل عنوان الدرس وبطاقة مشاركته.
   const lessonPage = await lessonPageRoute(request, env, fetchImpl, { channelId: LIVE_CHANNEL_ID, securityHeaders: SECURITY_HEADERS });
   if (lessonPage) return lessonPage;
+
+  // كل عرض من عروض /v3 له عنوانه ووصفه ورابطه القانوني في الرأس، لا رأس الصفحة الرئيسية.
+  const v3ViewHead = await v3ViewHeadRoute(request, env, { securityHeaders: SECURITY_HEADERS });
+  if (v3ViewHead) return v3ViewHead;
 
   if (['GET', 'HEAD'].includes(request.method) && V3_VIEW_PATH.test(new URL(request.url).pathname)) {
     const viewUrl = new URL(request.url);
@@ -935,6 +1125,9 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
     } else if (response.ok && (url.pathname.endsWith('.html') || url.pathname === '/v3/')) {
       newHeaders.set('Cache-Control', 'public, max-age=60');
     }
+    if (response.status === 404 && !url.pathname.startsWith('/api/')) {
+      return pageNotFound();
+    }
     return new Response(response.body, {
       status: response.status,
       statusText: response.statusText,
@@ -943,6 +1136,23 @@ export async function handleRequest(request, env, fetchImpl = globalThis.fetch, 
   }
 
   return apiNotFound();
+}
+
+// صفحة خطأ عربية: الرابط القديم أو الخطأ في العنوان كان يُرجع صفحة بيضاء تمامًا.
+function pageNotFound() {
+  const html = `<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>الصفحة غير موجودة | استراحة أهل الأثر</title>
+<link rel="stylesheet" href="/not-found.css"></head>
+<body><main><h1>الصفحة غير موجودة</h1><p>الرابط الذي فتحته غير متاح. يمكنك العودة إلى الرئيسية أو إلى المكتبة.</p><p><a href="/v3/">العودة إلى الرئيسية</a><a class="alt" href="/v3/library">المكتبة</a></p></main></body></html>`;
+  return new Response(html, {
+    status: 404,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store',
+      ...SECURITY_HEADERS
+    }
+  });
 }
 
 function apiNotFound() {
@@ -959,5 +1169,22 @@ function apiNotFound() {
 export default {
   async fetch(request, env, ctx) {
     return handleRequest(request, env, globalThis.fetch, ctx);
+  },
+  // Cron: probe each agent's own health endpoint and record what answered. Inert until
+  // AGENT_HEALTH_URLS names a URL, so a deploy of this handler reports nothing on its own.
+  async scheduled(event, env, ctx) {
+    const work = runHealthProbe(env, globalThis.fetch, Date.now()).then(result => {
+      // A background job that says nothing is indistinguishable from one that never ran.
+      console.log(JSON.stringify({
+        event: 'agent_health_probe',
+        cron: typeof event?.cron === 'string' ? event.cron : null,
+        probed: result.probed.length,
+        rejected: result.rejected.length,
+        unconfigured: result.unconfigured.length,
+        watched: result.watched.length
+      }));
+      return result;
+    });
+    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(work); else await work;
   }
 };

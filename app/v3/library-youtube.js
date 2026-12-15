@@ -19,49 +19,76 @@
       return id === item.id;
     } catch (error) { return false; }
   }
+  /* التشغيل جوّه الموقع في نافذة الفيديو نفسها التي تستعملها بقية الصفحة؛ ولو غابت النافذة
+     لأي سبب يُستبدل الزر بإطار يوتيوب مضمّن مكانه، فلا يخرج الزائر من الموقع. */
+  function play(item, stage) {
+    var modal = typeof window !== 'undefined' ? window.HaressVideoModal : null;
+    if (modal && typeof modal.open === 'function') { modal.open({ youtubeId: item.id, title: item.title }, stage); return; }
+    var f = document.createElement('iframe');
+    f.src = 'https://www.youtube-nocookie.com/embed/' + item.id + '?rel=0&autoplay=1';
+    f.title = item.title;
+    f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+    f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
+    var host = stage.closest ? stage.closest('.video-card') : null;
+    if (host) host.classList.add('is-playing');
+    stage.replaceWith(f);
+  }
+  /* عنوان قصير على سطر واحد: اسم السلسلة ورقم الحلقة عندما يكونان معروفين من بيانات الأرشيف نفسها،
+     وإلا عنوان الفيديو بعد حذف توقيع الشيخ في آخره. العنوان الكامل يبقى في aria-label وفي صفحة الدرس. */
+  function shortLabel(item) {
+    var series = item && item.series ? state.seriesById[item.series] : null;
+    var title = String((item && item.title) || '').trim();
+    /* اسم السلسلة ورقم الحلقة هما أقصر تعريف للفيديو، وهما معروفان من ردّ الأرشيف نفسه. */
+    if (series && series.short && item.episode) return String(series.short) + ' ' + item.episode;
+    var text = title;
+    /* بلا رقم حلقة: اسم السلسلة مكتوب أصلًا في شرائح التصفية فوق الرف، فلا يتكرر على البطاقة. */
+    if (series && series.name && text.indexOf(series.name) === 0) {
+      text = text.slice(String(series.name).length).replace(/^\s*(?:\/\/|[:：|·-])\s*/, '');
+    }
+    /* وبلا سلسلة: نلغي بادئة «مجلس قراءة وشرح» وتوقيع الشيخ في آخر العنوان. */
+    text = text.replace(/^(?:مجلس\s+)?(?:قراءة\s+و?شرح|قراءة|شرح)\s+/, '');
+    text = text.replace(/\s*[|·]\s*(?:د\.?\s*)?(?:خالد\s*الحارس|الحارس)\s*$/, '');
+    return text.trim() || title;
+  }
+  /* بطاقة الفيديو نفسها المستعملة في «عظماء الإسلام» (app/v3/video-card.js):
+     صورة 16:9 ومدة حقيقية في زاويتها وعلامة تشغيل وعنوان قصير على سطر واحد.
+     عنوان البطاقة رابط لصفحة الدرس على الموقع، والزر يشغّل الفيديو داخل الصفحة. */
   function card(item) {
-    var el = document.createElement('article');
-    el.className = 'yt-card';
-    var stage = document.createElement('button');
-    stage.type = 'button'; stage.className = 'live-stage yt-stage';
-    stage.setAttribute('aria-label', 'تشغيل: ' + item.title);
-    var img = document.createElement('img');
-    img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
-    img.src = 'https://i.ytimg.com/vi/' + item.id + '/mqdefault.jpg';
-    var play = document.createElement('span');
-    play.className = 'live-play yt-play'; play.setAttribute('aria-hidden', 'true');
-    stage.appendChild(img); stage.appendChild(play);
-    stage.addEventListener('click', function () {
-      var f = document.createElement('iframe');
-      f.src = 'https://www.youtube-nocookie.com/embed/' + item.id + '?rel=0&autoplay=1';
-      f.title = item.title;
-      f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-      f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
-      stage.replaceWith(f);
+    var VC = typeof window !== 'undefined' ? window.HaressVideoCard : null;
+    if (!VC || typeof VC.create !== 'function') return null;
+    /* سلسلة معروفة ورقم حلقة = عنوان قصير على سطر واحد. غير كده العنوان طويل فياخد سطرين. */
+    var series = item && item.series ? state.seriesById[item.series] : null;
+    var shortKnown = Boolean(series && series.short && item.episode);
+    return VC.create({
+      id: item.id,
+      title: item.title,
+      label: shortLabel(item),
+      lines: shortKnown ? 1 : 2,
+      durationSeconds: item.durationSeconds,
+      href: '/v3/lesson/youtube-' + item.id,
+      fallbackLabel: 'يوتيوب',
+      onPlay: function (stage) { play(item, stage); }
     });
-    // العنوان يقود إلى صفحة الدرس على الموقع (رابط قابل للمشاركة)؛ التشغيل داخل الصفحة كما هو،
-    // ورابط المصدر على يوتيوب يبقى تحته.
-    var title = document.createElement('a');
-    title.className = 'yt-title'; title.href = '/v3/lesson/youtube-' + item.id;
-    title.textContent = item.title;
-    var src = document.createElement('a');
-    src.className = 'yt-source'; src.href = item.url; src.target = '_blank'; src.rel = 'noopener noreferrer';
-    src.textContent = 'المصدر على يوتيوب ↗'; src.style.cssText = 'display:block;padding:0 10px 10px;font-size:12px';
-    el.appendChild(stage); el.appendChild(title); el.appendChild(src);
-    return el;
   }
   // Archive browsing: series chips, a title search and "show more". Everything shown comes from
   // /api/youtube-archive (the channel's real uploads); with that route unavailable the shelf falls back
   // to the latest-videos route and then to staying hidden.
   var PAGE = 24;
-  var state = { all: [], series: [], active: 'all', query: '', shown: PAGE };
+  var state = { all: [], series: [], seriesById: {}, active: 'all', query: '', externalQuery: '', shown: PAGE };
   var bar = null, more = null, count = null;
   function norm(v) { return String(v || '').replace(/[\u064B-\u065F\u0670\u0640]/g, '').toLowerCase(); }
   function visible() {
-    var q = norm(state.query);
+    var query = state.externalQuery || state.query;
+    var q = norm(query);
+    var shared = window.HaressLibrarySearch;
+    var seriesName = {};
+    state.series.forEach(function (s) { seriesName[s.id] = s.name || ''; });
     return state.all.filter(function (i) {
       if (state.active === 'none' ? i.series : (state.active !== 'all' && i.series !== state.active)) return false;
-      return !q || norm(i.title).indexOf(q) !== -1;
+      if (!q) return true;
+      /* العنوان أو اسم السلسلة: بحث المكتبة الموحّد يطابق الاثنين بتطبيع عربي واحد. */
+      if (shared) return shared.matches(i.title, query) || shared.matches(seriesName[i.series] || '', query);
+      return norm(i.title).indexOf(q) !== -1;
     });
   }
   function seriesSorted(list) {
@@ -71,10 +98,23 @@
   function render() {
     var list = seriesSorted(visible());
     grid.textContent = '';
-    list.slice(0, state.shown).forEach(function (i) { grid.appendChild(card(i)); });
+    list.slice(0, state.shown).forEach(function (i) { var el = card(i); if (el) grid.appendChild(el); });
     if (count) count.textContent = 'عدد الفيديوهات: ' + list.length + ' من ' + state.all.length;
     if (more) more.hidden = list.length <= state.shown;
+    /* بحث المكتبة: الرف يختفي إن لم يطابق شيئًا ويعود إذا مُسح البحث. */
+    var query = String(state.externalQuery || state.query || '').trim();
+    if (state.all.length) section.hidden = Boolean(query) && !list.length;
+    /* الرف يُحمَّل عند فتح المكتبة: بعد وصول الفيديوهات يُحدَّث سطر نتائج البحث الشامل. */
+    if (state.externalQuery && window.HaressV3Runtime && typeof window.HaressV3Runtime.refreshLibrarySearch === 'function') {
+      window.HaressV3Runtime.refreshLibrarySearch();
+    }
   }
+  /* بحث المكتبة الموحّد يمرّر استعلامه إلى الرف كله، قبل تحميله أو بعده. */
+  window.HaressYoutubeApply = function (query) {
+    state.externalQuery = String(query || '');
+    state.shown = PAGE;
+    if (state.all.length) render();
+  };
   function chip(label, id) {
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'outline-action yt-chip'; b.textContent = label; b.dataset.series = id;
@@ -91,7 +131,7 @@
     bar = document.createElement('div'); bar.className = 'yt-filters';
     var search = document.createElement('input');
     search.type = 'search'; search.className = 'yt-search'; search.setAttribute('aria-description', 'تصفية بالعنوان'); search.title = 'ابحث في عناوين الفيديوهات'; search.setAttribute('aria-label', 'ابحث في فيديوهات القناة');
-    search.addEventListener('input', function () { state.query = search.value; state.shown = PAGE; render(); });
+    search.addEventListener('input', function () { state.query = search.value; state.externalQuery = ''; state.shown = PAGE; render(); });
     var lab = document.createElement('label'); lab.className = 'status yt-label'; lab.textContent = 'ابحث بعنوان الفيديو'; lab.appendChild(search);
     var chips = document.createElement('div'); chips.className = 'yt-chips';
     chips.appendChild(chip('الكل', 'all'));
@@ -129,6 +169,8 @@
         var items = data && Array.isArray(data.items) ? data.items.filter(realVideo) : [];
         if (!items.length) { loaded = false; section.hidden = true; grid.textContent = ''; return; }
         state.all = items; state.series = data && Array.isArray(data.series) ? data.series : [];
+        state.seriesById = {};
+        state.series.forEach(function (sr) { if (sr && sr.id) state.seriesById[sr.id] = sr; });
         if (state.series.length || items.length > PAGE) buildControls();
         render();
         section.hidden = false;

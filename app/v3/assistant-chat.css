@@ -1,0 +1,129 @@
+/* مساعد حارس — هوية «ورق المخطوط»: ورق فاتح بحدود ذهبية رقيقة، وعنوان بخط أميري.
+   موبايل أولًا: الزرار فوق شريط التنقل السفلي، واللوحة ورقة تمتد من تحت لفوق.
+   المظهر الداكن يتبع «ليل المجلس» بنفس المتغيّرات. يُحمَّل بعد manuscript.css. */
+
+.haress-assist-fab{
+  position:fixed; z-index:45; display:inline-flex; align-items:center; gap:9px;
+  inset-inline-start:12px; bottom:calc(84px + env(safe-area-inset-bottom));
+  padding:10px 15px 10px 11px; border-radius:999px; border:1px solid var(--ms-gold,#B08A3E);
+  background:var(--ms-card,#FFF); color:var(--ms-green,#173F35);
+  font:inherit; font-size:13px; font-weight:700; line-height:1;
+  box-shadow:0 8px 24px rgba(29,43,36,.16); cursor:pointer;
+}
+.haress-assist-fab:hover{background:var(--ms-paper-2,#F4EFE3)}
+.haress-assist-fab:focus-visible{outline:2px solid var(--ms-gold,#B08A3E); outline-offset:3px}
+.haress-assist-seal{
+  display:inline-grid; place-items:center; width:26px; height:26px; border-radius:50%;
+  background:var(--ms-green,#173F35); color:var(--ms-gold,#B08A3E); font-size:14px;
+}
+.haress-assist-label{white-space:nowrap}
+
+.haress-assist-panel{
+  position:fixed; z-index:60; display:flex; flex-direction:column; gap:10px;
+  inset:auto 8px calc(84px + env(safe-area-inset-bottom)) 8px;
+  max-height:74vh; padding:14px;
+  background:var(--ms-paper,#FBF8F1); color:var(--ms-ink,#1D2B24);
+  border:1px solid var(--ms-line,#E2D9C6); border-radius:18px;
+  box-shadow:0 18px 46px rgba(15,31,25,.24);
+}
+.haress-assist-panel[hidden]{display:none}
+
+.haress-assist-head{display:flex; align-items:center; justify-content:space-between; gap:10px;
+  padding-bottom:8px; border-bottom:1px solid var(--ms-line,#E2D9C6)}
+.haress-assist-head h2{margin:0; font-family:var(--font-display,'Amiri',serif); font-size:19px;
+  font-weight:700; color:var(--ms-green,#173F35)}
+.haress-assist-close{width:34px; height:34px; border-radius:50%; border:1px solid var(--ms-line,#E2D9C6);
+  background:var(--ms-card,#FFF); color:var(--ms-green,#173F35); font-size:19px; line-height:1; cursor:pointer}
+
+.haress-assist-log{display:flex; flex-direction:column; gap:9px; overflow-y:auto; flex:1 1 auto;
+  min-height:120px; padding-inline-end:2px}
+.haress-assist-msg{max-width:92%}
+.haress-assist-bot{align-self:flex-start}
+.haress-assist-me{align-self:flex-end}
+.haress-assist-text{margin:0; padding:10px 13px; border-radius:14px; font-size:14px; line-height:1.75;
+  white-space:pre-wrap; overflow-wrap:anywhere}
+.haress-assist-bot .haress-assist-text{background:var(--ms-card,#FFF); border:1px solid var(--ms-line,#E2D9C6);
+  border-inline-start:3px solid var(--ms-gold,#B08A3E); border-start-start-radius:6px}
+.haress-assist-me .haress-assist-text{background:var(--ms-green,#173F35); color:var(--ms-paper,#FBF8F1);
+  border-start-end-radius:6px}
+.haress-assist-msg.is-pending .haress-assist-text{color:var(--ms-muted,#55605A); font-style:normal}
+
+.haress-assist-sources{margin-top:6px; padding:8px 11px; border:1px dashed var(--ms-line,#E2D9C6);
+  border-radius:12px; background:var(--ms-paper-2,#F4EFE3); font-size:12px}
+.haress-assist-sources-title{display:block; margin-bottom:4px; color:var(--ms-gold-ink,#7A5A1E); font-weight:700}
+.haress-assist-sources ul{margin:0; padding:0; list-style:none; display:grid; gap:4px}
+.haress-assist-sources a{color:var(--ms-green,#173F35); text-decoration:underline; text-underline-offset:2px}
+.haress-assist-cta{display:inline-block; margin-top:8px; padding:9px 15px; border-radius:12px;
+  background:var(--ms-green,#173F35); color:var(--ms-paper,#FBF8F1); font-size:13px; font-weight:700;
+  text-decoration:none}
+.haress-assist-cta:hover{background:var(--ms-green-2,#0F2E26)}
+:root[data-theme=dark] .haress-assist-cta{background:var(--ms-night-gold,#D4B062); color:var(--ms-night,#0F1F19)}
+.haress-assist-bad{margin-top:7px; margin-inline-end:6px; padding:5px 12px; border-radius:999px; cursor:pointer;
+  border:1px solid var(--ms-line,#E2D9C6); background:transparent; color:var(--ms-muted,#55605A);
+  font:inherit; font-size:12px}
+.haress-assist-bad:hover{border-color:var(--ms-gold,#B08A3E); color:var(--ms-gold-ink,#7A5A1E)}
+.haress-assist-bad:disabled{cursor:default; opacity:.75}
+:root[data-theme=dark] .haress-assist-bad{color:#A9B3A8; border-color:rgba(212,176,98,.3)}
+.haress-assist-speak{margin-top:7px; padding:5px 12px; border-radius:999px; cursor:pointer;
+  border:1px solid var(--ms-gold,#B08A3E); background:transparent; color:var(--ms-gold-ink,#7A5A1E);
+  font:inherit; font-size:12px; font-weight:700}
+
+.haress-assist-chips{display:flex; gap:7px; overflow-x:auto; padding-bottom:2px; scrollbar-width:none}
+.haress-assist-chips::-webkit-scrollbar{display:none}
+.haress-assist-chip{flex:0 0 auto; padding:7px 13px; border-radius:999px; cursor:pointer;
+  border:1px solid var(--ms-line,#E2D9C6); background:var(--ms-card,#FFF); color:var(--ms-green,#173F35);
+  font:inherit; font-size:12px; white-space:nowrap}
+.haress-assist-chip:hover{border-color:var(--ms-gold,#B08A3E)}
+
+.haress-assist-form{display:flex; align-items:center; gap:7px}
+.haress-assist-input{flex:1 1 auto; min-width:0; padding:11px 13px; border-radius:12px;
+  border:1px solid var(--ms-line,#E2D9C6); background:var(--ms-card,#FFF); color:var(--ms-ink,#1D2B24);
+  font:inherit; font-size:14px}
+.haress-assist-input:focus{outline:2px solid var(--ms-gold,#B08A3E); outline-offset:1px}
+.haress-assist-send{padding:11px 16px; border-radius:12px; border:0; cursor:pointer;
+  background:var(--ms-green,#173F35); color:var(--ms-paper,#FBF8F1); font:inherit; font-size:13px; font-weight:700}
+.haress-assist-send:disabled{opacity:.55; cursor:progress}
+.haress-assist-mic{flex:none; width:42px; height:42px; border-radius:50%; cursor:pointer;
+  border:1px solid var(--ms-gold,#B08A3E); background:var(--ms-card,#FFF); font-size:17px; line-height:1}
+.haress-assist-mic.is-listening{background:var(--ms-gold,#B08A3E); color:var(--ms-paper,#FBF8F1);
+  animation:haress-assist-pulse 1.4s ease-in-out infinite}
+@keyframes haress-assist-pulse{
+  0%,100%{box-shadow:0 0 0 0 rgba(176,138,62,.55)}
+  50%{box-shadow:0 0 0 9px rgba(176,138,62,0)}
+}
+.haress-assist-note{margin:0; font-size:11px; line-height:1.6; color:var(--ms-muted,#55605A)}
+
+/* شاشة أوسع: لوحة ثابتة بحجم بطاقة، فوق الزرار في نفس الجهة. */
+@media (min-width:681px){
+  .haress-assist-fab{inset-inline-start:22px; bottom:22px; font-size:14px}
+  .haress-assist-panel{
+    inset:auto; inset-block-end:82px; inset-inline-start:22px;
+    width:388px; max-height:min(640px,78vh); padding:16px;
+  }
+  .haress-assist-chips{flex-wrap:wrap; overflow:visible}
+}
+
+:root[data-theme=dark] .haress-assist-fab{background:var(--ms-night-2,#16291F); color:#F3ECDA;
+  border-color:var(--ms-night-gold,#D4B062)}
+:root[data-theme=dark] .haress-assist-seal{background:var(--ms-night-gold,#D4B062); color:var(--ms-night,#0F1F19)}
+:root[data-theme=dark] .haress-assist-panel{background:var(--ms-night,#0F1F19); color:var(--ms-night-ink,#EDE6D6);
+  border-color:var(--ms-night-line,rgba(212,176,98,.3))}
+:root[data-theme=dark] .haress-assist-head{border-color:var(--ms-night-line,rgba(212,176,98,.3))}
+:root[data-theme=dark] .haress-assist-head h2{color:#F2E2B8}
+:root[data-theme=dark] .haress-assist-bot .haress-assist-text{background:var(--ms-night-2,#16291F);
+  border-color:rgba(212,176,98,.16); color:#F3ECDA}
+:root[data-theme=dark] .haress-assist-me .haress-assist-text{background:var(--ms-night-gold,#D4B062); color:var(--ms-night,#0F1F19)}
+:root[data-theme=dark] .haress-assist-sources{background:rgba(212,176,98,.08); border-color:rgba(212,176,98,.3)}
+:root[data-theme=dark] .haress-assist-sources a{color:#F2E2B8}
+:root[data-theme=dark] .haress-assist-chip{background:var(--ms-night-2,#16291F); color:#F3ECDA;
+  border-color:rgba(212,176,98,.3)}
+:root[data-theme=dark] .haress-assist-input{background:var(--ms-night-2,#16291F); color:#EDE6D6;
+  border-color:rgba(212,176,98,.3)}
+:root[data-theme=dark] .haress-assist-send{background:var(--ms-night-gold,#D4B062); color:var(--ms-night,#0F1F19)}
+:root[data-theme=dark] .haress-assist-close{background:var(--ms-night-2,#16291F); color:#F3ECDA;
+  border-color:rgba(212,176,98,.3)}
+:root[data-theme=dark] .haress-assist-mic{background:var(--ms-night-2,#16291F); border-color:rgba(212,176,98,.3)}
+
+@media (prefers-reduced-motion:reduce){
+  .haress-assist-mic.is-listening{animation:none; box-shadow:0 0 0 4px rgba(176,138,62,.35)}
+}

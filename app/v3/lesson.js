@@ -92,6 +92,9 @@
     var tail = (h ? String(m).padStart(2, '0') : String(m)) + ':' + String(s).padStart(2, '0');
     return h ? h + ':' + tail : tail;
   }
+  /* المشغل نفسه المستخدم في صفوف المكتبة: زر دائري وخط تقدم رقيق.
+     وفشل التشغيل لا يُترك صامتًا: رسالة واحدة وزر «إعادة المحاولة» يعيد التسجيل من نفس
+     الثانية التي وقف عندها الزائر، لا من أول المجلس. */
   function buildAudio(item, url) {
     var box = make('div', 'lesson-audio');
     var audio = document.createElement('audio');
@@ -100,6 +103,8 @@
     audio.playsInline = true;
     audio.setAttribute('playsinline', '');
     audio.src = url;
+    var position = 0;
+    var problem = null;
     var toggle = make('button', 'lesson-pp');
     toggle.type = 'button';
     toggle.innerHTML = ICON_PLAY;
@@ -110,30 +115,72 @@
     seek.setAttribute('aria-label', 'موضع التشغيل');
     var time = make('span', 'lesson-time', '0:00 / ' + (Number(item.durationSeconds) > 0 ? clock(item.durationSeconds) : '--:--'));
     box.append(audio, toggle, seek, time);
+    function duration() {
+      return Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Number(item.durationSeconds) || 0;
+    }
     function paint() {
-      var duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Number(item.durationSeconds) || 0;
-      if (duration > 0) {
-        seek.style.setProperty('--p', Math.min(100, audio.currentTime / duration * 100) + '%');
-        time.textContent = clock(audio.currentTime) + ' / ' + clock(duration);
+      var total = duration();
+      if (total > 0) {
+        seek.style.setProperty('--p', Math.min(100, audio.currentTime / total * 100) + '%');
+        time.textContent = clock(audio.currentTime) + ' / ' + clock(total);
       }
     }
     function label(playing) {
       toggle.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
       toggle.setAttribute('aria-label', playing ? 'إيقاف مؤقت' : 'تشغيل التسجيل');
     }
+    function clearProblem() {
+      if (!problem) return;
+      problem.remove();
+      problem = null;
+    }
+    /* رسالة واحدة، بلا تكرار: الخطأ قد يصل من الوسم نفسه أو من رفض التشغيل. */
+    function showProblem() {
+      label(false);
+      paint();
+      if (problem) return;
+      problem = make('div', 'lesson-audio-problem');
+      problem.appendChild(make('p', 'lesson-audio-problem-text', 'تعذر تشغيل التسجيل الآن. تحقق من الاتصال ثم أعد المحاولة.'));
+      var retry = make('button', 'outline-action lesson-audio-retry', 'إعادة المحاولة');
+      retry.type = 'button';
+      retry.setAttribute('aria-label', 'إعادة محاولة تشغيل التسجيل من الموضع الذي توقفت عنده');
+      retry.addEventListener('click', retryPlayback);
+      problem.appendChild(retry);
+      box.appendChild(problem);
+    }
+    function play() {
+      var attempt = audio.play();
+      if (attempt && attempt.then) {
+        attempt.then(function () { clearProblem(); label(true); }, function () { showProblem(); });
+      }
+    }
+    /* الإعادة تحفظ المكان: الموضع المحفوظ يُطلب قبل التشغيل، لا بعده. */
+    function resumeAndPlay() {
+      var resume = position;
+      try { if (resume > 0) audio.currentTime = resume; } catch (error) { /* المتصفح يرفض الموضع قبل تحميل البيانات */ }
+      play();
+    }
+    function retryPlayback() {
+      clearProblem();
+      if (audio.readyState >= 1) { resumeAndPlay(); return; }
+      var onMeta = function () { audio.removeEventListener('loadedmetadata', onMeta); resumeAndPlay(); };
+      audio.addEventListener('loadedmetadata', onMeta);
+      try { audio.load(); } catch (error) { showProblem(); }
+    }
     toggle.addEventListener('click', function () {
-      if (audio.paused) audio.play().catch(function () { label(false); });
-      else audio.pause();
+      if (audio.paused) play(); else audio.pause();
     });
     seek.addEventListener('input', function () {
-      var duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Number(item.durationSeconds) || 0;
+      var total = duration();
       seek.style.setProperty('--p', (Number(seek.value) / 10) + '%');
-      if (duration > 0) { try { audio.currentTime = duration * Number(seek.value) / 1000; } catch (error) {} }
+      if (total > 0) { try { audio.currentTime = total * Number(seek.value) / 1000; position = audio.currentTime; } catch (error) {} }
     });
     audio.addEventListener('play', function () { label(true); });
     audio.addEventListener('pause', function () { label(false); });
-    audio.addEventListener('timeupdate', paint);
+    audio.addEventListener('timeupdate', function () { position = audio.currentTime; paint(); });
     audio.addEventListener('loadedmetadata', paint);
+    audio.addEventListener('playing', clearProblem);
+    audio.addEventListener('error', showProblem);
     audio.addEventListener('ended', function () { label(false); });
     return box;
   }

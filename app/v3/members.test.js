@@ -5,8 +5,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { readPage } = require('../page-source.js');
 
-const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+const html = readPage(path.join(__dirname, 'index.html'));
 const members = fs.readFileSync(path.join(__dirname, 'members.js'), 'utf8');
 const runtime = fs.readFileSync(path.join(__dirname, 'v3-runtime.js'), 'utf8');
 const routes = fs.readFileSync(path.join(__dirname, 'routes.js'), 'utf8');
@@ -16,8 +17,8 @@ test('the page carries a subscriber badge, the members section and its own addre
   for (const id of ['memberChip', 'accountMemberBadge', 'members', 'membersStatus', 'membersWelcome', 'membersPreview', 'membersLibrary', 'memberLessons', 'memberArchive', 'memberEarly', 'membersSignedOut']) {
     assert.ok(html.includes('id="' + id + '"'), 'missing element: ' + id);
   }
-  assert.match(html, /<script defer src="\/v3\/members\.js\?v=[\w-]+"><\/script>/);
-  assert.match(html, /<link rel="stylesheet" href="\/v3\/members\.css\?v=[\w-]+">/);
+  assert.match(html, /<script data-haress-web-only defer src="\/v3\/members\.js\?v=[\w-]+"><\/script>/);
+  assert.ok(fs.readFileSync(path.join(__dirname, '..', '..', 'scripts', 'build', 'build-v3-css.mjs'), 'utf8').includes("'members.css'"), 'members.css ships inside the site.css bundle');
   assert.match(html, /data-v3-target="members"/);
   assert.match(routes, /\['members', '\/v3\/members'/);
 });
@@ -61,4 +62,31 @@ test('the runtime opens the section and refreshes the badge when the session cha
   assert.match(runtime, /HaressMembers\.open\(\)/);
   assert.match(runtime, /HaressMembers\.onAuth\(info\.user\)/);
   assert.match(runtime, /HaressMembers\.onAuth\(null\)/);
+});
+
+test('reader uses same-origin member status and never requests sales preview', async () => {
+  const vm = require('node:vm');
+  const els = new Map();
+  const document = {
+    documentElement: { getAttribute: () => 'true' },
+    getElementById(id) {
+      if (!els.has(id)) els.set(id, { hidden: false, textContent: '', classList: { toggle() {} } });
+      return els.get(id);
+    },
+    readyState: 'loading',
+    addEventListener() {}
+  };
+  const window = { AHL_API_BASE_URL: 'https://elsewhere.example', localStorage: { length: 0 },
+    ahlAuth: { getAccessToken: async () => 'test-session' } };
+  const calls = [];
+  vm.runInNewContext(members, { document, window, fetch: async (url, init) => {
+    calls.push(url);
+    assert.equal(init.headers.Authorization, 'Bearer test-session');
+    return { status: 200, json: async () => ({ subscription: { active: false } }) };
+  } });
+  await window.HaressMembers.open();
+  assert.deepEqual(calls, ['/api/member/me']);
+  assert.equal(els.get('membersStatus').textContent, 'غير مشترك.');
+  assert.equal(els.get('membersPreview').hidden, true);
+  assert.equal(els.get('membersLibrary').hidden, true);
 });

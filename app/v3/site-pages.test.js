@@ -2,15 +2,36 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const { readPage } = require('../page-source');
 const dir = __dirname;
 const pages = ['about.html', 'contact.html', 'terms.html', 'privacy.html', 'refund.html', 'subscription.html'];
-const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+const read = (f) => readPage(path.join(dir, f));
+test('each legal page carries its own canonical URL on the official domain', () => {
+  const expected = {
+    'about.html': '/v3/about',
+    'contact.html': '/v3/contact',
+    'terms.html': '/v3/terms',
+    'privacy.html': '/v3/privacy',
+    'refund.html': '/v3/refund',
+    'subscription.html': '/v3/subscription'
+  };
+  pages.forEach((p) => {
+    const h = read(p);
+    const found = h.match(/<link rel="canonical" href="([^"]+)">/);
+    assert.ok(found, p + ' has a canonical link');
+    assert.equal(found[1], 'https://horrass96.com' + expected[p]);
+  });
+});
 test('five legal pages exist, are Arabic RTL, and have no external scripts, images or CDN', () => {
   pages.forEach((p) => {
     const h = read(p);
     assert.match(h, /<html lang="ar" dir="rtl">/);
     assert.match(h, /<h1>.+<\/h1>/);
-    assert.doesNotMatch(h, /<script|<img|<link[^>]+href="https?:/i);
+    /* رابط canonical الوحيد المسموح: يشير إلى الصفحة نفسها على النطاق الرسمي، وليس موردًا خارجيًا. */
+    assert.doesNotMatch(
+      h.replace('<script src="/v3/app-mode.js"></script>', '').replace(/<link rel="canonical"[^>]*>/, ''),
+      /<script|<img|<link[^>]+href="https?:/i
+    );
   });
 });
 test('contact page has the temporary Telegram handle and the official email as a mailto link', () => {
@@ -57,26 +78,26 @@ test('sponsors section sits above the footer, uses existing contact channels, sh
   assert.match(sec, /<h2 id="sponsorsTitle">الرعاة<\/h2>/);
   assert.match(sec, /mailto:d2157524@gmail\.com\?subject=/);
   assert.match(sec, /https:\/\/t\.me\/kha171976/);
-  assert.match(sec, /<ul class="sponsor-grid">\s*<li class="sponsor-tile"><img [^>]*alt="أكاديمية مشيرب الرياضية القطرية"[^>]*><\/li>\s*<\/ul>/);
+  assert.match(sec, /<ul class="sponsor-grid">\s*<li class="sponsor-tile"><img [^>]*alt="نادي مشيرب الرياضي"[^>]*><\/li>\s*<\/ul>/);
   assert.doesNotMatch(sec, /<span/);
   assert.doesNotMatch(sec, /الراعي الرسمي|شكرًا|sponsor-card|sponsor-label|sponsor-item/);
-  assert.match(sec, /أكاديمية مشيرب الرياضية القطرية/);
+  assert.match(sec, /نادي مشيرب الرياضي/);
   assert.match(sec, /src="\/v3\/sponsor-msheireb\.webp"[^>]*alt="[^"]+"/);
   assert.ok(fs.existsSync(path.join(dir, 'sponsor-msheireb.webp')));
   assert.doesNotMatch(sec, /جنيه|\$|iban|InstaPay|دفع|<script|<form/i);
 });
-test('sponsors link is in the top nav, the side index, the mobile nav and the drawer, and opens its own view', () => {
+test('sponsors link is in the top nav, the side index and the drawer, and opens its own view', () => {
   const html = read('index.html');
-  assert.equal((html.match(/data-v3-target="sponsors"/g) || []).length, 4);
+  assert.equal((html.match(/data-v3-target="sponsors"/g) || []).length, 3);
   assert.doesNotMatch(html, /data-scroll-to="sponsors"/);
   assert.match(html, /<section id="sponsors" hidden/);
   assert.match(read('v3-runtime.js'), /'suggestions','sponsors'/);
   assert.match(html, /<nav class="primary-links"[^>]*>.*data-v3-target="sponsors">الرعاة<\/button><\/nav>/);
-  assert.match(html, /<nav class="v4-mobile-nav"[^>]*>.*data-v3-target="sponsors">الرعاة<\/button><\/nav>/);
+  assert.match(html, /<nav class="v4-mobile-nav"[^>]*><a href="\/v3\/" aria-current="page"><svg[^>]*aria-hidden="true"[^>]*>.*?<\/svg><span>الرئيسية<\/span><\/a>/);
 });
 test('mobile drawer: hamburger, ask button, real sections incl. sponsors, close controls', () => {
   const fs2 = require('fs'), path2 = require('path');
-  const html = fs2.readFileSync(path2.join(__dirname, 'index.html'), 'utf8');
+  const html = readPage(path.join(__dirname, 'index.html'));
   const js = fs2.readFileSync(path2.join(__dirname, 'drawer.js'), 'utf8');
   assert.match(html, /id="drawerOpen"[^>]*aria-controls="siteDrawer"/);
   const d = html.slice(html.indexOf('id="siteDrawer"'));
@@ -87,10 +108,57 @@ test('mobile drawer: hamburger, ask button, real sections incl. sponsors, close 
   assert.match(js, /Escape/);
   assert.match(html, /v4-mobile-nav/);
 });
-test('payment compliance: price in digits and words, no extra fees, 90 days, 5 working days, same card, Paymob consent', () => {
+test('payment compliance: two plans, one price line each, no fees, 90 days, 5 working days, same card, and no gateway claim before it is live', () => {
   const terms = read('terms.html'), sub = read('subscription.html'), refund = read('refund.html'), priv = read('privacy.html');
-  [terms, sub].forEach((h) => { assert.match(h, /5 (دولارات|USD)/); assert.match(h, /خمسة دولارات أمريكية/); assert.match(h, /50 (دولارًا|USD)/); assert.match(h, /خمسون دولارًا أمريكيًا/); assert.doesNotMatch(h, /جنيه|EGP|٢٤٩|249/); assert.match(h, /ولا (نضيف|تُضاف)[^.]*رسوم/); assert.match(h, /Paymob/); assert.match(h, /href="\/v3\/privacy\.html"/); });
+  [terms, sub].forEach((h) => { assert.match(h, /٥ دولارات أمريكية \(5 USD\)/); assert.match(h, /٥٠ دولارًا أمريكيًا \(50 USD\)/); assert.doesNotMatch(h, /جنيه|EGP|٢٤٩|249/); assert.match(h, /ولا (نضيف|تُضاف)[^.]*رسوم/); assert.doesNotMatch(h, /Paymob/); assert.match(h, /الدفع الإلكتروني[^.]*(قادم|لم يُشغَّل|غير مفعّل)/); assert.match(h, /href="\/v3\/privacy\.html"/); });
   assert.match(refund, /٩٠ يومًا/); assert.match(refund, /٥ أيام عمل/); assert.match(refund, /نفس البطاقة أو المحفظة/);
-  assert.match(priv, /Paymob/);
+  assert.match(refund, /بخطتين/);
+  assert.match(priv, /الدفع الإلكتروني/);
+  assert.doesNotMatch(priv, /Paymob/);
   assert.doesNotMatch(refund, /ضمان رضا (كامل|مطلق)|استرجاع (مضمون|تلقائي) /);
+});
+test('terms page covers service nature, subscription, conduct, IP, liability, changes and Egyptian law', () => {
+  const terms = read('terms.html');
+  ['طبيعة الخدمة', 'الحساب', 'الاشتراك وما يمنحه', 'السعر والدفع', 'مدة الاشتراك والتجديد', 'الإلغاء', 'الاسترجاع والإلغاء', 'سلوك المستخدم', 'الملكية الفكرية', 'حدود المسؤولية', 'التعديلات', 'القانون المصري'].forEach((s) => assert.ok(terms.includes(s), 'terms missing ' + s));
+  assert.match(terms, /لا يتجدد الاشتراك تلقائيًا/);
+  assert.match(terms, /٩٠ يومًا/);
+  assert.match(terms, /٥ أيام عمل/);
+  assert.match(terms, /لا نضيف عليه أي رسوم/);
+  assert.match(terms, /لا تصل إلى الموقع ولا نحفظها/);
+  assert.match(terms, /href="\/v3\/refund.html"/);
+  assert.match(terms, /href="\/v3\/subscription.html"/);
+  assert.match(terms, /href="\/v3\/privacy.html"/);
+  assert.doesNotMatch(terms, /جنيه|EGP|٢٤٩|249/);
+});
+test('refund page states the window, the accepted and refused cases, the request route and the response time', () => {
+  const refund = read('refund.html');
+  ['مدة السماح', 'الحالات التي نرد فيها المبلغ كاملًا', 'الحالات التي لا يُقبل فيها الطلب', 'الطلبات الأخرى', 'الاستبدال', 'الإلغاء', 'كيف تطلب الاسترجاع', 'مدة الرد وطريقة رد المبلغ'].forEach((s) => assert.ok(refund.includes(s), 'refund missing ' + s));
+  assert.match(refund, /٩٠ يومًا/);
+  assert.match(refund, /٥ أيام عمل/);
+  assert.match(refund, /نفس البطاقة أو المحفظة/);
+  assert.match(refund, /لا نقتطع رسومًا/);
+  assert.match(refund, /href="\/v3\/contact.html"/);
+  assert.match(refund, /href="\/v3\/terms.html"/);
+  assert.doesNotMatch(refund, /جنيه|EGP|٢٤٩|249/);
+});
+test('the subscription (payment) page links both legal pages the payment gateway reviews', () => {
+  const sub = read('subscription.html');
+  assert.match(sub, /href="\/v3\/terms.html"/);
+  assert.match(sub, /href="\/v3\/refund.html"/);
+  assert.match(sub, /<h2>بياناتك والدفع<\/h2>/);
+});
+
+test('Daily design keeps shortcut names beside decorative icons', () => {
+  const html = read('index.html');
+  const shortcuts = html.split('<div class="daily-links">')[1].split('</div>')[0];
+  const labels = [...shortcuts.matchAll(/class="yawmi-icon-label">([^<]+)</g)].map((match) => match[1]);
+  assert.deepEqual(labels, ['الحديث', 'الأذكار', 'الكتب', 'الدروس', 'العظماء']);
+  assert.equal((shortcuts.match(/aria-hidden="true" focusable="false"/g) || []).length, labels.length);
+  assert.ok(html.indexOf('id="prayerScheduleTitle"') < html.indexOf('class="prayer-location scene-card"'));
+  const sw = read('sw.js');
+  assert.ok(html.includes('<span class="brand-seal">'), 'the header carries the «حارس» seal inline');
+  ['yawmi-portrait.webp'].forEach((asset) => {
+    assert.ok(html.includes('/v3/' + asset));
+    assert.ok(sw.includes('/v3/' + asset));
+  });
 });

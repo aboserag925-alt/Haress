@@ -1,0 +1,11 @@
+# Never commit signing material
+keystore.properties
+*.jks
+*.p12
+*.keystore
+local.properties
+.gradle/
+build/
+
+# Firebase config (added per build, never committed)
+google-services.json

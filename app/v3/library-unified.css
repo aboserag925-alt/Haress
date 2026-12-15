@@ -1,0 +1,251 @@
+/* البحث الموحّد في المكتبة: خانة واحدة، شرائح بعدّاد، ونتائج تقول نوعها وموضع المطابقة.
+   كل الألوان من رموز الهوية (أخضر داكن وذهبي) حتى يبقى القسم على أرضية الموقع نفسها. */
+
+.unified-search {
+  margin: 0 0 1.25rem;
+  padding: 1rem 1rem 1.1rem;
+  border: 1px solid var(--line, rgba(201, 162, 75, .34));
+  border-radius: 18px;
+  background: rgba(255, 255, 255, .03);
+}
+
+.unified-search-title {
+  margin: 0 0 .7rem;
+  font-family: var(--font-display, 'Noto Naskh Arabic', serif);
+  font-size: 1.15rem;
+  color: var(--ink, #efe8d6);
+}
+
+.usearch-field {
+  display: block;
+  margin: 0 0 .65rem;
+}
+
+.usearch-field > span {
+  display: block;
+  margin-bottom: .3rem;
+  font-size: .88rem;
+  color: var(--muted, #b9c7bc);
+}
+
+.usearch-field input {
+  width: 100%;
+  padding: .7rem .9rem;
+  border: 1px solid var(--line, rgba(201, 162, 75, .34));
+  border-radius: 12px;
+  background: rgba(0, 0, 0, .32);
+  color: var(--ink, #efe8d6);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.usearch-field input::placeholder {
+  color: var(--muted, #b9c7bc);
+  opacity: .85;
+}
+
+.usearch-field input:focus-visible {
+  outline: 2px solid var(--gold, #c9a24b);
+  outline-offset: 2px;
+}
+
+.usearch-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  padding-bottom: .2rem;
+}
+
+.usearch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  flex: 0 0 auto;
+  padding: .4rem .8rem;
+  border: 1px solid var(--line, rgba(201, 162, 75, .34));
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink, #efe8d6);
+  font: inherit;
+  font-size: .92rem;
+  cursor: pointer;
+}
+
+.usearch-chip .usearch-chip-count {
+  font-weight: 700;
+  color: var(--gold, #c9a24b);
+}
+
+.usearch-chip:hover {
+  border-color: var(--gold, #c9a24b);
+}
+
+.usearch-chip.is-active,
+.usearch-chip[aria-selected='true'] {
+  background: var(--gold, #c9a24b);
+  border-color: var(--gold, #c9a24b);
+  color: #0c3122;
+}
+
+.usearch-chip.is-active .usearch-chip-count,
+.usearch-chip[aria-selected='true'] .usearch-chip-count {
+  color: #0c3122;
+}
+
+.usearch-status {
+  margin: .55rem 0 .2rem;
+  font-size: .9rem;
+  color: var(--muted, #b9c7bc);
+}
+
+.usearch-results {
+  display: grid;
+  gap: .8rem;
+  margin-top: .5rem;
+}
+
+.usearch-group {
+  display: grid;
+  gap: .55rem;
+}
+
+.usearch-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .5rem;
+  border-bottom: 1px solid var(--line-soft, rgba(201, 162, 75, .16));
+  padding-bottom: .25rem;
+}
+
+.usearch-group-head h3 {
+  margin: 0;
+  font-family: var(--font-display, 'Noto Naskh Arabic', serif);
+  font-size: 1.02rem;
+  color: var(--ink, #efe8d6);
+}
+
+.usearch-hit {
+  display: grid;
+  gap: .3rem;
+  padding: .7rem .8rem;
+  border: 1px solid var(--line-soft, rgba(201, 162, 75, .16));
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .045);
+}
+
+.usearch-hit-head {
+  display: flex;
+  align-items: baseline;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+
+.usearch-hit-title {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--ink, #efe8d6);
+}
+
+.usearch-badge {
+  flex: 0 0 auto;
+  padding: .1rem .5rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: .72rem;
+  letter-spacing: .01em;
+}
+
+.usearch-badge.is-book { color: var(--gold, #c9a24b); }
+.usearch-badge.is-audio { color: var(--cream, #f7f2e4); }
+.usearch-badge.is-lesson { color: var(--bronze, #c7b695); }
+
+.usearch-hit-meta {
+  margin: 0;
+  font-size: .82rem;
+  color: var(--muted, #b9c7bc);
+}
+
+.usearch-hit-match {
+  margin: 0;
+  font-size: .9rem;
+  line-height: 1.7;
+  color: var(--ink, #efe8d6);
+}
+
+.usearch-where {
+  color: var(--muted, #b9c7bc);
+  font-size: .82rem;
+}
+
+.usearch-hit-match mark,
+.usearch-inside-text mark,
+.usearch-hit-title mark {
+  background: rgba(201, 162, 75, .35);
+  color: inherit;
+  padding: 0 .1em;
+  border-radius: 3px;
+}
+
+.usearch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin-top: .15rem;
+}
+
+.usearch-actions .compact {
+  font-size: .84rem;
+  padding: .3rem .7rem;
+}
+
+.usearch-audio {
+  margin-top: .4rem;
+}
+
+.usearch-audio audio {
+  width: 100%;
+}
+
+.usearch-audio-note,
+.usearch-inside p {
+  margin: .3rem 0 0;
+  font-size: .84rem;
+  color: var(--muted, #b9c7bc);
+}
+
+.usearch-inside {
+  display: grid;
+  gap: .35rem;
+  margin-top: .45rem;
+  padding: .55rem .65rem;
+  border-radius: 12px;
+  background: rgba(201, 162, 75, .08);
+}
+
+.usearch-inside-text {
+  margin: 0;
+  font-size: .92rem;
+  line-height: 1.8;
+}
+
+.usearch-loading,
+.usearch-error {
+  font-size: .86rem;
+}
+
+/* أثناء البحث الموحّد تختفي أقسام التصفّح القديمة حتى لا تتكرر النتائج، وتعود بمسح الخانة. */
+.scene.is-unified-searching > .library-results,
+.scene.is-unified-searching > .library-fold,
+.scene.is-unified-searching > #assistCard,
+.scene.is-unified-searching > #archiveCollections,
+.scene.is-unified-searching > #audioArchiveSection {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .unified-search { padding: .85rem .8rem; border-radius: 14px; }
+  .usearch-hit { padding: .6rem .65rem; }
+  .usearch-hit-match { font-size: .88rem; }
+}

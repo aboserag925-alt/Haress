@@ -34,27 +34,56 @@ function requireClient() {
   return client;
 }
 
+/* The health probe answers one question: is the auth service reachable right now? It does not
+   answer whether the project is configured, and a failed probe does not stop sign-in from
+   working. So the probe never gates the auth subscription, and it always ends. */
+const PROBE_TIMEOUT_MS = 8000;
+let subscribed = false;
+let lastListener = null;
+
+function subscribe(onStateChange) {
+  if (typeof onStateChange === 'function') lastListener = onStateChange;
+  if (subscribed || !client) return;
+  subscribed = true;
+  client.auth.onAuthStateChange(function (event, session) {
+    if (!lastListener) return;
+    lastListener({
+      configured: true,
+      user: session ? session.user : null,
+      event: event
+    });
+  });
+}
+
+function probe() {
+  if (!client) return Promise.resolve(false);
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(function () { controller.abort(); }, PROBE_TIMEOUT_MS) : null;
+  return fetch(new URL('/auth/v1/health', config.url).toString(), {
+    method: 'GET',
+    headers: { apikey: config.anonKey },
+    signal: controller ? controller.signal : undefined
+  }).then(function (response) {
+    if (timer) clearTimeout(timer);
+    return response.ok;
+  }).catch(function () {
+    if (timer) clearTimeout(timer);
+    return false;
+  });
+}
+
 window.ahlAuth = {
   configured,
+  probe: probe,
   init: function (onStateChange) {
     if (!client) {
       onStateChange({ configured: false, user: null, event: 'UNCONFIGURED' });
       return;
     }
-    fetch(new URL('/auth/v1/health', config.url).toString(), {
-      method: 'GET',
-      headers: { apikey: config.anonKey }
-    }).then(function (response) {
-      if (!response.ok) throw new Error('Supabase Auth unavailable');
-      client.auth.onAuthStateChange(function (event, session) {
-        onStateChange({
-          configured: true,
-          user: session ? session.user : null,
-          event: event
-        });
-      });
-    }).catch(function () {
-      onStateChange({ configured: false, user: null, event: 'CONFIG_ERROR' });
+    subscribe(onStateChange);
+    probe().then(function (reachable) {
+      // The account itself still works; only the reachability check failed, so say that.
+      if (!reachable) onStateChange({ configured: true, user: null, event: 'SERVICE_CHECK_FAILED', serviceCheckFailed: true });
     });
   },
   signIn: function (email, password, captchaToken) {
@@ -83,6 +112,16 @@ window.ahlAuth = {
     if (result.error) throw result.error;
     return result.data.session ? result.data.session.access_token : null;
   },
+  requestDeletionVerification: function (email, captchaToken) {
+    if (!captchaToken) throw new Error('Verification token required');
+    const emailRedirectTo = new URL('/v3/delete-account', window.location.origin).toString();
+    return requireClient().auth.signInWithOtp({
+      email, options: { shouldCreateUser: false, emailRedirectTo, captchaToken }
+    });
+  },
+  verifyDeletionEmailCode: function (email, token) {
+    return requireClient().auth.verifyOtp({ email, token, type: 'email' });
+  },
   requestPasswordReset: function (email, captchaToken) {
     const redirectTo = new URL(window.location.pathname, window.location.origin).toString();
     return requireClient().auth.resetPasswordForEmail(email, { redirectTo: redirectTo, ...(captchaToken ? { captchaToken: captchaToken } : {}) });
@@ -102,7 +141,8 @@ window.ahlAuth = {
     });
   },
   signOut: function () {
-    return requireClient().auth.signOut();
+    // This device only: the library default also ends the sessions on every other device.
+    return requireClient().auth.signOut({ scope: 'local' });
   },
   loadUserData: async function (userId) {
     const result = await requireClient()

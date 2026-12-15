@@ -1,0 +1,218 @@
+{
+  "updated": "2026-12-12",
+  "note": "كل كتاب في هذا القسم نصه الكامل داخل الموقع من مشروع OpenITI (المصدر هنا اسم المشروع، لا اسم المؤلف)، والقراءة والبحث في النص نفسه. أما الكتب الخمسة الباقية فرابط مباشر لنسختها على شبكة الفكر (alfeker.net) لأن مفيش إذن إعادة نشر متحقق لنُسخها؛ كل رابط اتحقق منه في 11 ديسمبر 2026 واتطابق عنوان الكتاب ومؤلفه مع الصفحة. القسم منفصل تمامًا عن قسم «كتب للقراءة داخل الموقع» السنّي: لا يظهر أي كتاب شيعي في شبكته ولا في فهرسه.",
+  "items": [
+    {
+      "id": "al-kafi",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "bihar-anwar",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "nahj-balagha",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "man-la-yahduruhu-faqih",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "tahdhib-ahkam",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "istibsar",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "irshad-al-mufid",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "ghayba-al-numani",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "kamal-al-din",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "uyun-akhbar-al-rida",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "ilal-al-sharai",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "al-khisal",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "al-tawhid-al-saduq",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "amali-al-saduq",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "ghayba-al-tusi",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "rijal-al-kashshi",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "al-tibyan",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "majma-al-bayan",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "ilam-al-wara",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "manaqib-ibn-shahrashub",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "kamil-al-ziyarat",
+      "title": "كامل الزيارات",
+      "author": "جعفر بن محمد بن قولويه القمي",
+      "subject": "الحديث",
+      "source": "شبكة الفكر",
+      "href": "https://alfeker.net/b/1060/"
+    },
+    {
+      "id": "al-malhuf",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "kashf-al-ghumma",
+      "title": "كشف الغمة في معرفة الأئمة",
+      "author": "أبي الحسن علي بن عيسى بن أبي الفتح الإربلي",
+      "subject": "التاريخ والسير",
+      "source": "شبكة الفكر",
+      "href": "https://alfeker.net/b/2782/"
+    },
+    {
+      "id": "wasail-al-shia",
+      "title": "تفصيل وسائل الشيعة إلى تحصيل مسائل الشريعة",
+      "author": "الشيخ محمد بن الحسن الحر العاملي",
+      "subject": "الفقه والحديث",
+      "source": "شبكة الفكر",
+      "href": "https://alfeker.net/b/4929/"
+    },
+    {
+      "id": "mustadrak-al-wasail",
+      "title": "مستدرك الوسائل ومستنبط المسائل",
+      "author": "الميرزا حسين بن محمد تقي النوري الطبرسي",
+      "subject": "الفقه والحديث",
+      "source": "شبكة الفكر",
+      "href": "https://alfeker.net/b/2347/"
+    },
+    {
+      "id": "al-wafi-al-kashani",
+      "title": "الوافي",
+      "author": "المولى محمد محسن الفيض الكاشاني",
+      "subject": "الفقه والحديث",
+      "source": "شبكة الفكر",
+      "href": "https://alfeker.net/b/3356/"
+    },
+    {
+      "id": "al-sahifa-al-sajjadiyya",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "tafsir-al-qummi",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "rijal-al-najashi",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "al-ihtijaj",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "al-muqnia",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "al-shafi-fi-al-imama",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "amali-al-murtada",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "al-intisar",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "al-mabsut",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "al-khilaf",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "al-nihaya",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "amali-al-tusi",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "makarim-al-akhlaq",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "al-sarair",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "iqbal-al-acmal",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "mukhtalaf-al-shia",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "tahrir-al-ahkam",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "qawaid-al-ahkam",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "kashf-al-murad",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "khulasat-al-aqwal",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "al-lumca-al-dimashqiyya",
+      "source": "مشروع OpenITI"
+    },
+    {
+      "id": "tafsir-al-safi",
+      "source": "مشروع OpenITI"
+    }
+  ]
+}

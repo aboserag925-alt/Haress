@@ -1,12 +1,8 @@
 name: Hares CI
 
 on:
+  # كل فرع: ci.yml هو بوابة الاختبار الوحيدة في المستودع.
   push:
-    branches:
-      - "feat/**"
-      - "fix/**"
-      - "integrate/**"
-      - main
   pull_request:
     branches:
       - main
@@ -114,7 +110,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
       - name: Replay every Supabase migration on a clean database
-        run: bash scripts/test-supabase-migrations.sh
+        run: bash scripts/ops/test-supabase-migrations.sh
 
   secrets:
     name: Secret Scan

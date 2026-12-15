@@ -9,6 +9,13 @@
   var data = null;
   var view = { subject: 'all', progress: 'all', platform: 'all', mediaType: 'all', rebuttalType: 'all', rebuttalSubject: 'all' };
 
+  /* أرقام عربية هندية في النصوص، وجمع سليم: ١ شرح، ٢ شرحان، ٣–١٠ شروح، ١١+ شرحًا. */
+  function arDigits(value) { return String(value).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; }); }
+  function counted(n, forms) {
+    var k = Number(n) || 0;
+    var word = k === 1 ? forms[0] : (k === 2 ? forms[1] : ((k >= 3 && k <= 10) || k === 0 ? forms[2] : forms[3]));
+    return arDigits(k) + ' ' + word;
+  }
   function el(tag, className, text) {
     var node = document.createElement(tag);
     if (className) node.className = className;
@@ -42,7 +49,7 @@
     var source = window.HaressSourceLinks && window.HaressSourceLinks.parse(resource.url);
     var yt = source && window.HaressYouTube.parse(resource.url);
     if (resource.type === 'video' && yt && yt.video && window.HaressIntegratedVideo) {
-      var play = el('button', 'outline-action', '▶ مشاهدة داخل حارس'); play.type = 'button';
+      var play = el('button', 'outline-action', '▶ مشاهدة داخل استراحة أهل الأثر'); play.type = 'button';
       play.addEventListener('click', function(){ window.HaressIntegratedVideo.open({id:yt.video,title:resource.title || 'فيديو'}); });
       row.appendChild(play);
     } else if (source) {
@@ -82,7 +89,8 @@
   }
 
   function renderArchive() {
-    var host = $('archiveItems'); if (!host || !data) return;
+    var host = $('archiveItems');
+    if (!host || !data) { status('archiveStatus', 'تعذر عرض الأقسام الآن. حاول مرة أخرى.', true); return; }
     chips($('archiveSubjectFilters'), [['all', 'كل الأقسام']].concat(data.subjects.map(function (s) { return [s.id, s.title]; })), 'subject', renderArchive);
     chips($('archiveProgressFilters'), [['all', 'الكل'], ['ongoing', PROGRESS.ongoing], ['completed', PROGRESS.completed], ['planned', PROGRESS.planned], ['unknown', PROGRESS.unknown]], 'progress', renderArchive);
     chips($('archiveMediaFilters'), [['all', 'كل المواد'], ['video', 'مرئيات'], ['audio', 'صوتيات'], ['transcript', 'مكتوبات'], ['link', 'روابط']], 'mediaType', renderArchive);
@@ -97,11 +105,11 @@
       var head = el('header', 'v3-subject-head');
       head.appendChild(el('h3', '', subject.title));
       var rc = data.rebuttals.filter(function (r) { return r.subject_id === subject.id; }).length;
-      head.appendChild(el('p', 'v3-subject-count', subject.counts.total + ' شرح · ' + rc + ' رد'));
+      head.appendChild(el('p', 'v3-subject-count', counted(subject.counts.total, ['شرح', 'شرحان', 'شروح', 'شرحًا']) + ' · ' + counted(rc, ['رد', 'ردان', 'ردود', 'ردًا'])));
       section.appendChild(head);
       if (subject.description) section.appendChild(el('p', 'v3-lesson-note', subject.description));
       if (rc) {
-        var go = el('button', 'outline-action v3-go-rebuttals', 'عرض الردود في هذا القسم (' + rc + ')'); go.type = 'button';
+        var go = el('button', 'outline-action v3-go-rebuttals', 'عرض الردود في هذا القسم (' + arDigits(rc) + ')'); go.type = 'button';
         go.addEventListener('click', function () { view.rebuttalSubject = subject.id; view.platform = 'all'; view.rebuttalType = 'all'; renderRebuttals(); var t = $('rebuttals'); if (t) { t.hidden = false; t.scrollIntoView(); } });
         section.appendChild(go);
       }
@@ -109,7 +117,7 @@
       lessons.forEach(function (lesson) { var visible = Object.assign({}, lesson, {resources:lesson.resources.filter(function(r){return view.mediaType === 'all' || r.type === view.mediaType;})}); section.appendChild(renderLesson(visible)); });
       host.appendChild(section);
     });
-    status('archiveStatus', shown ? 'عدد الأقسام: ' + shown : (data.subjects.length ? 'لا توجد شروح بهذه الحالة.' : 'لا توجد أقسام منشورة بعد.'));
+    status('archiveStatus', shown ? 'عدد الأقسام: ' + arDigits(shown) : (data.subjects.length ? 'لا توجد شروح بهذه الحالة.' : 'لا توجد أقسام منشورة بعد.'));
   }
 
   function renderRebuttals() {
@@ -136,19 +144,33 @@
       article.appendChild(renderResource({type:item.type || 'link',title:item.title,url:href,transcript:item.transcript,media:item.media}));
       host.appendChild(article);
     });
-    status('rebuttalStatus', items.length ? 'عدد الردود: ' + items.length : (data.rebuttals.length ? 'لا توجد ردود على هذه المنصة.' : 'لا توجد ردود منشورة بعد.'));
+    status('rebuttalStatus', items.length ? 'عدد الردود: ' + arDigits(items.length) : (data.rebuttals.length ? 'لا توجد ردود على هذه المنصة.' : 'لا توجد ردود منشورة بعد.'));
   }
 
+  /* The loading text is a promise to the visitor: every path out of it must replace it, and a
+     request that never answers must fail on a deadline instead of hanging. Returns true when the
+     section was rendered, false when the caller should retry on the next open. */
   async function load() {
+    var host = $('archiveItems');
+    if (!host) {
+      status('archiveStatus', 'تعذر عرض الأقسام: مكان العرض غير موجود في الصفحة.', true);
+      return false;
+    }
     status('archiveStatus', 'جارٍ تحميل الأقسام…'); status('rebuttalStatus', 'جارٍ تحميل الردود…');
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 15000) : null;
     try {
-      var response = await fetch('/v3/archive/archive-data.json', { cache: 'no-store' });
+      var response = await fetch('/v3/archive/archive-data.json', { cache: 'no-store', signal: controller ? controller.signal : undefined });
       var result = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await response.arrayBuffer()));
+      if (timer) clearTimeout(timer);
       if (!response.ok || !Array.isArray(result.subjects) || !Array.isArray(result.rebuttals)) throw new Error('invalid');
       data = result; renderArchive(); renderRebuttals();
+      return true;
     } catch (e) {
+      if (timer) clearTimeout(timer);
       status('archiveStatus', 'تعذر تحميل الأقسام الآن. حاول مرة أخرى.', true);
       status('rebuttalStatus', 'تعذر تحميل الردود الآن. حاول مرة أخرى.', true);
+      return false;
     }
   }
   window.HaressV3Archive = { load: load, render: function (next) { data = next; renderArchive(); renderRebuttals(); } };

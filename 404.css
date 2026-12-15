@@ -1,0 +1,5 @@
+/* Extracted from 404.html so the page needs no inline style (CSP without unsafe-inline). */
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0e0d;color:#f4f0e7;font-family:Arial,sans-serif;text-align:center}.box{padding:32px;max-width:560px}h1{color:#d5ab64}p{color:#a9ada2;line-height:1.9}a{display:inline-block;margin-top:12px;padding:12px 24px;border-radius:28px;background:#d5ab64;color:#0b0e0d;text-decoration:none;font-weight:bold}
+
+/* Classes for layout that used to be inline style attributes. */
+.btn-gold-outline{background:transparent;color:#d5ab64;border:1px solid #d5ab64}

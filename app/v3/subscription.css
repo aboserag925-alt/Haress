@@ -1,0 +1,23 @@
+/* Extracted from app/v3/subscription.html so the page needs no inline style (CSP without unsafe-inline). */
+/* «ورق المخطوط»: same paper, ink, green and gold as /v3/manuscript.css. */
+:root{--paper:#F6F2E9;--paper-2:#EFE9DC;--card:#FCFAF5;--ink:#29352F;--muted:#5C665F;--green:#33574A;--green-2:#264237;--gold:#AE9663;--gold-ink:#7A6539;--line:#E3DBCB}
+body{font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;background:var(--paper);color:var(--ink);margin:0;line-height:2}
+main{max-width:680px;margin:0 auto;padding:20px 18px 32px}
+.brand{display:inline-flex;align-items:center;gap:10px;margin:0 0 18px;color:var(--green);font:700 20px 'Amiri',serif;text-decoration:none;white-space:nowrap}
+.brand::before{content:"";width:40px;height:40px;flex:none;background:url(/v3/logo-seal.svg) center/contain no-repeat}
+h1{font:700 30px/1.6 'Amiri',serif;color:var(--green);margin:0 0 12px}
+h2{font:700 21px/1.6 'Amiri',serif;margin:26px 0 4px;color:var(--green)}
+a{color:var(--gold-ink)}
+strong{color:var(--green)}
+nav.legal{display:flex;flex-wrap:wrap;gap:6px 14px;margin:22px 0 0;padding:12px 0;border-top:1px solid var(--line);font-size:14px}
+.note{background:var(--card);border:1px solid var(--line);border-inline-start:3px solid var(--gold);border-radius:12px;padding:10px 14px;font-size:14px}
+.order{margin:22px 0 8px;padding:20px;border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:16px;background:var(--card);box-shadow:0 6px 18px rgba(23,63,53,.06)}
+.order h2{margin:0 0 12px}
+.order-cta{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 30px;border-radius:14px;background:var(--green);color:var(--paper);font-size:17px;font-weight:700;text-decoration:none;box-shadow:0 8px 20px rgba(23,63,53,.22)}
+.order-cta:hover{background:var(--green-2)}
+.order-cta:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.order-hint{margin:8px 0 0;font-size:13px;color:var(--muted)}
+.order-mail{margin:10px 0 0;font-size:14px}
+.order-steps{margin:12px 0 0;padding:0 18px 0 0;font-size:14px}
+.order-steps li{margin:6px 0}
+.order-steps li::marker{color:var(--gold-ink);font-weight:700}

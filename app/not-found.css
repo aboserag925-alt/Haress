@@ -1,0 +1,9 @@
+/* The Worker's own 404 page (src/worker/index.js, pageNotFound). These rules used to sit in an
+   inline <style>, which the Content-Security-Policy blocks now that style-src has no
+   'unsafe-inline'; the page links this file instead. */
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6eedd;color:#1c2a3a;font-family:system-ui,"Noto Naskh Arabic",sans-serif;line-height:2;text-align:center}
+main{max-width:560px;padding:32px 20px}
+h1{color:#0b1f5e;font-size:24px}
+p{color:#3b4a5e}
+a{display:inline-block;margin:8px 6px 0;padding:11px 22px;border-radius:12px;background:#0b1f5e;color:#fff;text-decoration:none;font-weight:700}
+a.alt{background:transparent;color:#0b1f5e;border:1px solid #0b1f5e}

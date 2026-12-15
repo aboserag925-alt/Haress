@@ -37,7 +37,7 @@
   if (!id) { fail('لم يُحدد كتاب.'); return; }
   get('/v3/texts/' + id + '/meta.json').then(function (m) {
     meta = m;
-    document.title = m.title + ' · حارس';
+    document.title = m.title + ' · استراحة أهل الأثر';
     $('trTitle').textContent = m.title;
     $('trMeta').textContent = m.author + (m.edition ? ' — ' + m.edition : '');
     var sel = $('trJump');
@@ -53,9 +53,16 @@
     });
     if (!m.toc || !m.toc.length) $('trTocBox').hidden = true;
     var src = $('trSource');
-    src.textContent = 'النص من مشروع OpenITI (مأخوذ من المكتبة الشاملة)، ويُعرض هنا للقراءة والتعلم. هذه المكتبة مجانية ومنفصلة عن الأقسام المدفوعة. ';
+    src.textContent = (typeof document !== 'undefined' && document.documentElement.getAttribute('data-haress-reader') === 'true'
+      ? 'النص من مشروع OpenITI (مأخوذ من المكتبة الشاملة)، ويُعرض هنا للقراءة والتعلم. '
+      : 'النص من مشروع OpenITI (مأخوذ من المكتبة الشاملة)، ويُعرض هنا للقراءة والتعلم. هذه المكتبة مجانية ومنفصلة عن الأقسام المدفوعة. ');
     var a = document.createElement('a'); a.href = m.source_uri; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'ملف المصدر ↗';
     src.appendChild(a);
+    if (/^https:\/\//i.test(String(m.official_url || ''))) {
+      var printed = document.createElement('a'); printed.href = m.official_url; printed.target = '_blank'; printed.rel = 'noopener noreferrer'; printed.textContent = 'النسخة المطبوعة ↗';
+      src.appendChild(document.createTextNode(' · '));
+      src.appendChild(printed);
+    }
     go(chunk);
   }).catch(function () { fail('هذا الكتاب غير موجود في المكتبة.'); });
 })();

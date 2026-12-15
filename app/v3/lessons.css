@@ -1,0 +1,73 @@
+/* فهرس الدروس (/v3/lessons): صفحة يخدمها العامل نفسه، بلا جافاسكربت.
+   كل قواعد الصفحة محصورة داخل body.lessons-page حتى لا تمسّ تصميم بقية الصفحات
+   التي تُحمّل الملف نفسه من أجل رابط الفهرس فقط.
+   ملف مستقل لأن CSP الموقع يمنع الأنماط المضمّنة (style-src 'self'). */
+
+body.lessons-page {
+  margin: 0;
+  background: #0d1f18;
+  color: #f2ece0;
+  font-family: "Noto Naskh Arabic", "Segoe UI", system-ui, sans-serif;
+  line-height: 1.9;
+}
+
+body.lessons-page header,
+body.lessons-page main,
+body.lessons-page footer {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1rem 1.25rem;
+}
+
+body.lessons-page a { color: #e8c26a; text-decoration: none; }
+body.lessons-page a:hover { text-decoration: underline; }
+
+body.lessons-page h1 { font-size: 1.6rem; margin: .4rem 0 .2rem; }
+
+body.lessons-page .brand { font-size: 1.1rem; color: #f2ece0; }
+
+body.lessons-page .topnav a { margin-inline-end: .9rem; }
+
+body.lessons-page .count { color: #b9c9bf; font-size: .95rem; }
+
+body.lessons-page ol { padding-inline-start: 1.4rem; }
+body.lessons-page li { margin: .35rem 0; }
+
+body.lessons-page .meta { color: #9fb3a8; font-size: .85rem; margin-inline-start: .5rem; }
+
+body.lessons-page .pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: center;
+  margin: 1.5rem 0;
+  font-size: .95rem;
+}
+
+body.lessons-page .pager a,
+body.lessons-page .pager span {
+  border: 1px solid #2b4a3c;
+  border-radius: .4rem;
+  padding: .15rem .55rem;
+}
+
+body.lessons-page .pager-current { background: #1f4033; color: #fff; }
+body.lessons-page .pager-step { border-color: #e8c26a; }
+
+body.lessons-page footer {
+  color: #9fb3a8;
+  font-size: .85rem;
+  border-top: 1px solid #1f4033;
+  margin-top: 2rem;
+}
+
+/* رابط الفهرس الذي يُضاف إلى صفحة الدرس وإلى عروض /v3 */
+.lesson-index-nav {
+  max-width: 60rem;
+  margin: 2rem auto;
+  padding: 1rem 1.25rem;
+  border-top: 1px solid #2b4a3c;
+  font-size: .95rem;
+}
+.lesson-index-nav a { color: #e8c26a; text-decoration: none; margin-inline-end: .75rem; }
+.lesson-index-nav a:hover { text-decoration: underline; }

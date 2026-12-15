@@ -1,9 +1,12 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-theme="dark">
-<head>
+<html lang="ar" dir="rtl" data-theme="light">
+<head><script src="/v3/app-mode.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#181818">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="استراحة أهل الأثر">
 <meta name="google-site-verification" content="3WmdEXww4fvFgJbJudDQi6TNPHqFNrZ0HfjLHl3Ob8U" />
 <meta name="description" content="استراحة أهل الأثر — مجلس للعلم والذكر">
 <meta property="og:type" content="website">
@@ -14,18 +17,19 @@
 <meta property="og:url" content="https://horrass96.com/v3/">
 <link rel="canonical" href="https://horrass96.com/v3/">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="manifest" href="/v3/manifest.json?v=20261203">
+<link rel="manifest" href="/v3/manifest.json?v=20261205-pwa1">
 <link rel="icon" href="/favicon.ico?v=20261203" sizes="48x48 32x32 16x16">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=20261203">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261203">
-<meta name="theme-color" content="#08251A">
+<meta name="theme-color" content="#F6F2E9">
 <title>استراحة أهل الأثر | مجلس العلم والذكر</title>
 <link rel="preload" href="/v3/fonts/plex-arabic-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/v3/fonts/plex-arabic-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/v3/fonts/naskh-arabic-400-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/v3/fonts/amiri-arabic-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/v3/hero-bg.svg" as="image" fetchpriority="high">
-<link rel="preload" as="image" type="image/avif" fetchpriority="high" imagesrcset="/v3/hero-featured-400.avif 400w, /v3/hero-featured-600.avif 600w, /v3/hero-featured-800.avif 800w" imagesizes="(max-width:680px) 92vw, 365px">
-<link rel="stylesheet" href="/v3/site.css?v=20261205-fb1">
+<link rel="preload" as="image" type="image/avif" fetchpriority="high" imagesrcset="/v3/hero-featured-400.avif 400w, /v3/hero-featured-600.avif 600w, /v3/hero-featured-800.avif 800w" imagesizes="(max-width:680px) 78vw, 365px">
+<link rel="stylesheet" href="/v3/site.css?v=20261213-vcard2">
+<link rel="stylesheet" href="/v3/learning-path.css?v=20261215-path1">
 <script defer src="/supabase-config.js"></script>
 <script defer src="/runtime-config.js"></script>
 <script defer src="/vendor/adhan.umd.min.js?v=20261128"></script>
@@ -33,58 +37,97 @@
 <script defer src="/onesignal-config.js"></script>
 <script defer src="/v3/push.js?v=os6"></script>
 <script defer src="/v3/assistant.js?v=as6"></script>
-<script defer src="/v3/greats-preview.js?v=gp3"></script>
-<script defer src="/v3/audio-inline.js?v=ai1"></script>
-<script defer src="/v3/audio-preview.js?v=ap6"></script>
-<script defer src="/v3/v3.js?v=20261128"></script>
-<script defer src="/v3/library-media.js?v=20261204-library6"></script>
-<script defer src="/v3/v3-runtime.js?v=20261204-drawer2"></script>
+<script defer src="/v3/assistant-chat.js?v=20261212-assist1"></script>
+<script defer src="/v3/video-card.js?v=20261213-vcard2"></script>
+<script defer src="/v3/greats-preview.js?v=gp9"></script>
+<script defer src="/v3/audio-preview.js?v=ap9"></script>
+<script defer src="/v3/v3.js?v=20261212-ms2"></script>
+<script defer src="/v3/library-search.js?v=20261208-search1"></script>
+<script defer src="/v3/library-media.js?v=20261208-search1"></script>
+<script defer src="/v3/library-unified.js?v=20261212-unified1"></script>
+<script defer src="/v3/library-unified-ui.js?v=20261212-unified1"></script>
+<script defer src="/v3/lecture-recordings.js?v=20261207-rec1"></script>
+<script defer src="/v3/user-data-sync.js?v=20261208-sync1"></script>
+<script defer src="/v3/prayer-places.js?v=20261212-places1"></script>
+<script defer src="/v3/visitor-location.js?v=20261212-autoloc1"></script>
+<script defer src="/v3/answered-questions.js?v=20261212-qa1"></script>
+<script defer src="/v3/v3-runtime.js?v=20261213-greats1"></script>
 <script defer src="/v3/lesson-model.js?v=20261205-lesson1"></script>
-<script defer src="/v3/lesson.js?v=20261205-lesson1"></script>
-<script defer src="/v3/members.js?v=20261205-members1"></script>
+<script defer src="/v3/lesson.js?v=20261212-audio-retry1"></script>
+<script data-haress-web-only defer src="/v3/members.js?v=20261207-reader1"></script>
+<script defer src="/v3/owned-books.js?v=20261210-books3"></script>
 <script defer src="/v3/live-now.js?v=20261202-live2"></script>
-<script defer src="/v3/library-youtube.js?v=20261204-yt5"></script>
-<script defer src="/v3/v3-books.js?v=20261128-library2"></script>
-<script defer src="/v3/text-books.js?v=20261204-2"></script>
+<script defer src="/v3/library-youtube.js?v=20261213-vcard2"></script>
+<script defer src="/v3/learning-path-model.js?v=20261215-path1"></script>
+<script defer src="/v3/learning-path.js?v=20261215-path1"></script>
+<script defer src="/v3/v3-books.js?v=20261208-search1"></script>
+<script defer src="/v3/text-books.js?v=20261212-books-status1"></script>
+<script defer src="/v3/shia-library.js?v=20261212-books-status1"></script>
+<script defer src="/v3/documents.js?v=20261212-docs5"></script>
 <script defer src="/v3/v3-adapter.js?v=20261128"></script>
 
-<style>.footer-legal{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px}.footer-legal a{text-decoration:underline}.text-books-group{margin:26px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line-soft,#2b4a3a);font-size:15px;font-weight:700;color:var(--gold-pale,#f2d9a4)}.text-books-note{font-size:12px;color:var(--muted,#a9b7ae)}.yt-debates{margin:14px 0 4px;padding:12px 14px;border:1px solid var(--line-soft,#2b4a3a);border-radius:14px}.yt-debates-heading{margin:0 0 4px;font-size:15px;font-weight:700;color:var(--gold-pale,#f2d9a4)}.yt-debates-note{margin:0 0 8px;font-size:12px}</style>
-<link rel="stylesheet" href="/v3/nudge-v4.css?v=20261204-nav1">
-<link rel="stylesheet" href="/v3/members.css?v=20261205-members1">
-<link rel="stylesheet" href="/v3/lesson.css?v=20261205-lesson1">
 </head>
 <body>
 <a class="skip-link" href="#main">تجاوز إلى المحتوى</a>
 <div class="frame editorial-frame">
   <header class="masthead editorial-masthead">
     <button class="drawer-open" id="drawerOpen" type="button" aria-label="فتح القائمة" aria-haspopup="dialog" aria-controls="siteDrawer" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-    <a class="wordmark" href="/v3/" aria-label="أهل الأثر مجلس العلم والذكر، الرئيسية"><span class="shield brand-portrait"><img src="/v3/sheikh-portrait-320.webp" width="54" height="54" alt="الشيخ، حارس السنة" decoding="async"></span>
+    <a class="wordmark" href="/v3/" aria-label="أهل الأثر مجلس العلم والذكر، الرئيسية"><span class="brand-seal"><svg viewBox="0 0 80 80" aria-hidden="true" focusable="false"><g><g class="seal-star" fill="none" stroke-width="2.4" stroke-linejoin="round"><rect x="16" y="16" width="48" height="48" rx="3"/><rect x="16" y="16" width="48" height="48" rx="3" transform="rotate(45 40 40)"/></g><circle class="seal-disc" cx="40" cy="40" r="21"/><circle class="seal-ring" cx="40" cy="40" r="18" fill="none" stroke-width="1"/><path class="seal-text" d="M37.08 39.35Q37.16 39.04 37.42 39.31Q37.68 39.58 37.68 40.19Q37.68 41.38 37.23 42.09Q37.08 42.32 36.81 42.4Q36.27 42.55 35.59 42.04Q35.01 42.99 34.02 42.91Q33.99 43.39 33.9 43.83Q33.81 44.26 33.68 44.66Q33.42 45.42 32.73 45.96Q31.3 47.09 29.64 47.05Q27.58 47 27.07 45.16Q26.92 44.64 27.1 43.75Q27.2 43.29 27.38 42.81Q27.56 42.32 27.83 41.82Q27.91 41.66 28.03 41.72Q28.16 41.8 28.08 41.97Q27.48 43.39 27.62 43.86Q28.02 45.38 29.78 45.38Q32.33 45.39 33.35 43.86Q33.39 43.06 32.76 41.87Q32.65 41.66 32.72 41.5L33.24 40.54Q33.35 40.34 33.57 40.63Q33.68 40.78 33.78 40.95Q33.89 41.12 33.97 41.33Q35.31 41.53 35.68 39.96Q35.75 39.69 35.91 39.7Q36.18 39.73 36.05 40.46Q36.47 40.72 36.97 40.7Q36.97 40.64 36.85 40.45Q36.81 40.37 36.86 40.19ZM41.3 40.42Q41.32 40.31 41.39 40.29Q41.52 40.25 41.78 40.57Q41.98 40.8 42.15 41.15Q42.32 41.49 42.44 41.96Q43.02 44.02 41.71 45.71Q40.94 46.69 39.84 46.99Q39.43 47.1 39.15 46.96Q38.61 46.73 38.19 46.54Q37.77 46.35 37.46 46.2Q37.26 46.09 37.32 45.96Q37.4 45.81 37.59 45.86Q38.43 46.1 38.92 45.98Q39.45 45.85 40.27 45.36Q41.72 44.48 42.02 43.66Q42.04 43.64 42.04 43.59Q41.93 43.01 40.99 42.04Q40.91 41.96 40.94 41.81ZM44.26 35.15Q44.5 34.72 44.56 35.23Q44.82 37.51 44.86 39.4Q44.9 41.32 44.93 41.72Q44.98 42.68 46.1 42.75Q46.48 42.78 46.53 43.12Q46.54 43.18 46.53 43.3Q46.53 43.42 46.5 43.58Q46.45 43.87 46.37 44.05Q46.29 44.23 46.1 44.23Q44.37 44.23 44.26 42.56Q44.23 42.18 44.21 41.53Q44.18 40.88 44.16 39.97Q44.13 39.13 44.03 38.25Q43.93 37.37 43.74 36.42Q43.68 36.1 43.8 35.92ZM49.99 41.12Q50.23 41.23 50.56 41.34Q50.88 41.45 51.3 41.55Q52.12 41.75 52.79 41.74Q53.13 41.75 52.92 42.18L52.54 42.91Q52.42 43.17 52.18 43.15Q51.87 43.11 51.5 43.13Q51.14 43.16 50.74 43.22Q50.33 43.28 49.98 43.37Q49.62 43.47 49.3 43.56Q48.38 43.87 47.8 44.03Q47.23 44.19 46.98 44.21Q46.75 44.23 46.55 44.23Q46.36 44.24 46.2 44.23L46.04 44.2V42.84Q46.15 42.32 46.79 41.38Q47.44 40.41 48.06 40.45Q48.31 40.46 48.79 40.63Q49.26 40.8 49.99 41.12ZM49.08 42.25Q48.42 41.93 47.69 41.93Q46.95 41.93 46.55 42.73Q47.04 42.7 47.68 42.59Q48.31 42.47 49.08 42.25Z"/></g></svg></span>
       <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       <span><b>أهل الأثر</b><small>مجلس العلم والذكر</small></span>
     </a>
-    <nav class="primary-links" aria-label="التنقل الرئيسي"><button type="button" data-v3-target="sched">الرئيسية</button><button type="button" data-v3-target="media">المكتبة</button><button type="button" data-v3-target="archive">الأقسام</button><button type="button" data-v3-target="about">عن المجلس</button><button type="button" data-v3-target="q">تواصل</button><button type="button" data-v3-target="suggestions">اقتراحات</button><button type="button" data-v3-target="sponsors">الرعاة</button></nav><div class="masthead-meta">
+    <nav class="primary-links" aria-label="التنقل الرئيسي"><button type="button" data-v3-target="sched" aria-current="page">الرئيسية</button><button type="button" data-v3-target="media">المكتبة</button><button type="button" data-v3-target="archive">الأقسام</button><button type="button" data-v3-target="about">عن المنصة</button><button type="button" data-v3-target="q">السؤال</button><button type="button" data-v3-target="suggestions">اقتراحات</button><button type="button" data-csp-href="/v3/contact.html">اتصل بنا</button><button type="button" data-haress-web-only data-csp-href="/v3/subscription.html">الاشتراك</button><button type="button" data-v3-target="sponsors">الرعاة</button></nav><div class="masthead-meta">
       <span class="edition">القرآن والسنة بفهم أهل السنة</span>
       <button class="member-chip" id="memberChip" type="button" data-v3-target="members" aria-label="قسم المشتركين" hidden><span class="member-star" aria-hidden="true">✦</span> مشترك</button>
-      <button class="radio-launch" id="quranRadioButton" type="button" aria-expanded="false" aria-controls="quranRadioPanel">استمع إلى القرآن <span aria-hidden="true">◖</span></button>
+      <button class="radio-launch" id="quranRadioButton" type="button" aria-pressed="false" aria-label="تشغيل إذاعة القرآن الكريم من القاهرة" title="إذاعة القرآن الكريم من القاهرة">إذاعة القرآن <span id="quranRadioGlyph" aria-hidden="true">◖</span></button><audio id="quranRadioAudio" preload="none" playsinline hidden></audio><p class="sr-only" id="quranRadioStatus" role="status" aria-live="polite"></p>
       <button class="icon-button" type="button" data-v3-theme-toggle aria-label="تبديل المظهر">◐</button>
-      <button class="text-button" type="button" onclick="share()">مشاركة <span aria-hidden="true">↗</span></button>
-      <button class="text-button" type="button" onclick="document.getElementById('supportDialog').showModal()">دعم المجلس <span aria-hidden="true">↗</span></button>
+      <button class="text-button" type="button" data-csp-action="share">مشاركة <span aria-hidden="true">↗</span></button>
+      <button data-haress-web-only class="text-button" type="button" data-csp-action="support-dialog">دعم المجلس <span aria-hidden="true">↗</span></button>
     </div>
   </header>
 
   <main id="main">
+    <section id="dailyHome" class="daily-home" aria-label="الرئيسية">
+      <section class="daily-prayer" aria-labelledby="dailyPrayerHeading">
+        <p class="daily-prayer-label yawmi-with-icon"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5l3 2"/></svg>مواقيت الصلاة</p>
+        <h2 id="dailyPrayerHeading">الصلاة التالية</h2>
+        <div id="dailyPrayerDetails" hidden>
+          <div class="daily-prayer-next"><strong id="dailyPrayerName"></strong><time id="dailyPrayerNextTime"></time></div>
+          <p id="dailyPrayerCountdown" class="daily-prayer-note"></p>
+          <dl class="daily-prayer-times" aria-label="مواقيت اليوم">
+            <div id="dailyPrayer-fajr"><dt>الفجر</dt><dd><time>—</time></dd></div>
+            <div id="dailyPrayer-dhuhr"><dt>الظهر</dt><dd><time>—</time></dd></div>
+            <div id="dailyPrayer-asr"><dt>العصر</dt><dd><time>—</time></dd></div>
+            <div id="dailyPrayer-maghrib"><dt>المغرب</dt><dd><time>—</time></dd></div>
+            <div id="dailyPrayer-isha"><dt>العشاء</dt><dd><time>—</time></dd></div>
+          </dl>
+        </div>
+        <p id="dailyPrayerHint" class="daily-prayer-note">اضبط موقعك في صفحة المواقيت لعرض الصلاة التالية.</p>
+        <a class="daily-prayer-action" href="/v3/worship" data-v3-target="prayers">عرض المواقيت</a>
+      </section>
+      <section aria-labelledby="dailyLinksHeading">
+        <h2 id="dailyLinksHeading">وصول سريع</h2>
+        <div class="daily-links">
+          <a href="/v3/library/hadith"><span class="yawmi-icon-tile"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5h10a2 2 0 0 1 2 2v13H8a3 3 0 0 1 0-6h12M8 5a3 3 0 0 0-3 3v9M9 8.5h7M9 11h5"/></svg></span><span class="yawmi-icon-label">الحديث</span></a>
+          <a href="/v3/worship/adhkar" data-v3-target="adhkar"><span class="yawmi-icon-tile"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17.5v4m-1.5 0h3"/><circle cx="12" cy="11" r="6.5" stroke-dasharray=".8 3.3" stroke-width="2.4"/></svg></span><span class="yawmi-icon-label">الأذكار</span></a>
+          <a href="/v3/library#booksHeading"><span class="yawmi-icon-tile"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19c-2.6-2-5.5-2.6-9-2.1V5.8C6.5 5.3 9.4 6 12 8c2.6-2 5.5-2.7 9-2.2v11.1c-3.5-.5-6.4.1-9 2.1Zm0 0V8"/></svg></span><span class="yawmi-icon-label">الكتب</span></a>
+          <button type="button" data-v3-target="sched"><span class="yawmi-icon-tile"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="m10 9 5 3-5 3z"/></svg></span><span class="yawmi-icon-label">الدروس</span></button>
+          <a href="/v3/greats" data-v3-target="greats"><span class="yawmi-icon-tile"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M6 17V10h12v7M5 10l7-5 7 5M9 17v-4m6 4v-4M12 2.5V5"/></svg></span><span class="yawmi-icon-label">العظماء</span></a>
+        </div>
+      </section>
+    </section>
+
     <section class="live-now" id="liveNow" aria-labelledby="liveNowTitle" hidden>
-      <div class="live-now-head"><span class="live-dot"></span><h2 id="liveNowTitle">البث المباشر</h2><span class="live-trial">تجريبي</span></div>
+      <div class="live-now-head"><img class="yawmi-live-portrait" src="/v3/yawmi-portrait.webp" width="34" height="34" alt="" loading="lazy"><span class="live-dot"></span><h2 id="liveNowTitle">البث المباشر</h2><span class="live-trial">تجريبي</span></div>
       <p class="live-trial-note">البث في هذه المرحلة تجريبي: نجرّبه ونضبطه، وقد يتوقف أو يبدأ متأخرًا. القنوات الرسمية تعمل كالمعتاد.</p>
       <div id="liveNowBody"></div>
     </section>
     <section class="opening editorial-opening" aria-labelledby="welcomeTitle">
       <div class="opening-copy">
-        <div class="stage-shield" aria-hidden="true"><svg viewBox="0 0 60 70" aria-hidden="true" focusable="false"><path d="M30 2 56 10v22c0 17-11 30-26 36C15 62 4 49 4 32V10z" fill="#0A2418" stroke="#e8c46a" stroke-width="3" stroke-linejoin="round"/><text x="30" y="42" text-anchor="middle" font-size="19" font-weight="700" fill="#f8e29a" font-family="inherit">حارس</text></svg></div>
         <p class="eyebrow"><span class="live-dot"></span> بسم الله الرحمن الرحيم</p>
         <p class="opening-kicker">القرآن والسنة بفهم أهل السنة</p>
         <h1 id="welcomeTitle">المجلس العلمي<br><em>لأهل الأثر</em></h1>
-        <blockquote class="hero-quote"><p>«أشرف الأعمال قاطبةً أن تموت خادمًا لهذا الدين»</p></blockquote>
+        <blockquote class="hero-quote"><p>أشرف الأعمال قاطبةً أن تموت خادمًا لهذا الدين</p><span class="note-13">شعار المجلس</span></blockquote>
         <p class="opening-lede">دروس ومحاضرات، مكتبة علمية، وأبواب للذكر والسؤال. نجتمع على العلم النافع وحسن العمل.</p>
         <p class="supervision">بإشراف الدكتور خالد الحارس</p>
         <div class="opening-actions">
@@ -93,7 +136,7 @@
         </div>
       </div>
       <aside class="opening-aside" aria-label="الدكتور خالد الحارس">
-        <div class="council-art"><picture><source type="image/avif" srcset="/v3/hero-featured-400.avif 400w, /v3/hero-featured-600.avif 600w, /v3/hero-featured-800.avif 800w" sizes="(max-width:680px) 92vw, 365px"><source type="image/webp" srcset="/v3/hero-featured-400.webp 400w, /v3/hero-featured-600.webp 600w, /v3/hero-featured-800.webp 800w" sizes="(max-width:680px) 92vw, 365px"><img src="/v3/hero-featured.jpg?v=20261204" alt="الدكتور خالد الحارس، حارس السنة" width="640" height="683" fetchpriority="high" decoding="async"></picture></div>
+        <div class="council-art"><picture><source type="image/avif" srcset="/v3/hero-featured-400.avif 400w, /v3/hero-featured-600.avif 600w, /v3/hero-featured-800.avif 800w" sizes="(max-width:680px) 78vw, 365px"><source type="image/webp" srcset="/v3/hero-featured-400.webp 400w, /v3/hero-featured-600.webp 600w, /v3/hero-featured-800.webp 800w" sizes="(max-width:680px) 78vw, 365px"><img src="/v3/hero-featured.jpg?v=20261204" alt="الدكتور خالد الحارس، حارس السنة" width="640" height="683" fetchpriority="high" decoding="async"></picture></div>
         <div class="art-caption"><span class="live-dot"></span><span>الدكتور خالد الحارس</span><span class="art-arrow">↗</span></div>
       </aside>
     </section>
@@ -101,9 +144,9 @@
     <section class="discovery" aria-labelledby="discoveryTitle">
       <div class="discovery-heading"><div><p class="eyebrow">أبواب المجلس</p><h2 id="discoveryTitle">أقسام الموقع</h2></div><span>العلم والعمل والأدب</span></div>
       <div class="discovery-grid">
-        <button type="button" class="discovery-card" data-v3-target="about"><span class="discovery-icon">⌘</span><span><b>عن المجلس</b><small>المنهج والرسالة</small><p>تعرّف على مجلس أهل الأثر، وغايتنا من تدارس العلم والعمل به.</p></span><i>↗</i></button>
+        <button type="button" class="discovery-card" data-v3-target="about"><span class="discovery-icon">⌘</span><span><b>عن المنصة</b><small>المنهج والرسالة</small><p>تعرّف على مجلس أهل الأثر، وغايتنا من تدارس العلم والعمل به.</p></span><i>↗</i></button>
         <button type="button" class="discovery-card" data-v3-target="sched"><span class="discovery-icon">◷</span><span><b>الدروس والمحاضرات</b><small>برنامج أسبوعي متجدد</small><p>دروس الحديث والعقيدة والتفسير والفقه، من السبت إلى الخميس.</p></span><i>↗</i></button>
-        <button type="button" class="discovery-card" data-v3-target="q"><span class="discovery-icon">؟</span><span><b>الأسئلة والتوجيه</b><small>حسن السؤال بداية العلم</small><p>اكتب سؤالك بوضوح ليصل إلى الشيخ. لا توجد حاليًا وسيلة لإرسال الجواب إليك.</p></span><i>↗</i></button>
+        <button type="button" class="discovery-card" data-v3-target="q"><span class="discovery-icon">؟</span><span><b>الأسئلة والتوجيه</b><small>حسن السؤال بداية العلم</small><p>اكتب سؤالك بوضوح ليصل إلى الشيخ. ويمكنك ترك وسيلة تواصل اختيارية ليصلك الجواب، والأجوبة المنشورة تُقرأ في «الأسئلة والأجوبة».</p></span><i>↗</i></button>
         <button type="button" class="discovery-card" data-v3-target="suggestions"><span class="discovery-icon">✎</span><span><b>الاقتراحات العامة</b><small>شاركنا تطوير المجلس</small><p>أرسل اقتراحًا أو بلّغ عن مشكلة بعد التحقق الأمني.</p></span><i>↗</i></button>
         <button type="button" class="discovery-card" data-v3-target="media"><span class="discovery-icon">▤</span><span><b>مكتبة المجلس</b><small>صوتيات ومرئيات</small><p>تصفّح المواد المنشورة بعد المراجعة والاعتماد.</p></span><i>↗</i></button>
       <button type="button" class="discovery-card" data-v3-target="greats"><span class="discovery-icon" aria-hidden="true">▶</span><span><b>عظماء الإسلام</b><small>سلسلة مرئية</small><p>شاهد حلقات من سير أعلام الإسلام</p></span></button>
@@ -126,8 +169,8 @@
         <button class="nav-item" id="t4" type="button" data-v3-target="adhkar" aria-pressed="false"><i>04</i><span>الأذكار</span></button>
         <button class="nav-item" id="t5" type="button" data-v3-target="media" aria-pressed="false"><i>05</i><span>المكتبة</span></button>
         <button class="nav-item" id="t6" type="button" data-v3-target="q" aria-pressed="false"><i>06</i><span>السؤال</span></button>
-        <button class="nav-item" id="t7" type="button" data-v3-target="about" aria-pressed="false"><i>07</i><span>عن المجلس</span></button>
-        <button class="nav-item" id="t8" type="button" data-v3-target="account" aria-pressed="false"><i>08</i><span>حسابي / دخول الطلاب</span></button>
+        <button class="nav-item" id="t7" type="button" data-v3-target="about" aria-pressed="false"><i>07</i><span>عن المنصة</span></button>
+        <button class="nav-item" id="t8" type="button" data-v3-target="account" aria-pressed="false"><i>08</i><span>حسابي</span></button>
         <button class="nav-item" id="t9" type="button" data-v3-target="suggestions" aria-pressed="false"><i>09</i><span>اقتراحات</span></button>
         <button class="nav-item" id="t10" type="button" data-v3-target="sponsors" aria-pressed="false"><i>10</i><span>الرعاة</span></button>
         <button class="nav-item" id="t11" type="button" data-v3-target="greats" aria-pressed="false" hidden><i>11</i><span>عظماء الإسلام</span></button>
@@ -136,13 +179,6 @@
         <span class="index-caption">اختر بابًا للقراءة</span>
       </aside>
       <div class="content-stage">
-        <section class="radio-console" id="quranRadioPanel" hidden aria-label="مشغل إذاعة القرآن الكريم">
-          <div class="console-heading"><span class="eyebrow">بث مباشر</span><strong>إذاعة القرآن الكريم</strong><span class="console-note">القاهرة — مصر افتراضيًا</span></div>
-          <label class="field" for="quranRadioStation">المحطة<select id="quranRadioStation"><option value="cairo" selected>إذاعة القرآن الكريم — القاهرة</option><option value="saudi">إذاعة القرآن الكريم — السعودية (الموقع الرسمي)</option></select></label>
-          <audio id="quranRadioAudio" controls preload="none" playsinline aria-label="بث إذاعة القرآن الكريم من القاهرة"></audio>
-          <div class="radio-controls"><button class="outline-action" id="quranRadioMute" type="button" aria-pressed="false">كتم الإذاعة</button><a class="outline-action" id="quranRadioOpen" href="https://misrquran.gov.eg/" target="_blank" rel="noopener noreferrer">الموقع الرسمي</a></div>
-          <p id="quranRadioStatus" class="status" role="status" aria-live="polite">اضغط تشغيل لبدء إذاعة القاهرة. لا يبدأ الصوت دون ضغطتك. إذا لم يبدأ، اضغط تشغيل من المشغل.</p>
-        </section>
 
         <div class="section-heading"><p class="eyebrow">منهج المجلس</p><h2>مواعيدٌ تُرتّب الوقت، <em>والعلم يزكّي القلب</em></h2><p>برنامج أسبوعي متجدد من السبت إلى الخميس.</p></div>
         <div class="next" aria-live="polite"><span class="next-label">اللقاء التالي</span><b id="nextLessonTitle">موعد الدرس القادم</b></div>
@@ -150,9 +186,19 @@
         <div id="managedLectures" class="managed-lectures" hidden></div>
 
         <section id="prayers" hidden tabindex="-1" class="scene">
-          <header class="scene-heading"><p class="eyebrow">عبادة اليوم</p><h2>مواقيت <em>الصلاة</em></h2><p id="nextPrayerLabel" class="status" role="status" aria-live="polite" hidden></p><p id="prayerDate" class="section-subtitle">تُحسب المواقيت حسب موقعك والمنطقة الزمنية لجهازك.</p></header>
-          <div class="scene-card"><div id="locationStatus" class="status" role="status" aria-live="polite">لم يُحدَّد الموقع بعد. احفظ موقعًا يدويًا أو اسمح بتحديده تلقائيًا.</div><div class="prayer-toolbar"><button class="gold-action compact" type="button" id="locateBtn">تحديد موقعي بإذنك</button><span id="timezoneLabel" class="timezone">—</span></div>
-            <div class="prayer-grid" id="prayerList">
+          <header class="scene-heading"><h2>مواقيت <em>الصلاة</em></h2></header>
+          <div class="prayer-up-next" id="prayerNextCard" hidden>
+            <h3>الصلاة التالية</h3>
+            <p id="nextPrayerLabel" class="prayer-next-text"></p>
+          </div>
+          <section class="scene-card prayer-schedule" aria-labelledby="prayerScheduleTitle">
+            <h3 id="prayerScheduleTitle" class="yawmi-with-icon"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5l3 2"/></svg>جدول المواقيت</h3>
+            <div class="prayer-days" id="prayerDays" role="group" aria-label="يوم المواقيت" hidden>
+              <button type="button" id="prayerToday" aria-pressed="true">اليوم</button>
+              <button type="button" id="prayerTomorrow" aria-pressed="false">غدًا</button>
+            </div>
+            <p id="prayerDate" class="status" role="status">حدد موقعك لحساب المواقيت.</p>
+            <div class="prayer-grid" id="prayerList" hidden>
               <div class="prayer-cell" id="prayer-fajr"><span>الفجر</span><time id="time-fajr">—</time></div>
               <div class="prayer-cell" id="prayer-sunrise"><span>الشروق</span><time id="time-sunrise">—</time></div>
               <div class="prayer-cell" id="prayer-dhuhr"><span>الظهر</span><time id="time-dhuhr">—</time></div>
@@ -160,13 +206,24 @@
               <div class="prayer-cell" id="prayer-maghrib"><span>المغرب</span><time id="time-maghrib">—</time></div>
               <div class="prayer-cell" id="prayer-isha"><span>العشاء</span><time id="time-isha">—</time></div>
             </div>
-            <div class="settings-grid">
-              <label class="field" for="calcMethod">طريقة حساب المواقيت<select id="calcMethod"><option value="auto">تلقائي حسب المنطقة الزمنية</option><option value="egypt">الهيئة المصرية العامة للمساحة</option><option value="umm">أم القرى</option><option value="mwl">رابطة العالم الإسلامي</option></select></label>
-              <label class="field" for="asrMadhab">طريقة حساب العصر<select id="asrMadhab"><option value="shafi">الشافعي والمالكي والحنبلي</option><option value="hanafi">الحنفي</option></select></label>
-              <label class="field" for="latitude">خط العرض<input id="latitude" type="number" step="any" inputmode="decimal" placeholder="30.0444"></label>
-              <label class="field" for="longitude">خط الطول<input id="longitude" type="number" step="any" inputmode="decimal" placeholder="31.2357"></label>
-            </div>
-            <button class="outline-action" id="saveLocation" type="button">حفظ الموقع</button><p id="prayerNotice" class="notice">لا يُرسل موقعك إلى الخادم؛ يُحفظ محليًا على جهازك.</p>
+          </section>
+          <a class="outline-action prayer-qibla-link" href="/v3/worship/qibla" data-v3-target="qibla"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m15.8 8.2-2.2 5.4-5.4 2.2 2.2-5.4z"/></svg>اتجاه القبلة <span aria-hidden="true">←</span></a>
+          <div class="prayer-location scene-card">
+            <h3>الموقع</h3>
+            <p id="locationStatus" class="status" role="status">جارٍ تحديد مكانك تلقائيًا…</p>
+            <button class="gold-action compact" type="button" id="locateBtn">تحديد موقعي بإذنك</button>
+            <details class="prayer-settings">
+              <summary>الموقع اليدوي وطريقة الحساب</summary>
+              <div class="settings-grid">
+                <label class="field" for="cityChoice">المدينة أو المحافظة<select id="cityChoice"><option value="">اختر مدينتك من القائمة</option></select></label>
+                <label class="field" for="calcMethod">طريقة حساب المواقيت<select id="calcMethod"><option value="auto">تلقائي حسب المنطقة الزمنية</option><option value="egypt">الهيئة المصرية العامة للمساحة</option><option value="umm">أم القرى</option><option value="mwl">رابطة العالم الإسلامي</option></select></label>
+                <label class="field" for="asrMadhab">طريقة حساب العصر<select id="asrMadhab"><option value="shafi">الشافعي والمالكي والحنبلي</option><option value="hanafi">الحنفي</option></select></label>
+                <label class="field" for="latitude">خط العرض<input id="latitude" type="number" step="any" inputmode="decimal" placeholder="30.0444"></label>
+                <label class="field" for="longitude">خط الطول<input id="longitude" type="number" step="any" inputmode="decimal" placeholder="31.2357"></label>
+              </div>
+              <p class="status">المنطقة الزمنية: <span id="timezoneLabel">حسب إعدادات جهازك</span></p>
+              <button class="outline-action" id="saveLocation" type="button">حفظ الموقع</button><button class="outline-action" id="autoLocationBtn" type="button">استخدام الموقع التلقائي</button><p id="prayerNotice" class="notice">المواقيت تُحسب على مكانك التقريبي اللي بيوصله الموقع من شبكة الاستضافة (المدينة والمنطقة الزمنية) من غير أي إذن، ولا يُخزّن على الخادم. اختيارك اليدوي يُحفظ على جهازك فقط ويغلب التلقائي. اختيار المدينة من القائمة بيشتغل بنفس الطريقة: بيتحفظ على جهازك ويغلب التلقائي، و«استخدام الموقع التلقائي» بيرجّعك للتلقائي.</p>
+            </details>
           </div>
           <div class="scene-card"><h3>تنبيه الأذان</h3><label class="field" for="adhanUrl">رابط ملف صوت الأذان<input id="adhanUrl" type="url" inputmode="url" placeholder="https://…"></label><button class="outline-action" id="saveAdhan" type="button">حفظ رابط الأذان</button><audio id="adhanAudio" class="audio-player" controls preload="none" hidden></audio><p id="audioStatus" class="status" role="status" aria-live="polite"></p></div>
         </section>
@@ -183,29 +240,41 @@
         </section>
 
         <section id="media" hidden tabindex="-1" class="scene">
-          <header class="scene-heading"><p class="eyebrow">أرشيف المعرفة</p><h2>مكتبة <em>المجلس</em></h2><p>مواد صوتية ومرئية ومقالات، تُنشر بعد المراجعة والاعتماد.</p></header>
+          <header class="scene-heading"><p class="eyebrow">أرشيف المعرفة</p><h2>مكتبة <em>المجلس</em></h2><p>مواد صوتية ومرئية، تُنشر بعد المراجعة والاعتماد.</p></header>
           <div class="library-tools"><div class="library-index">المكتبة والمحاضرات <b>01</b></div></div>
+          <section id="unifiedSearch" class="unified-search" aria-labelledby="unifiedSearchTitle">
+            <h3 id="unifiedSearchTitle" class="unified-search-title">بحث واحد في الكتب والصوت والدروس</h3>
+          </section>
           <section class="scene-card" id="assistCard" aria-labelledby="assistTitle">
             <h3 id="assistTitle">اسأل مساعد المكتبة</h3>
-            <p>يجيب من مواد المكتبة فقط ويضع رابط المصدر. ثلاثة أسئلة مجانية لكل زائر.</p>
+            <p>يجيب من مواد المكتبة فقط ويضع رابط المصدر. <span data-haress-web-only>ثلاثة أسئلة مجانية لكل زائر.</span></p>
             <form id="assistForm" class="field"><label class="field" for="assistInput">سؤالك<input id="assistInput" type="search" maxlength="200" autocomplete="off" placeholder="مثال: العقيدة الواسطية"></label><button class="gold-action compact" type="submit">ابحث في المكتبة</button></form>
             <p id="assistLeft" class="status"></p><p id="assistStatus" class="status" role="status" aria-live="polite"></p><ul id="assistResults"></ul>
           </section>
           <div id="mediaFilters" hidden aria-hidden="true"></div>
           <details class="library-fold"><summary><span aria-hidden="true">🔍</span> بحث وتصفية</summary>
           <div class="library-controls" aria-label="البحث وتصفية المواد">
-            <label class="field library-search" for="librarySearch">بحث فوري<input id="librarySearch" type="search" inputmode="search" placeholder="العنوان أو الشيخ أو الوصف أو التصنيف" autocomplete="off"></label>
+            <label class="field library-search" for="librarySearch">بحث فوري<input id="librarySearch" type="search" inputmode="search" enterkeyhint="search" placeholder="العنوان أو الشيخ أو الوصف أو التصنيف" autocomplete="off"></label>
             <button class="outline-action library-clear" id="librarySearchClear" type="button" disabled>مسح البحث</button>
             <label class="field" for="libraryCategoryFilter">التصنيف<select id="libraryCategoryFilter"><option value="all">الكل</option></select></label>
             <label class="field" for="librarySheikhFilter">الشيخ<select id="librarySheikhFilter"><option value="all">كل الشيوخ</option></select></label>
             <label class="field" for="librarySort">الترتيب<select id="librarySort"><option value="newest">الأحدث</option><option value="name">الاسم</option></select></label>
           </div>
           </details>
+          <p id="librarySearchSummary" class="status library-search-summary" role="status" aria-live="polite" hidden></p>
           <section class="library-results" aria-labelledby="lecturesHeading"><h3 id="lecturesHeading">المحاضرات والدروس</h3><p id="lecturesStatus" class="status" role="status" aria-live="polite">جارٍ تحميل المحاضرات…</p><div id="lectureItems" class="editorial-library"></div></section>
-          <section class="library-results" id="textBooksSection" aria-labelledby="textBooksHeading" hidden><h3 id="textBooksHeading">كتب للقراءة داخل الموقع</h3><p>نصوص كاملة قابلة للقراءة والتنقل بين أجزائها، من مشروع OpenITI (المأخوذ من المكتبة الشاملة). لكل كتاب بيان طبعته ومصدره.</p><p class="text-books-note">المكتبة مجانية بالكامل، ومنفصلة عن الأقسام المدفوعة في الموقع.</p><div id="textBookItems"></div></section>
-          <section class="library-results" id="shiaBooksSection" aria-labelledby="shiaBooksHeading" hidden><h3 id="shiaBooksHeading">كتب الشيعة الإمامية</h3><p>مجموعة مستقلة داخل المكتبة، تُعرض كما وردت من مصادرها للقراءة والاطلاع. مجانية مثل بقية المكتبة، ومنفصلة عن الأقسام المدفوعة.</p><div id="shiaBookItems" class="editorial-library"></div></section>
-          <section class="library-results" aria-labelledby="booksHeading"><h3 id="booksHeading">كتب PDF</h3><p>نسخ مصورة من مقتنيات المكتبات الجامعية، مع بيان نطاق كل نسخة ومصدرها.</p><p id="booksStatus" class="status" role="status" aria-live="polite">جارٍ تحميل الكتب…</p><div id="bookItems" class="editorial-library"></div></section>
-          <section class="library-results yt-library" id="ytSection" aria-labelledby="ytHeading" hidden><h3 id="ytHeading">فيديوهات من قناة الشيخ على يوتيوب</h3><div id="ytItems" class="yt-grid"></div><a class="outline-action yt-all" href="https://www.youtube.com/@Khaled_Najm" target="_blank" rel="noopener noreferrer">كل الفيديوهات على يوتيوب ↗</a></section>
+          <section class="library-results" id="textBooksSection" aria-labelledby="textBooksHeading" hidden><h3 id="textBooksHeading">كتب للقراءة داخل الموقع</h3><p>نصوص كاملة قابلة للقراءة والتنقل بين أجزائها، من مشروع OpenITI (المأخوذ من المكتبة الشاملة). لكل كتاب بيان طبعته ومصدره.</p><p class="text-books-note">المكتبة الرقمية مجانية بالكامل،<span data-haress-web-only> ومنفصلة عن الأقسام المدفوعة في الموقع،</span> ولا تُباع الكتب في الموقع.</p><div class="library-controls"><label class="field section-search" for="textBookSearch">بحث في النصوص<input id="textBookSearch" type="search" inputmode="search" enterkeyhint="search" placeholder="عنوان الكتاب أو المؤلف أو الموضوع" autocomplete="off"></label></div><div id="textBookItems"></div></section>
+          <section class="library-results" id="shiaBooksSection" aria-labelledby="shiaBooksHeading" hidden><h3 id="shiaBooksHeading">المكتبة الشيعية</h3><p>كتب كاملة من مصادرها للقراءة والاطلاع، ولكل كتاب بيان مصدره وتصنيفه. مجانية مثل بقية المكتبة<span data-haress-web-only>، ومنفصلة عن الأقسام المدفوعة</span>.</p><div class="library-controls"><label class="field section-search" for="shiaSearch">بحث في المكتبة الشيعية<input id="shiaSearch" type="search" inputmode="search" enterkeyhint="search" placeholder="عنوان الكتاب أو المؤلف أو الموضوع" autocomplete="off"></label><label class="field" for="shiaSourceFilter">المصدر<select id="shiaSourceFilter"><option value="all">كل المصادر</option></select></label></div><div class="shia-chips" id="shiaClassifications" role="group" aria-label="تصنيف الكتاب"></div><p id="shiaStatus" class="status" role="status" aria-live="polite"></p><div id="shiaBookItems" class="editorial-library"></div></section>
+          <section id="ownedBooksPanel" class="library-results" aria-labelledby="ownedBooksHeading">
+            <h3 id="ownedBooksHeading">كتبي</h3>
+            <p id="ownedBooksStatus" class="status" role="status" aria-live="polite">سجّل الدخول لعرض كتب حسابك.</p>
+            <button type="button" id="refreshOwnedBooks">تحديث كتبي</button>
+            <ul id="ownedBookItems" class="member-list"></ul>
+          </section>
+          <section class="library-results" aria-labelledby="booksHeading"><h3 id="booksHeading" tabindex="-1">كتب PDF</h3><p>نسخ مصورة من مقتنيات المكتبات الجامعية، مع بيان نطاق كل نسخة ومصدرها.</p><div class="library-controls"><label class="field section-search" for="bookSearch">بحث في كتب PDF<input id="bookSearch" type="search" inputmode="search" enterkeyhint="search" placeholder="عنوان الكتاب أو المؤلف" autocomplete="off"></label></div><p id="booksStatus" class="status" role="status" aria-live="polite">جارٍ تحميل الكتب…</p><div id="bookItems" class="editorial-library"></div></section>
+          <section class="library-results" id="documentsSection" aria-labelledby="documentsHeading" hidden><h3 id="documentsHeading">الوثائق المصورة</h3><p>مخطوطات وصور ووثائق من أرشيف عام على تليجرام، تُعرض بمعاينة مصغّرة وتُفتح في عارض واحد: تكبير وتصغير، وتنقّل بين الصور، وتحميل.</p><div class="library-controls"><label class="field section-search" for="documentSearch">بحث في الوثائق<input id="documentSearch" type="search" inputmode="search" enterkeyhint="search" placeholder="عنوان الوثيقة أو وصفها أو مصدرها" autocomplete="off"></label><label class="field" for="documentTypeFilter">النوع<select id="documentTypeFilter"><option value="all">الكل</option><option value="image">صور ومخطوطات</option><option value="pdf">ملفات PDF</option></select></label></div><div class="doc-chips" id="documentSuggestions" role="group" aria-label="كلمات مشهورة" hidden></div><div class="doc-chips" id="documentCollections" role="group" aria-label="المجموعة" hidden></div><p id="documentsStatus" class="status" role="status" aria-live="polite"></p><div id="documentItems" class="doc-grid"></div><button type="button" class="outline-action doc-more" id="documentMore" hidden>تحميل المزيد من الأرشيف</button><p class="doc-note">الصور تُحمَّل من مصدرها وتُعرض في هذا القسم وحده؛ ولكل وثيقة رابط منشورها الأصلي في العارض.</p></section>
+          <div class="library-results scene-card learning-path" id="pathSection" hidden></div>
+          <section class="library-results yt-library" id="ytSection" aria-labelledby="ytHeading" hidden><h3 id="ytHeading">فيديوهات من قناة الشيخ على يوتيوب</h3><div id="ytItems" class="video-grid"></div><a class="outline-action yt-all" href="https://www.youtube.com/@Khaled_Najm" target="_blank" rel="noopener noreferrer">كل الفيديوهات على يوتيوب ↗</a></section>
           <section class="library-results" aria-labelledby="mediaHeading"><h3 id="mediaHeading">مواد المكتبة</h3><p id="mediaStatus" class="status" role="status" aria-live="polite">جارٍ تحميل المكتبة…</p><div id="mediaItems" class="editorial-library"></div></section>
 
         </section>
@@ -241,13 +310,22 @@
         <section id="q" hidden tabindex="-1" class="scene consultation">
           <div class="consultation-art" aria-hidden="true"><span>س</span><i></i></div>
           <header class="scene-heading"><p class="eyebrow">مساحة السؤال والتوجيه</p><h2>السؤالُ <em>بدايةُ الفهم</em></h2><p>اكتب سؤالك بوضوح وطمأنينة. يصل سؤالك إلى الشيخ كما كتبته.</p></header>
-          <p id="questionNoReply" class="notice" role="note"><strong>تنبيه:</strong> لا توجد حاليًا وسيلة لإرسال الجواب إليك. لا تنتظر ردًا على هذا الموقع أو على بريدك، ولا تكتب فيه معلومات خاصة. قد يُجاب عن الأسئلة العامة في الدروس.</p>
-          <div class="scene-card"><label class="field" for="qt">موضوع الاستشارة<textarea id="qt" maxlength="1600" placeholder="اكتب سؤالك أو ملاحظتك هنا…" rows="6"></textarea></label>
+          <p id="questionNoReply" class="notice" role="note"><strong>تنبيه:</strong> وسيلة التواصل اختيارية تمامًا: إن تركتها وصلت إلى فريق المجلس ليصلك الجواب، وإن تركتها فارغة وصل سؤالك وحده ويُجاب عنه في الدروس أو في «الأسئلة والأجوبة». لا تُحفظ وسيلة تواصلك في الموقع، وما يُنشر من أجوبة لا يحمل اسمًا ولا بريدًا ولا حسابًا.</p>
+          <div class="scene-card"><label class="field" for="questionCategory">التصنيف<select id="questionCategory"><option value="" selected>اختر التصنيف</option><option value="worship">عبادات</option><option value="transactions">معاملات</option><option value="creed">عقيدة</option><option value="family">أسرة</option></select></label><label class="field" for="qt">موضوع الاستشارة<textarea id="qt" maxlength="1600" placeholder="اكتب سؤالك أو ملاحظتك هنا…" rows="6"></textarea></label>
+            <label class="field" for="questionContact">وسيلة تواصل (اختياري)<input id="questionContact" type="text" maxlength="120" autocomplete="off" dir="auto" placeholder="بريدك الإلكتروني أو حسابك على تليجرام"></label>
             <div id="questionTurnstile" class="question-turnstile" hidden aria-label="التحقق الأمني"></div><p id="questionTurnstileStatus" class="status" role="status" aria-live="polite" hidden></p>
             <label class="question-consent"><input id="questionConsent" type="checkbox"><span>أوافق على إرسال سؤالي كما كتبته إلى الشيخ عبر Telegram.</span></label>
-            <div class="question-actions"><button class="gold-action" id="sendQuestionBtn" type="button" disabled>إرسال للمراجعة <span>←</span></button><button class="outline-action" type="button" onclick="copyQ()">نسخ السؤال</button></div>
+            <div class="question-actions"><button class="gold-action" id="sendQuestionBtn" type="button" disabled>إرسال للمراجعة <span>←</span></button><button class="outline-action" type="button" data-csp-action="copy-question">نسخ السؤال</button><button class="outline-action" type="button" data-v3-target="answered">الأسئلة والأجوبة</button></div>
             <p class="status" id="qm" role="status" aria-live="polite">لن يُرسل السؤال قبل موافقتك.</p>
           </div>
+        </section>
+
+        <section id="answered" hidden tabindex="-1" class="scene consultation">
+          <header class="scene-heading"><p class="eyebrow">أرشيف الأجوبة</p><h2>الأسئلة <em>والأجوبة</em></h2><p>ما أجاب عنه الفريق ووافق على نشره، مصنفًا على أربعة أبواب. لا يظهر هنا اسم سائل ولا بريده ولا حسابه.</p></header>
+          <div class="library-tools"><div class="media-filters" id="answeredFilters" aria-label="التصنيف"></div></div>
+          <p id="answeredStatus" class="status" role="status" aria-live="polite">جارٍ تحميل الأسئلة والأجوبة…</p>
+          <div class="v3-archive" id="answeredItems"></div>
+          <div class="question-actions"><button class="outline-action" type="button" data-v3-target="q">اكتب سؤالك</button></div>
         </section>
 
         <section id="suggestions" hidden tabindex="-1" class="scene consultation">
@@ -264,33 +342,34 @@
         </section>
 
         <section id="account" hidden tabindex="-1" class="scene account-scene">
-          <header class="scene-heading"><p class="eyebrow">مساحتك الخاصة</p><h2>حساب <em>المجلس</em></h2><p>حساب مجاني للطلاب والزوار: يحفظ تقدّمك في الأذكار وطريقة الحساب ويزامنها بين أجهزتك، وتأتي معه ميزات الطلاب لاحقًا بإذن الله.</p></header>
+          <header class="scene-heading"><p class="eyebrow">مساحتك الخاصة</p><h2>حساب <em>المجلس</em></h2><p>حساب مجاني للطلاب والزوار: يزامن طريقة حساب المواقيت ومذهب العصر بين أجهزتك، وتأتي معه مزايا الطلاب لاحقًا بإذن الله.</p></header>
           <div class="scene-card account-card"><div class="account-monogram">أ</div><p id="authMessage" class="status" role="status" aria-live="polite"></p>
-            <div id="authConfigMissing" class="notice" hidden>إعداد Supabase غير مكتمل أو الخدمة غير متاحة حاليًا. تحقق من رابط المشروع والمفتاح العام والاتصال. لا تضع مفتاح service_role هنا.</div>
+            <div id="authConfigMissing" class="notice" hidden>إعداد Supabase غير مكتمل: رابط المشروع أو المفتاح العام غير موجود في هذا النشر. لا تضع مفتاح service_role هنا.</div>
+            <div id="authServiceNotice" class="notice" hidden><span id="authServiceNoticeText">تعذّر التحقق من خدمة الحساب الآن، والإعداد موجود. تسجيل الدخول قد يشتغل عادي.</span> <button id="authRetryBtn" class="outline-action" type="button">إعادة المحاولة</button></div>
             <div class="auth-options" id="authOptions" role="group" aria-label="طرق الدخول">
               <button class="auth-option" type="button" data-provider="google" aria-disabled="true">
                 <span class="auth-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" focusable="false"><path d="M12 11v2.9h4.1c-.2 1.1-1.4 3.2-4.1 3.2A4.1 4.1 0 0 1 12 3.9c1.2 0 2.3.5 3.1 1.2l2.1-2A7.4 7.4 0 0 0 12 1.2 10.8 10.8 0 0 0 12 22.8c5.2 0 8.7-3.6 8.7-8.8 0-.6-.1-1-.2-1.5H12Z" fill="currentColor"/></svg></span>
                 <b>الدخول بحساب Google</b>
                 <small class="auth-option-note">يحتاج بيانات تطبيق Google</small>
               </button>
-              <button class="auth-option" type="button" data-provider="phone" aria-disabled="true">
+              <button class="auth-option" type="button" data-haress-web-only data-provider="phone" aria-disabled="true">
                 <span class="auth-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" focusable="false"><path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm0 3v13h10V5H7Zm5 15.2a1.1 1.1 0 1 0 0-2.2 1.1 1.1 0 0 0 0 2.2Z" fill="currentColor"/></svg></span>
                 <b>الدخول برقم الهاتف</b>
-                <small class="auth-option-note">يحتاج مزوّد رسائل SMS</small>
+                <small class="auth-option-note">قريبًا</small>
               </button>
               <button class="auth-option" type="button" data-provider="facebook" aria-disabled="true">
                 <span class="auth-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" focusable="false"><path d="M14 9h3V6h-3c-2.2 0-4 1.8-4 4v2H8v3h2v7h3v-7h3l.5-3H13v-2c0-.6.4-1 1-1Z" fill="currentColor"/></svg></span>
                 <b>الدخول بحساب Facebook</b>
                 <small class="auth-option-note">يحتاج بيانات تطبيق Facebook</small>
               </button>
-              <button class="auth-option" type="button" data-provider="twitter" aria-disabled="true">
+              <button class="auth-option" type="button" data-haress-web-only data-provider="twitter" aria-disabled="true">
                 <span class="auth-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" focusable="false"><path d="M17.53 3H20.5l-6.49 7.41L21.75 21h-6l-4.7-6.14L5.6 21H2.63l6.94-7.93L2.25 3h6.15l4.25 5.62L17.53 3Zm-1.04 16.2h1.65L7.6 4.7H5.83L16.49 19.2Z" fill="currentColor"/></svg></span>
                 <b>الدخول بحساب X</b>
                 <small class="auth-option-note">قيد التجهيز</small>
               </button>
               <p class="auth-divider"><span>أو بالبريد الإلكتروني</span></p>
             </div>
-            <form id="authForm" class="auth-form" hidden><label class="field" for="authEmail">البريد الإلكتروني<input id="authEmail" type="email" autocomplete="email" inputmode="email" required placeholder="name@example.com"></label><label class="field" for="authPassword">كلمة المرور<input id="authPassword" type="password" autocomplete="current-password" minlength="8" required placeholder="ثمانية أحرف على الأقل"></label><label class="question-consent" for="signupConsent"><input id="signupConsent" type="checkbox"><span>أوافق على <a href="/v3/privacy.html" target="_blank" rel="noopener">الخصوصية والشروط</a> (مطلوب عند إنشاء حساب جديد فقط)</span></label><div id="signupTurnstile" class="question-turnstile" hidden aria-label="التحقق الأمني"></div><p id="signupTurnstileStatus" class="status" role="status" aria-live="polite" hidden></p><div class="auth-actions"><button id="signInBtn" class="gold-action" type="submit">تسجيل الدخول</button><button id="signUpBtn" class="outline-action" type="button">إنشاء حساب</button></div><p class="auth-reset-line"><button id="resetPasswordBtn" class="link-action" type="button">نسيت كلمة المرور؟</button></p></form>
+            <form id="authForm" class="auth-form" hidden><label class="field" for="authEmail">البريد الإلكتروني<input id="authEmail" type="email" autocomplete="email" inputmode="email" required placeholder="name@example.com"></label><label class="field" for="authPassword">كلمة المرور<input id="authPassword" type="password" autocomplete="current-password" minlength="8" required placeholder="ثمانية أحرف على الأقل"></label><label class="question-consent" for="signupConsent"><input id="signupConsent" type="checkbox"><span>أوافق على <a href="/v3/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية والشروط</a><small class="note-12">يُطلب عند إنشاء حساب جديد</small></span></label><div id="signupTurnstile" class="question-turnstile" hidden aria-label="التحقق الأمني"></div><p id="signupTurnstileStatus" class="status" role="status" aria-live="polite" hidden></p><div class="auth-actions"><button id="signInBtn" class="gold-action" type="submit">تسجيل الدخول</button><button id="signUpBtn" class="outline-action" type="button">إنشاء حساب</button></div><p class="auth-reset-line"><button id="resetPasswordBtn" class="link-action" type="button">نسيت كلمة المرور؟</button></p></form>
             <div id="passwordResetPanel" class="notice recovery-panel" hidden>
               <p><b>تعيين كلمة مرور جديدة</b></p>
               <p id="recoveryHint" class="recovery-hint">فتحت رابط الاستعادة من بريدك. اكتب كلمة المرور الجديدة مرتين ثم احفظها.</p>
@@ -300,8 +379,8 @@
               <div id="recoveryTurnstile" class="question-turnstile" hidden aria-label="التحقق الأمني لاستعادة كلمة المرور"></div>
               <button id="recoveryRetryBtn" class="outline-action" type="button" hidden>اطلب رابطًا جديدًا</button>
             </div>
-            <div id="accountSignedIn" hidden><p>تم تسجيل الدخول بالبريد:</p><p><span id="accountEmail" class="account-email"></span><span id="accountMemberBadge" class="member-badge" hidden><span class="member-star" aria-hidden="true">✦</span> مشترك</span></p><p id="syncStatus" class="status" role="status" aria-live="polite">جاري مزامنة بيانات الحساب…</p><a id="adminEntry" class="outline-action admin-entry" href="/admin" hidden>لوحة المشرف <span aria-hidden="true">←</span></a><button id="signOutBtn" class="outline-action" type="button">تسجيل الخروج</button></div>
-            <p class="notice">تتولى Supabase المصادقة الآمنة وحفظ جلسة الدخول. تُزامن الأذكار وطريقة الحساب فقط؛ لا نرفع إحداثيات موقعك.</p>
+            <div id="accountSignedIn" hidden><p>تم تسجيل الدخول بالبريد:</p><p><span id="accountEmail" class="account-email"></span><span id="accountMemberBadge" class="member-badge" hidden><span class="member-star" aria-hidden="true">✦</span> مشترك</span></p><p id="syncStatus" class="status" role="status" aria-live="polite">جاري مزامنة بيانات الحساب…</p><a id="adminEntry" class="outline-action admin-entry" href="/admin" hidden>لوحة المشرف <span aria-hidden="true">←</span></a><a class="outline-action" id="accountDeletionLink" href="/v3/delete-account.html">طلب حذف الحساب</a><button id="signOutBtn" class="outline-action" type="button">تسجيل الخروج</button></div>
+            <p class="notice">تتولى Supabase المصادقة الآمنة وحفظ جلسة الدخول. تُزامن طريقة حساب المواقيت ومذهب العصر فقط؛ لا نرفع إحداثيات موقعك.</p>
           </div>
         </section>
 
@@ -353,32 +432,31 @@
 
         <section id="greats" hidden tabindex="-1" class="scene" aria-labelledby="greatsTitle">
           <header class="scene-heading"><p class="eyebrow">سلسلة مرئية</p><h2 id="greatsTitle">عظماء الإسلام</h2><p>حلقات الشيخ العامة من قناته على يوتيوب.</p></header>
-          <div class="scene-card"><p class="notice" role="note">الحلقات المعروضة <b id="greatsCount">11</b> حلقة وُجدت على قناة الشيخ، والقائمة قد لا تكون كاملة. الفيديوهات عامة على يوتيوب ولا قفل عليها.</p>
-            <div id="greatsItems" class="greats-list" style="display:grid;gap:10px;margin:14px 0"></div>
+          <div class="scene-card"><p class="notice" role="note">الحلقات المعروضة <b id="greatsCount">١١</b> حلقة، وهي ما ظهر من قناة الشيخ، والقائمة قد لا تكون كاملة. الفيديوهات عامة على يوتيوب ولا قفل عليها.</p>
+            <div id="greatsItems" class="video-grid"></div>
             <a class="outline-action yt-all" href="https://www.youtube.com/@Khaled_Najm/search?query=%D8%B9%D8%B8%D9%85%D8%A7%D8%A1+%D8%A7%D9%84%D8%A5%D8%B3%D9%84%D8%A7%D9%85" target="_blank" rel="noopener noreferrer">كل حلقات السلسلة على يوتيوب ↗</a></div>
         </section>
         <section id="tgaudio" hidden tabindex="-1" class="scene" aria-labelledby="tgaudioTitle">
-          <header class="scene-heading"><p class="eyebrow">مجالس صوتية</p><h2 id="tgaudioTitle">التسجيلات الصوتية</h2><p>لكل تسجيل رابط المصدر على القناة العامة في تيليجرام، وزر «تشغيل هنا» حين يتوفر الملف في الموقع.</p></header>
-          <div class="scene-card"><details id="tgaudioBox" open><summary style="cursor:pointer;font-weight:700">قائمة التسجيلات (<b id="tgaudioCount">0</b>)</summary>
-            <p class="notice" role="note">تُفتح التسجيلات في تليجرام.</p>
-            <div id="tgaudioItems" style="margin:8px 0"></div></details></div>
+          <header class="scene-heading"><p class="eyebrow">مجالس صوتية</p><h2 id="tgaudioTitle">التسجيلات الصوتية</h2><p>كل التسجيلات تُشغَّل داخل الموقع مباشرة من ملفاتنا، دون مغادرته.</p></header>
+          <div class="scene-card"><details id="tgaudioBox" open><summary class="summary-bold">قائمة التسجيلات (<b id="tgaudioCount"></b>)</summary>
+            <div id="tgaudioItems" class="my-8"></div></details></div>
         </section>
         <section id="about" hidden tabindex="-1" class="scene">
-          <img class="about-portrait" src="/v3/sheikh-portrait.webp" width="168" height="168" alt="الشيخ، حارس السنة" loading="lazy" decoding="async">
+          <img class="about-portrait" src="/v3/sheikh-portrait.webp" width="168" height="168" alt="الدكتور خالد الحارس" loading="lazy" decoding="async">
           <header class="scene-heading"><p class="eyebrow">رسالة المجلس</p><h2>علمٌ يُورث <em>العمل</em></h2><p>مجلس لتدارس العلم والأدب، في دروس الحديث والعقيدة والتفسير والفقه.</p></header>
           <div class="about-manifesto"><p>«من يرد الله به خيرًا يفقهه في الدين»</p><span>غايتنا أن يكون العلم نورًا في القلب، وأثرًا في السلوك.</span></div>
           <div class="about-meta"><span>السبت — الخميس</span><span>٧:٠٠ و١٠:٠٠ مساءً</span><span>الجمعة — لا دروس</span></div>
           <div class="social-links"><a href="https://www.youtube.com/@Khaled_Najm" target="_blank" rel="noopener noreferrer">يوتيوب ↗</a><a href="https://www.tiktok.com/@d.khaled.4" target="_blank" rel="noopener noreferrer">تيك توك ↗</a><a href="https://www.facebook.com/khttab.negmeldeen" target="_blank" rel="noopener noreferrer">فيسبوك ↗</a></div>
           <aside class="fb-follow" id="fbFollow" aria-labelledby="fbFollowTitle"><h3 id="fbFollowTitle">تابعنا على فيسبوك</h3><p>أحدث المنشورات والإعلانات على صفحة الشيخ في فيسبوك.</p><a class="outline-action fb-follow-btn" href="https://www.facebook.com/khttab.negmeldeen" target="_blank" rel="noopener noreferrer">متابعة الصفحة على فيسبوك ↗</a></aside>
-          <button class="outline-action" type="button" onclick="share()">مشاركة رابط المجلس ↗</button>
+          <button class="outline-action" type="button" data-csp-action="share">مشاركة رابط المجلس ↗</button>
         </section>
         <section id="sponsors" hidden tabindex="-1" class="sponsors" aria-labelledby="sponsorsTitle">
     <h2 id="sponsorsTitle">الرعاة</h2>
     <ul class="sponsor-grid">
-      <li class="sponsor-tile"><img src="/v3/sponsor-msheireb.webp" alt="أكاديمية مشيرب الرياضية القطرية" title="أكاديمية مشيرب الرياضية القطرية" width="189" height="440" loading="lazy" decoding="async"></li>
+      <li class="sponsor-tile"><img src="/v3/sponsor-msheireb.webp" alt="نادي مشيرب الرياضي" title="نادي مشيرب الرياضي" width="189" height="440" loading="lazy" decoding="async"></li>
     </ul>
     <p class="sponsors-invite">لطلب أن يظهر اسمك بين الرعاة، راسلنا:</p>
-    <p class="sponsors-links"><a href="mailto:d2157524@gmail.com?subject=%D8%B7%D9%84%D8%A8%20%D8%B1%D8%B9%D8%A7%D9%8A%D8%A9%20-%20%D8%A7%D8%B3%D8%AA%D8%B1%D8%A7%D8%AD%D8%A9%20%D8%A3%D9%87%D9%84%20%D8%A7%D9%84%D8%A3%D8%AB%D8%B1">البريد الإلكتروني</a><a href="https://t.me/kha171976" target="_blank" rel="noopener noreferrer">تليجرام ↗</a></p>
+    <p class="sponsors-links" data-haress-web-only><a href="mailto:d2157524@gmail.com?subject=%D8%B7%D9%84%D8%A8%20%D8%B1%D8%B9%D8%A7%D9%8A%D8%A9%20-%20%D8%A7%D8%B3%D8%AA%D8%B1%D8%A7%D8%AD%D8%A9%20%D8%A3%D9%87%D9%84%20%D8%A7%D9%84%D8%A3%D8%AB%D8%B1">البريد الإلكتروني</a><a href="https://t.me/kha171976" target="_blank" rel="noopener noreferrer">تليجرام ↗</a></p>
   </section>
         <section id="lesson" hidden tabindex="-1" class="scene lesson-scene" aria-labelledby="lessonTitle">
           <div id="lessonStatus" class="lesson-status" role="status" aria-live="polite"><p class="status">جارٍ تحميل الدرس…</p></div>
@@ -386,9 +464,10 @@
             <nav class="lesson-crumbs" id="lessonCrumbs" aria-label="مسار الدرس"></nav>
             <div class="lesson-layout">
               <article class="lesson-main">
-                <h1 class="lesson-title" id="lessonTitle">درس</h1>
+                <h2 class="lesson-title" id="lessonTitle">درس</h2>
                 <p class="lesson-meta" id="lessonMeta" hidden></p>
                 <div class="lesson-player" id="lessonPlayer"></div>
+                <div class="lesson-path" id="lessonPath" hidden></div>
                 <p class="lesson-desc" id="lessonDesc" hidden></p>
                 <div class="lesson-share" id="lessonShare" aria-label="مشاركة الدرس"></div>
                 <div class="lesson-nav" id="lessonNav" aria-label="المجلس السابق والتالي"></div>
@@ -407,28 +486,29 @@
 
 
 
-  <footer class="colophon"><span>استراحة أهل الأثر</span><nav class="footer-legal" aria-label="صفحات الموقع"><a href="/v3/about.html">عن المنصة</a><a href="/v3/contact.html">اتصل بنا</a><a href="/v3/terms.html">الشروط والأحكام</a><a href="/v3/privacy.html">سياسة الخصوصية</a><a href="https://www.facebook.com/khttab.negmeldeen" target="_blank" rel="noopener noreferrer">فيسبوك</a><a href="/v3/subscription.html">الاشتراك والسعر</a><a href="/v3/refund.html">الاسترجاع والاستبدال</a></nav><span>القرآن والسنة بفهم أهل السنة</span><span>تصميم محمد سراج</span><div class="footer-actions"><button id="pushBtn" class="text-button" type="button" hidden>تنبيهات الدروس والبث<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-inline-start:6px"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button><button class="text-button" type="button" onclick="share()">مشاركة المجلس ↗</button><button class="text-button" type="button" onclick="document.getElementById('supportDialog').showModal()">دعم المجلس ↗</button><button id="inst" class="install-fab" type="button" onclick="install()" hidden>تثبيت التطبيق</button></div></footer>
+  <footer class="colophon"><span>استراحة أهل الأثر</span><nav class="footer-legal" aria-label="صفحات الموقع"><a href="/v3/about.html">عن المنصة</a><a href="/v3/contact.html">اتصل بنا</a><a href="/v3/terms.html">الشروط والأحكام</a><a href="/v3/privacy.html">سياسة الخصوصية</a><a href="https://www.facebook.com/khttab.negmeldeen" target="_blank" rel="noopener noreferrer">فيسبوك</a><a href="/v3/subscription.html">الاشتراك والسعر</a><a href="/v3/refund.html">الاسترجاع والإلغاء</a></nav><span>القرآن والسنة بفهم أهل السنة</span><span>تصميم محمد سراج</span><div class="footer-actions"><button id="pushBtn" class="text-button" type="button" hidden>تنبيهات الدروس والبث<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon-inline-shift"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button><button class="text-button" type="button" data-csp-action="share">مشاركة المجلس ↗</button><button data-haress-web-only class="text-button" type="button" data-csp-action="support-dialog">دعم المجلس ↗</button><button id="inst" class="install-fab" type="button" data-csp-action="install" hidden>تثبيت التطبيق</button></div></footer>
 </div>
 
-<button class="mobile-support" type="button" onclick="document.getElementById('supportDialog').showModal()">دعم المجلس <span>↗</span></button>
-<dialog class="support-dialog" id="supportDialog" aria-labelledby="supportDialogTitle">
+<button data-haress-web-only class="mobile-support" type="button" data-csp-action="support-dialog">دعم المجلس <span>↗</span></button>
+<dialog data-haress-web-only class="support-dialog" id="supportDialog" aria-labelledby="supportDialogTitle">
   <div class="dialog-ornament" aria-hidden="true">✳</div><h2 id="supportDialogTitle">ساهم في استمرار نشر العلم</h2><p>يمكنك دعم استراحة أهل الأثر عبر إنستا باي الدكتور خالد الحارس. جزاك الله خيرًا على مساهمتك.</p>
-  <div class="wallet-detail"><strong>إنستا باي · د. خالد الحارس</strong><div class="wallet-number"><button class="outline-action" type="button" data-reveal-number="01001965665" aria-expanded="false">إظهار رقم إنستا باي</button><b dir="ltr" class="reveal-target" hidden></b><button class="outline-action" type="button" data-support-number="01001965665" onclick="copySupportNumber(this)" hidden>نسخ الرقم</button></div><p>حوّل المبلغ إلى الرقم عبر إنستا باي، ثم احتفظ بإيصال التحويل.</p><span class="copy-feedback" role="status" aria-live="polite"></span></div>
+  <div class="wallet-detail"><strong>إنستا باي · د. خالد الحارس</strong><div class="wallet-number"><button class="outline-action" type="button" data-reveal-number="01001965665" aria-expanded="false">إظهار رقم إنستا باي</button><b dir="ltr" class="reveal-target" hidden></b><button class="outline-action" type="button" data-support-number="01001965665" data-csp-action="copy-support" hidden>نسخ الرقم</button></div><p>حوّل المبلغ إلى الرقم عبر إنستا باي، ثم احتفظ بإيصال التحويل.</p><span class="copy-feedback" role="status" aria-live="polite"></span></div>
   <form method="dialog"><button class="gold-action" type="submit">إغلاق</button></form>
 </dialog>
 <div id="deploy-probe" hidden></div>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "afd700eef0b94e34812e471adcd8a38a"}'></script>
-<nav class="v4-mobile-nav" aria-label="التنقل السريع"><button type="button" data-v3-target="sched">الدروس</button><button type="button" data-v3-target="media">المكتبة</button><button type="button" data-v3-target="greats">العظماء</button><button type="button" data-v3-target="account">حسابي</button><button type="button" data-v3-target="sponsors">الرعاة</button></nav>
+<nav class="v4-mobile-nav" aria-label="التنقل السريع"><a href="/v3/" aria-current="page"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 11 8.5-7 8.5 7M6 10v9h12v-9m-8 9v-5h4v5"/></svg><span>الرئيسية</span></a><button type="button" data-v3-target="sched"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="m10 9 5 3-5 3z"/></svg><span>الدروس</span></button><button type="button" data-v3-target="media"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19c-2.6-2-5.5-2.6-9-2.1V5.8C6.5 5.3 9.4 6 12 8c2.6-2 5.5-2.7 9-2.2v11.1c-3.5-.5-6.4.1-9 2.1Zm0 0V8"/></svg><span>المكتبة</span></button><button type="button" data-v3-target="greats"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M6 17V10h12v7M5 10l7-5 7 5M9 17v-4m6 4v-4M12 2.5V5"/></svg><span>العظماء</span></button><button type="button" data-v3-target="account"><svg class="yawmi-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.2"/><path d="M5 20v-1.5A4.5 4.5 0 0 1 9.5 14h5a4.5 4.5 0 0 1 4.5 4.5V20"/></svg><span>حسابي</span></button></nav>
 <script defer src="/v3/nudge-media.js?v=20261203-v4b"></script>
 <div class="site-drawer" id="siteDrawer" hidden>
   <div class="drawer-backdrop" data-drawer-close></div>
   <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="قائمة الموقع">
     <div class="drawer-head"><strong>أهل الأثر</strong><button class="drawer-close" type="button" data-drawer-close aria-label="إغلاق القائمة">&times;</button></div>
     <div class="drawer-top"><button class="drawer-ask" type="button" data-v3-target="q">اكتب سؤالك</button><button class="drawer-theme" type="button" id="drawerTheme">تبديل المظهر <span aria-hidden="true">◐</span></button></div>
-    <nav class="drawer-links" aria-label="أقسام الموقع"><button type="button" class="drawer-link" data-v3-target="sched">الرئيسية / البرنامج</button><button type="button" class="drawer-link" data-v3-target="prayers">المواقيت</button><button type="button" class="drawer-link" data-v3-target="qibla">القبلة</button><button type="button" class="drawer-link" data-v3-target="adhkar">الأذكار</button><button type="button" class="drawer-link" data-v3-target="media">المكتبة</button><button type="button" class="drawer-link" data-v3-target="archive">الأقسام</button><button type="button" class="drawer-link" data-v3-target="about">عن المجلس</button><button type="button" class="drawer-link" data-v3-target="account">حسابي / دخول الطلاب</button><button type="button" class="drawer-link" data-v3-target="members">قسم المشتركين</button><button type="button" class="drawer-link" data-v3-target="suggestions">اقتراحات</button><button type="button" class="drawer-link" hidden data-v3-target="greats">عظماء الإسلام</button><button type="button" class="drawer-link" hidden data-v3-target="tgaudio">التسجيلات الصوتية</button><button type="button" class="drawer-link" data-v3-target="sponsors">الرعاة</button></nav>
+    <nav class="drawer-links" aria-label="أقسام الموقع"><button type="button" class="drawer-link" data-v3-target="sched">الرئيسية / البرنامج</button><button type="button" class="drawer-link" data-v3-target="prayers">المواقيت</button><button type="button" class="drawer-link" data-v3-target="qibla">القبلة</button><button type="button" class="drawer-link" data-v3-target="adhkar">الأذكار</button><button type="button" class="drawer-link" data-v3-target="media">المكتبة</button><button type="button" class="drawer-link" data-v3-target="archive">الأقسام</button><button type="button" class="drawer-link" data-v3-target="about">عن المنصة</button><button type="button" class="drawer-link" data-v3-target="account">حسابي</button><button type="button" class="drawer-link" data-v3-target="members">قسم المشتركين</button><button type="button" class="drawer-link" data-v3-target="suggestions">اقتراحات</button><button type="button" class="drawer-link" data-csp-href="/v3/contact.html">اتصل بنا</button><button type="button" class="drawer-link" data-haress-web-only data-csp-href="/v3/subscription.html">الاشتراك</button><button type="button" class="drawer-link" hidden data-v3-target="greats">عظماء الإسلام</button><button type="button" class="drawer-link" hidden data-v3-target="tgaudio">التسجيلات الصوتية</button><button type="button" class="drawer-link" data-v3-target="sponsors">الرعاة</button></nav>
   </aside>
 </div>
 <script defer src="/v3/drawer.js?v=20261204-drawer2"></script>
 <script defer src="/v3/routes.js?v=20261204-routes1"></script>
+<script defer src="../csp-actions.js"></script>
 </body>
 </html>

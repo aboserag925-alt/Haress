@@ -166,7 +166,9 @@ test('static pages carry a CSP and Permissions-Policy, and HSTS only when enable
 
 test('the CSP still allows what the pages need', function () {
   const policy = staticSecurityHeaders({})['Content-Security-Policy'];
-  assert.match(policy, /script-src[^;]*'unsafe-inline'/);
+  assert.doesNotMatch(policy, /'unsafe-inline'/);
+  assert.match(policy, /script-src 'self' /);
+  assert.match(policy, /style-src 'self' https:\/\/fonts\.googleapis\.com/);
   assert.match(policy, /challenges\.cloudflare\.com/);
   assert.match(policy, /fonts\.googleapis\.com/);
   assert.match(policy, /\*\.supabase\.co/);

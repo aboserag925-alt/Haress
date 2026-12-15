@@ -3,8 +3,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
+const { readPage } = require('./page-source');
 
-const page = fs.readFileSync(path.join(__dirname, 'admin.html'), 'utf8');
+const page = readPage(path.join(__dirname, 'admin.html'));
 const runtime = fs.readFileSync(path.join(__dirname, 'v3', 'v3-runtime.js'), 'utf8');
 
 test('the admin page carries the private visit panel and reads the admin stats route', () => {

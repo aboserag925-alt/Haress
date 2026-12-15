@@ -30,13 +30,13 @@ The site stores no audio. `app/v3/archive-audio.json` lists audio that is hosted
 ## Bulk upload from a Telegram Desktop export (run on the owner's PC)
 
 1. Telegram Desktop: open the group, Export chat history, tick only Voice messages and audio files, JSON format, size limit up to 2000 MB. This reads the files as the owner; no bot is involved.
-2. Stage 1, nothing uploaded: `node scripts/archive-audio-prepare.js --export <ExportDir> --out out` writes `out/plan.csv`. Open it in Excel/Sheets and edit:
+2. Stage 1, nothing uploaded: `node scripts/data/archive-audio-prepare.js --export <ExportDir> --out out` writes `out/plan.csv`. Open it in Excel/Sheets and edit:
    - `include`: yes/no. Long audio files (15 min or more, `--min-minutes`) default to yes; voice messages and short clips default to no, so ordinary member messages are left out.
    - `group`: the book/series name (a guess from the title; fix it). The site lists groups A-Z (Arabic order).
    - `number`: order inside the group (blank = by date).
    - `group_id`: the archive.org item id for the group (letters, digits, `-`). Do not change it after uploading.
 3. `pip install internetarchive`, then `ia configure` (he types his own archive.org login there; it stays on his PC).
-4. Stage 2 dry run: `node scripts/archive-audio-prepare.js --plan out/plan.csv --sheikh "..." --out out` writes `out/archive-audio.json` (published=false) and `out/upload.csv`. Nothing is uploaded. It stops on bad or conflicting ids.
+4. Stage 2 dry run: `node scripts/data/archive-audio-prepare.js --plan out/plan.csv --sheikh "..." --out out` writes `out/archive-audio.json` (published=false) and `out/upload.csv`. Nothing is uploaded. It stops on bad or conflicting ids.
 5. Upload, only after the sheikh approved publishing: same command plus `--run --confirm-rights`. One archive.org item per group, files 001, 002, ... Re-running resumes (finished files are skipped). Items are public on archive.org once uploaded.
 6. Copy `out/archive-audio.json` to `app/v3/archive-audio.json` via a PR. Setting `"published": true` is a separate explicit step.
 

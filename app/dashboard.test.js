@@ -4,8 +4,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
+const { readPage } = require('./page-source');
 
-const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
+const read = (p) => readPage(path.join(__dirname, p));
 const src = (p) => fs.readFileSync(path.join(__dirname, '..', 'dashboard', p), 'utf8');
 const main = src('src/main.js');
 const api = src('src/api.js');

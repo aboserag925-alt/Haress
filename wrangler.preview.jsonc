@@ -5,12 +5,32 @@
   "workers_dev": true,
   "preview_urls": true,
   "assets": {
-    "directory": "./app",
+    "directory": "./dist",
     "binding": "ASSETS",
     "run_worker_first": true
   },
   "vars": {
     "DEPLOYMENT_ENV": "preview",
-    "SUPABASE_URL": "https://bevyztwoijjzfngutnys.supabase.co"
+    "SUPABASE_URL": "https://bevyztwoijjzfngutnys.supabase.co",
+    "PREVIEW_ADMIN_ENABLED": "true",
+    "CENTER_DIAGNOSTICS_ENABLED": "false"
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "MEDIA_BOT_QUEUE", "class_name": "MediaBotQueue" },
+      { "name": "SITE_STATS", "class_name": "SiteStats" },
+      { "name": "ADMIN_DIRECTORY", "class_name": "AdminDirectory" },
+      { "name": "ADMIN_LOGIN_LIMITER", "class_name": "AdminLoginLimiter" },
+      { "name": "AGENT_HEARTBEAT", "class_name": "AgentHeartbeat" },
+      { "name": "AGENT_CHAT", "class_name": "AgentChat" },
+      { "name": "ASSISTANT_LIMITER", "class_name": "AssistantLimiter" },
+      { "name": "ASSISTANT_LOG", "class_name": "AssistantLog" }
+    ]
+  },
+  "ai": {
+    "binding": "AI"
+  },
+  "observability": {
+    "enabled": true
   }
 }

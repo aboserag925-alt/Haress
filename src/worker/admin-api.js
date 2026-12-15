@@ -2,6 +2,11 @@
 
 import { cairoDay, dayOffset } from './site-stats.js';
 import { membersAdminRoute } from './members.js';
+import { libraryRebuildRoute } from './library-rebuild.js';
+import { agentChatRoute } from './agent-chat.js';
+import { agentHealthTargetsRoute } from './agent-health-targets.js';
+import { agentCenterRoute } from './agent-center.js';
+import { answeredQuestionsAdminRoute } from './answered-questions.js';
 
 /**
  * Lectures, admin and health routes served natively by the Cloudflare Worker.
@@ -665,6 +670,56 @@ async function usernamesRoute(request, access, pathname, env) {
  * signed-in supervisor. Numbers are Cairo calendar days, the day the sheikh and his students
  * actually live in.
  */
+/* أسئلة مساعد الموقع التي لم يجد لها إجابة: تُقرأ من مخزنه للمراجعة، وبلا عناوين IP. */
+async function assistantLogRoute(request, access, env) {
+  if (request.method !== 'GET') {
+    return jsonResponse(405, { error: METHOD_NOT_SUPPORTED }, { Allow: 'GET, OPTIONS' });
+  }
+  const admin = await access.authenticateAdmin(request);
+  if (!admin) return jsonResponse(403, { error: NOT_ADMIN_STATS });
+
+  const empty = { count: 0, items: [], ready: false };
+  const log = env && env.ASSISTANT_LOG;
+  if (!log) return jsonResponse(200, empty);
+
+  const url = new URL(request.url);
+  const asked = Number(url.searchParams.get('limit')) || 100;
+  const limit = Math.min(Math.max(asked, 1), 300);
+  /* تبويب «أسئلة المساعد»: آخر الأسئلة مع فلتر «بحث فقط» و«مردّش». */
+  if (url.pathname === '/api/admin/assistant/questions') {
+    const filter = url.searchParams.get('filter') === 'search' ? 'search'
+      : (url.searchParams.get('filter') === 'notfound' ? 'notfound' : 'all');
+    try {
+      const stub = log.get(log.idFromName('assistant'));
+      const response = await stub.fetch('https://assistant-log/questions?limit=' + limit + '&filter=' + filter, { method: 'GET' });
+      if (!response.ok) return jsonResponse(502, { error: 'تعذر قراءة أسئلة المساعد الآن.' });
+      const body = await response.json();
+      return jsonResponse(200, {
+        filter,
+        count: Number(body && body.count) || 0,
+        total: Number(body && body.total) || 0,
+        items: Array.isArray(body && body.items) ? body.items : [],
+        ready: true
+      });
+    } catch {
+      return jsonResponse(502, { error: 'تعذر قراءة أسئلة المساعد الآن.' });
+    }
+  }
+  try {
+    const stub = log.get(log.idFromName('assistant'));
+    const response = await stub.fetch('https://assistant-log/list?limit=' + limit, { method: 'GET' });
+    if (!response.ok) return jsonResponse(502, { error: 'تعذر قراءة أسئلة المساعد الآن.' });
+    const body = await response.json();
+    return jsonResponse(200, {
+      count: Number(body && body.count) || 0,
+      items: Array.isArray(body && body.items) ? body.items : [],
+      ready: true
+    });
+  } catch {
+    return jsonResponse(502, { error: 'تعذر قراءة أسئلة المساعد الآن.' });
+  }
+}
+
 async function statsRoute(request, access, pathname, env) {
   if (request.method !== 'GET' || pathname !== '/api/admin/stats') {
     return jsonResponse(405, { error: METHOD_NOT_SUPPORTED }, { Allow: 'GET, OPTIONS' });
@@ -709,8 +764,20 @@ async function statsRoute(request, access, pathname, env) {
  * Returns a Response for the routes above, or null to let the request continue
  * (to the next handler, and finally to Railway).
  */
+/**
+ * Admin and agent routes run in production. On a preview Worker they run only when
+ * PREVIEW_ADMIN_ENABLED is explicitly "true", which is how the agent center is exercised
+ * against the test Supabase project. Any other value keeps them off, so a stray preview
+ * deployment cannot expose admin APIs by default.
+ */
+export function adminRoutesEnabled(env) {
+  if (!env) return false;
+  if (env.DEPLOYMENT_ENV === 'production') return true;
+  return env.DEPLOYMENT_ENV === 'preview' && env.PREVIEW_ADMIN_ENABLED === 'true';
+}
+
 export async function adminApiRoute(request, env, fetchImpl) {
-  if (!env || env.DEPLOYMENT_ENV !== 'production') return null;
+  if (!adminRoutesEnabled(env)) return null;
   let pathname;
   try {
     pathname = new URL(request.url).pathname;
@@ -720,19 +787,26 @@ export async function adminApiRoute(request, env, fetchImpl) {
   const isLecture = pathname === '/api/lectures' || new RegExp('^/api/lectures/' + UUID + '$', 'i').test(pathname);
   const isLectureAdmin = pathname === '/api/admin/session' || pathname === '/api/admin/lectures';
   const isSuggestionAdmin = pathname.startsWith('/api/admin/suggestions');
+  const isAnsweredAdmin = pathname === '/api/admin/answered-questions' ||
+    new RegExp('^/api/admin/answered-questions/' + UUID + '$', 'i').test(pathname);
   const isSupervisorAdmin = pathname.startsWith('/api/admin/supervisors');
   const isStatsAdmin = pathname === '/api/admin/stats';
   const isUsernamesAdmin = pathname === '/api/admin/usernames' || pathname.startsWith('/api/admin/usernames/');
   const isAuditAdmin = pathname === '/api/admin/audit';
+  const isAgentChat = pathname === '/api/admin/agent-chat';
+  const isAgentCenter = pathname === '/api/admin/agent-center';
+  const isAgentHealthTargets = pathname === '/api/admin/agent-health-targets';
   const isMembersAdmin = pathname === '/api/admin/members' ||
     pathname === '/api/admin/members/subscription' ||
     pathname === '/api/admin/early-access' ||
     /^\/api\/admin\/early-access\/[0-9a-f-]{36}$/i.test(pathname);
+  const isLibraryRebuild = pathname === '/api/admin/library/rebuild';
+  const isAssistantLog = pathname === '/api/admin/assistant/unanswered' || pathname === '/api/admin/assistant/questions';
   const isHealth = pathname === '/api/health';
-  if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isSupervisorAdmin && !isStatsAdmin && !isUsernamesAdmin && !isAuditAdmin && !isMembersAdmin && !isHealth) return null;
+  if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isAnsweredAdmin && !isSupervisorAdmin && !isStatsAdmin && !isUsernamesAdmin && !isAuditAdmin && !isAgentCenter && !isAgentChat && !isAgentHealthTargets && !isMembersAdmin && !isLibraryRebuild && !isAssistantLog && !isHealth) return null;
 
   const access = supabaseAccess(env, fetchImpl);
-  if (!access) return null;
+  if (!access) return (isAgentCenter || isAgentChat) ? jsonResponse(503,{error:'خدمة الوكلاء غير مهيأة.'},{'Cache-Control':'no-store'}) : null;
   // workerd rejects a call whose `this` is not the global ("Illegal invocation"), so the injected
   // fetch is wrapped instead of being stored and called as a method of the access object.
   access.fetch = (url, init) => fetchImpl(url, init);
@@ -744,12 +818,18 @@ export async function adminApiRoute(request, env, fetchImpl) {
     return request.method === 'GET' ? jsonResponse(200, { ok: true }) : null;
   }
   try {
+    if (isLibraryRebuild) return await libraryRebuildRoute(request, access, env, fetchImpl);
+    if (isAssistantLog) return await assistantLogRoute(request, access, env);
+    if (isAgentChat) return await agentChatRoute(request, access, env);
+    if (isAgentCenter) return await agentCenterRoute(request, access, env);
+    if (isAgentHealthTargets) return await agentHealthTargetsRoute(request, access, env);
     if (isAuditAdmin) return await auditRoute(request, access, pathname, env);
     if (isMembersAdmin) return await membersAdminRoute(request, access, pathname, env);
     if (isUsernamesAdmin) return await usernamesRoute(request, access, pathname, env);
     if (isStatsAdmin) return await statsRoute(request, access, pathname, env);
     if (isSupervisorAdmin) return await supervisorsRoute(request, access, pathname, env);
     if (isSuggestionAdmin) return await suggestionsAdminRoute(request, access, pathname);
+    if (isAnsweredAdmin) return await answeredQuestionsAdminRoute(request, access, pathname);
     return await lectureRoute(request, access, pathname, env);
   } catch {
     // Any unexpected failure while serving a Supabase-backed route is reported, not deferred.

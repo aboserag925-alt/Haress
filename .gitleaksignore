@@ -2,3 +2,15 @@
 # not secret/service_role keys. The literals have been removed from current preview configuration.
 6db6acbbde3071b3cd5f5ff79eea165a7846fe7d:.github/workflows/cloudflare-worker.yml:generic-api-key:92
 61868c85b1cefaa97b67bb5048a8baffbc2ceba4:wrangler.preview.jsonc:generic-api-key:16
+
+# Supabase publishable keys (public by design, not secrets). Fingerprints are listed one by one
+# on purpose: a pattern allowlist would also hide a real secret that happened to look similar.
+1838a902d1be52d80d49fdb8d7c1486989110127:wrangler.play.jsonc:generic-api-key:9
+7a5406521e853e89c235e6cd3b303d6ba1372ea3:wrangler.play.jsonc:generic-api-key:9
+7e1527677d18d2e2a3fa48c42cac3c83912e475a:.github/workflows/preview-259.yml:generic-api-key:31
+# Synthetic publishable key built at runtime in the CAPTCHA test fixture (test project, not a secret).
+5f3ea9037444faf0d84a74c84a298dc20a14c320:scripts/check-test-auth-captcha.test.mjs:generic-api-key:20
+5f3ea9037444faf0d84a74c84a298dc20a14c320:scripts/check-test-auth-captcha.test.mjs:generic-api-key:31
+5f3ea9037444faf0d84a74c84a298dc20a14c320:scripts/check-test-auth-captcha.test.mjs:generic-api-key:36
+# Synthetic placeholder JWT in a since-deleted auth test fixture (example-haress.supabase.co, not a secret).
+be196ff8bf57cace1a183eedf0c384ccd68848c0:scripts/build-auth.test.mjs:generic-api-key:14

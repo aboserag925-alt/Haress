@@ -19,43 +19,40 @@ function capturingFetch() {
   return { captured, fetchImpl };
 }
 
-// The library proxy is the one remaining path that forwards to the recovered origin.
+// No route forwards to an external backend any more. The one outbound proxy left is the
+// Supabase Edge Function one, and it must never carry visitor-supplied routing headers upstream.
 const env = {
   DEPLOYMENT_ENV: 'production',
-  LIBRARY_BACKEND_URL: 'https://haress-production.up.railway.app',
+  SUPABASE_URL: 'https://uzepglfimareggswjzlf.supabase.co',
+  SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_only',
   PROXY_SHARED_SECRET: 'worker-secret'
 };
-const LIBRARY_PATH = '/api/library';
+const PROXIED_PATH = '/api/suggestions';
 
-describe('Worker: client IP forwarding', () => {
-  it('forwards the real visitor IP and never the shared secret', async () => {
-    const { captured, fetchImpl } = capturingFetch();
-    const request = new Request('https://site.example' + LIBRARY_PATH, {
-      headers: { 'cf-connecting-ip': '203.0.113.7' }
-    });
-    await handleRequest(request, env, fetchImpl);
-    assert.equal(captured.headers.get('x-client-ip'), '203.0.113.7');
-    assert.equal(captured.headers.get('x-proxy-secret'), null);
+function suggestionRequest(headers) {
+  return new Request('https://site.example' + PROXIED_PATH, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: '{}'
   });
+}
 
+describe('Worker: visitor headers never reach the upstream', () => {
   it('drops a visitor-supplied x-client-ip and x-proxy-secret', async () => {
     const { captured, fetchImpl } = capturingFetch();
-    const request = new Request('https://site.example' + LIBRARY_PATH, {
-      headers: { 'x-client-ip': '1.2.3.4', 'x-proxy-secret': 'guess' }
-    });
-    await handleRequest(request, { DEPLOYMENT_ENV: 'production', LIBRARY_BACKEND_URL: 'https://haress-production.up.railway.app' }, fetchImpl);
+    await handleRequest(suggestionRequest({ 'x-client-ip': '1.2.3.4', 'x-proxy-secret': 'guess' }), env, fetchImpl);
+    assert.match(String(captured.url), /supabase\.co/);
     assert.equal(captured.headers.get('x-client-ip'), null);
     assert.equal(captured.headers.get('x-proxy-secret'), null);
   });
 
-  it('overwrites a forged x-client-ip with the real one', async () => {
+  it('never adds the proxy secret or the visitor IP to the upstream request', async () => {
     const { captured, fetchImpl } = capturingFetch();
-    const request = new Request('https://site.example' + LIBRARY_PATH, {
-      headers: { 'cf-connecting-ip': '203.0.113.7', 'x-client-ip': '1.2.3.4', 'x-proxy-secret': 'guess' }
-    });
-    await handleRequest(request, env, fetchImpl);
-    assert.equal(captured.headers.get('x-client-ip'), '203.0.113.7');
-    assert.equal(captured.headers.get('x-proxy-secret'), null);
+    await handleRequest(suggestionRequest({ 'cf-connecting-ip': '203.0.113.7' }), env, fetchImpl);
+    assert.match(String(captured.url), /supabase\.co/);
+    for (const name of ['x-proxy-secret', 'x-client-ip', 'cf-connecting-ip']) {
+      assert.equal(captured.headers.get(name), null, name);
+    }
   });
 });
 

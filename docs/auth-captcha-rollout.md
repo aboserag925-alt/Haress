@@ -30,7 +30,7 @@ This development-only change migrates email/password sign-in, sign-up and passwo
 
 ## Repeatable read-only bypass probe
 
-On the development laptop, set the **test project's publishable key only** in the ephemeral environment variable `HARESS_TEST_SUPABASE_PUBLISHABLE_KEY` (never save it to Git). Run `node scripts/check-test-auth-captcha.mjs`. The script is hard-locked to `bevyztwoijjzfngutnys`, attempts two dummy password logins without a valid CAPTCHA, and fails unless Supabase responds with an explicit CAPTCHA error for both. It never creates accounts, changes passwords, or prints the key. This negative test does **not** replace a successful real-browser login/signup/recovery test with a fresh CAPTCHA token.
+On the development laptop, set the **test project's publishable key only** in the ephemeral environment variable `HARESS_TEST_SUPABASE_PUBLISHABLE_KEY` (never save it to Git). Run `node scripts/ops/check-test-auth-captcha.mjs`. The script is hard-locked to `bevyztwoijjzfngutnys`, attempts two dummy password logins without a valid CAPTCHA, and fails unless Supabase responds with an explicit CAPTCHA error for both. It never creates accounts, changes passwords, or prints the key. This negative test does **not** replace a successful real-browser login/signup/recovery test with a fresh CAPTCHA token.
 
 ## Rollout / rollback
 

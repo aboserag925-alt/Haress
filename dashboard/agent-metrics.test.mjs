@@ -1,0 +1,4 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {taskMetrics,linePoints} from './src/agent-metrics.mjs';
+test('no data differs from zero tasks',()=>{assert.equal(taskMetrics(null),null);assert.equal(taskMetrics({tasks:[]}).total,0);});
+test('groups actual task records without double counting',()=>{const m=taskMetrics({tasks:[{status:'PROPOSED'},{status:'READY_FOR_REVIEW'},{status:'TESTING'},{status:'MERGED'},{status:'FAILED'},{status:'NEW'}]});assert.deepEqual(m.stages.map(x=>x.count),[1,1,1,1,1]);assert.equal(m.other,1);assert.equal(m.total,6);});
+test('line chart rejects invalid values and scales valid measurements',()=>{const p=linePoints([{day:'a',hits:0},{day:'b',hits:10},{day:'c',hits:null},{day:'d',hits:-1}]);assert.deepEqual(p.map(x=>[x.x,x.y]),[[12,108],[308,12]]);assert.deepEqual(linePoints([]),[]);});

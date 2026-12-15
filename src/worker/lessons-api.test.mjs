@@ -7,7 +7,13 @@ import {
   normalizeText,
   durationLabel,
   youtubeLessons,
-  thumbnailFor
+  thumbnailFor,
+  readLibrary,
+  lessonCatalog,
+  hasPlayableMedia,
+  parseIsoDuration,
+  DEFAULT_SHEIKH,
+  fromLectureRows
 } from './lessons-api.js';
 
 const ARCHIVE = {
@@ -170,5 +176,132 @@ describe('GET /sitemap.xml', () => {
     assert.equal(await sitemapRoute(new Request('https://horrass96.com/robots.txt'), env, async () => new Response('x'), options), null);
     const post = await sitemapRoute(new Request('https://horrass96.com/sitemap.xml', { method: 'POST', body: '{}' }), env, async () => new Response('x'), options);
     assert.equal(post.status, 405);
+  });
+});
+
+describe('حالة المصادر بدل [] صامتة', () => {
+  const supabaseEnv = { SUPABASE_URL: 'https://project.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'service-role-key', SUPABASE_ANON_KEY: 'anon-key' };
+
+  it('مكتبة بلا إعداد ترجع unconfigured بسبب واضح', async () => {
+    const result = await readLibrary(new Request('https://horrass96.com/api/lesson/x'), {}, async () => new Response('x', { status: 500 }));
+    assert.equal(result.state, 'unconfigured');
+    assert.deepEqual(result.items, []);
+    assert.match(result.detail, /SUPABASE/);
+  });
+
+  it('رفض RLS (403) يظهر كـdenied ويُكتب في اللوج مرة واحدة لا مع كل طلب', async () => {
+    const warnings = [];
+    const original = console.warn;
+    console.warn = (...args) => warnings.push(args.join(' '));
+    try {
+      const fetchImpl = async () => new Response('denied', { status: 403 });
+      const first = await readLibrary(new Request('https://horrass96.com/api/lesson/x'), supabaseEnv, fetchImpl);
+      const second = await readLibrary(new Request('https://horrass96.com/api/lesson/y'), supabaseEnv, fetchImpl);
+      assert.equal(first.state, 'denied');
+      assert.equal(second.state, 'denied');
+      assert.match(first.detail, /403/);
+      assert.equal(warnings.filter((line) => line.includes('library -> denied')).length, 1);
+    } finally {
+      console.warn = original;
+    }
+  });
+
+  it('انقطاع الشبكة يظهر كـnetwork لا كـ«مكتبة فاضية»', async () => {
+    const fetchImpl = async () => { throw new Error('fetch failed'); };
+    const result = await readLibrary(new Request('https://horrass96.com/api/lesson/x'), supabaseEnv, fetchImpl);
+    assert.equal(result.state, 'network');
+    assert.match(result.detail, /fetch failed/);
+  });
+
+  it('مانيفست تالف يظهر كـinvalid', async () => {
+    const fetchImpl = async () => new Response(JSON.stringify({ items: [{ id: 'bad' }] }), { status: 200 });
+    const result = await readLibrary(new Request('https://horrass96.com/api/lesson/x'), supabaseEnv, fetchImpl);
+    assert.equal(result.state, 'invalid');
+  });
+
+  it('المحاضرات بلا إعداد لا تُعرض كأنها فاضية', async () => {
+    const catalog = await lessonCatalog(new Request('https://horrass96.com/api/lessons/search?q=x'), env, async () => new Response('x'), options);
+    assert.equal(catalog.sources.library.state, 'unconfigured');
+    assert.equal(catalog.sources.lectures.state, 'unconfigured');
+    assert.equal(catalog.sources.youtube.state, 'ok');
+  });
+
+  it('/api/lessons/health يعلن سبب كل مصدر بلا أي سر', async () => {
+    const response = await lessonsApiRoute(new Request('https://horrass96.com/api/lessons/health'), env, async () => new Response('x'), options);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    const body = await response.json();
+    assert.equal(body.ok, false);
+    assert.equal(body.sources.library.state, 'unconfigured');
+    assert.equal(body.sources.lectures.state, 'unconfigured');
+    assert.equal(body.sources.youtube.state, 'ok');
+    assert.equal(typeof body.lessons, 'number');
+    assert.ok(!JSON.stringify(body).includes('service-role-key'));
+  });
+
+  it('المصادر السليمة تعطي health أخضر', async () => {
+    const fetchImpl = async () => new Response(JSON.stringify([]), { status: 200 });
+    const healthyEnv = { ...supabaseEnv, SUPABASE_SERVICE_ROLE_KEY: '' };
+    const response = await lessonsApiRoute(new Request('https://horrass96.com/api/lessons/health'), healthyEnv, fetchImpl, options);
+    const body = await response.json();
+    assert.equal(body.sources.lectures.state, 'empty');
+    assert.equal(body.sources.library.state, 'unconfigured');
+  });
+});
+
+describe('اسم الشيخ والمدة من المصدر', () => {
+  it('مدة يوتيوب تُترجم من ISO 8601 ولا تُخمَّن', () => {
+    assert.equal(parseIsoDuration('PT1H26M8S'), 5168);
+    assert.equal(parseIsoDuration('PT45M'), 2700);
+    assert.equal(parseIsoDuration('PT0S'), 0);
+    assert.equal(parseIsoDuration(''), 0);
+    assert.equal(parseIsoDuration('غير معروف'), 0);
+    assert.equal(parseIsoDuration(300), 300);
+  });
+
+  it('فيديو القناة يحمل اسم الشيخ ومدة من المصدر', () => {
+    const lessons = youtubeLessons([
+      { id: 'WTSeLwu3qI8', title: 'شرح صحيح مسلم 38', published: '2026-08-09', series: 'muslim', episode: 38, duration: 'PT1H2M3S' }
+    ], [{ id: 'muslim', name: 'قراءة وشرح صحيح مسلم' }]);
+    assert.equal(lessons[0].sheikh, DEFAULT_SHEIKH);
+    assert.equal(lessons[0].durationSeconds, 3723);
+  });
+
+  it('اسم الشيخ المذكور في المصدر يُحترم، والمفقود يأخذ الشيخ صاحب المنصة', () => {
+    const rows = fromLectureRows([
+      { id: '11111111-1111-1111-1111-111111111111', title: 'محاضرة', sheikh: 'ضيف', duration_seconds: 1800, recording_url: 'https://example.com/a.mp3' },
+      { id: '22222222-2222-2222-2222-222222222222', title: 'محاضرة بلا اسم', sheikh: '', duration_seconds: 0 }
+    ]);
+    assert.equal(rows[0].sheikh, 'ضيف');
+    assert.equal(rows[0].durationSeconds, 1800);
+    assert.equal(rows[1].sheikh, DEFAULT_SHEIKH);
+    assert.equal(rows[1].durationSeconds, 0);
+  });
+});
+
+describe('sitemap لا يدرج درسًا بلا وسائط', () => {
+  it('يستبعد المحاضرة التي لا ملف لها ويعلن العدد في هيدر', async () => {
+    const lectureEnv = {
+      ...env,
+      SUPABASE_URL: 'https://project.supabase.co',
+      SUPABASE_ANON_KEY: 'anon-key'
+    };
+    const fetchImpl = async (url) => {
+      if (String(url).includes('/rest/v1/lectures')) {
+        return new Response(JSON.stringify([
+          { id: '11111111-1111-1111-1111-111111111111', title: 'محاضرة بلا وسائط', description: '', starts_at: '2026-11-01', category: 'عقيدة', sheikh: '', recording_url: null, stream_url: null, content_type: 'document', duration_seconds: null },
+          { id: '22222222-2222-2222-2222-222222222222', title: 'محاضرة بصوت', description: '', starts_at: '2026-11-02', category: 'عقيدة', sheikh: '', recording_url: 'https://example.com/a.mp3', stream_url: null, content_type: 'audio', duration_seconds: 600 }
+        ]), { status: 200 });
+      }
+      return new Response('x', { status: 500 });
+    };
+    const response = await sitemapRoute(new Request('https://horrass96.com/sitemap.xml'), lectureEnv, fetchImpl, options);
+    const xml = await response.text();
+    assert.equal(response.headers.get('x-sitemap-skipped-no-media'), '1');
+    assert.ok(!xml.includes('/v3/lesson/11111111-1111-1111-1111-111111111111'));
+    assert.ok(xml.includes('/v3/lesson/22222222-2222-2222-2222-222222222222'));
+    assert.equal(hasPlayableMedia({ title: 'بلا وسائط' }), false);
+    assert.equal(hasPlayableMedia({ youtubeId: 'WTSeLwu3qI8' }), true);
+    assert.equal(hasPlayableMedia({ audioUrl: '/audio/a.mp3' }), true);
   });
 });

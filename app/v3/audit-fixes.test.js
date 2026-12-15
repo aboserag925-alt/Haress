@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const A = require('./assistant.js');
 const AP = require('./audio-preview.js');
+const { readPage } = require('../page-source');
 
 test('live button points at the recordings channel', () => {
   const s = fs.readFileSync(path.join(__dirname, 'live-now.js'), 'utf8');
@@ -77,8 +78,8 @@ test('audio list: a failed or empty answer can be retried on the next open', asy
   assert.equal(fetched, 3, 'empty answer is not final either');
 });
 
-test('audio list URL asks for at most 10 pages', () => {
-  assert.match(AP.AUDIO_URL, /pages=10$/);
+test('audio list reads the site’s own audio index, not Telegram', () => {
+  assert.equal(AP.AUDIO_URL, '/v3/archive-audio.json');
 });
 
 test('OneSignal: concurrent calls add one script, and a failed script is removed before the retry', async () => {
@@ -111,7 +112,7 @@ test('OneSignal: concurrent calls add one script, and a failed script is removed
 });
 
 test('Search Console verification tag is in the head of /v3/ only, not in the legal pages', () => {
-  const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
+  const read = (f) => readPage(path.join(__dirname, f));
   const tag = '<meta name="google-site-verification" content="3WmdEXww4fvFgJbJudDQi6TNPHqFNrZ0HfjLHl3Ob8U" />';
   const idx = read('index.html');
   const head = idx.slice(idx.indexOf('<head>'), idx.indexOf('</head>'));

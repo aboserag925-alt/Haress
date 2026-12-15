@@ -107,7 +107,7 @@ test('publicApiRoute stays out of the way outside production', async () => {
   assert.equal(r.calls.length, 0);
 });
 
-test('publicApiRoute falls back to the existing proxy when the Worker secrets are missing', async () => {
+test('publicApiRoute returns null (native 404) when the Worker secrets are missing', async () => {
   const r = recorder();
   const withoutKey = { ...baseEnv, SUPABASE_SERVICE_ROLE_KEY: '' };
   assert.equal(await publicApiRoute(new Request(ORIGIN + '/api/library'), withoutKey, r.fetchImpl), null);
@@ -316,7 +316,7 @@ test('handleRequest serves /api/library natively once the secrets exist', async 
   const r = recorder();
   const response = await handleRequest(
     new Request(ORIGIN + '/api/library'),
-    { ...baseEnv, API_BACKEND_URL: 'https://haress-production.up.railway.app', LIBRARY_BACKEND_URL: 'https://haress-production.up.railway.app' },
+    { ...baseEnv },
     r.fetchImpl
   );
   assert.equal(response.status, 200);
