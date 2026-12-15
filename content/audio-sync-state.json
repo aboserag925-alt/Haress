@@ -1,4 +1,6 @@
 {
-  "channel": "horaseosona",
-  "lastMessageId": 254
+  "channels": {
+    "horaseosona": 254,
+    "recrdings": 94
+  }
 }

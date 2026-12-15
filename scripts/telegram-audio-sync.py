@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Daily sync: new majalis posted in the public Telegram channel -> MP3 release assets -> library index.
 
-Reads t.me/horaseosona with a Telegram user session (never a bot: bots cap downloads at 20 MB).
-For every audio post newer than content/audio-sync-state.json:lastMessageId it
+Reads two public channels with a Telegram user session (never a bot: bots cap downloads at 20 MB):
+t.me/horaseosona (the general audio/video channel) and t.me/recrdings (مجالس قراءة صحيح مسلم, where the
+new majalis are posted first, as a video and then as an audio file).
+For every audio post newer than that channel's lastMessageId in content/audio-sync-state.json it
   1. skips short clips (< --min-seconds, default 15 min) and exact duplicates (same duration +-3 s as an indexed item
      or as another post in the same run),
   2. reads the book and number from the file title / name / caption (Arabic digits included),
@@ -22,13 +24,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 INDEX = ROOT / 'app/v3/archive-audio.json'
 STATE = ROOT / 'content/audio-sync-state.json'
-CHANNEL = 'horaseosona'
+# (channel username, asset-name prefix). The prefix keeps the two channels' message ids apart:
+# both start low, so majlis-099 from one channel would collide with majlis-099 from the other.
+CHANNELS = [('horaseosona', 'majlis'), ('recrdings', 'recrdings')]
 REPO = 'aboserag925-alt/haress-audio'
 TAG = 'majalis'
 SHEIKH = 'الدكتور خالد الحارس'
 AR = str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', '01234567890123456789')
 BOOKS = [('muslim', re.compile('مسلم')), ('bukhari', re.compile('البخاري|بخاري'))]
 NUM = re.compile(r'(?:رقم|برقم|مجلس|المجلس|الجلسة|جلسة|جلسه|\(|\b)\s*_?\s*(\d{1,3})\b')
+# «يبدأ من الدقيقة 13.40» on the video post: where the majlis itself starts inside the recording.
+START = re.compile(r'(?:يبدأ|تبدأ|يبدا|تبدا)[^0-9]{0,20}(\d{1,2})\s*[.:٫,]\s*(\d{1,2})')
 
 
 def norm(s):
@@ -38,13 +44,24 @@ def norm(s):
 def detect(texts):
     blob = ' '.join(norm(t) for t in texts if t)
     book = next((b for b, rx in BOOKS if rx.search(blob)), None)
-    nums = []
+    # A digit in brackets is a part marker or Telegram's duplicate suffix ("رقم 74 (1)"), never the
+    # majlis number on its own; it is only used when the text has no plain number at all.
+    plain, bracketed = [], []
     for t in texts:
         t = norm(t)
-        t = re.sub(r'\(\d\)|\(M4A_\d+K\)|\.(mp3|m4a|ogg)', lambda m: m.group(0) if m.group(0).startswith('(') and 'M4A' not in m.group(0) else '', t)
-        nums += [int(x) for x in re.findall(r'(?<!\d)(\d{1,3})(?!\d)', t)]
-    nums = [n for n in nums if 0 < n < 400]
+        t = re.sub(r'\(M4A_\d+K\)', ' ', t)
+        t = re.sub(r'\.(mp3|m4a|ogg|opus|wav)$', '', t, flags=re.I)
+        plain += [int(x) for x in re.findall(r'(?<!\d)(\d{1,3})(?!\d)', re.sub(r'\(\s*\d+\s*\)', ' ', t))]
+        bracketed += [int(x) for x in re.findall(r'\(\s*(\d{1,3})\s*\)', t)]
+    nums = [n for n in (plain if plain else bracketed) if 0 < n < 400]
     return book, (nums[0] if len(set(nums)) == 1 else None), sorted(set(nums))
+
+
+def start_seconds(caption):
+    m = START.search(norm(caption))
+    if not m:
+        return None
+    return int(m.group(1)) * 60 + int(m.group(2))
 
 
 def run(*a, **k):
@@ -104,8 +121,13 @@ async def main():
     from telethon.tl.types import DocumentAttributeAudio, DocumentAttributeFilename
     work = Path(a.work); work.mkdir(parents=True, exist_ok=True)
     idx = json.loads(INDEX.read_text())
-    state = json.loads(STATE.read_text()) if STATE.exists() else {'channel': CHANNEL, 'lastMessageId': 0}
-    since = a.since_id if a.since_id is not None else state['lastMessageId']
+    state = json.loads(STATE.read_text()) if STATE.exists() else {}
+    # Older state files held one channel: {"channel": "horaseosona", "lastMessageId": 254}.
+    seen_ids = dict(state.get('channels') or {})
+    if not seen_ids and state.get('channel'):
+        seen_ids[str(state['channel'])] = int(state.get('lastMessageId') or 0)
+    for channel, _prefix in CHANNELS:
+        seen_ids.setdefault(channel, 0)
     only = {int(x) for x in a.only_ids.split(',')} if a.only_ids else None
     items = idx['items']
     known_durs = [i['durationSeconds'] for i in items if i.get('durationSeconds', 0) > 60]
@@ -116,58 +138,76 @@ async def main():
     await cl.connect()
     if not await cl.is_user_authorized():
         sys.exit('telegram session not authorised')
-    ch = await cl.get_entity(CHANNEL)
-    report, new_items, maxid = [], [], since
-    msgs = [m async for m in cl.iter_messages(ch, min_id=since, limit=None) if m.document and (m.document.mime_type or '').startswith('audio')]
-    for m in sorted(msgs, key=lambda m: m.id):
-        if only and m.id not in only:
-            continue
-        maxid = max(maxid, m.id)
-        at = {type(x).__name__: x for x in m.document.attributes}
-        au, fn = at.get('DocumentAttributeAudio'), at.get('DocumentAttributeFilename')
-        dur = getattr(au, 'duration', 0) or 0
-        title, fname, cap = getattr(au, 'title', None), getattr(fn, 'file_name', None), m.message
-        row = {'id': m.id, 'seconds': dur, 'title': title, 'file': fname, 'caption': cap}
-        if dur < a.min_seconds and not a.convert_only:
-            report.append({**row, 'result': 'skipped: short clip'}); continue
-        if not a.no_dedupe and any(abs(dur - d) <= 3 for d in known_durs):
-            report.append({**row, 'result': 'skipped: duplicate duration of an indexed item'}); continue
-        book, number, allnums = detect([title, fname, cap])
-        name = f'majlis-{m.id:03d}.mp3'
-        if name in files and not a.no_dedupe:
-            report.append({**row, 'result': 'skipped: file already indexed'}); continue
-        src = work / f'src-{m.id}{Path(fname or "x.ogg").suffix or ".ogg"}'
-        dst = work / name
-        if a.apply or a.upload or a.convert_only:
-            await cl.download_media(m, file=str(src))
-            seconds = convert(src, dst); src.unlink()
-        else:
-            seconds = round(dur)  # dry run: classify from Telegram metadata, download nothing
-        coll, note = book, None
-        if not book or number is None:
-            coll, note = 'draft', 'book or number unclear (numbers seen: %s)' % allnums
-        elif (book, number) in taken and abs(taken[(book, number)] - seconds) > 3:
-            coll, note = 'draft', f'number {number} already used by another recording'
-        g = meta.get(coll) or (None, 9)
-        e = {'release': True, 'file': name,
-             'title': (f'مجلس صحيح {"مسلم" if coll == "muslim" else "البخاري"} رقم {number} · استراحة أهل الأثر' if coll in ('muslim', 'bukhari') else (title or fname or f'مجلس صوتي رقم {m.id}')),
-             'sheikh': SHEIKH, 'group': g[0], 'groupOrder': g[1], 'durationSeconds': seconds,
-             'date': m.date.strftime('%Y-%m-%d'), 'telegramId': m.id, 'collection': coll}
-        if coll in ('muslim', 'bukhari'):
-            e['number'] = number
-        res = 'placed in ' + coll if not note else 'DRAFT (hidden): ' + note
-        if a.upload:
-            res += '; release ' + upload(dst, name, os.environ['GH_TOKEN'])
-        known_durs.append(seconds)
-        if coll in ('muslim', 'bukhari'):
-            taken[(coll, number)] = seconds
-        new_items.append(e); report.append({**row, 'result': res, 'entry': e})
+    report, new_items, totals = [], [], {}
+    for channel, prefix in CHANNELS:
+        ch = await cl.get_entity(channel)
+        since = a.since_id if a.since_id is not None else int(seen_ids.get(channel, 0))
+        maxid = since
+        audio_posts = 0
+        msgs = [m async for m in cl.iter_messages(ch, min_id=since, limit=None)
+                if m.document and (m.document.mime_type or '').startswith(('audio', 'video'))]
+        for m in sorted(msgs, key=lambda m: m.id):
+            maxid = max(maxid, m.id)
+            mime = m.document.mime_type or ''
+            if mime.startswith('video'):
+                # A video post carries the note where the majlis itself starts («يبدأ من الدقيقة 13.40»).
+                # The library publishes the audio, so the video is reported here and never indexed:
+                # in majlis 74 the audio (7927 s) already equals the video (8751 s) minus that 13:40,
+                # so seeking the audio by the same offset would cut the beginning of the majlis.
+                st = start_seconds(m.message)
+                if st is not None:
+                    report.append({'channel': channel, 'id': m.id, 'videoStartSeconds': st,
+                                   'result': 'video note only: majlis starts at %d:%02d (not indexed)' % (st // 60, st % 60)})
+                continue
+            audio_posts += 1
+            if only and m.id not in only:
+                continue
+            at = {type(x).__name__: x for x in m.document.attributes}
+            au, fn = at.get('DocumentAttributeAudio'), at.get('DocumentAttributeFilename')
+            dur = getattr(au, 'duration', 0) or 0
+            title, fname, cap = getattr(au, 'title', None), getattr(fn, 'file_name', None), m.message
+            row = {'channel': channel, 'id': m.id, 'seconds': dur, 'title': title, 'file': fname, 'caption': cap}
+            if dur < a.min_seconds and not a.convert_only:
+                report.append({**row, 'result': 'skipped: short clip'}); continue
+            if not a.no_dedupe and any(abs(dur - d) <= 3 for d in known_durs):
+                report.append({**row, 'result': 'skipped: duplicate duration of an indexed item'}); continue
+            book, number, allnums = detect([title, fname, cap])
+            name = f'{prefix}-{m.id:03d}.mp3'
+            if name in files and not a.no_dedupe:
+                report.append({**row, 'result': 'skipped: file already indexed'}); continue
+            src = work / f'src-{channel}-{m.id}{Path(fname or "x.ogg").suffix or ".ogg"}'
+            dst = work / name
+            if a.apply or a.upload or a.convert_only:
+                await cl.download_media(m, file=str(src))
+                seconds = convert(src, dst); src.unlink()
+            else:
+                seconds = round(dur)  # dry run: classify from Telegram metadata, download nothing
+            coll, note = book, None
+            if not book or number is None:
+                coll, note = 'draft', 'book or number unclear (numbers seen: %s)' % allnums
+            elif (book, number) in taken and abs(taken[(book, number)] - seconds) > 3:
+                coll, note = 'draft', f'number {number} already used by another recording'
+            g = meta.get(coll) or (None, 9)
+            e = {'release': True, 'file': name,
+                 'title': (f'مجلس صحيح {"مسلم" if coll == "muslim" else "البخاري"} رقم {number} · استراحة أهل الأثر' if coll in ('muslim', 'bukhari') else (title or fname or f'مجلس صوتي رقم {m.id}')),
+                 'sheikh': SHEIKH, 'group': g[0], 'groupOrder': g[1], 'durationSeconds': seconds,
+                 'date': m.date.strftime('%Y-%m-%d'), 'telegramId': m.id, 'collection': coll}
+            if coll in ('muslim', 'bukhari'):
+                e['number'] = number
+            res = 'placed in ' + coll if not note else 'DRAFT (hidden): ' + note
+            if a.upload:
+                res += '; release ' + upload(dst, name, os.environ['GH_TOKEN'])
+            known_durs.append(seconds)
+            if coll in ('muslim', 'bukhari'):
+                taken[(coll, number)] = seconds
+            new_items.append(e); report.append({**row, 'result': res, 'entry': e})
+        totals[channel] = {'since': since, 'audioPosts': audio_posts, 'lastMessageId': maxid}
+        seen_ids[channel] = maxid
     await cl.disconnect()
-    print(json.dumps({'since': since, 'audioPosts': len(msgs), 'newEntries': len(new_items), 'report': report}, ensure_ascii=False, indent=1))
+    print(json.dumps({'channels': totals, 'newEntries': len(new_items), 'report': report}, ensure_ascii=False, indent=1))
     if a.apply:
         idx['items'] = items + new_items
         INDEX.write_text(json.dumps(idx, ensure_ascii=False, indent=2) + '\n')
-        state.update({'channel': CHANNEL, 'lastMessageId': maxid})
-        STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2) + '\n')
+        STATE.write_text(json.dumps({'channels': seen_ids}, ensure_ascii=False, indent=2) + '\n')
 
 asyncio.run(main())
