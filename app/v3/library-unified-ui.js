@@ -567,12 +567,66 @@
     step(fromChunk);
   }
 
+  function setupMastheadSearch() {
+    var input = document.getElementById('mastheadSearch');
+    var panel = document.getElementById('mastheadSuggestions');
+    if (!input || !panel) return;
+
+    var timer;
+    var activeRequest;
+    var form = input.form;
+    form.addEventListener('focusout', function (event) {
+      if (!form.contains(event.relatedTarget)) panel.hidden = true;
+    });
+    form.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && !panel.hidden) {
+        panel.hidden = true;
+        input.focus();
+      }
+    });
+    input.addEventListener('input', function () {
+      clearTimeout(timer);
+      if (activeRequest) activeRequest.abort();
+      panel.hidden = true;
+      var query = input.value.trim();
+      if (query.length < 2) return;
+
+      timer = setTimeout(function () {
+        var request = new AbortController();
+        activeRequest = request;
+        var lessonsUrl = '/api/lessons/search?limit=5&q=' + encodeURIComponent(query);
+        Promise.all([loadIndex(), getJson(lessonsUrl, request.signal)]).then(function (parts) {
+          if (request.signal.aborted || input.value.trim() !== query || !form.contains(document.activeElement)) return;
+          var books = U.search(parts[0], query).groups.book.slice(0, 4);
+          var lessons = parts[1] && Array.isArray(parts[1].results) ? parts[1].results : [];
+          var suggestions = books.map(function (hit) { return hit.doc.title; });
+          lessons.forEach(function (lesson) { suggestions.push(lesson.title, lesson.series); });
+          panel.replaceChildren();
+          Array.from(new Set(suggestions.filter(Boolean))).slice(0, 7).forEach(function (title) {
+            var option = el('button', '', title);
+            option.type = 'button';
+            option.addEventListener('click', function () {
+              input.value = title.slice(0, input.maxLength);
+              form.requestSubmit();
+            });
+            panel.appendChild(option);
+          });
+          panel.hidden = !panel.childElementCount;
+        });
+      }, DEBOUNCE_MS);
+    });
+  }
+
   buildShell();
   paintChips();
+  setupMastheadSearch();
 
   /* رابط يفتح البحث مباشرة: /v3/library?q=صحيح — للفهرسة وللمشاركة. */
   try {
-    var initial = new URLSearchParams(location.search).get('q');
+    var params = new URLSearchParams(location.search);
+    var initial = params.get('search') || params.get('q');
+    var mastheadInput = document.getElementById('mastheadSearch');
+    if (mastheadInput && params.has('search')) mastheadInput.value = params.get('search');
     if (initial) {
       els.input.value = initial;
       run({ immediate: true });
