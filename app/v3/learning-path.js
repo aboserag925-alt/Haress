@@ -1,13 +1,14 @@
 (function () {
   'use strict';
   /* مسار تعلّم تجريبي في المكتبة: كارت واحد في تبويب المكتبة، وشريط خطوة تحت مشغل الدرس.
-   البيانات من نفس أرشيف القناة الذي تعرضه المكتبة، والتقدّم على الجهاز وحده بلا حساب. */
+   الدروس تظهر بصورتها من يوتيوب عبر مكوّن بطاقة الفيديو نفسه المستعمل في الموقع،
+   والبيانات من نفس أرشيف القناة، والتقدّم على الجهاز وحده بلا حساب. */
   var MODEL = window.HaressLearningPath;
   if (!MODEL) return;
 
   var KEY = 'ahl-athar-path-' + MODEL.PILOT.id + '-v1';
   var SLUG_PATH = /^\/v3\/lesson\/([A-Za-z0-9][A-Za-z0-9._-]{0,119})\/?$/;
-  var state = { steps: [], loaded: false, failed: false };
+  var state = { steps: [], loaded: false };
 
   function storage() {
     try { return window.localStorage; } catch (error) { return null; }
@@ -41,11 +42,31 @@
     return null;
   }
 
+  /* بطاقة الدرس كما تظهر في بقية الموقع: صورة الفيديو من يوتيوب ومدة وعلامة تشغيل. */
+  function lessonCard(step) {
+    var VC = typeof window !== 'undefined' ? window.HaressVideoCard : null;
+    if (VC && typeof VC.create === 'function') {
+      return VC.create({
+        id: step.videoId,
+        title: step.title,
+        label: MODEL.lessonLabel(step),
+        durationSeconds: step.durationSeconds,
+        href: step.href
+      });
+    }
+    var link = make('a', 'path-fallback-card');
+    link.href = step.href;
+    link.appendChild(make('b', '', MODEL.lessonLabel(step)));
+    link.appendChild(make('span', '', step.title));
+    return link;
+  }
+
   function renderCard() {
     var host = document.getElementById('pathSection');
     if (!host || !state.steps.length) return;
     var progress = readProgress();
     var next = MODEL.nextStep(state.steps, progress);
+    var done = MODEL.doneCount(state.steps, progress);
     clear(host);
 
     var head = make('header', 'path-head');
@@ -58,7 +79,7 @@
     count.setAttribute('aria-live', 'polite');
     var bar = make('span', 'path-bar');
     var fill = make('i');
-    fill.style.width = Math.round((MODEL.doneCount(state.steps, progress) / state.steps.length) * 100) + '%';
+    fill.style.width = Math.round((done / state.steps.length) * 100) + '%';
     bar.appendChild(fill);
     var meter = make('div', 'path-progress');
     meter.append(count, bar);
@@ -67,24 +88,18 @@
     var cta = make('a', 'gold-action path-cta');
     cta.href = next ? next.href : state.steps[0].href;
     cta.textContent = !next ? 'راجع المسار من الأول'
-      : (MODEL.doneCount(state.steps, progress) === 0 ? 'ابدأ الدرس الأول' : 'كمّل من الدرس ' + MODEL.toArabic(next.episode));
+      : (done === 0 ? 'ابدأ الدرس الأول' : 'كمّل من الدرس ' + MODEL.toArabic(next.episode));
     host.appendChild(cta);
 
-    var list = make('ol', 'path-steps');
+    var grid = make('div', 'path-grid');
     state.steps.forEach(function (step) {
-      var item = make('li');
-      var done = MODEL.isDone(progress, step.episode);
-      if (done) item.className = 'is-done';
-      var link = make('a', 'path-step-link');
-      link.href = step.href;
-      link.appendChild(make('b', '', 'الدرس ' + MODEL.toArabic(step.episode)));
-      link.appendChild(make('span', '', step.title));
-      var meta = make('small', '', MODEL.durationLabel(step.durationSeconds) || '');
-      if (done) meta.textContent = (meta.textContent ? meta.textContent + ' · ' : '') + 'خلصت';
-      item.append(link, meta);
-      list.appendChild(item);
+      var finished = MODEL.isDone(progress, step.episode);
+      var item = make('div', 'path-item' + (finished ? ' is-done' : ''));
+      item.appendChild(lessonCard(step));
+      if (finished) item.appendChild(make('span', 'path-done-badge', 'خلصت ✓'));
+      grid.appendChild(item);
     });
-    host.appendChild(list);
+    host.appendChild(grid);
     host.hidden = false;
   }
 
@@ -98,9 +113,23 @@
     var next = MODEL.stepAfter(state.steps, step.episode);
     clear(host);
 
-    var label = make('span', 'lesson-path-label',
-      MODEL.PILOT.title + ' · الخطوة ' + MODEL.toArabic(step.episode) + ' من ' + MODEL.toArabic(state.steps.length));
-    host.appendChild(label);
+    var main = make('div', 'lesson-path-main');
+    if (next) {
+      var thumb = make('img', 'lesson-path-thumb');
+      thumb.src = MODEL.thumbUrl(next.videoId);
+      thumb.alt = '';
+      thumb.width = 96;
+      thumb.height = 54;
+      thumb.loading = 'lazy';
+      thumb.decoding = 'async';
+      main.appendChild(thumb);
+    }
+    var text = make('div', 'lesson-path-text');
+    text.appendChild(make('span', 'lesson-path-label',
+      MODEL.PILOT.title + ' · الخطوة ' + MODEL.toArabic(step.episode) + ' من ' + MODEL.toArabic(state.steps.length)));
+    if (next) text.appendChild(make('span', 'lesson-path-next', 'اللي بعده: ' + MODEL.lessonLabel(next)));
+    main.appendChild(text);
+    host.appendChild(main);
 
     var actions = make('div', 'lesson-path-actions');
     if (!done) {

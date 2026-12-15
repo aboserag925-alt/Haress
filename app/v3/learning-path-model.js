@@ -6,6 +6,7 @@
     id: 'manahij',
     series: 'manahij',
     title: 'مسار أصول التفسير',
+    short: 'مناهج البيان',
     summary: 'سبعة دروس في أصول التفسير وقواعد فهم القرآن، شرح مقدمة ابن تيمية.'
   };
   var YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
@@ -122,6 +123,20 @@
     return hoursLabel(hours) + ' و' + toArabic(minutes) + ' دقيقة';
   }
 
+  /* صورة الغلاف من يوتيوب: نفس مصدر بطاقة الفيديو في الموقع، بلا مفتاح ولا واجهة برمجية. */
+  function thumbUrl(videoId) {
+    var id = String(videoId || '');
+    if (!YOUTUBE_ID.test(id)) return '';
+    return 'https://i.ytimg.com/vi/' + encodeURIComponent(id) + '/hqdefault.jpg';
+  }
+
+  /* العنوان القصير الذي يظهر تحت الصورة: رقم الدرس واسم السلسلة. */
+  function lessonLabel(step) {
+    var episode = Number(step && step.episode);
+    if (!(episode > 0)) return '';
+    return 'الدرس ' + toArabic(episode) + ' · ' + PILOT.short;
+  }
+
   function progressLabel(steps, progress) {
     var total = Array.isArray(steps) ? steps.length : 0;
     var done = doneCount(steps, progress);
@@ -140,6 +155,8 @@
     nextStep: nextStep,
     stepAfter: stepAfter,
     durationLabel: durationLabel,
+    thumbUrl: thumbUrl,
+    lessonLabel: lessonLabel,
     progressLabel: progressLabel,
     toArabic: toArabic
   };
