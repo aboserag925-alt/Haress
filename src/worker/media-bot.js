@@ -19,6 +19,7 @@
  */
 
 import { buildObjectKey, isValidManifest } from './public-api.js';
+import { handleQuestionReply, isQuestionReply } from './question-replies.js';
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MANIFEST_KEY = 'library/media-index.json';
@@ -515,6 +516,15 @@ export async function processMediaUpdate(update, env, fetchImpl) {
   await load();
   try {
     const message = update && update.message;
+    if (message && isQuestionReply(message, env)) {
+      // رد مشرف على سؤال زائر: يتحفظ مسودة. الخطأ بيتسجل بس، عشان تيليجرام ما يعيدش التحديث ويكرر المسودة.
+      try {
+        await handleQuestionReply(message, env, telegram, fetchImpl, threadExtra(message));
+      } catch (error) {
+        console.error('Question reply failed: ' + (error && error.message ? error.message : 'unknown error'));
+      }
+      return;
+    }
     if (message) {
       const chatId = message.chat && message.chat.id;
       if (chatId != null && String(chatId) === String(mediaGroupId)) {

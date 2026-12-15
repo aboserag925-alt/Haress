@@ -49,7 +49,7 @@ function cleanValue(value) {
 }
 
 /* مشروع Supabase نفسه فقط: أصل واحد بلا مسار ولا استعلام، ومفتاح خدمة موجود. */
-function supabaseConfig(env) {
+export function supabaseConfig(env) {
   const rawUrl = cleanValue(env && env.SUPABASE_URL).replace(/\/+$/, '');
   const serviceKey = cleanValue(env && env.SUPABASE_SERVICE_ROLE_KEY);
   if (!rawUrl || !serviceKey) return null;
