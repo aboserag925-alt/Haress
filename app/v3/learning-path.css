@@ -4,8 +4,8 @@
 .path-summary { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.8; }
 .path-progress { display: grid; gap: 8px; }
 .path-count { font-size: 14px; font-weight: 600; }
-.path-bar { display: block; height: 8px; border-radius: 999px; background: #eee7db; overflow: hidden; }
-.path-bar i { display: block; height: 100%; background: #b08b4f; border-radius: 999px; }
+.path-bar { display: block; height: 8px; border-radius: 999px; background: var(--line-soft, #eee7db); overflow: hidden; }
+.path-bar i { display: block; height: 100%; background: var(--bronze-soft, #b08b4f); border-radius: 999px; }
 .path-cta { justify-self: start; min-height: 44px; display: inline-flex; align-items: center; padding: 0 18px; }
 
 /* الدروس بصورها: صورة الفيديو نفسها من يوتيوب عبر بطاقة الفيديو، وعنوان قصير تحتها. */
@@ -13,7 +13,7 @@
 .path-item { position: relative; min-width: 0; }
 .path-item .video-card { width: 100%; }
 .path-item.is-done .video-card-thumb { filter: grayscale(.35); opacity: .72; }
-.path-done-badge { position: absolute; inset-block-start: 8px; inset-inline-start: 8px; padding: 4px 10px; border-radius: 999px; background: #1f5c43; color: #fff; font-size: 12px; font-weight: 600; }
+.path-done-badge { position: absolute; inset-block-start: 8px; inset-inline-start: 8px; padding: 4px 10px; border-radius: 999px; background: var(--forest, #1f5c43); color: var(--paper-white, #fff); font-size: 12px; font-weight: 600; }
 .path-fallback-card { display: grid; gap: 4px; min-height: 44px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; color: inherit; text-decoration: none; }
 
 .lesson-path { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin: 14px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
