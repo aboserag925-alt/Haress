@@ -69,11 +69,10 @@
     if (!state.books.length) return;
     var books = state.books.filter(function (b) { return b.section !== 'shia'; });
     var shown = pick(books, state.filters);
-    var query = [state.filters.query, state.filters.localQuery].filter(Boolean).join(' ').trim();
     host.replaceChildren();
     /* القسم يبقى ظاهرًا دائمًا: بحث بلا نتيجة يعرض رسالة بدل أن يخفي القسم وحقل البحث معه. */
     section.hidden = false;
-    if (!shown.length) { setStatus(query ? TEXT.noMatch : TEXT.empty); return; }
+    if (!shown.length) { setStatus(books.length ? TEXT.noMatch : TEXT.empty); return; }
     setStatus('');
     var groups = [];
     shown.forEach(function (b) { var id = sectionOf(b); if (groups.indexOf(id) < 0) groups.push(id); });
@@ -101,7 +100,9 @@
         return response.json();
       })
       .then(function (data) {
-        var books = data && Array.isArray(data.books) ? data.books.filter(function (b) { return /^[a-z0-9-]+$/.test(String(b.id || '')) && b.title && b.chunks > 0; }) : [];
+        if (!data || !Array.isArray(data.books)) throw new Error('Invalid book index');
+        var books = data.books.filter(function (b) { return b && /^[a-z0-9-]+$/.test(String(b.id || '')) && b.title && b.chunks > 0; });
+        if (data.books.length && !books.length) throw new Error('Invalid book records');
         if (!books.length) { state.books = []; setStatus(TEXT.empty); return; }
         state.books = books;
         var order = data && Array.isArray(data.sections) ? data.sections : [];
