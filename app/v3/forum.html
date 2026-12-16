@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>منتدى الحوار | استراحة أهل الأثر</title>
+<meta name="description" content="منتدى الحوار على استراحة أهل الأثر: أقسام الحوار المفتوح، وقسم الشبهات والردود، وملتقى الدعاة وطلاب العلم. القراءة للجميع والكتابة للمسجلين.">
+<link rel="canonical" href="https://horrass96.com/v3/forum.html">
+<meta name="theme-color" content="#08251A">
+<link rel="icon" href="/favicon.ico?v=20261203" sizes="48x48 32x32 16x16">
+<style>html{background:#faf7f0}</style>
+<link rel="stylesheet" href="/v3/site.css?v=20261207-rec1">
+<link rel="stylesheet" href="/v3/forum.css?v=20261208-forum5">
+<script defer src="/v3/app-mode.js"></script>
+<script defer src="/supabase-config.js"></script>
+<script defer src="/runtime-config.js"></script>
+<script defer src="/auth-client.js"></script>
+<script defer src="/v3/forum.js?v=20261208-forum5"></script>
+</head>
+<body class="forum-page" data-forum-page="home">
+<a class="skip-link" href="#main">تجاوز إلى المحتوى</a>
+<div class="frame">
+  <header class="masthead editorial-masthead">
+    <a class="wordmark" href="/v3/" aria-label="الرئيسية — استراحة أهل الأثر">
+      <span class="shield brand-portrait"><img src="/v3/yawmi-logo.webp" width="54" height="54" alt="" decoding="async"></span>
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span><b>أهل الأثر</b><small>مجلس العلم والذكر</small></span>
+    </a>
+    <nav class="primary-links" aria-label="التنقل الرئيسي">
+      <a href="/v3/library">الدروس والمكتبة</a>
+      <a href="/v3/questions">السؤال والمشاركة</a>
+      <a href="/v3/forum.html" class="is-current">منتدى الحوار</a>
+      <a href="/v3/council">عن المجلس</a>
+      <a href="/v3/account">حسابي</a>
+    </nav>
+    <div class="masthead-meta">
+      <button class="forum-menu-btn" type="button" id="forumMenuButton" aria-expanded="false" aria-controls="forumAside">القائمة</button>
+    </div>
+    <div class="forum-scrim" id="forumScrim" hidden></div>
+  </header>
+
+  <main id="main" class="forum-main">
+  <div class="forum-layout">
+    <aside class="forum-aside" id="forumAside" aria-label="قائمة المنتدى"></aside>
+    <div class="forum-content">
+    <section class="forum-hero">
+      <p class="forum-crumbs"><a href="/v3/questions">السؤال والمشاركة</a> › منتدى الحوار</p>
+      <p class="forum-eyebrow">منتدى الحوار</p>
+      <h1>منتدى الحوار على استراحة أهل الأثر</h1>
+      <p class="forum-hero-lede">حوار بالحسنى مع المخالفين، وشبهات تُرد بالعلم، وملتقى للدعاة وطلاب العلم. القراءة للجميع، والكتابة لأصحاب الحساب، والمراجعة قبل النشر حيث يلزم.</p>
+      <p class="forum-supervision">بإشراف الشيخ الدكتور خالد الحارس</p>
+      <p class="forum-viewer" id="forumViewer"></p>
+      <div class="forum-actions">
+        <a class="forum-btn forum-btn-gold" id="forumNewButton" href="#forumGroups">اكتب موضوعًا</a>
+        <a class="forum-btn" id="forumModLink" href="/v3/forum-mod.html" hidden>لوحة المراجعة</a>
+        <button class="forum-btn" type="button" id="forumAsideToggle" aria-expanded="false" aria-controls="forumAside">أقسام المنتدى</button>
+        <a class="forum-btn forum-btn-quiet" href="/v3/account">حسابي</a>
+      </div>
+    </section>
+
+    <p class="forum-notice" id="forumStatus" hidden></p>
+
+    <section id="forumHomeView" aria-label="أقسام المنتدى">
+      <div id="forumGroups"></div>
+      <section id="forumLatest" aria-label="أحدث المواضيع"></section>
+      <details class="forum-composer">
+        <summary>اسم العرض الذي يظهر للناس</summary>
+        <form id="forumProfileForm">
+          <label for="forumProfileName">اسم العرض (من حرفين إلى ٦٠ حرفًا، بلا بريد إلكتروني)</label>
+          <input type="text" id="forumProfileName" maxlength="60" placeholder="مثال: أبو عبد الله">
+          <div class="forum-composer-foot"><button class="forum-btn forum-btn-gold" type="submit">احفظ الاسم</button></div>
+        </form>
+      </details>
+    </section>
+
+    <section id="forumCategoryView" aria-label="مواضيع القسم" hidden>
+      <p class="forum-crumbs"><a href="/v3/forum.html">→ كل الأقسام</a></p>
+      <div class="forum-hero">
+        <h1 id="forumCatTitle">القسم</h1>
+        <p class="forum-hero-lede" id="forumCatSummary"></p>
+        <div class="forum-actions" id="forumCatBadges"></div>
+      </div>
+      <div id="forumThreads"></div>
+      <div class="forum-pager" id="forumPager"></div>
+      <div id="forumComposer"></div>
+    </section>
+    </div>
+  </div>
+  </main>
+
+  <footer class="colophon">
+    <span>استراحة أهل الأثر — مجلس العلم والذكر</span>
+    <nav class="footer-legal">
+      <a href="/v3/council">عن المنصة</a>
+      <a href="/v3/contact.html">اتصل بنا</a>
+      <a href="/v3/privacy.html">الخصوصية</a>
+      <a href="/v3/terms.html">الشروط</a>
+    </nav>
+  </footer>
+</div>
+<nav class="forum-bottomnav" aria-label="تنقل سريع">
+  <a href="/v3/">الرئيسية</a>
+  <a href="/v3/library">المكتبة</a>
+  <a href="/v3/questions">السؤال</a>
+  <a href="/v3/forum.html" aria-current="page">المنتدى</a>
+  <a href="/v3/account">حسابي</a>
+  <a href="/v3/forum-verification.html">المراجعة والتحقق</a>
+</nav>
+</body>
+</html>
