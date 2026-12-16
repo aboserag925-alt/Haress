@@ -77,7 +77,7 @@ jobs:
       # production-bound builds only; pull request previews skip the ~390 MB of PDFs.
       - name: Set up Python for library assets
         if: github.event_name != 'pull_request'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
