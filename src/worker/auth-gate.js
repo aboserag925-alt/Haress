@@ -1,19 +1,24 @@
 'use strict';
 
 /**
- * بوابة توافق للحسابات: تُمرّر الرمز كما هو إلى Supabase Auth ليتحقق منه مرة واحدة.
+ * بوابة توافق للحسابات: تتحقق من رمز Turnstile عبر Siteverify ثم تُمرّره إلى Supabase Auth.
  *
  *   POST /api/auth/login   { email, password, turnstileToken }
  *   POST /api/auth/signup  { email, password, turnstileToken }
  *
- * لا تستدعي Siteverify هنا: التحقق المزدوج يستهلك الرمز.
- * الحماية الفعلية تتطلب تمكين CAPTCHA/Turnstile في إعدادات Supabase Auth.
- * لا تنشر هذه البوابة دون التحقق من إعدادات Supabase للبيئة المستهدفة.
+ * التحقق هنا سيرفري وفاشل مغلقًا (fail-closed): نجاح Siteverify + مطابقة action و hostname،
+ * وأي تعذّر في التحقق نفسه يُرفض ولا يُمرَّر الطلب إلى Supabase.
+ * ملاحظة تشغيلية: رمز Turnstile أحادي الاستخدام، ويُستهلك في Siteverify هنا ثم يُمرَّر إلى Supabase.
+ * لذلك لا تُفعّل CAPTCHA/Turnstile في إعدادات Supabase Auth مع هذا المسار وإلا رُفضت كل محاولة
+ * دخول أو تسجيل حقيقية برسالة captcha_failed (انظر docs/auth-captcha-rollout.md).
  * مفتاح Supabase المنشور (publishable) عام بطبيعته؛ يُقرأ من SUPABASE_PUBLISHABLE_KEY أو من
  * رأس apikey القادم من المتصفح، ويُرسل فقط إلى SUPABASE_URL المضبوط في العامل.
  */
 
 export const AUTH_TURNSTILE_ACTION = 'auth';
+
+const TURNSTILE_SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+const TURNSTILE_TIMEOUT_MS = 10000;
 
 const MAX_BODY_BYTES = 8 * 1024;
 const GOTRUE_TIMEOUT_MS = 12000;
@@ -70,6 +75,40 @@ function sameOrigin(request) {
   }
 }
 
+async function verifyTurnstile(token, request, env, fetchImpl) {
+  const secret = String((env && env.TURNSTILE_SECRET_KEY) || '').trim();
+  if (!secret) return { ok: false, unavailable: true };
+  if (typeof token !== 'string' || token.length < 1 || token.length > 2048) return { ok: false, unavailable: false };
+  let expectedHostname;
+  try {
+    expectedHostname = new URL(request.headers.get('origin')).hostname.toLowerCase();
+  } catch {
+    return { ok: false, unavailable: false };
+  }
+  const form = new URLSearchParams();
+  form.set('secret', secret);
+  form.set('response', token);
+  const remoteAddress = String(request.headers.get('cf-connecting-ip') || '').trim();
+  if (remoteAddress) form.set('remoteip', remoteAddress);
+  try {
+    const result = await fetchImpl(TURNSTILE_SITEVERIFY_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: form.toString(),
+      signal: AbortSignal.timeout(TURNSTILE_TIMEOUT_MS)
+    });
+    if (!result.ok) return { ok: false, unavailable: true };
+    const payload = JSON.parse(await result.text());
+    const hostname = typeof payload.hostname === 'string' ? payload.hostname.toLowerCase() : '';
+    return {
+      ok: payload.success === true && payload.action === AUTH_TURNSTILE_ACTION && hostname === expectedHostname,
+      unavailable: false
+    };
+  } catch {
+    return { ok: false, unavailable: true };
+  }
+}
+
 function mapGoTrueError(status, payload, kind) {
   const code = String((payload && (payload.error_code || payload.code)) || '').toLowerCase();
   if (code === 'captcha_failed' || code === 'captcha_invalid' || code === 'captcha_protection_enabled') return [403, AUTH_ERRORS.turnstileFailed];
@@ -111,10 +150,17 @@ export async function authGateRoute(request, env, fetchImpl) {
     return json(400, { error: AUTH_ERRORS.badRequest });
   }
 
-  // Supabase Auth must validate this token via its native CAPTCHA integration.
-  // A local validation would consume the single-use token before Supabase receives it.
+  // Real server-side verification before Supabase: the token must be a genuine Turnstile
+  // solution for this hostname and the `auth` action. Verification failure itself is
+  // fail-closed (503) so an outage never turns into an open door.
   const token = body && typeof body.turnstileToken === 'string' ? body.turnstileToken : '';
   if (!token || token.length > 2048) return json(403, { error: AUTH_ERRORS.turnstileMissing });
+  const verification = await verifyTurnstile(token, request, env, fetchImpl);
+  if (!verification.ok) {
+    return verification.unavailable
+      ? json(503, { error: AUTH_ERRORS.turnstileUnavailable })
+      : json(403, { error: AUTH_ERRORS.turnstileFailed });
+  }
 
   const target = kind === 'login'
     ? origin + '/auth/v1/token?grant_type=password'
