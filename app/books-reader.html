@@ -1,1 +1,38 @@
-<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>قارئ كتب استراحة أهل الأثر</title><link rel="stylesheet" href="/v3/v3.css"><link rel="stylesheet" href="books-reader.css"><main><a href="/v3/">العودة للمجلس</a><h1 id="title">قارئ الكتب</h1><p id="scope"></p><p id="note"></p><p class="source" id="source"></p><nav><label>الجزء <select id="part"></select></label><button id="prev">السابقة</button><label>الصفحة <input id="page" type="number" min="1"></label><span id="total"></span><button id="next">التالية</button><a id="download" download>تحميل هذا الجزء PDF</a></nav><p id="status" role="status"></p><canvas id="canvas"></canvas></main><script type="module" src="/books-reader.js"></script></html>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>قارئ كتب استراحة أهل الأثر</title>
+  <link rel="stylesheet" href="/books-reader.css?v=20261213-reading1">
+</head>
+<body>
+  <main>
+    <a href="/v3/library#booksHeading">العودة إلى مكتبة PDF</a>
+    <h1 id="title">قارئ الكتب</h1>
+    <p id="scope"></p>
+    <p id="note"></p>
+    <p class="source" id="source"></p>
+    <nav aria-label="التنقل في الكتاب">
+      <label>الجزء <select id="part" disabled></select></label>
+      <button type="button" id="prev" disabled>السابقة</button>
+      <label>الصفحة <input id="page" type="number" min="1" disabled></label>
+      <span id="total"></span>
+      <button type="button" id="next" disabled>التالية</button>
+      <a id="download" download>تحميل الجزء PDF</a>
+    </nav>
+    <div class="reader-tools" aria-label="أدوات القراءة" role="group">
+      <button type="button" id="zoomOut" aria-label="تصغير الصفحة" disabled>−</button>
+      <output id="zoomValue" aria-label="نسبة التكبير">١٠٠٪</output>
+      <button type="button" id="zoomIn" aria-label="تكبير الصفحة" disabled>+</button>
+      <button type="button" id="readerTheme" aria-pressed="false">الوضع الليلي</button>
+      <button type="button" id="bookmarkPage" aria-pressed="false" disabled>حفظ الصفحة</button>
+      <label>العلامات <select id="savedPages" disabled><option value="">لا توجد علامات</option></select></label>
+    </div>
+    <p id="status" role="status"></p>
+    <button type="button" id="retryPage" hidden>إعادة المحاولة</button>
+    <div id="sheet" tabindex="0" role="region" aria-label="صفحة المستند"><canvas id="canvas" width="0" height="0"></canvas></div>
+  </main>
+  <script type="module" src="/books-reader.js?v=20261213-reading1"></script>
+</body>
+</html>
