@@ -178,7 +178,7 @@ jobs:
       - name: Restore readable text books (deploy only)
         if: inputs.deploy == true
         id: texts-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: app/v3/texts
           key: openiti-texts-${{ hashFiles('content/openiti-books.json') }}
