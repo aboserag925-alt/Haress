@@ -1887,28 +1887,41 @@ body:has(#media:not([hidden])) .masthead .primary-links button:first-child:not([
   --shadow-lift:0 2px 0 rgba(41,53,47,.04),0 18px 34px -14px rgba(41,53,47,.24);
 }
 
-/* ── ١ الوضع الداكن «ليل المجلس» بنفس الدرجات الهادية ───────────────────────── */
+/* ── ١ الوضع الداكن «غسق المجلس»: درجات وسط بين الغامق والفاتح ───────────────
+   أخضر غني بين الغامق والفاتح بدل الليل الغامق. كل نص فوق ٤.٥ تباين على أفتح كارت (#3F6450).
+   رموز --ms-night* بتتغير هنا في الداكن بس، فألواح المكتبة في الفاتح زي ما هي. */
 :root[data-theme=dark]{
-  --navy:#1A2A23; --navy-2:#1F2F28; --royal:#2A4038;
-  --gold:var(--ms-night-gold); --gold-2:#A8915F; --gold-soft:var(--ms-night-soft); --gold-pale:var(--ms-night-pale); --gold-deep:var(--ms-night-soft);
-  --paper:#15221C; --paper-deep:#1A2A23; --paper-white:#1F2F28; --panel:#1F2F28; --surface:#26382F;
+  --ms-night:#2C4A3B; --ms-night-2:#355745; --ms-night-3:#3F6450;
+  --ms-night-ink:#EDE6D6; --ms-night-cream:#F4EEE1; --ms-night-muted:#D3DDD4;
+  --ms-night-gold:#E6C27A; --ms-night-pale:#F2DDAE; --ms-night-soft:#EDD199;
+  --ms-night-line:rgba(230,194,122,.34);
+  --navy:#2C4A3B; --navy-2:#355745; --royal:#3F6450;
+  --gold:var(--ms-night-gold); --gold-2:#C9A35A; --gold-soft:var(--ms-night-soft); --gold-pale:var(--ms-night-pale); --gold-deep:var(--ms-night-soft);
+  --paper:#2C4A3B; --paper-deep:#305141; --paper-white:#355745; --panel:#355745; --surface:#3F6450;
   --cream:var(--ms-night-cream); --ink:var(--ms-night-ink); --muted:var(--ms-night-muted);
-  --forest:#2A4038; --forest-2:#1A2A23; --forest-soft:rgba(200,173,120,.11);
+  --forest:#3F6450; --forest-2:#305141; --forest-soft:rgba(230,194,122,.13);
   --bronze:var(--ms-night-gold); --bronze-soft:var(--ms-night-soft);
-  --line:var(--ms-night-line); --line-soft:rgba(200,173,120,.15);
-  --gold-grad:linear-gradient(135deg,var(--ms-night-pale),var(--ms-night-gold) 60%,#A8915F);
+  --line:var(--ms-night-line); --line-soft:rgba(230,194,122,.2);
+  --gold-grad:linear-gradient(135deg,var(--ms-night-pale),var(--ms-night-gold) 60%,#C9A35A);
   --id-cream:var(--ms-night-cream); --id-ink:var(--ms-night-ink); --id-muted:var(--ms-night-muted);
   --id-gold:var(--ms-night-gold); --id-gold-soft:var(--ms-night-soft); --id-gold-pale:var(--ms-night-pale);
-  --id-line:var(--ms-night-line); --id-line-soft:rgba(200,173,120,.15);
-  --id-green-950:#131E19; --id-green-900:#15221C; --id-green-800:#1A2A23; --id-green-700:#1F2F28;
+  --id-line:var(--ms-night-line); --id-line-soft:rgba(230,194,122,.2);
+  --id-green-950:#243E31; --id-green-900:#2C4A3B; --id-green-800:#305141; --id-green-700:#355745;
   --ring:var(--ms-night-soft);
-  --shadow-soft:0 10px 26px -14px rgba(0,0,0,.5); --shadow-lift:0 18px 34px -16px rgba(0,0,0,.6);
+  --shadow-soft:0 10px 26px -14px rgba(12,26,18,.45); --shadow-lift:0 18px 34px -16px rgba(12,26,18,.55);
 }
-:root[data-theme=dark],:root[data-theme=dark] body{background:radial-gradient(120% 70% at 50% 0%,#22332B 0%,#1A2A23 45%,#15221C 100%)}
-:root[data-theme=dark] .masthead::before,:root[data-theme=dark] .v3-live::before{background:linear-gradient(120deg,#1E2E27,#1A2A23 55%,#15221C)}
+:root[data-theme=dark],:root[data-theme=dark] body{background:radial-gradient(120% 70% at 50% 0%,#3A5F4B 0%,#2F5040 45%,#2A4738 100%)}
+:root[data-theme=dark] .masthead::before,:root[data-theme=dark] .v3-live::before{background:linear-gradient(120deg,#355745,#305141 55%,#2C4A3B)}
 :root[data-theme=dark] .workspace .side-nav{background:var(--panel)}
-:root[data-theme=dark] .drawer-panel{background:linear-gradient(180deg,#1F2F28,#18251F)}
+:root[data-theme=dark] .drawer-panel{background:linear-gradient(180deg,#355745,#2E4D3D)}
 :root[data-theme=dark] .masthead .primary-links button[aria-current="page"]{background:var(--ms-night-gold)!important;color:var(--ms-night)!important;border-color:transparent!important}
+/* بطاقة الصلاة والعناوين الصغيرة كان لونها مكتوب ثابت في nudge-v4 */
+:root[data-theme=dark] :is(.daily-prayer,.prayer-up-next){background:linear-gradient(135deg,#355745,#315343 60%,#385B49);border-color:var(--ms-night-line)}
+:root[data-theme=dark] .daily-prayer-times div{background:var(--ms-night);border:1px solid var(--line-soft)}
+:root[data-theme=dark] .daily-prayer-times div[aria-current]{background:var(--ms-night-3);box-shadow:inset 0 -2px var(--ms-night-gold)}
+:root[data-theme=dark] :is(#prayers .status,#prayers .notice){color:var(--ms-night-muted)!important}
+:root[data-theme=dark] :is(.eyebrow,.next-label,.index-caption,.side-nav-caption,.v3-timeline-slots time){color:var(--ms-night-soft)}
+:root[data-theme=dark] .haress-assist-bad{color:var(--ms-night-muted)}
 
 /* ── ٢ تدرج الخطوط ──────────────────────────────────────────────────────────── */
 :is(.scene-heading,.section-heading,.discovery-heading) :is(h1,h2){font-size:var(--fs-2xl);line-height:var(--lh-head)}
@@ -1976,7 +1989,8 @@ main h3{line-height:1.55}
 
 /* ── ٥ ألوان ثابتة قديمة كانت مشبعة: نفس المكان، بالدرجات الهادية ─────────── */
 .opening::before{background:radial-gradient(circle at 24% 42%,rgba(200,173,120,.16),transparent 42%),linear-gradient(180deg,#22332B 0%,#1A2A23 45%,#18251F 100%)!important}
-:root[data-theme=dark] .opening-copy{background:linear-gradient(160deg,#1F2F28,#1A2A23)}
+:root[data-theme=dark] .opening::before{background:radial-gradient(circle at 24% 42%,rgba(230,194,122,.18),transparent 42%),linear-gradient(180deg,#3D624E 0%,#305141 45%,#2C4A3B 100%)!important}
+:root[data-theme=dark] .opening-copy{background:linear-gradient(160deg,#3B604C,#305141)}
 :root[data-theme=dark] .opening h1 em{background:linear-gradient(180deg,var(--ms-night-pale),var(--ms-night-gold));-webkit-background-clip:text;background-clip:text}
 :root[data-theme=light] :is(.gold-action,.nav-item.is-active){background:var(--ms-green)!important;color:var(--ms-paper)!important;border-color:var(--ms-green)!important}
 :root[data-theme=light] .gold-action:hover{background:var(--ms-green-2)!important}
@@ -1989,7 +2003,7 @@ main h3{line-height:1.55}
    --forest و--navy بيُستخدموا لون نص في أماكن كتير (العناوين، أيقونات الوصول السريع، الشريط السفلي،
    زرار الإذاعة، زرار المظهر، الزرار الثانوي)، فبقوا فاتحين هاديين على الليل، والخلفيات القليلة اللي
    كانت بتستخدمهم اتثبّتت على درجات ليل غامقة. */
-:root[data-theme=dark]{--forest:#B9CCBF;--forest-2:#9FB7A8;--navy:var(--ms-night-cream);--royal:#2A4038}
+:root[data-theme=dark]{--forest:#C6DCCB;--forest-2:#B5CFBC;--navy:var(--ms-night-cream);--royal:#3F6450}
 :root[data-theme=dark] :is(.council-art,.v3-badge-completed){background:var(--ms-night-2)!important}
 :root[data-theme=dark] .media-filter.on,:root[data-theme=dark] .adhkar-choice.on{background:var(--ms-night-gold)!important;color:var(--ms-night)!important;border-color:var(--ms-night-gold)!important}
 :root[data-theme=dark] :is(.opening h1,.scene-heading h1,.scene-heading h2,.section-heading h2,.discovery-heading h2){color:var(--ms-night-cream)!important;-webkit-text-fill-color:currentColor}
