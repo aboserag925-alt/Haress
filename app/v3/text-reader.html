@@ -5,23 +5,35 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>قراءة الكتاب · استراحة أهل الأثر</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="/v3/text-reader.css?v=20261204-2">
+<link rel="stylesheet" href="/v3/text-reader.css?v=20261213-reading1">
 </head>
 <body>
-<header class="tr-bar"><a href="/v3/#media" class="tr-back">← مكتبة المجلس</a><h1 id="trTitle">جارٍ التحميل…</h1></header>
+<header class="tr-bar"><a href="/v3/library#textBooksSection" class="tr-back">← مكتبة المجلس</a><h1 id="trTitle">جارٍ التحميل…</h1></header>
 <main class="tr-main">
+  <aside class="tr-sidebar" aria-label="أدوات القراءة">
+    <div class="tr-tools">
+      <button type="button" id="trSmaller" aria-label="تصغير حجم النص">أ−</button>
+      <button type="button" id="trLarger" aria-label="تكبير حجم النص">أ+</button>
+      <button type="button" id="trTheme" aria-pressed="false">الوضع الليلي</button>
+      <button type="button" id="trBookmark" aria-pressed="false" disabled>حفظ علامة</button>
+    </div>
+    <details id="trMarksBox" class="tr-toc"><summary>العلامات المحفوظة</summary><p id="trMarksEmpty">لا توجد علامات محفوظة لهذا الكتاب.</p><ul id="trMarks"></ul></details>
+    <details id="trTocBox" class="tr-toc"><summary>الفهرس</summary><ol id="trToc"></ol></details>
+  </aside>
+  <div class="tr-content">
   <p id="trMeta" class="tr-meta"></p>
   <nav class="tr-nav" aria-label="التنقل في الكتاب">
-    <button type="button" id="trPrev">السابق</button>
+    <button type="button" id="trPrev" disabled>السابق</button>
     <label>الجزء <select id="trJump"></select></label>
-    <button type="button" id="trNext">التالي</button>
+    <button type="button" id="trNext" disabled>التالي</button>
   </nav>
-  <details id="trTocBox" class="tr-toc"><summary>الفهرس</summary><ol id="trToc"></ol></details>
-  <article id="trText" class="tr-text" aria-live="polite"></article>
-  <nav class="tr-nav tr-nav-bottom"><button type="button" id="trPrev2">السابق</button><button type="button" id="trNext2">التالي</button></nav>
+  <article id="trText" class="tr-text" tabindex="-1"></article>
+  <nav class="tr-nav tr-nav-bottom"><button type="button" id="trPrev2" disabled>السابق</button><button type="button" id="trNext2" disabled>التالي</button></nav>
   <p id="trStatus" class="tr-status" role="status"></p>
+  <button type="button" id="trRetry" hidden>إعادة تحميل الجزء</button>
   <footer class="tr-source" id="trSource"></footer>
+  </div>
 </main>
-<script src="/v3/text-reader.js?v=20261204-2"></script>
+<script src="/v3/text-reader.js?v=20261213-reading1"></script>
 </body>
 </html>
