@@ -11,15 +11,19 @@ import android.net.Uri;
 import android.os.Build;
 
 /**
- * Owns the notification channels and the adhan notification.
+ * Owns the notification channels and the adhan notifications.
  *
- * The adhan notification plays res/raw/adhan.mp3 as the channel sound, so the full
- * recording starts even when the app is closed and needs no background service.
+ * The adhan itself is played by {@link AdhanPlayerService} on the alarm stream, so the
+ * notification that goes with it sits on a silent channel: the recording must not start
+ * twice. The {@code adhan_v1} channel keeps the recording as its sound for the fallback
+ * path, when the system refuses to start the playback service in the background.
  */
 final class AdhanNotifications {
 
     /** Versioned id: Android keeps a channel's sound forever, so a new sound needs a new id. */
     static final String CHANNEL_ADHAN = "adhan_v1";
+    /** Silent channel for the playback service notification and its stop button. */
+    static final String CHANNEL_PLAYBACK = "adhan_playback";
     static final String CHANNEL_UPDATES = "haress_updates";
 
     private static final int ID_ADHAN = 1001;
@@ -54,12 +58,46 @@ final class AdhanNotifications {
         adhan.enableVibration(true);
         manager.createNotificationChannel(adhan);
 
+        // The playback notification is a control surface, not a sound: no sound, no badge.
+        NotificationChannel playback = new NotificationChannel(CHANNEL_PLAYBACK,
+                context.getString(R.string.channel_adhan_playback),
+                NotificationManager.IMPORTANCE_LOW);
+        playback.setDescription(context.getString(R.string.channel_adhan_playback_description));
+        playback.setSound(null, null);
+        playback.setShowBadge(false);
+        manager.createNotificationChannel(playback);
+
         NotificationChannel updates = new NotificationChannel(CHANNEL_UPDATES,
                 context.getString(R.string.channel_updates), NotificationManager.IMPORTANCE_DEFAULT);
         updates.setDescription(context.getString(R.string.channel_updates_description));
         manager.createNotificationChannel(updates);
     }
 
+    /** The notification shown while {@link AdhanPlayerService} plays the adhan. */
+    static Notification buildPlaybackNotification(Context context, String prayerName) {
+        ensureChannels(context);
+        Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Notification.Builder(context, CHANNEL_PLAYBACK)
+                : new Notification.Builder(context);
+        builder.setContentTitle(context.getString(R.string.adhan_title))
+                .setContentText(body(context, prayerName))
+                .setStyle(new Notification.BigTextStyle().bigText(body(context, prayerName)))
+                .setSmallIcon(R.drawable.ic_adhan)
+                .setContentIntent(openApp(context))
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setAutoCancel(false)
+                .setCategory(Notification.CATEGORY_ALARM)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .addAction(0, context.getString(R.string.adhan_stop),
+                        AdhanPlayerService.stopIntent(context));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        }
+        return builder.build();
+    }
+
+    /** Fallback adhan notification whose channel sound carries the recording. */
     static void showAdhan(Context context, String prayerName) {
         ensureChannels(context);
         NotificationManager manager =
@@ -68,16 +106,12 @@ final class AdhanNotifications {
             return;
         }
 
-        String body = prayerName == null || prayerName.trim().isEmpty()
-                ? context.getString(R.string.adhan_body)
-                : context.getString(R.string.adhan_body_named, prayerName.trim());
-
         Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? new Notification.Builder(context, CHANNEL_ADHAN)
                 : new Notification.Builder(context);
         builder.setContentTitle(context.getString(R.string.adhan_title))
-                .setContentText(body)
-                .setStyle(new Notification.BigTextStyle().bigText(body))
+                .setContentText(body(context, prayerName))
+                .setStyle(new Notification.BigTextStyle().bigText(body(context, prayerName)))
                 .setSmallIcon(R.drawable.ic_adhan)
                 .setContentIntent(openApp(context))
                 .setAutoCancel(true)
@@ -97,6 +131,13 @@ final class AdhanNotifications {
         if (manager != null) {
             manager.cancel(ID_ADHAN);
         }
+    }
+
+    private static String body(Context context, String prayerName) {
+        if (prayerName == null || prayerName.trim().isEmpty()) {
+            return context.getString(R.string.adhan_body);
+        }
+        return context.getString(R.string.adhan_body_named, prayerName.trim());
     }
 
     private static PendingIntent openApp(Context context) {

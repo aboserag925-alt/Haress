@@ -31,7 +31,7 @@ test('manifest declares the local alarm pieces and no push service', function ()
 test('the adhan sound ships with the app', function () {
   const sound = path.join(mainRoot, 'res', 'raw', 'adhan.mp3');
   assert.ok(fs.existsSync(sound), 'res/raw/adhan.mp3 is missing');
-  assert.ok(fs.statSync(sound).size > 200 * 1024, 'the adhan recording looks truncated');
+  assert.ok(fs.statSync(sound).size > 2 * 1024 * 1024, 'the adhan recording looks truncated');
 });
 
 test('gradle uses the Adhan calculation library and drops Firebase', function () {
@@ -78,8 +78,37 @@ test('the schedule is rebuilt after boot, a clock change and every alarm', funct
   assert.match(boot, /ACTION_MY_PACKAGE_REPLACED/);
   assert.match(boot, /AdhanScheduler\.schedule/);
   const alarm = read('AdhanAlarmReceiver.java');
-  assert.match(alarm, /AdhanNotifications\.showAdhan/);
+  assert.match(alarm, /AdhanPlayerService\.play/);
   assert.match(alarm, /AdhanScheduler\.schedule/);
+});
+
+test('the adhan plays the whole recording from a foreground service on the alarm stream', function () {
+  assert.match(manifest, /android\.permission\.FOREGROUND_SERVICE/);
+  assert.match(manifest, /android\.permission\.FOREGROUND_SERVICE_MEDIA_PLAYBACK/);
+  assert.match(manifest, /android\.permission\.WAKE_LOCK/);
+  assert.match(manifest, /android:name="\.AdhanPlayerService"[\s\S]*?android:foregroundServiceType="mediaPlayback"/);
+  assert.match(manifest, /android:name="\.AdhanPlayerService"[\s\S]*?android:exported="false"/);
+
+  const service = read('AdhanPlayerService.java');
+  assert.match(service, /extends Service/);
+  assert.match(service, /MediaPlayer/);
+  assert.match(service, /AudioAttributes\.USAGE_ALARM/);
+  assert.match(service, /R\.raw\.adhan/);
+  assert.match(service, /FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK/);
+  assert.match(service, /PARTIAL_WAKE_LOCK/);
+  assert.match(service, /startForegroundService/);
+  assert.match(service, /ACTION_STOP/);
+  assert.match(service, /AdhanNotifications\.showAdhan/, 'the fallback to the channel sound is gone');
+});
+
+test('the playback notification is silent and carries a stop button', function () {
+  const notifications = read('AdhanNotifications.java');
+  assert.match(notifications, /CHANNEL_PLAYBACK = "adhan_playback"/);
+  assert.match(notifications, /IMPORTANCE_LOW/);
+  assert.match(notifications, /playback\.setSound\(null, null\)/);
+  assert.match(notifications, /R\.string\.adhan_stop/);
+  assert.match(strings, /name="adhan_stop"/);
+  assert.match(strings, /name="adhan_volume_note"/);
 });
 
 test('the app asks for the notification and exact-alarm permissions', function () {
