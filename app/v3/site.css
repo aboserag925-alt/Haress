@@ -2003,6 +2003,28 @@ main h3{line-height:1.55}
 :root[data-theme=dark] #pushSoft > button:nth-of-type(2){background:var(--ms-night-gold)!important;color:var(--ms-night)!important}
 :root[data-theme=dark] .v4-mobile-nav button:active{background:var(--ms-night-3)!important;color:var(--ms-night-cream)!important}
 
+/* v3 home: المكتبة والدروس أولًا، وشريط مواقيت مختصر بعد وصول سريع */
+.daily-edu{display:grid;gap:8px}
+.daily-edu h2{margin:0;font-size:20px;line-height:1.4}
+.daily-edu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.daily-edu-card{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:116px;padding:12px;border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--ink);font:inherit;text-align:start;text-decoration:none;cursor:pointer}
+.daily-edu-card:first-child{background:linear-gradient(135deg,#f4f8ed,#e2efe5 62%,#f4efdc);border-color:#bacfbd}
+[data-theme=dark] .daily-edu-card:first-child{background:linear-gradient(135deg,#22372b,#154332 60%,#203d36);border-color:#557e64}
+.daily-edu-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--forest-soft);color:var(--forest);margin-block-end:6px}
+.daily-edu-card b{font-size:16px;line-height:1.35}
+.daily-edu-card small{font-size:12px;line-height:1.5;color:var(--muted)}
+.daily-edu-card:focus-visible{outline:2px solid var(--bronze);outline-offset:2px}
+.daily-prayer.is-strip{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;padding:10px 13px;border-radius:16px}
+.daily-prayer.is-strip .daily-prayer-label{margin:0;font-size:13.5px;font-weight:700}
+.daily-prayer.is-strip #dailyPrayerHeading{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.daily-prayer.is-strip #dailyPrayerDetails{grid-column:1;margin:0}
+.daily-prayer.is-strip #dailyPrayerDetails[hidden]{display:none}
+.daily-prayer.is-strip .daily-prayer-next{margin:0;justify-content:flex-start;gap:6px}
+.daily-prayer.is-strip .daily-prayer-next strong,.daily-prayer.is-strip .daily-prayer-next time{font-size:14px;line-height:1.5}
+.daily-prayer.is-strip #dailyPrayerCountdown,.daily-prayer.is-strip .daily-prayer-times{display:none}
+.daily-prayer.is-strip #dailyPrayerHint{margin:0;font-size:12px;line-height:1.5}
+.daily-prayer.is-strip .daily-prayer-action{grid-column:2;grid-row:1/span 2;margin:0;min-height:0;padding:2px 0;background:none;color:var(--bronze);font-size:12px;font-weight:700;white-space:nowrap;text-decoration:none}
+
 /* video-card.css */
 /* بطاقة الفيديو الموحّدة في الموقع: صورة الفيديو نفسها مقصوصة 16:9 (فتختفي الأشرطة السوداء التي
    تأتي في صورة يوتيوب الأصلية)، وشارة صغيرة بمدة الفيديو الحقيقية في زاوية الصورة، وعلامة تشغيل،
