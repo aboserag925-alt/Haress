@@ -111,6 +111,20 @@ test('shipped archive index is published (user approved Dec 3 2026) and every li
   assert.equal(groups.filter((g) => g.id === 'misc')[0].items.length, 7);
 });
 
+test('majlis 72 is a video entry that opens at the majlis itself (startSeconds)', () => {
+  const data = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'archive-audio.json'), 'utf8'));
+  const rows = media.archiveAudioItems(data);
+  const entry = rows.filter((r) => r.collection === 'muslim' && r.number === 72)[0];
+  assert.ok(entry, 'muslim 72 is in the library');
+  assert.equal(entry.kind, 'video');
+  assert.equal(entry.youtubeId, 'sL3WCpcGkII');
+  assert.equal(entry.startSeconds, 770);
+  assert.equal(entry.durationSeconds, 7168);
+  const series = media.sequence(rows.filter((r) => r.collection === 'muslim'));
+  const gap = series.filter((row) => row.missingNumber === 72 || (row.number === 72));
+  assert.ok(gap.length > 0, 'number 72 is no longer a gap');
+});
+
 test('a numbered series keeps every number in order and marks the missing ones', () => {
   const rows = media.sequence([
     { id: 'a', number: 1, part: 0, title: 'المجلس الأول' },
