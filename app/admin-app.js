@@ -24,13 +24,33 @@ const qaApi=apiBase+'/api/admin/answered-questions';
 const qaCategoryLabels={worship:'عبادات',transactions:'معاملات',creed:'عقيدة',family:'أسرة'};
 let qaItems=[];
 function qaStatus(message,error){status('qaStatusMessage',message,error)}
-function qaReset(){$('qaForm').reset();$('qaId').value='';$('qaCategory').value='worship';$('qaStatus').value='draft';$('qaSaveBtn').querySelector('span').textContent='حفظ السؤال'}
-function qaFill(item){$('qaId').value=item.id;$('qaQuestion').value=item.question;$('qaAnswer').value=item.answer;$('qaCategory').value=item.category;$('qaStatus').value=item.status;$('qaSaveBtn').querySelector('span').textContent='حفظ التعديلات';window.scrollTo({top:0,behavior:'smooth'})}
+function qaReset(){$('qaForm').reset();$('qaId').value='';$('qaCategory').value='worship';$('qaStatus').value='draft';$('qaSaveBtn').querySelector('span').textContent='حفظ السؤال';qaQuotes=[];qaRenderQuotes()}
+/* «الموقف»: أقوال الجواب. لا يُحفظ قول بلا نصّ وقائل وكتاب وموضع، والقاعدة نفسها في العامل. */
+let qaQuotes=[];
+function qaQuoteField(row,field,label,tag,value){
+  const wrap=document.createElement('label');wrap.className='field';wrap.textContent=label;
+  const input=document.createElement(tag);input.dataset.quoteField=field;
+  if(tag==='textarea'){input.rows=2;input.maxLength=1200;input.required=true}else if(field==='volume'||field==='page'||field==='chunk'){input.type='number';input.min='0'}else{input.maxLength=field==='book'?300:200}
+  input.value=value===undefined||value===null?'':String(value);wrap.appendChild(input);row.appendChild(wrap)}
+function qaQuoteRow(quote){const q=quote||{};const row=document.createElement('div');row.className='quote-row';
+  qaQuoteField(row,'text','النص الحرفي','textarea',q.text);
+  qaQuoteField(row,'speaker','القائل','input',q.speaker);
+  qaQuoteField(row,'book','الكتاب','input',q.book);
+  qaQuoteField(row,'volume','الجزء','input',q.volume);
+  qaQuoteField(row,'page','الصفحة','input',q.page);
+  qaQuoteField(row,'chunk','الجزء النصّي (بلا صفحات)','input',q.chunk);
+  const remove=document.createElement('button');remove.type='button';remove.className='danger';remove.textContent='حذف القول';
+  remove.onclick=function(){row.remove()};row.appendChild(remove);return row}
+function qaRenderQuotes(){const host=$('qaQuotes');if(!host)return;host.textContent='';qaQuotes.forEach(function(quote){host.appendChild(qaQuoteRow(quote))})}
+function qaCollectQuotes(){const host=$('qaQuotes');if(!host)return[];const rows=[];Array.prototype.forEach.call(host.querySelectorAll('.quote-row'),function(row){const quote={};Array.prototype.forEach.call(row.querySelectorAll('[data-quote-field]'),function(input){const key=input.dataset.quoteField;const value=String(input.value||'').trim();if(!value)return;if(key==='volume'||key==='page'||key==='chunk'){const number=Number(value);if(Number.isFinite(number))quote[key]=number;return}quote[key]=value});if(quote.text)rows.push(quote)});return rows}
+function qaFill(item){$('qaId').value=item.id;$('qaQuestion').value=item.question;$('qaAnswer').value=item.answer;$('qaCategory').value=item.category;$('qaStatus').value=item.status;qaQuotes=(item.quotes||[]).slice();qaRenderQuotes();$('qaSaveBtn').querySelector('span').textContent='حفظ التعديلات';window.scrollTo({top:0,behavior:'smooth'})}
 function renderQa(){const list=$('qaList');list.textContent='';if(!qaItems.length){list.textContent='لا أسئلة وأجوبة بعد. أضف أول سؤال من النموذج أعلاه، وابقِه مسودة حتى تجهز.';return}qaItems.forEach(function(item){const article=document.createElement('article');article.className='item';const content=document.createElement('div');const title=document.createElement('h3');title.textContent=item.question;const meta=document.createElement('p');meta.textContent=(qaCategoryLabels[item.category]||item.category)+' · '+(item.status==='published'?'منشور':'مسودة');content.append(title,meta);const actions=document.createElement('div');actions.className='actions';const pub=document.createElement('button');pub.type='button';if(item.status==='published'){pub.className='unpub';pub.textContent='إلغاء النشر';pub.onclick=function(){qaSetStatus(item,'draft')}}else{pub.className='pub';pub.textContent='نشر';pub.onclick=function(){qaSetStatus(item,'published')}}const edit=document.createElement('button');edit.type='button';edit.textContent='تعديل';edit.onclick=function(){qaFill(item)};const remove=document.createElement('button');remove.type='button';remove.className='danger';remove.textContent='حذف';remove.onclick=async function(){if(!window.confirm('حذف هذا السؤال نهائيًا؟'))return;try{await request(qaApi+'/'+item.id,{method:'DELETE'});qaStatus('تم الحذف.');await loadQa()}catch(error){qaStatus(error.message,true)}};actions.append(pub,edit,remove);article.append(content,actions);list.append(article)})}
 async function loadQa(){try{const result=await request(qaApi);qaItems=result.items||[];renderQa()}catch(error){qaStatus(error.message,true)}}
-async function qaSetStatus(item,next){if(next==='published'&&!window.confirm('نشر هذا السؤال للزوار الآن؟'))return;try{await request(qaApi+'/'+item.id,{method:'PATCH',body:JSON.stringify({status:next})});qaStatus(next==='published'?'نُشر السؤال.':'أُعيد السؤال إلى المسودات.');await loadQa()}catch(error){qaStatus(error.message,true)}}
-$('qaForm').addEventListener('submit',async function(event){event.preventDefault();const id=$('qaId').value;const payload={question:$('qaQuestion').value.trim(),answer:$('qaAnswer').value.trim(),category:$('qaCategory').value,status:$('qaStatus').value};$('qaSaveBtn').disabled=true;try{await request(id?qaApi+'/'+id:qaApi,{method:id?'PATCH':'POST',body:JSON.stringify(payload)});qaStatus(id?'تم حفظ التعديلات.':'حُفظ السؤال.');qaReset();await loadQa()}catch(error){qaStatus(error.message,true)}finally{$('qaSaveBtn').disabled=false}});
+async function qaSetStatus(item,next){if(next==='published'&&!(item.quotes&&item.quotes.length)&&!window.confirm('هذا الجواب بلا أقوال بمصادرها؛ سيُنشر جوابًا للفريق بلا نسبة إلى عالِم. أنشر؟'))return;if(next==='published'&&(item.quotes&&item.quotes.length)&&!window.confirm('نشر هذا السؤال للزوار الآن؟'))return;try{await request(qaApi+'/'+item.id,{method:'PATCH',body:JSON.stringify({status:next})});qaStatus(next==='published'?'نُشر السؤال.':'أُعيد السؤال إلى المسودات.');await loadQa()}catch(error){qaStatus(error.message,true)}}
+$('qaForm').addEventListener('submit',async function(event){event.preventDefault();const id=$('qaId').value;const payload={question:$('qaQuestion').value.trim(),answer:$('qaAnswer').value.trim(),category:$('qaCategory').value,status:$('qaStatus').value,quotes:qaCollectQuotes()};$('qaSaveBtn').disabled=true;try{await request(id?qaApi+'/'+id:qaApi,{method:id?'PATCH':'POST',body:JSON.stringify(payload)});qaStatus(id?'تم حفظ التعديلات.':'حُفظ السؤال.');qaReset();await loadQa()}catch(error){qaStatus(error.message,true)}finally{$('qaSaveBtn').disabled=false}});
 $('qaResetBtn').onclick=qaReset;
+$('qaAddQuote').onclick=function(){qaQuotes.push({});qaRenderQuotes()};
+qaRenderQuotes();
 
 /* Supervisor management */
 const supervisorsApi=apiBase+'/api/admin/supervisors';

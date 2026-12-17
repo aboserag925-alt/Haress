@@ -4,6 +4,7 @@ import {
   ANSWERED_CATEGORIES,
   answeredQuestionsAdminRoute,
   answeredQuestionsRoute,
+  normalizeQuotes,
   validateAnsweredQuestion
 } from './answered-questions.js';
 import { publicApiRoute, questionMessage } from './public-api.js';
@@ -80,18 +81,25 @@ function adminRequest(method, path, body) {
 }
 
 test('the public list asks for published rows only and returns four fields, no asker data', async () => {
-  const r = recorder({ rows: [{ id: ROW_ID, question: 'ما حكم صلاة الجماعة؟', answer: 'سنة مؤكدة.', category: 'worship', published_at: '2026-12-12T09:00:00Z', contact: 'leak@example.com' }] });
+  const r = recorder({ rows: [{ id: ROW_ID, question: 'ما حكم صلاة الجماعة؟', answer: 'سنة مؤكدة.', category: 'worship', published_at: '2026-12-12T09:00:00Z', contact: 'leak@example.com', quotes: [{ text: 'حديث', speaker: 'البخاري', book: 'صحيح البخاري', volume: 1, page: 6 }] }] });
   const response = await answeredQuestionsRoute(new Request(ORIGIN + '/api/answered-questions'), PUBLIC_ENV, r.fetchImpl);
   assert.equal(response.status, 200);
   const body = await response.json();
 
-  assert.deepEqual(body.items, [{ id: ROW_ID, question: 'ما حكم صلاة الجماعة؟', answer: 'سنة مؤكدة.', category: 'worship', publishedAt: '2026-12-12T09:00:00Z' }]);
+  assert.deepEqual(body.items, [{
+    id: ROW_ID,
+    question: 'ما حكم صلاة الجماعة؟',
+    answer: 'سنة مؤكدة.',
+    category: 'worship',
+    publishedAt: '2026-12-12T09:00:00Z',
+    quotes: [{ text: 'حديث', speaker: 'البخاري', book: 'صحيح البخاري', volume: 1, page: 6 }]
+  }]);
   assert.deepEqual(body.categories, ANSWERED_CATEGORIES);
 
   const call = r.calls[0];
   assert.equal(call.parts.path, '/rest/v1/answered_questions');
   assert.equal(call.parts.search.get('status'), 'eq.published');
-  assert.equal(call.parts.search.get('select'), 'id,question,answer,category,published_at');
+  assert.equal(call.parts.search.get('select'), 'id,question,answer,category,published_at,quotes');
   assert.equal(call.parts.search.get('order'), 'published_at.desc');
   assert.equal(call.init.headers.apikey, 'service-role-key');
   assert.match(response.headers.get('cache-control'), /public/);
@@ -141,7 +149,7 @@ test('only an admin reads the drafts; a stranger is refused', async () => {
   const list = await answeredQuestionsAdminRoute(adminRequest('GET', '/api/admin/answered-questions'), access, '/api/admin/answered-questions');
   assert.equal(list.status, 200);
   assert.deepEqual(await list.json(), { items: [{ id: ROW_ID, status: 'draft' }] });
-  assert.equal(access.calls[0].path, '/rest/v1/answered_questions?select=id,question,answer,category,status,created_at,updated_at,published_at&order=created_at.desc&limit=200');
+  assert.equal(access.calls[0].path, '/rest/v1/answered_questions?select=id,question,answer,category,status,created_at,updated_at,published_at,quotes&order=created_at.desc&limit=200');
 });
 
 test('a new question is saved as a draft unless the admin publishes it', async () => {
@@ -235,4 +243,40 @@ test('a question without a contact still goes through, and a bad one is refused'
 test('the Telegram message never carries a line break smuggled in the contact field', () => {
   assert.equal(questionMessage('سؤال', '', ''), 'سؤال جديد من الموقع:\n\nسؤال');
   assert.equal(questionMessage('سؤال', 'creed', 'a@b.c'), 'سؤال جديد من الموقع:\n\nسؤال\n\nالتصنيف: عقيدة\nوسيلة التواصل (اختيارية): a@b.c');
+});
+
+test('الأقوال: شكل واحد، ولا قول بلا نصّ وقائل وكتاب وموضع', () => {
+  assert.deepEqual(normalizeQuotes([{ text: ' إنما الأعمال بالنيات ', speaker: 'البخاري', book: 'صحيح البخاري', volume: 1, page: 6 }]).quotes,
+    [{ text: 'إنما الأعمال بالنيات', speaker: 'البخاري', book: 'صحيح البخاري', volume: 1, page: 6 }]);
+  assert.deepEqual(normalizeQuotes([]).quotes, []);
+  assert.deepEqual(normalizeQuotes(undefined).quotes, []);
+  assert.equal(normalizeQuotes('نص').error, 'الأقوال يجب أن تكون قائمة.');
+  assert.equal(normalizeQuotes([{ text: 'نص', book: 'كتاب', page: 1 }]).error, 'قائل القول مطلوب بحد أقصى ٢٠٠ حرف.');
+  assert.equal(normalizeQuotes([{ text: 'نص', speaker: 'س', book: 'ك' }]).error, 'كل قول يحتاج موضعًا: صفحة مطبوعة أو جزءًا في نصّ القارئ.');
+  assert.equal(normalizeQuotes([{ text: 'نص', speaker: 'س', book: 'ك', chunk: 2, extra: 1 }]).error, 'توجد حقول غير معروفة في أحد الأقوال.');
+  assert.equal(normalizeQuotes([{ text: 'نص', speaker: 'س', book: 'ك', chunk: 2, url: 'https://x.test/a' }]).error, 'رابط الموضع يجب أن يكون مسارًا داخليًا في الموقع.');
+  assert.equal(normalizeQuotes([{ text: 'نص', speaker: 'س', book: 'ك', chunk: 2, url: '/v3/text-reader.html?book=x&c=2' }]).quotes[0].url, '/v3/text-reader.html?book=x&c=2');
+  assert.equal(normalizeQuotes([{ text: 'نص', speaker: 'س', book: 'ك', page: 'ستة' }]).error, 'أرقام الجزء والصفحة والموضع يجب أن تكون أعدادًا صحيحة موجبة.');
+});
+
+test('the validator keeps quotes only when they carry a source and a position', () => {
+  const saved = validateAnsweredQuestion({ question: 'سؤال كافٍ', answer: 'جواب', category: 'creed', quotes: [{ text: 'نص', speaker: 'س', book: 'ك', page: 3 }] });
+  assert.deepEqual(saved.value.quotes, [{ text: 'نص', speaker: 'س', book: 'ك', page: 3 }]);
+  assert.equal(validateAnsweredQuestion({ question: 'سؤال كافٍ', answer: 'جواب', category: 'creed', quotes: [{ text: 'نص', speaker: 'س', book: 'ك' }] }).error,
+    'كل قول يحتاج موضعًا: صفحة مطبوعة أو جزءًا في نصّ القارئ.');
+});
+
+test('the public list falls back to the old columns before the quotes migration lands', async () => {
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(String(url));
+    if (String(url).includes('quotes')) return new Response('column answered_questions.quotes does not exist', { status: 400 });
+    return new Response(JSON.stringify([{ id: ROW_ID, question: 'سؤال كافٍ', answer: 'جواب', category: 'creed', published_at: null }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  const response = await answeredQuestionsRoute(new Request(ORIGIN + '/api/answered-questions'), PUBLIC_ENV, fetchImpl);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.deepEqual(body.items[0].quotes, []);
+  assert.equal(calls.length, 2);
+  assert.ok(calls[1].includes('select=id,question,answer,category,published_at&'));
 });

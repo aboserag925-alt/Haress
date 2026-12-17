@@ -23,6 +23,34 @@
     return '';
   }
 
+  /* الأقوال: نصٌّ حرفيّ لكل قول مع قائله وكتابه وموضعه (صفحة مطبوعة أو موضع في النص).
+     الشكل والقواعد في quote-card.js؛ ولو لم تُحمَّل الوحدة يبقى النصّ وحده بلا نسبة. */
+  function cardModule() {
+    if (typeof window !== 'undefined' && window.HaressQuoteCard) return window.HaressQuoteCard;
+    if (typeof module === 'object' && module.exports && typeof require === 'function') {
+      try { return require('./quote-card.js'); } catch (error) { return null; }
+    }
+    return null;
+  }
+
+  function normalizeQuotes(value) {
+    var rows = Array.isArray(value) ? value : [];
+    var card = cardModule();
+    if (card && typeof card.normalizeList === 'function') return card.normalizeList(rows);
+    return rows.map(function (row) {
+      if (!row || typeof row.text !== 'string' || !row.text.trim()) return null;
+      return {
+        text: row.text.trim(),
+        speaker: typeof row.speaker === 'string' ? row.speaker.trim() : '',
+        book: typeof row.book === 'string' ? row.book.trim() : '',
+        position: { kind: 'text', label: 'موضع في النص', detail: '', note: '' },
+        url: '',
+        draft: true,
+        missing: ['position']
+      };
+    }).filter(Boolean);
+  }
+
   /* كل صف يُقرأ بالحقول الأربعة المعروفة فقط؛ أي حقل زائد في الاستجابة لا يصل إلى الصفحة. */
   function normalizeItems(payload) {
     var rows = payload && Array.isArray(payload.items) ? payload.items : [];
@@ -37,7 +65,8 @@
         question: question,
         answer: answer,
         category: categoryLabel(row.category) ? row.category : '',
-        publishedAt: typeof row.publishedAt === 'string' ? row.publishedAt : ''
+        publishedAt: typeof row.publishedAt === 'string' ? row.publishedAt : '',
+        quotes: normalizeQuotes(row.quotes)
       });
     });
     return out;
@@ -109,6 +138,39 @@
     });
   }
 
+  /* جواب منشور: سؤال ← أقوال بمصادرها. جواب بلا أقوال منسوبة يظهر جوابًا للفريق
+     بنصّه، مع تنبيه أنه لا يُنسب إلى عالِم حتى تُرفق أقواله بمواضعها. */
+  function quotesBlock(item) {
+    var wrap = document.createElement('div');
+    var quotes = Array.isArray(item.quotes) ? item.quotes : [];
+    var card = cardModule();
+    if (quotes.length) {
+      var list = document.createElement('div');
+      list.className = 'quote-list';
+      quotes.forEach(function (quote) {
+        var node = card && typeof card.render === 'function' ? card.render(quote) : null;
+        if (node) { list.appendChild(node); return; }
+        var line = document.createElement('p');
+        line.className = 'usearch-inside-text';
+        line.textContent = quote.text;
+        list.appendChild(line);
+      });
+      var note = document.createElement('p');
+      note.className = 'quote-answer-note';
+      note.textContent = 'الجواب مجموع من الأقوال أعلاه، وكل قول منسوب إلى قائله ومصدره.';
+      wrap.append(list, note);
+      return wrap;
+    }
+    var answer = document.createElement('p');
+    answer.className = 'question-draft';
+    answer.textContent = item.answer;
+    var noSource = document.createElement('p');
+    noSource.className = 'quote-answer-note';
+    noSource.textContent = 'جواب الفريق بلا نصوص منسوبة بعد؛ لا يُنسب إلى عالِم حتى تُرفق أقواله بمواضعها.';
+    wrap.append(answer, noSource);
+    return wrap;
+  }
+
   function paint() {
     var host = document.getElementById('answeredItems');
     var statusEl = document.getElementById('answeredStatus');
@@ -119,7 +181,7 @@
     if (!visible.length) {
       statusEl.textContent = state.items.length
         ? 'لا توجد أسئلة وأجوبة في هذا التصنيف بعد.'
-        : 'لا توجد أسئلة وأجوبة منشورة بعد. اكتب سؤالك، وسيُنشر الجواب هنا إن وافق الفريق على نشره.';
+        : 'لا توجد أسئلة وأجوبة منشورة بعد. كل جواب يُنشر هنا على هيئة «موقف»: نصٌّ حرفيّ، وقائله، والكتاب والجزء والصفحة — أو موضعه في النصّ إن كان الكتاب بلا ترقيم صفحات.';
       return;
     }
     statusEl.textContent = 'الأسئلة المنشورة بإذن الفريق، بلا أي بيانات عن السائلين.';
@@ -141,10 +203,8 @@
       }
       var question = document.createElement('h3');
       question.textContent = item.question;
-      var answer = document.createElement('p');
-      answer.className = 'question-draft';
-      answer.textContent = item.answer;
-      article.append(head, question, answer);
+      article.append(head, question);
+      article.appendChild(quotesBlock(item));
       host.appendChild(article);
     });
   }
@@ -186,6 +246,7 @@
     filterByCategory: filterByCategory,
     countByCategory: countByCategory,
     formatDate: formatDate,
+    normalizeQuotes: normalizeQuotes,
     open: open,
     paint: paint,
     state: state

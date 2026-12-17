@@ -357,6 +357,28 @@
     return fragment;
   }
 
+  /* نتيجة داخل نصّ كتاب تُعرض «موقفًا»: نصٌّ حرفيّ، ثم القائل والكتاب والموضع.
+     الصفحة تُعرض فقط إن حملها نصّ المصدر، وإلا «موضع في النص» (app/v3/quote-card.js). */
+  function quoteView(doc, query, hit) {
+    var url = '/v3/text-reader.html?book=' + encodeURIComponent(doc.bookId) + '&c=' + (Number(hit.chunk) || 1);
+    var Q = typeof window !== 'undefined' ? window.HaressQuoteCard : null;
+    if (Q) {
+      var item = Q.fromSearchHit({
+        text: hit.text, page: hit.page, chunk: hit.chunk, offset: hit.offset, url: url, excerpt: true
+      }, { speaker: doc.author, book: doc.title });
+      var node = Q.render(item, { segments: hit.segments });
+      if (node) return node;
+    }
+    var fallback = el('div', 'usearch-inside-body');
+    var line = el('p', 'usearch-inside-text');
+    line.appendChild(highlight(hit.segments && hit.segments.length ? hit.segments : U.segments(hit.text, query)));
+    var where = 'الجزء ' + ar(Number(hit.chunk) || 1) + (hit.page ? ' · ' + hit.page : ' · موضع في النص');
+    var open = el('a', 'gold-action compact', 'افتح عند الموضع');
+    open.href = url;
+    fallback.append(line, el('p', 'usearch-where', 'موضع المطابقة: ' + where), open);
+    return fallback;
+  }
+
   function hitCard(hit, query) {
     var doc = hit.doc;
     var card = el('article', 'usearch-hit is-' + doc.type);
@@ -511,12 +533,13 @@
           var hit = U.scanSegments(segments, query);
           if (!hit) { box.replaceChildren(el('p', 'status', 'لم أجد الكلمة في المقطع المرشح. جرّب كلمة أخرى.')); return; }
           var cut = U.excerpt(hit.text, query, { before: 90, after: 220 });
-          var line = el('p', 'usearch-inside-text');
-          line.appendChild(highlight(cut.segments.length ? cut.segments : U.segments(hit.text, query)));
-          var where = 'الجزء ' + ar(hit.chunk) + (hit.page ? ' · ' + hit.page : '');
-          var open = el('a', 'gold-action compact', 'افتح عند الموضع');
-          open.href = '/v3/text-reader.html?book=' + encodeURIComponent(doc.bookId) + '&c=' + hit.chunk;
-          box.replaceChildren(el('p', 'usearch-where', 'موضع المطابقة: ' + where), line, open);
+          box.replaceChildren(quoteView(doc, query, {
+            text: cut.text || hit.text,
+            segments: cut.segments.length ? cut.segments : U.segments(hit.text, query),
+            page: hit.page,
+            chunk: hit.chunk,
+            offset: hit.offset
+          }));
         });
       });
     }).catch(function () {
@@ -554,12 +577,13 @@
         var found = U.scanBlocks(blocks, query, { chunk: n });
         if (!found) { step(n + 1); return; }
         var cut = U.excerpt(found.text, query, { before: 90, after: 220 });
-        var line = el('p', 'usearch-inside-text');
-        line.appendChild(highlight(cut.segments.length ? cut.segments : U.segments(found.text, query)));
-        var where = 'الجزء ' + ar(n) + (found.page ? ' · ' + found.page : '');
-        var open = el('a', 'gold-action compact', 'افتح عند الموضع');
-        open.href = '/v3/text-reader.html?book=' + encodeURIComponent(doc.bookId) + '&c=' + n;
-        box.replaceChildren(el('p', 'usearch-where', 'موضع المطابقة: ' + where), line, open);
+        box.replaceChildren(quoteView(doc, query, {
+          text: cut.text || found.text,
+          segments: cut.segments.length ? cut.segments : U.segments(found.text, query),
+          page: found.page,
+          chunk: n,
+          offset: found.offset
+        }));
       }).catch(function () {
         box.replaceChildren(el('p', 'status', 'تعذر تحميل أجزاء الكتاب. جرّب تاني.'));
       });

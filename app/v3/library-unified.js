@@ -416,12 +416,15 @@
   }
 
   /* علامة الصفحة في نصّ القارئ: بلوك [0, "الجزء:الصفحة"]. */
+  /* علامة الصفحة من نسخة المصدر: «ج:ص». الجزء صفر يعني كتابًا بلا أجزاء فتُعرض الصفحة وحدها،
+     وعلامة صفرية أو غائبة تعني أن النصّ بلا ترقيم صفحات مطبوعة: لا يُختلق رقم صفحة. */
   function pageLabel(marker) {
     var parts = String(marker || '').split(':');
     if (parts.length !== 2) return '';
     var volume = Number(parts[0]);
     var page = Number(parts[1]);
     if (!Number.isFinite(page) || page <= 0) return '';
+    if (!Number.isFinite(volume) || volume <= 0) return 'ص ' + arDigits(page);
     return 'ج ' + arDigits(volume) + ' / ص ' + arDigits(page);
   }
 

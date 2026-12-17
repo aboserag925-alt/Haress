@@ -1576,6 +1576,86 @@ body.is-lesson-page .scene:not(#lesson){display:none!important}
   .usearch-hit-match { font-size: .88rem; }
 }
 
+/* «الموقف»: نصٌّ حرفيّ + قائله + الكتاب + موضعه. نفس البطاقة في بحث المكتبة وفي «الأسئلة والأجوبة». */
+.quote-card {
+  display: grid;
+  gap: .3rem;
+  margin: 0;
+  padding: .6rem .7rem;
+  border-inline-start: 3px solid var(--gold, #c9a24b);
+  border-radius: 10px;
+  background: rgba(201, 162, 75, .08);
+}
+
+.quote-card.is-draft {
+  border-inline-start-style: dashed;
+}
+
+.quote-text {
+  margin: 0;
+  font: 400 .95rem/1.85 var(--serif, 'Noto Naskh Arabic', serif);
+  color: var(--ink, #efe8d6);
+}
+
+.quote-text mark {
+  background: rgba(201, 162, 75, .35);
+  color: inherit;
+  padding: 0 .1em;
+  border-radius: 3px;
+}
+
+.quote-source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem .6rem;
+  align-items: baseline;
+  font-size: .82rem;
+  color: var(--muted, #b9c7bc);
+}
+
+.quote-speaker {
+  color: var(--ink, #efe8d6);
+}
+
+.quote-position {
+  padding: .05rem .45rem;
+  border: 1px solid var(--line, #496455);
+  border-radius: 999px;
+  font-size: .75rem;
+}
+
+.quote-position.is-text {
+  border-style: dashed;
+}
+
+.quote-open {
+  color: var(--gold, #c9a24b);
+  font-size: .8rem;
+  text-decoration: none;
+}
+
+.quote-open:hover {
+  text-decoration: underline;
+}
+
+.quote-draft {
+  margin: 0;
+  font-size: .78rem;
+  color: var(--bronze, #c7b695);
+}
+
+.quote-list {
+  display: grid;
+  gap: .5rem;
+  margin: .45rem 0 0;
+}
+
+.quote-answer-note {
+  margin: .45rem 0 0;
+  font-size: .82rem;
+  color: var(--muted, #b9c7bc);
+}
+
 /* manuscript.css */
 /* هوية «ورق المخطوط»: نظام واحد بسطحين.
    الورق الفاتح للكتب والدروس والصفحات، و«ليل المجلس» للتسجيلات والمشغّل والفيديو.
