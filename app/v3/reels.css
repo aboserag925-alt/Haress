@@ -1,0 +1,225 @@
+/* ريلز: فيد عمودي على سطح «ليل المجلس» — فيديو واحد بيملا الشاشة، والسحب ينقل للي بعده.
+   صفحة مستقلة: مش بتحمّل site.css، فكل متغيّراتها هنا من نفس لوحة هوية «ورق المخطوط». */
+
+:root{
+  color-scheme:dark;
+  --r-night:#121D18; --r-night-2:#18251F; --r-night-3:#1F2F28;
+  --r-ink:#E9E1CE; --r-cream:#ECE4D2; --r-muted:#A8B1A6;
+  --r-gold:#C8AD78; --r-gold-soft:rgba(200,173,120,.28);
+  --r-display:'Amiri','Noto Naskh Arabic',serif;
+  --r-text:'IBM Plex Sans Arabic','Segoe UI',system-ui,sans-serif;
+  --r-top:56px;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  background:var(--r-night); color:var(--r-ink);
+  font-family:var(--r-text); font-size:15px; line-height:1.6;
+  overflow:hidden; overscroll-behavior:none;
+  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+}
+a{color:inherit}
+button{font:inherit;color:inherit}
+.reels-skip{position:absolute;inset-inline-start:-9999px;top:0;z-index:40;background:var(--r-gold);color:#121D18;padding:10px 16px;border-radius:0 0 12px 12px}
+.reels-skip:focus{inset-inline-start:0}
+
+.reels-shell{position:fixed;inset:0;overflow:hidden}
+
+/* ── الشريط العلوي: يعلو الفيد ولا يزيحه ───────────────────────────────── */
+.reels-top{
+  position:absolute;inset-inline:0;top:0;z-index:20;
+  height:calc(var(--r-top) + env(safe-area-inset-top));
+  padding:env(safe-area-inset-top) 14px 0;
+  display:flex;align-items:center;gap:10px;
+  background:linear-gradient(to bottom,rgba(18,29,24,.96),rgba(18,29,24,.72) 55%,rgba(18,29,24,0));
+  pointer-events:none;
+}
+.reels-top > *{pointer-events:auto}
+.reels-back{
+  display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:0 10px 0 6px;
+  border:1px solid var(--r-gold-soft);border-radius:999px;
+  background:rgba(18,29,24,.55);color:var(--r-cream);
+  font-size:13px;text-decoration:none;
+}
+.reels-back svg{width:18px;height:18px;transform:scaleX(-1)}
+.reels-back:hover{border-color:var(--r-gold)}
+.reels-brand{display:flex;align-items:baseline;gap:8px;margin:0;flex:1;min-width:0}
+.reels-brand b{font-family:var(--r-display);font-weight:700;font-size:20px;color:var(--r-gold);letter-spacing:0}
+.reels-brand small{font-size:12px;color:var(--r-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reels-count{margin:0;font-size:12px;color:var(--r-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* ── الفيد: بطاقة واحدة في الشاشة، والسحب بسناب ─────────────────────────── */
+.reels-feed{
+  height:100vh;height:100dvh;
+  overflow-y:auto;overflow-x:hidden;
+  scroll-snap-type:y mandatory;
+  scroll-behavior:smooth;
+  overscroll-behavior-y:contain;
+  scrollbar-width:none;
+  -webkit-overflow-scrolling:touch;
+}
+.reels-feed::-webkit-scrollbar{display:none}
+.reels-feed:focus-visible{outline:2px solid var(--r-gold);outline-offset:-2px}
+
+.reel{
+  position:relative;
+  height:100vh;height:100dvh;
+  scroll-snap-align:start;
+  scroll-snap-stop:always;
+  display:grid;grid-template-rows:minmax(0,1fr);
+  overflow:hidden;
+  background:var(--r-night-2);
+}
+
+/* المسرح: خلفية دافية من لوحة الموقع (أخضر داكن + ذهبي) مش سواد،
+   وفوقها الصورة المصغّرة مموّهة وخفيفة تعطي دفء الصورة نفسها. */
+.reel-stage{
+  position:relative;min-height:0;overflow:hidden;
+  display:grid;place-items:center;
+  padding:calc(var(--r-top) + env(safe-area-inset-top) + 10px) 0 calc(14px + env(safe-area-inset-bottom));
+  background:
+    radial-gradient(70% 34% at 50% 48%,rgba(200,173,120,.22) 0%,rgba(200,173,120,0) 70%),
+    radial-gradient(120% 58% at 50% 4%,rgba(200,173,120,.38) 0%,rgba(74,104,88,.40) 45%,rgba(31,47,40,0) 100%),
+    linear-gradient(178deg,#33493D 0%,#293D33 38%,#20302A 70%,#1A2620 100%);
+}
+.reel-backdrop{
+  position:absolute;inset:-14%;
+  width:128%;height:128%;object-fit:cover;
+  filter:blur(42px) saturate(1.3) brightness(1.18);
+  opacity:.62;
+  transform:scale(1.2);
+  pointer-events:none;
+}
+.reel-stage::after{
+  content:'';position:absolute;inset:0;
+  background:
+    radial-gradient(120% 55% at 50% 0%,rgba(200,173,120,.18) 0%,rgba(200,173,120,0) 62%),
+    linear-gradient(180deg,rgba(18,29,24,0) 0%,rgba(18,29,24,.14) 55%,rgba(18,29,24,.42) 100%);
+  pointer-events:none;
+}
+
+/* عمود واحد في وسط المسرح: الفيديو وتحته العنوان والزر، فوق الخلفية نفسها. */
+.reel-stack{
+  position:relative;z-index:2;
+  width:100%;display:grid;gap:16px;align-content:center;
+}
+
+/* الفيديو أفقي ١٦:٩ والإطار عمودي: الصورة تظهر كاملة بـcontain بلا أي قصّ،
+   والخلفية المموّهة من نفس الصورة تملأ الفراغ فوق وتحت بتغميق خفيف.
+   بعد التشغيل: المشغّل ١٦:٩ في وسط المسرح بنفس مقاس الفيديو. */
+.reel-frame{
+  position:relative;z-index:1;
+  width:100%;aspect-ratio:16/9;max-height:100%;
+  overflow:hidden;
+  background:#0B1310;
+}
+.reel[data-playing] .reel-frame{
+  border-radius:12px;border:1px solid rgba(200,173,120,.22);
+  box-shadow:0 18px 44px rgba(0,0,0,.45);
+}
+.reel-frame img{display:block;width:100%;height:100%;object-fit:contain}
+/* أثناء التشغيل المشغّل هو الظاهر، والصورة والزر يختفوا تحته. */
+.reel[data-playing] .reel-poster{opacity:0}
+.reel[data-playing] .reel-play{display:none}
+.reel-frame iframe{display:block;width:100%;height:100%;border:0}
+
+.reel-play{
+  position:absolute;inset:0;z-index:2;
+  display:grid;place-items:center;
+  border:0;background:transparent;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.reel-play:focus-visible{outline:2px solid var(--r-gold);outline-offset:-4px}
+.reel-play-mark{
+  display:inline-flex;align-items:center;gap:8px;
+  min-height:56px;padding:0 20px 0 16px;border-radius:999px;
+  border:1px solid var(--r-gold);
+  background:rgba(18,29,24,.72);
+  box-shadow:0 10px 30px rgba(0,0,0,.35);
+  color:var(--r-cream);font-size:15px;font-weight:600;
+  transition:transform .18s ease,background .18s ease;
+}
+.reel-play:hover .reel-play-mark,.reel-play:focus-visible .reel-play-mark{background:rgba(200,173,120,.22);transform:scale(1.04)}
+.reel-play-mark svg{width:20px;height:20px;flex:none}
+.reel-play-label{display:inline;font:inherit;white-space:nowrap}
+
+/* ── تحت الفيديو مباشرة، فوق الخلفية المموّهة: العنوان والتاريخ والزر ────── */
+.reel-info{
+  position:relative;z-index:3;
+  padding:0 18px;
+  display:grid;gap:10px;justify-items:center;text-align:center;
+}
+.reel-title{
+  margin:0;font-family:var(--r-display);font-weight:700;
+  font-size:clamp(20px,5.3vw,28px);line-height:1.5;color:var(--r-cream);
+  text-shadow:0 1px 12px rgba(18,29,24,.75);
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;
+}
+.reel-meta{margin:0;font-size:13px;color:#D9CFB8;display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:center}
+.reel-meta span{white-space:nowrap}
+.reel-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center}
+.reel-lesson{
+  display:inline-flex;align-items:center;gap:8px;
+  min-height:46px;padding:0 20px;border-radius:999px;
+  border:1px solid var(--r-gold);background:rgba(200,173,120,.12);
+  color:var(--r-cream);text-decoration:none;font-size:14.5px;font-weight:600;
+}
+.reel-lesson:hover{background:rgba(200,173,120,.22)}
+.reel-lesson:focus-visible{outline:2px solid var(--r-gold);outline-offset:2px}
+.reel-lesson svg{width:16px;height:16px;transform:scaleX(-1)}
+
+/* ── أزرار التنقل: للديسكتوب وحده (الموبايل بيسحب) ─────────────────────── */
+.reels-rail[hidden]{display:none}
+.reels-rail{
+  position:absolute;inset-inline-start:18px;top:50%;transform:translateY(-50%);
+  z-index:20;display:grid;gap:10px;
+}
+.reels-rail-btn{
+  width:44px;height:44px;border-radius:50%;
+  display:grid;place-items:center;cursor:pointer;
+  border:1px solid var(--r-gold-soft);background:rgba(18,29,24,.62);color:var(--r-cream);
+}
+.reels-rail-btn svg{width:22px;height:22px}
+.reels-rail-btn:hover:not(:disabled){border-color:var(--r-gold);background:rgba(200,173,120,.2)}
+.reels-rail-btn:disabled{opacity:.32;cursor:default}
+/* أزرار التنقل للشاشات العريضة بس؛ الموبايل بيسحب. */
+.reels-rail{display:none}
+@media (min-width:900px){.reels-rail{display:grid}}
+@media (pointer:coarse){.reels-rail{display:none!important}}
+
+/* ── حالات: تحميل، خطأ، نهاية الفيد ────────────────────────────────────── */
+.reel-placeholder{background:var(--r-night-2)}
+.reels-loader{display:grid;place-items:center;gap:14px;color:var(--r-muted);font-size:14px}
+.reels-spinner{
+  width:34px;height:34px;border-radius:50%;
+  border:2px solid rgba(200,173,120,.25);border-top-color:var(--r-gold);
+  animation:reels-spin .9s linear infinite;
+}
+@keyframes reels-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.reels-spinner{animation-duration:2.4s}.reels-feed{scroll-behavior:auto}}
+
+.reels-status{
+  position:absolute;inset-inline:16px;bottom:calc(20px + env(safe-area-inset-bottom));
+  z-index:30;margin:0;padding:12px 16px;border-radius:14px;
+  background:rgba(18,29,24,.96);border:1px solid var(--r-gold-soft);
+  color:var(--r-cream);font-size:13.5px;text-align:center;
+}
+.reels-status[hidden]{display:none}
+.reels-noscript{
+  position:fixed;inset:0;z-index:50;margin:0;display:grid;place-items:center;
+  background:var(--r-night);color:var(--r-cream);padding:24px;text-align:center;
+}
+.reels-noscript a{color:var(--r-gold)}
+
+.reels-status a{color:var(--r-gold);text-decoration:underline;text-underline-offset:3px}
+
+/* على الشاشات العريضة: الفيد في عمود ضيق في وسط الشاشة زي أي فيد ريلز */
+@media (min-width:900px){
+  .reels-feed{display:flex;flex-direction:column;align-items:center}
+  .reels-top{inset-inline:auto;left:50%;transform:translateX(-50%);width:min(100%,460px)}
+  /* أزرار التنقل جنب عمود الريلز نفسه، لا على حرف الشاشة. */
+  .reels-rail{inset-inline-start:auto;right:auto;left:calc(50% - 288px)}
+  .reel{width:min(100%,460px);flex:0 0 auto;border-inline:1px solid rgba(200,173,120,.12)}
+  body{background:#0C1512}
+}
