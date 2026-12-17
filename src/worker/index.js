@@ -37,8 +37,8 @@ const HOP_BY_HOP_HEADERS = new Set([
 // Each section of the v3 site has its own shareable address. They all serve the same page; the page
 // reads the path and opens the matching view (app/v3/routes.js keeps the list in step with this one).
 const V3_VIEW_PATH = /^\/v3\/(?:worship(?:\/(?:qibla|adhkar))?|library(?:\/hadith(?:\/bukhari)?)?|sections|questions(?:\/answered)?|council|account|suggestions|sponsors|greats|lectures|members)\/?$/;
-// /reels عنوان قصير لفيد الريلز، والملف نفسه /v3/reels.html.
-const REELS_PAGE_PATH = /^\/(?:v3\/)?reels\/?$/;
+// /reels عنوان قصير لفيد الريلز؛ الصفحة نفسها /v3/reels ويخدمها Assets مثل بقية صفحات /v3.
+const REELS_PAGE_PATH = /^\/reels\/?$/;
 const STATIC_FONT_PATH = /\.(?:woff2?|ttf|otf)$/i;
 const SHARED_ROOT_SCRIPTS = new Set(['/auth-client.js', '/runtime-config.js', '/supabase-config.js', '/turnstile-config.js', '/onesignal-config.js']);
 const STATIC_IMAGE_PATH = /\.(?:avif|webp|jpe?g|png|gif|svg|ico)$/i;
@@ -1101,11 +1101,13 @@ async function routeRequest(request, env, fetchImpl, ctx) {
     request = new Request(viewUrl.href, request);
   }
 
-  // فيد الريلز صفحة مستقلة: /reels (و/v3/reels) يخدمان /v3/reels.html نفسه.
+  // فيد الريلز صفحة مستقلة: /reels عنوان قصير إلى /v3/reels، والأصل يخدمه Assets كبقية
+  // صفحات /v3. لا نعيد الكتابة إلى /v3/reels.html: Assets يحوّل كل *.html إلى عنوانه النظيف،
+  // فتتحول /v3/reels إلى /v3/reels.html ثم ترجع /v3/reels، وهي حلقة تحويل لا تنتهي.
   if (['GET', 'HEAD'].includes(request.method) && REELS_PAGE_PATH.test(new URL(request.url).pathname)) {
     const reelsUrl = new URL(request.url);
-    reelsUrl.pathname = '/v3/reels.html';
-    request = new Request(reelsUrl.href, request);
+    reelsUrl.pathname = '/v3/reels';
+    return Response.redirect(reelsUrl.href, 307);
   }
 
   // خدمة الأصول الثابتة عبر ربط Cloudflare Assets (إن توفر).
