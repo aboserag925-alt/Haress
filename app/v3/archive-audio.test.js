@@ -37,13 +37,13 @@ test('coverage lists present and missing numbers; groups follow groupOrder', () 
 test('real index: published, every archived recording plus a video row, five sections', () => {
   assert.equal(real.published, true);
   const audio = real.items.filter((i) => i.file);
-  assert.equal(audio.length, 280);
+  assert.equal(audio.length, 281);
   // A bare file name can exist both as a release asset and inside an archive.org item; the source
   // prefix is what keeps two different recordings apart.
-  assert.equal(new Set(audio.map((i) => (i.release === true ? 'release:' : 'archive:') + i.file)).size, 280);
+  assert.equal(new Set(audio.map((i) => (i.release === true ? 'release:' : 'archive:') + i.file)).size, 281);
   const groups = new Set(real.items.map((i) => i.group));
   assert.equal(groups.size, 5);
-  assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, 281);
+  assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, 282);
 });
 
 test('real index: the Minshawi archive is its own section, played in place', () => {
