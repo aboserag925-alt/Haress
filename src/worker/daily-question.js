@@ -173,6 +173,11 @@ export async function dailyQuestionRoute(request, env, fetchImpl) {
     return null;
   }
   if (url.pathname !== '/api/daily-question') return null;
+  /* مفتاح واحد يوقف «سؤال اليوم» كله من غير كود: DAILY_QUESTION_ENABLED=false في متغيّرات
+     العامل، فترجع الصفحة بلا سؤال ويختفي الكارت. الافتراضي (أي قيمة غير false) مفعّل. */
+  if (String((env && env.DAILY_QUESTION_ENABLED) || '').trim().toLowerCase() === 'false') {
+    return jsonResponse(200, { item: null, categories: DAILY_CATEGORIES, disabled: true });
+  }
   const config = supabaseConfig(env);
   if (!config) return null;
   if (!['GET', 'HEAD'].includes(request.method)) {

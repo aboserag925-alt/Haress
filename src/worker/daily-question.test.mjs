@@ -88,6 +88,17 @@ test('فشل القراءة من قاعدة البيانات يُعلن ولا �
   assert.equal(response.status, 502);
 });
 
+test('مفتاح واحد يوقف سؤال اليوم بلا كود', async () => {
+  const { fetchImpl } = recorder({ rows: published });
+  const off = await dailyQuestionRoute(publicRequest(), { ...ENV, DAILY_QUESTION_ENABLED: 'false' }, fetchImpl);
+  assert.equal(off.status, 200);
+  const body = await off.json();
+  assert.equal(body.item, null);
+  assert.equal(body.disabled, true);
+  const on = await dailyQuestionRoute(publicRequest(), { ...ENV, DAILY_QUESTION_ENABLED: 'true' }, fetchImpl);
+  assert.equal((await on.json()).disabled, undefined);
+});
+
 test('الطريقة غير المدعومة والنقص في الإعدادات', async () => {
   const { fetchImpl } = recorder({ rows: published });
   assert.equal((await dailyQuestionRoute(publicRequest('POST'), ENV, fetchImpl)).status, 405);
