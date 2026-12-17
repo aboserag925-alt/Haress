@@ -1,0 +1,9 @@
+/* «سؤال اليوم» في الصفحة الرئيسية: كارت واحد بجواب مخفي ومصدر من المكتبة. */
+.daily-question { display: grid; gap: 10px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+.daily-question-label { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .02em; color: var(--bronze-soft, #b08b4f); }
+.daily-question h2 { margin: 0; font-size: 19px; line-height: 1.6; }
+.daily-question-text { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.8; }
+.daily-question-answer { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--line-soft, #eee7db); font-size: 15px; line-height: 1.9; }
+.daily-question-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.daily-question-actions .gold-action, .daily-question-actions .outline-action { min-height: 44px; display: inline-flex; align-items: center; padding: 0 16px; }
+.daily-question[hidden], .daily-question-answer[hidden] { display: none; }

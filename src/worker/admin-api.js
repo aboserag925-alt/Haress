@@ -7,6 +7,7 @@ import { agentChatRoute } from './agent-chat.js';
 import { agentHealthTargetsRoute } from './agent-health-targets.js';
 import { agentCenterRoute } from './agent-center.js';
 import { answeredQuestionsAdminRoute } from './answered-questions.js';
+import { dailyQuestionAdminRoute } from './daily-question.js';
 
 /**
  * Lectures, admin and health routes served natively by the Cloudflare Worker.
@@ -789,6 +790,8 @@ export async function adminApiRoute(request, env, fetchImpl) {
   const isSuggestionAdmin = pathname.startsWith('/api/admin/suggestions');
   const isAnsweredAdmin = pathname === '/api/admin/answered-questions' ||
     new RegExp('^/api/admin/answered-questions/' + UUID + '$', 'i').test(pathname);
+  const isDailyQuestionAdmin = pathname === '/api/admin/daily-questions' ||
+    new RegExp('^/api/admin/daily-questions/' + UUID + '$', 'i').test(pathname);
   const isSupervisorAdmin = pathname.startsWith('/api/admin/supervisors');
   const isStatsAdmin = pathname === '/api/admin/stats';
   const isUsernamesAdmin = pathname === '/api/admin/usernames' || pathname.startsWith('/api/admin/usernames/');
@@ -803,7 +806,7 @@ export async function adminApiRoute(request, env, fetchImpl) {
   const isLibraryRebuild = pathname === '/api/admin/library/rebuild';
   const isAssistantLog = pathname === '/api/admin/assistant/unanswered' || pathname === '/api/admin/assistant/questions';
   const isHealth = pathname === '/api/health';
-  if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isAnsweredAdmin && !isSupervisorAdmin && !isStatsAdmin && !isUsernamesAdmin && !isAuditAdmin && !isAgentCenter && !isAgentChat && !isAgentHealthTargets && !isMembersAdmin && !isLibraryRebuild && !isAssistantLog && !isHealth) return null;
+  if (!isLecture && !isLectureAdmin && !isSuggestionAdmin && !isAnsweredAdmin && !isDailyQuestionAdmin && !isSupervisorAdmin && !isStatsAdmin && !isUsernamesAdmin && !isAuditAdmin && !isAgentCenter && !isAgentChat && !isAgentHealthTargets && !isMembersAdmin && !isLibraryRebuild && !isAssistantLog && !isHealth) return null;
 
   const access = supabaseAccess(env, fetchImpl);
   if (!access) return (isAgentCenter || isAgentChat) ? jsonResponse(503,{error:'خدمة الوكلاء غير مهيأة.'},{'Cache-Control':'no-store'}) : null;
@@ -830,6 +833,7 @@ export async function adminApiRoute(request, env, fetchImpl) {
     if (isSupervisorAdmin) return await supervisorsRoute(request, access, pathname, env);
     if (isSuggestionAdmin) return await suggestionsAdminRoute(request, access, pathname);
     if (isAnsweredAdmin) return await answeredQuestionsAdminRoute(request, access, pathname);
+    if (isDailyQuestionAdmin) return await dailyQuestionAdminRoute(request, access, pathname);
     return await lectureRoute(request, access, pathname, env);
   } catch {
     // Any unexpected failure while serving a Supabase-backed route is reported, not deferred.

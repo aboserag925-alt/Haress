@@ -1,27 +1,35 @@
 (function () {
   'use strict';
-  /* مسار تعلّم تجريبي في المكتبة: كارت واحد في تبويب المكتبة، وشريط خطوة تحت مشغل الدرس.
-   الدروس تظهر بصورتها من يوتيوب عبر مكوّن بطاقة الفيديو نفسه المستعمل في الموقع،
-   والبيانات من نفس أرشيف القناة، والتقدّم على الجهاز وحده بلا حساب. */
+  /* مسارات التعلّم في المكتبة، وشريط المسار تحت مشغل الدرس.
+     الخطوات تُبنى من نفس بيانات الموقع: أرشيف قناة الشيخ على يوتيوب وأرشيف الصوتيات.
+     التقدّم على الجهاز دائمًا، ويُزامن للحساب المسجّل في صف user_data وحده (بلا جدول جديد). */
   var MODEL = window.HaressLearningPath;
   if (!MODEL) return;
 
-  var KEY = 'ahl-athar-path-' + MODEL.PILOT.id + '-v1';
+  var KEY = 'ahl-athar-paths-v2';
+  var LEGACY_KEY = 'ahl-athar-path-manahij-v1';
   var SLUG_PATH = /^\/v3\/lesson\/([A-Za-z0-9][A-Za-z0-9._-]{0,119})\/?$/;
-  var state = { steps: [], loaded: false };
+  var state = { paths: [], store: MODEL.emptyStore(), loaded: false };
 
   function storage() {
     try { return window.localStorage; } catch (error) { return null; }
   }
-  function readProgress() {
+  function readLocal() {
     var store = storage();
-    if (!store) return { done: [] };
-    try { return MODEL.parseProgress(store.getItem(KEY)); } catch (error) { return { done: [] }; }
+    if (!store) return MODEL.emptyStore();
+    var saved = MODEL.parseStore(store.getItem(KEY));
+    if (!Object.keys(saved.paths).length) {
+      /* نسخة المسار التجريبي القديمة: أرقام الدروس تُقرأ كما هي، فلا يضيع تقدّم أحد. */
+      var legacy = MODEL.parseStore(store.getItem(LEGACY_KEY));
+      if (legacy.paths.manahij) saved.paths.manahij = legacy.paths.manahij;
+    }
+    return saved;
   }
-  function saveProgress(progress) {
+  function writeLocal(next) {
+    state.store = next;
     var store = storage();
-    if (!store) return false;
-    try { store.setItem(KEY, MODEL.serializeProgress(progress)); return true; } catch (error) { return false; }
+    if (!store) return;
+    try { store.setItem(KEY, MODEL.serializeStore(next)); } catch (error) { /* تخزين ممتلئ: الصفحة تعمل بلا حفظ */ }
   }
   function make(tag, className, text) {
     var node = document.createElement(tag);
@@ -35,70 +43,121 @@
     var match = SLUG_PATH.exec(window.location.pathname);
     return match ? match[1] : '';
   }
-  function stepForSlug(slug) {
-    for (var i = 0; i < state.steps.length; i += 1) {
-      if (state.steps[i].href.indexOf('/' + slug) > -1) return state.steps[i];
+  function pathOfStep(key) {
+    for (var i = 0; i < state.paths.length; i += 1) {
+      for (var j = 0; j < state.paths[i].steps.length; j += 1) {
+        if (state.paths[i].steps[j].key === key) return state.paths[i];
+      }
     }
     return null;
   }
 
   /* بطاقة الدرس كما تظهر في بقية الموقع: صورة الفيديو من يوتيوب ومدة وعلامة تشغيل. */
-  function lessonCard(step) {
-    var VC = typeof window !== 'undefined' ? window.HaressVideoCard : null;
+  function videoCard(step, path) {
+    var VC = window.HaressVideoCard;
     if (VC && typeof VC.create === 'function') {
       return VC.create({
         id: step.videoId,
         title: step.title,
-        label: MODEL.lessonLabel(step),
+        label: MODEL.lessonLabel(step, path.short),
         durationSeconds: step.durationSeconds,
         href: step.href
       });
     }
     var link = make('a', 'path-fallback-card');
     link.href = step.href;
-    link.appendChild(make('b', '', MODEL.lessonLabel(step)));
+    link.appendChild(make('b', '', MODEL.lessonLabel(step, path.short)));
     link.appendChild(make('span', '', step.title));
     return link;
   }
 
-  function renderCard() {
-    var host = document.getElementById('pathSection');
-    if (!host || !state.steps.length) return;
-    var progress = readProgress();
-    var next = MODEL.nextStep(state.steps, progress);
-    var done = MODEL.doneCount(state.steps, progress);
-    clear(host);
+  function audioRow(step, path, done) {
+    var link = make('a', 'path-audio' + (done ? ' is-done' : ''));
+    link.href = step.href;
+    link.appendChild(make('span', 'path-audio-num', MODEL.toArabic(step.episode)));
+    var text = make('span', 'path-audio-text');
+    text.appendChild(make('b', '', step.title));
+    var meta = MODEL.durationLabel(step.durationSeconds);
+    text.appendChild(make('span', 'path-audio-meta', meta ? meta + (done ? ' · خلصته ✓' : '') : (done ? 'خلصته ✓' : '')));
+    link.appendChild(text);
+    return link;
+  }
+
+  function stepItem(step, path) {
+    var done = MODEL.isDone(state.store, path.id, step);
+    var item = make('li', 'path-item' + (done ? ' is-done' : ''));
+    item.appendChild(step.kind === 'audio' ? audioRow(step, path, done) : videoCard(step, path));
+    if (done && step.kind !== 'audio') item.appendChild(make('span', 'path-done-badge', 'خلصت ✓'));
+    return item;
+  }
+
+  function pathCard(path) {
+    var total = path.steps.length;
+    var done = MODEL.doneCount(path.steps, state.store, path.id);
+    var next = MODEL.nextStep(path.steps, state.store, path.id);
+    var card = make('article', 'path-card');
 
     var head = make('header', 'path-head');
-    head.appendChild(make('p', 'eyebrow', 'مسار تجريبي'));
-    head.appendChild(make('h3', '', MODEL.PILOT.title));
-    head.appendChild(make('p', 'path-summary', MODEL.PILOT.summary));
-    host.appendChild(head);
+    head.appendChild(make('p', 'eyebrow', 'مسار · ' + MODEL.toArabic(total) + ' دروس'));
+    head.appendChild(make('h3', '', path.title));
+    head.appendChild(make('p', 'path-summary', path.summary));
+    card.appendChild(head);
 
-    var count = make('span', 'path-count', MODEL.progressLabel(state.steps, progress));
-    count.setAttribute('aria-live', 'polite');
+    var count = make('span', 'path-count', MODEL.progressLabel(done, total));
     var bar = make('span', 'path-bar');
     var fill = make('i');
-    fill.style.width = Math.round((done / state.steps.length) * 100) + '%';
+    fill.style.width = Math.round((done / total) * 100) + '%';
     bar.appendChild(fill);
     var meter = make('div', 'path-progress');
     meter.append(count, bar);
-    host.appendChild(meter);
+    card.appendChild(meter);
 
     var cta = make('a', 'gold-action path-cta');
-    cta.href = next ? next.href : state.steps[0].href;
+    cta.href = next ? next.href : path.steps[0].href;
     cta.textContent = !next ? 'راجع المسار من الأول'
-      : (done === 0 ? 'ابدأ الدرس الأول' : 'كمّل من الدرس ' + MODEL.toArabic(next.episode));
-    host.appendChild(cta);
+      : (done === 0 ? 'ابدأ من ' + MODEL.lessonLabel(path.steps[0], path.short)
+        : 'كمّل من ' + MODEL.lessonLabel(next, path.short));
+    card.appendChild(cta);
 
-    var grid = make('div', 'path-grid');
-    state.steps.forEach(function (step) {
-      var finished = MODEL.isDone(progress, step.episode);
-      var item = make('div', 'path-item' + (finished ? ' is-done' : ''));
-      item.appendChild(lessonCard(step));
-      if (finished) item.appendChild(make('span', 'path-done-badge', 'خلصت ✓'));
-      grid.appendChild(item);
-    });
+    var steps = make('details', 'path-steps');
+    steps.appendChild(make('summary', '', 'دروس المسار (' + MODEL.toArabic(total) + ')'));
+    var list = make('ol', 'path-list');
+    path.steps.forEach(function (step) { list.appendChild(stepItem(step, path)); });
+    steps.appendChild(list);
+    card.appendChild(steps);
+
+    if (path.note) card.appendChild(make('p', 'path-note', path.note));
+    return card;
+  }
+
+  function resumeBar() {
+    var last = MODEL.resume(state.paths, state.store);
+    if (!last) return null;
+    var bar = make('div', 'path-resume');
+    var text = make('div', 'path-resume-text');
+    text.appendChild(make('span', 'path-resume-label', 'كمّل من حيث وقفت'));
+    text.appendChild(make('b', '', last.step.title));
+    text.appendChild(make('span', 'path-resume-path', last.path.title + ' · ' + MODEL.lessonLabel(last.step, last.path.short)));
+    bar.appendChild(text);
+    var go = make('a', 'outline-action path-resume-go', 'افتح الدرس');
+    go.href = last.step.href;
+    bar.appendChild(go);
+    return bar;
+  }
+
+  function renderPaths() {
+    var host = document.getElementById('pathSection');
+    if (!host || !state.paths.length) return;
+    clear(host);
+    var head = make('header', 'paths-head');
+    head.appendChild(make('p', 'eyebrow', 'من أول الكتاب إلى آخره'));
+    head.appendChild(make('h3', '', 'مسارات التعلّم'));
+    head.appendChild(make('p', 'path-summary', 'اختر مسارًا فتُرتَّب لك دروسه بالترتيب، ويُحفظ تقدّمك على هذا الجهاز، وكل مسار يكمل من حيث وقفت.'));
+    host.appendChild(head);
+    var resume = resumeBar();
+    if (resume) host.appendChild(resume);
+    var grid = make('div', 'paths-grid');
+    state.paths.forEach(function (path) { grid.appendChild(pathCard(path)); });
     host.appendChild(grid);
     host.hidden = false;
   }
@@ -106,15 +165,21 @@
   function renderStrip() {
     var host = document.getElementById('lessonPath');
     if (!host) return;
-    var step = stepForSlug(currentSlug());
-    if (!step) { host.hidden = true; clear(host); return; }
-    var progress = readProgress();
-    var done = MODEL.isDone(progress, step.episode);
-    var next = MODEL.stepAfter(state.steps, step.episode);
+    var slug = currentSlug();
+    var path = null;
+    var step = null;
+    state.paths.forEach(function (entry) {
+      entry.steps.forEach(function (candidate) {
+        if (!path && candidate.key === slug) { path = entry; step = candidate; }
+      });
+    });
+    if (!path || !step) { host.hidden = true; clear(host); return; }
+    var done = MODEL.isDone(state.store, path.id, step);
+    var next = MODEL.stepAfter(path.steps, step.key);
     clear(host);
 
     var main = make('div', 'lesson-path-main');
-    if (next) {
+    if (next && next.kind === 'video') {
       var thumb = make('img', 'lesson-path-thumb');
       thumb.src = MODEL.thumbUrl(next.videoId);
       thumb.alt = '';
@@ -125,21 +190,22 @@
       main.appendChild(thumb);
     }
     var text = make('div', 'lesson-path-text');
-    text.appendChild(make('span', 'lesson-path-label',
-      MODEL.PILOT.title + ' · الخطوة ' + MODEL.toArabic(step.episode) + ' من ' + MODEL.toArabic(state.steps.length)));
-    if (next) text.appendChild(make('span', 'lesson-path-next', 'اللي بعده: ' + MODEL.lessonLabel(next)));
+    var position = path.steps.map(function (entry) { return entry.key; }).indexOf(step.key) + 1;
+    text.appendChild(make('span', 'lesson-path-label', path.title + ' · الخطوة ' + MODEL.toArabic(position) + ' من ' + MODEL.toArabic(path.steps.length)));
+    if (next) text.appendChild(make('span', 'lesson-path-next', 'اللي بعده: ' + MODEL.lessonLabel(next, path.short)));
     main.appendChild(text);
     host.appendChild(main);
 
     var actions = make('div', 'lesson-path-actions');
     if (!done) {
-      var finish = make('button', 'gold-action', 'خلّصت الدرس، كمّل');
+      var finish = make('button', 'gold-action', next ? 'خلّصت الدرس، كمّل' : 'خلّصت المسار');
       finish.type = 'button';
       finish.addEventListener('click', function () {
-        saveProgress(MODEL.markDone(readProgress(), step.episode));
+        finish.disabled = true;
+        writeLocal(MODEL.markDone(state.store, path.id, step));
         if (next) { window.location.assign(next.href); return; }
         renderStrip();
-        renderCard();
+        renderPaths();
       });
       actions.appendChild(finish);
     } else if (next) {
@@ -153,19 +219,36 @@
     host.hidden = false;
   }
 
+  function render() {
+    renderPaths();
+    renderStrip();
+  }
+
   function load() {
     if (state.loaded) return;
     state.loaded = true;
-    fetch('/api/youtube-archive', { headers: { Accept: 'application/json' } })
-      .then(function (response) { return response && response.ok ? response.json() : null; })
-      .then(function (data) {
-        var items = data && Array.isArray(data.items) ? data.items : [];
-        state.steps = MODEL.stepsOf(items, MODEL.PILOT.series);
-        if (!state.steps.length) { state.loaded = false; return; }
-        renderCard();
-        renderStrip();
-      })
-      .catch(function () { state.loaded = false; });
+    state.store = readLocal();
+    var urls = ['/api/youtube-archive', '/v3/archive-audio.json'];
+    Promise.all(urls.map(function (url) {
+      return fetch(url, { headers: { Accept: 'application/json' } })
+        .then(function (response) { return response && response.ok ? response.json() : null; })
+        .catch(function () { return null; });
+    })).then(function (results) {
+      var archive = results[0] || {};
+      var audio = results[1] || {};
+      state.paths = MODEL.allPaths({
+        videos: Array.isArray(archive.items) ? archive.items : [],
+        audio: Array.isArray(audio.items) ? audio.items : []
+      });
+      if (!state.paths.length) { state.loaded = false; return; }
+      /* فتح درس داخل مسار يجعل هذا المسار هو «حيث وقفت». */
+      var slug = currentSlug();
+      if (slug) {
+        var path = pathOfStep(slug);
+        if (path) writeLocal(MODEL.setLast(state.store, path.id, slug));
+      }
+      render();
+    });
   }
 
   /* الدرس يُفتح مباشرة في صفحته؛ المكتبة تُفتح عند اختيارها. */

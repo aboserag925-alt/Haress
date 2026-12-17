@@ -646,6 +646,7 @@ async function telegramDocumentsRoute(request, fetchImpl) {
 import { paytabsRoute } from './paytabs.js';
 import { publicApiRoute } from './public-api.js';
 import { answeredQuestionsRoute } from './answered-questions.js';
+import { dailyQuestionRoute } from './daily-question.js';
 import { authGateRoute } from './auth-gate.js';
 import { adminApiRoute } from './admin-api.js';
 import { memberApiRoute } from './members.js';
@@ -1010,6 +1011,10 @@ async function routeRequest(request, env, fetchImpl, ctx) {
   // «الأسئلة والأجوبة»: قراءة عامة للأسئلة التي وافق الفريق على نشرها فقط، بلا أي بيانات سائل.
   const answeredQuestions = await answeredQuestionsRoute(request, env, fetchImpl);
   if (answeredQuestions) return answeredQuestions;
+
+  // «سؤال اليوم»: سؤال واحد منشور ومعتمد، بجوابه ومصدره من مكتبة الموقع.
+  const dailyQuestion = await dailyQuestionRoute(request, env, fetchImpl);
+  if (dailyQuestion) return dailyQuestion;
 
   // قسم المشتركين: كل ما فيه يُقرأ هنا بعد التحقق من رمز الجلسة وحالة الاشتراك،
   // ولا يُكشف محتواه لغير المشترك النشط.
