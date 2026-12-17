@@ -100,17 +100,23 @@ describe('reels API', () => {
     assert.equal(post.status, 405);
   });
 
-  it('serves /reels and /v3/reels from the same page file', async () => {
+  it('sends /reels to the clean /v3/reels page and leaves /v3/reels to Assets', async () => {
     const seen = [];
     const env = { ASSETS: { fetch: async (request) => {
       seen.push(new URL(request.url).pathname);
       return new Response('<!doctype html><html lang="ar" dir="rtl"><body>reels</body></html>', { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
     } } };
-    for (const path of ['/reels', '/reels/', '/v3/reels']) {
+    /* /reels عنوان قصير: تحويل إلى العنوان النظيف، لا إعادة كتابة إلى *.html — Assets يحوّل
+       *.html إلى عنوانه النظيف، فتكون إعادة الكتابة حلقة تحويل لا تنتهي (حادثة الإنتاج 2026-12-17). */
+    for (const path of ['/reels', '/reels/']) {
       const res = await handleRequest(new Request('https://x.test' + path), env, fakeFetch([]));
-      assert.equal(res.status, 200, path);
+      assert.equal(res.status, 307, path);
+      assert.equal(new URL(res.headers.get('location')).pathname, '/v3/reels');
     }
-    assert.deepEqual(seen, ['/v3/reels.html', '/v3/reels.html', '/v3/reels.html']);
+    assert.deepEqual(seen, [], 'the short address never reaches the assets by rewrite');
+    const page = await handleRequest(new Request('https://x.test/v3/reels'), env, fakeFetch([]));
+    assert.equal(page.status, 200, '/v3/reels is served like every other v3 page');
+    assert.deepEqual(seen, ['/v3/reels']);
     const other = [];
     await handleRequest(new Request('https://x.test/v3/library'), { ASSETS: { fetch: async (request) => { other.push(new URL(request.url).pathname); return new Response('ok', { status: 200 }); } } }, fakeFetch([]));
     assert.equal(other[0], '/v3/');
