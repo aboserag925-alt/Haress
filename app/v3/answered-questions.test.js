@@ -29,12 +29,33 @@ test('a published row keeps only the four public fields, whatever else the respo
     ]
   });
   assert.deepEqual(items, [
-    { id: 'a', question: 'ما حكم الوتر؟', answer: 'سنة.', category: 'worship', publishedAt: '2026-12-12T09:00:00Z' },
-    { id: 'b', question: 'سؤال', answer: 'جواب', category: '', publishedAt: '' }
+    { id: 'a', question: 'ما حكم الوتر؟', answer: 'سنة.', category: 'worship', publishedAt: '2026-12-12T09:00:00Z', quotes: [] },
+    { id: 'b', question: 'سؤال', answer: 'جواب', category: '', publishedAt: '', quotes: [] }
   ]);
-  assert.equal(Object.keys(items[0]).sort().join(','), 'answer,category,id,publishedAt,question');
+  assert.equal(Object.keys(items[0]).sort().join(','), 'answer,category,id,publishedAt,question,quotes');
   assert.deepEqual(answered.normalizeItems(null), []);
   assert.deepEqual(answered.normalizeItems({ items: 'nope' }), []);
+});
+
+test('الأقوال تُقرأ بصيغة «الموقف»، وما ليس قولًا يسقط', () => {
+  const items = answered.normalizeItems({ items: [{
+    id: 'q', question: 'سؤال كافٍ', answer: 'جواب', category: 'creed',
+    quotes: [
+      { text: ' إنما الأعمال بالنيات ', speaker: 'البخاري', book: 'صحيح البخاري', volume: 1, page: 6 },
+      { text: 'نص بلا موضع', speaker: 'البخاري', book: 'صحيح البخاري' },
+      { speaker: 'بلا نص' }
+    ]
+  }] });
+  assert.equal(items.length, 1);
+  assert.equal(items[0].quotes.length, 2);
+  assert.equal(items[0].quotes[0].text, 'إنما الأعمال بالنيات');
+  assert.equal(items[0].quotes[0].position.kind, 'page');
+  assert.equal(items[0].quotes[0].position.label, 'ج ١ / ص ٦');
+  assert.equal(items[0].quotes[0].draft, false);
+  /* قول بلا موضع يبقى مسودة ولا يُنسب. */
+  assert.equal(items[0].quotes[1].draft, true);
+  assert.deepEqual(answered.normalizeQuotes('nope'), []);
+  assert.deepEqual(answered.normalizeItems({ items: [{ id: 'q', question: 'سؤال كافٍ', answer: 'جواب', quotes: 'nope' }] })[0].quotes, []);
 });
 
 test('filtering and counting stay inside the four categories', () => {

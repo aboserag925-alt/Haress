@@ -27,10 +27,21 @@
 - الشروط: نفس webhook بوت المكتبة (`/api/telegram/webhook`) مسجّل ويعمل في الإنتاج، والبوت عضو في محادثة الأسئلة. البوت يستقبل الردود على رسائله حتى مع وضع الخصوصية في المجموعات.
 - الكود: `src/worker/question-replies.js`، ويستدعيه `processMediaUpdate` في `media-bot.js` قبل مسار ملفات المكتبة.
 
+## 2-ج) الأقوال بمصادرها («الموقف»)
+
+- كل جواب يُنشر بصيغة «الموقف»: سؤال، ثم أقوال حرفية، لكل قول قائله وكتابه وموضعه.
+- الموضع: رقم صفحة مطبوعة إن حملها نصّ المصدر، وإلا «موضع في النص» (الجزء النصّي والمقطع).
+  التفصيل في `docs/quote-format.md`.
+- لا يُقبل قول بلا نصّ حرفيّ أو بلا قائل أو بلا كتاب أو بلا موضع: العامل يرفضه
+  (`normalizeQuotes` في `src/worker/answered-questions.js`).
+- جواب بلا أقوال يظهر جوابًا للفريق بنصّه، مع تنبيه أنه لا يُنسب إلى عالِم.
+- التخزين: عمود `quotes` (jsonb، افتراضي `[]`) في `public.answered_questions`
+  (migration `20261217120000`). قبل تطبيقها يقرأ العامل الأسئلة بلا أقوال بدل أن يفشل.
+
 ## 3) القراءة العامة
 
 - الصفحة: `/v3/questions/answered` (وتظهر من زر «الأسئلة والأجوبة» داخل باب السؤال).
-- الـAPI: `GET /api/answered-questions` و`?category=worship|transactions|creed|family`. يطلب `status=eq.published` ويختار `id,question,answer,category,published_at` بأسمائها.
+- الـAPI: `GET /api/answered-questions` و`?category=worship|transactions|creed|family`. يطلب `status=eq.published` ويختار `id,question,answer,category,published_at,quotes` بأسمائها.
 - التخزين: جدول `public.answered_questions` (migration `20261212120000`). RLS مفعّل، ولا صلاحية لدور المتصفح؛ العامل يقرأ بمفتاح الخدمة مع شرط النشر.
 - الكاش: `public, max-age=60, s-maxage=300`، فنشر جواب يظهر خلال دقائق لا فورًا.
 
