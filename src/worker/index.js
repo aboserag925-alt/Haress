@@ -37,6 +37,8 @@ const HOP_BY_HOP_HEADERS = new Set([
 // Each section of the v3 site has its own shareable address. They all serve the same page; the page
 // reads the path and opens the matching view (app/v3/routes.js keeps the list in step with this one).
 const V3_VIEW_PATH = /^\/v3\/(?:worship(?:\/(?:qibla|adhkar))?|library(?:\/hadith(?:\/bukhari)?)?|sections|questions(?:\/answered)?|council|account|suggestions|sponsors|greats|lectures|members)\/?$/;
+// /reels عنوان قصير لفيد الريلز، والملف نفسه /v3/reels.html.
+const REELS_PAGE_PATH = /^\/(?:v3\/)?reels\/?$/;
 const STATIC_FONT_PATH = /\.(?:woff2?|ttf|otf)$/i;
 const SHARED_ROOT_SCRIPTS = new Set(['/auth-client.js', '/runtime-config.js', '/supabase-config.js', '/turnstile-config.js', '/onesignal-config.js']);
 const STATIC_IMAGE_PATH = /\.(?:avif|webp|jpe?g|png|gif|svg|ico)$/i;
@@ -660,6 +662,7 @@ import { lessonPageRoute, lessonOgImageRoute, lessonHref, loadArchiveLessons, du
 import { v3ViewHeadRoute } from './v3-view-head.js';
 import { lessonCatalog, lessonsApiRoute, sitemapRoute } from './lessons-api.js';
 import { lessonIndexRoute } from './lesson-index.js';
+import { reelsRoute } from './reels-api.js';
 export { MediaBotQueue } from './media-bot.js';
 export { SiteStats } from './site-stats.js';
 export { AdminDirectory } from './admin-directory.js';
@@ -1021,6 +1024,10 @@ async function routeRequest(request, env, fetchImpl, ctx) {
   });
   if (member) return member;
 
+  // فيد الريلز: أحدث فيديوهات القناة، بكاش على الحافة ومفتاح من البيئة وحده.
+  const reels = await reelsRoute(request, env, fetchImpl, { channelId: LIVE_CHANNEL_ID });
+  if (reels) return reels;
+
   // واجهة الدروس: درس واحد بكل حقوله، وبحث كل نتيجته تحمل رابط صفحتها.
   const lessonsApi = await lessonsApiRoute(request, env, fetchImpl, { channelId: LIVE_CHANNEL_ID, loadYoutube: () => youtubeItemsForApi(env, fetchImpl) });
   if (lessonsApi) return lessonsApi;
@@ -1092,6 +1099,13 @@ async function routeRequest(request, env, fetchImpl, ctx) {
     const viewUrl = new URL(request.url);
     viewUrl.pathname = '/v3/';
     request = new Request(viewUrl.href, request);
+  }
+
+  // فيد الريلز صفحة مستقلة: /reels (و/v3/reels) يخدمان /v3/reels.html نفسه.
+  if (['GET', 'HEAD'].includes(request.method) && REELS_PAGE_PATH.test(new URL(request.url).pathname)) {
+    const reelsUrl = new URL(request.url);
+    reelsUrl.pathname = '/v3/reels.html';
+    request = new Request(reelsUrl.href, request);
   }
 
   // خدمة الأصول الثابتة عبر ربط Cloudflare Assets (إن توفر).

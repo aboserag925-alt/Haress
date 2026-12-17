@@ -34,6 +34,7 @@ export const TRACKED_PAGES = new Set([
   '/v3/subscription.html',
   '/v3/terms.html',
   '/v3/text-reader.html',
+  '/v3/reels.html',
   '/books-reader.html'
 ]);
 
