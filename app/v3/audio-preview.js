@@ -31,9 +31,14 @@
   /* Fallback for pages where the library module has not loaded: read the index directly. */
   function directItems(data) {
     if (!data || data.published !== true || !Array.isArray(data.items)) return [];
+    var hidden = {};
+    (Array.isArray(data.collections) ? data.collections : []).forEach(function (c) {
+      if (c && c.id && c.hidden === true) hidden[String(c.id)] = true;
+    });
     var out = [];
     data.items.forEach(function (e) {
       if (!e || typeof e !== 'object' || e.release !== true) return;
+      if (hidden[String(e.collection || '')]) return;
       var file = String(e.file || '');
       if (!/^[^/\\]+\.(mp3|m4a)$/i.test(file)) return;
       if (!String(e.title || '').trim()) return;

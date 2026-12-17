@@ -103,3 +103,11 @@ test('video opens in a modal with close and share; audio keeps the in-row player
   assert.match(runtime, /e\.key === 'Escape'\) closeVideoModal/);
   assert.match(runtime, /function openAudioRow/);
 });
+
+test('real index: the draft bucket the Telegram sync fills is declared hidden, so a draft entry never reaches the page', () => {
+  const draft = (real.collections || []).find((c) => c.id === 'draft');
+  assert.ok(draft && draft.hidden === true);
+  const entry = { release: true, file: 'recrdings-000999.mp3', title: 'تسجيل غير واضح', collection: 'draft', group: null, groupOrder: 9, durationSeconds: 600 };
+  const items = media.archiveAudioItems({ ...real, items: real.items.concat([entry]) });
+  assert.ok(!items.some((i) => i.id === 'release:recrdings-000999.mp3'));
+});
