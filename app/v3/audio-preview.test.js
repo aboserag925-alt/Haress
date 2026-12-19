@@ -81,3 +81,11 @@ test('one player at a time: starting a recording stops the one already playing',
   assert.match(src, /audio\.parentNode\.removeChild\(audio\)/);
   assert.match(src, /audio\.addEventListener\('ended'/);
 });
+
+test('fallback reader also skips a hidden collection', () => {
+  const data = { published: true, collections: [{ id: 'draft', hidden: true }], items: [
+    { release: true, file: 'recrdings-000999.mp3', title: 'مسودة', collection: 'draft' },
+    { release: true, file: 'majlis-001.mp3', title: 'مجلس' }
+  ] };
+  assert.deepEqual(A.itemsFrom(data).map((i) => i.title), ['مجلس']);
+});
