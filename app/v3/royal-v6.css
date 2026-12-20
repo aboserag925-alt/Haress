@@ -413,3 +413,7 @@ html.doc-viewer-open,html.doc-viewer-open body{overflow:hidden}
 .scene-heading h1 em{color:var(--gold-deep);font-style:normal}
 .scene-heading h1:after{content:"";display:block;width:54px;height:4px;margin-top:10px;border-radius:4px;background:linear-gradient(90deg,#f1d37a,#c8932a)}
 @media(max-width:680px){.scene-heading h1{font-size:26px}}
+
+/* التنقل الرئيسي صار عشرة أقسام بعد إضافة «المنتدى»: بين ٦٨١ و١٢٤٠ بكسل يلتفّ إلى سطر ثانٍ
+   بدل أن يُقصّ آخر قسم خارج الشاشة. فوق ذلك العرض يتّسع له في سطر واحد كما كان. */
+@media(min-width:681px) and (max-width:1240px){.primary-links{gap:15px;flex-wrap:wrap;justify-content:flex-start}}
