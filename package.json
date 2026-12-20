@@ -21,6 +21,7 @@
     "vite": "^7.3.8"
   },
   "dependencies": {
+    "@sentry/cloudflare": "^11.28.0",
     "@supabase/supabase-js": "^2.118.0",
     "adhan": "^4.4.6"
   }

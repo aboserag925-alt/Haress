@@ -677,6 +677,7 @@ import { runHealthProbe } from './agent-health-probe.js';
 import { assistantRoute } from './assistant.js';
 import { dhikrGuardRoute } from './dhikr-guard.js';
 import { visitorLocationRoute } from './visitor-location.js';
+import { instrumentFetch } from './error-reporting.js';
 
 // Book PDFs are ~10-13 MB parts. Workers static assets answer a Range request for them with the
 // whole file (200), so pdf.js had to download every part in full before showing page 1, which
@@ -1188,9 +1189,9 @@ function apiNotFound() {
 }
 
 export default {
-  async fetch(request, env, ctx) {
-    return handleRequest(request, env, globalThis.fetch, ctx);
-  },
+  // الأخطاء غير المعالجة في طلبات الموقع تُبلَّغ إلى Sentry عبر السر SENTRY_DSN؛ بدون السر
+  // يبقى السلوك كما هو تمامًا. بلا تتبع أداء وبلا بيانات شخصية.
+  fetch: instrumentFetch((request, env, ctx) => handleRequest(request, env, globalThis.fetch, ctx)),
   // Cron: probe each agent's own health endpoint and record what answered. Inert until
   // AGENT_HEALTH_URLS names a URL, so a deploy of this handler reports nothing on its own.
   async scheduled(event, env, ctx) {
