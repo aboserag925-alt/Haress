@@ -35,7 +35,6 @@ public class AdhanSettingsActivity extends Activity {
     private Button openSystemSettings;
     private Button allowExactAlarms;
     private boolean updating;
-    private boolean pendingTest;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -88,14 +87,10 @@ public class AdhanSettingsActivity extends Activity {
         }
         boolean granted = grantResults.length > 0
                 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-        if (granted) {
+        if (granted && !AdhanSubscription.isEnabled(this)) {
             AdhanSubscription.apply(this, true);
             AdhanLocation.refresh(this);
-            if (pendingTest) {
-                playTestAdhan();
-            }
         }
-        pendingTest = false;
         refresh();
     }
 
@@ -153,23 +148,26 @@ public class AdhanSettingsActivity extends Activity {
         finish();
     }
 
-    /** The test needs the notification permission too, so ask for it on the way. */
+    /**
+     * Plays the recording the same way a prayer does. The sound does not need the
+     * notification permission, so the test plays even while the prompt is up.
+     */
     private void tryAdhan() {
-        if (!AdhanSubscription.notificationsAllowed(this)) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pendingTest = true;
-                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},
-                        REQUEST_NOTIFICATIONS);
-                return;
-            }
-            status.setText(R.string.adhan_status_blocked);
-            return;
+        if (!AdhanSubscription.notificationsAllowed(this)
+                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},
+                    REQUEST_NOTIFICATIONS);
         }
         playTestAdhan();
     }
 
     private void playTestAdhan() {
-        AdhanNotifications.showAdhan(this, getString(R.string.prayer_sample));
+        AdhanPlayerService.play(this, getString(R.string.prayer_sample));
+    }
+
+    private void stopAdhan() {
+        AdhanPlayerService.stop(this);
+        AdhanNotifications.cancel(this);
     }
 
     private int dp(int value) {
@@ -244,7 +242,12 @@ public class AdhanSettingsActivity extends Activity {
         openSystemSettings.setVisibility(View.GONE);
         content.addView(openSystemSettings);
 
+        TextView volumeNote = label(R.string.adhan_volume_note, 13f, 0xFF6B7B72, false);
+        volumeNote.setPadding(0, dp(10), 0, dp(2));
+        content.addView(volumeNote);
+
         content.addView(action(R.string.adhan_test, false, view -> tryAdhan()));
+        content.addView(action(R.string.adhan_stop, false, view -> stopAdhan()));
         content.addView(action(R.string.adhan_open_app, true, view -> openApp()));
 
         TextView privacy = label(R.string.adhan_privacy_note, 13f, 0xFF6B7B72, false);

@@ -7,6 +7,10 @@
     <!-- The five daily adhan alarms are scheduled on the device; no push is used. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- The adhan plays the full recording from a foreground service on the alarm stream. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
     <application
         android:name=".HaressApplication"
@@ -81,6 +85,12 @@
                     android:host="adhan" />
             </intent-filter>
         </activity>
+
+        <!-- Plays the adhan recording at full length on the alarm stream. -->
+        <service
+            android:name=".AdhanPlayerService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 
         <!-- Rings the adhan when a scheduled prayer alarm fires. -->
         <receiver

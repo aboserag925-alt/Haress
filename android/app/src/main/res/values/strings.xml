@@ -6,6 +6,8 @@
     <!-- Adhan notifications -->
     <string name="channel_adhan">الأذان</string>
     <string name="channel_adhan_description">تنبيه الأذان بصوت كامل</string>
+    <string name="channel_adhan_playback">تشغيل الأذان</string>
+    <string name="channel_adhan_playback_description">إشعار فيه زر إيقاف الأذان أثناء تشغيله (بدون صوت إضافي)</string>
     <string name="channel_updates">تنبيهات عامة</string>
     <string name="channel_updates_description">تنبيهات الدروس والبث</string>
     <string name="adhan_title">الأذان</string>
@@ -23,15 +25,17 @@
     <string name="adhan_status_on">الأذان مفعّل · أقرب صلاة بعد %1$d دقيقة.</string>
     <string name="adhan_status_on_soon">الأذان مفعّل · الصلاة القادمة قريبة.</string>
     <string name="adhan_status_off">الإشعارات متوقفة.</string>
-    <string name="adhan_status_blocked">الإشعارات ممنوعة من إعدادات النظام، فلن يظهر صوت الأذان.</string>
+    <string name="adhan_status_blocked">إشعارات التطبيق ممنوعة من إعدادات النظام: الصوت هيفضل يشتغل على صوت المنبّه، بس مفيش إشعار ظاهر.</string>
     <string name="adhan_open_settings">فتح إعدادات إشعارات النظام</string>
     <string name="adhan_allow_exact">السماح بالتنبيهات الدقيقة</string>
     <string name="adhan_place_known">المواقيت محسوبة على: %1$s</string>
     <string name="adhan_place_unknown">جارٍ تحديد مكانك التقريبي… والمواقيت على القاهرة لحد ما يوصل.</string>
     <string name="adhan_test">تجربة صوت الأذان</string>
+    <string name="adhan_stop">إيقاف الأذان</string>
+    <string name="adhan_volume_note">صوت الأذان بيمشي على درجة صوت المنبّه (Alarm) في الموبايل، فبيطلع كامل حتى لو الموبايل على صامت أو اهتزاز. لو درجة صوت المنبّه على صفر، ارفعها من أزرار الصوت واختار «المنبّه». وفي وضع «عدم الإزعاج» لازم تكون فئة «المنبّهات» مسموحة.</string>
     <string name="adhan_open_app">فتح التطبيق</string>
     <string name="adhan_privacy_note">لا يجمع التطبيق أي بيانات إضافية: المواقيت بتتحسب على جهازك من مكانك التقريبي، ومفيش أي إرسال لموقعك. يمكنك إيقاف الأذان من هنا في أي وقت.</string>
-    <string name="adhan_sound_credit">تسجيل الأذان من Wikimedia Commons برخصة CC0.</string>
+    <string name="adhan_sound_credit">أذان الشيخ محمد صديق المنشاوي رحمه الله، من المسجد الأموي بدمشق.</string>
     <string name="shortcut_adhan_short">إشعارات الأذان</string>
     <string name="shortcut_adhan_long">تشغيل أو إيقاف إشعارات الأذان</string>
 </resources>
