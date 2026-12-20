@@ -34,7 +34,7 @@ test('coverage lists present and missing numbers; groups follow groupOrder', () 
   assert.deepEqual(g.map((x) => x.name), ['ت', 'ب', 'أ']);
   assert.deepEqual(g[0].items.map((i) => i.number), [1, 2]);
 });
-test('real index: published, every archived recording plus a video row, five sections', () => {
+test('real index: published, every archived recording plus the video rows, five sections', () => {
   assert.equal(real.published, true);
   const audio = real.items.filter((i) => i.file);
   assert.equal(audio.length, 281);
@@ -43,7 +43,10 @@ test('real index: published, every archived recording plus a video row, five sec
   assert.equal(new Set(audio.map((i) => (i.release === true ? 'release:' : 'archive:') + i.file)).size, 281);
   const groups = new Set(real.items.map((i) => i.group));
   assert.equal(groups.size, 5);
-  assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, 282);
+  // الإجمالي = كل تسجيل صوتي + صفوف الفيديو، فلا يتعطّل الاختبار كلما أُضيف مجلس فيديو جديد
+  const videos = real.items.filter((i) => i.kind === 'video');
+  assert.equal(videos.length, 2);
+  assert.equal(media.archiveAudioItems({ published: true, items: real.items }).length, audio.length + videos.length);
 });
 
 test('real index: the Minshawi archive is its own section, played in place', () => {
