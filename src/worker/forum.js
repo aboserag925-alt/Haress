@@ -42,6 +42,16 @@ export const FORUM_SECTIONS = Object.freeze([
   { slug: 'dawah', group: 'dawah', label: 'ملتقى الدعاة وطلاب العلم', summary: 'مقالات الدعاة وطلاب العلم ومساهماتهم.', write: 'members' }
 ]);
 
+export const FORUM_ROLES = Object.freeze(['member', 'debater', 'editor']);
+
+/* من يكتب في قسم معيّن: المشرف دائمًا، ثم دور العضو من forum_profiles. */
+export function canWriteSection(section, isAdmin, role) {
+  if (isAdmin) return true;
+  if (!section) return false;
+  if (section.write === 'admins') return role === 'debater' || role === 'editor';
+  return true;
+}
+
 const SECTION_SLUGS = FORUM_SECTIONS.map(function (entry) { return entry.slug; });
 const SECTION_BY_SLUG = FORUM_SECTIONS.reduce(function (map, entry) { map[entry.slug] = entry; return map; }, {});
 
@@ -65,7 +75,10 @@ export const FORUM_ERRORS = Object.freeze({
   notConfigured: 'المنتدى غير متاح الآن.',
   upstream: 'تعذر تحميل المنتدى الآن. حاول بعد قليل.',
   signIn: 'سجّل الدخول أولًا لتكتب في المنتدى.',
-  notAdminSection: 'الكتابة في قسم الشبهات للمشرفين وحدهم.',
+  notAdminSection: 'الكتابة في هذا القسم للمشرفين والمحاورين المعتمدين.',
+  nameSaved: 'تم حفظ الاسم.',
+  nameInvalid: 'الاسم يجب أن يكون بين حرفين و٤٠ حرفًا، وبلا أقواس زاوية.',
+  locked: 'هذا الموضوع مقفل، ولا يُقبل فيه رد جديد.',
   section: 'القسم المطلوب غير معروف.',
   title: 'عنوان الموضوع يجب أن يكون بين ٦ و١٢٠ حرفًا.',
   body: 'نص الموضوع يجب أن يكون بين ٢٠ و٥٠٠٠ حرف.',
@@ -80,9 +93,9 @@ export const FORUM_ERRORS = Object.freeze({
 });
 
 const UUID = '[0-9a-f-]{36}';
-const TOPIC_COLUMNS = 'id,section,title,author_name,reply_count,created_at,last_activity_at';
+const TOPIC_COLUMNS = 'id,section,title,author_name,reply_count,created_at,last_activity_at,pinned,locked';
 const TOPIC_FULL_COLUMNS = TOPIC_COLUMNS + ',body,author_id';
-const REPLY_COLUMNS = 'id,author_name,body,created_at';
+const REPLY_COLUMNS = 'id,author_name,body,created_at,edited_at';
 
 function noStore(extra) {
   return { 'Cache-Control': 'no-store', Vary: 'Authorization', ...(extra || {}) };
@@ -151,7 +164,10 @@ export function topicView(row, withBody) {
     authorName: row.author_name || '',
     replyCount: Number(row.reply_count) || 0,
     createdAt: row.created_at || null,
-    lastActivityAt: row.last_activity_at || null
+    lastActivityAt: row.last_activity_at || null,
+    pinned: Boolean(row.pinned),
+    locked: Boolean(row.locked),
+    editedAt: row.edited_at || null
   };
   if (withBody) view.body = row.body || '';
   return view;
@@ -162,7 +178,8 @@ export function replyView(row) {
     id: row.id,
     authorName: row.author_name || '',
     body: row.body || '',
-    createdAt: row.created_at || null
+    createdAt: row.created_at || null,
+    editedAt: row.edited_at || null
   };
 }
 
@@ -242,6 +259,34 @@ export function sectionStats(rows) {
     }
   });
   return stats;
+}
+
+/** صف العضو في المنتدى: اسمه الدائم ودوره، أو null لمن لم يضع اسمًا بعد. */
+export async function profileFor(access, userId) {
+  if (!userId) return null;
+  const rows = await access.service(
+    '/rest/v1/forum_profiles?select=user_id,display_name,role&user_id=eq.' + encodeURIComponent(userId) + '&limit=1'
+  );
+  const row = Array.isArray(rows) ? rows[0] : null;
+  if (!row) return null;
+  return {
+    displayName: row.display_name || '',
+    role: FORUM_ROLES.includes(row.role) ? row.role : 'member'
+  };
+}
+
+/** الاسم الذي يُكتب به المنشور: الاسم الدائم إن وُجد، وإلا ما كتبه العضو، وإلا اسم الحساب. */
+export function authorNameFor(profile, provided, user) {
+  if (profile && profile.displayName) return profile.displayName;
+  return displayName(provided, user);
+}
+
+async function isAdminUser(access, request) {
+  try {
+    return Boolean(await access.authenticateAdmin(request));
+  } catch {
+    return false;
+  }
 }
 
 function sectionsResponse(rows) {
@@ -326,9 +371,10 @@ async function createTopicRoute(request, access) {
   if (checked.error) return jsonResponse(400, { error: checked.error });
 
   const section = SECTION_BY_SLUG[checked.value.section];
-  if (section.write === 'admins') {
-    const admin = await access.authenticateAdmin(request);
-    if (!admin) return jsonResponse(403, { error: FORUM_ERRORS.notAdminSection });
+  const profile = await profileFor(access, user.id).catch(function () { return null; });
+  const admin = section.write === 'admins' ? await isAdminUser(access, request) : false;
+  if (!canWriteSection(section, admin, profile ? profile.role : 'member')) {
+    return jsonResponse(403, { error: FORUM_ERRORS.notAdminSection });
   }
 
   if (await overLimit(access, 'forum_topics', user.id, FORUM_LIMITS.topicsPerHour)) {
@@ -340,7 +386,7 @@ async function createTopicRoute(request, access) {
     title: checked.value.title,
     body: checked.value.body,
     author_id: user.id,
-    author_name: displayName(checked.value.authorName, user),
+    author_name: authorNameFor(profile, checked.value.authorName, user),
     status: 'published'
   };
   const rows = await access.service('/rest/v1/forum_topics?select=' + TOPIC_COLUMNS, {
@@ -364,15 +410,17 @@ async function createReplyRoute(request, access, id) {
   if (checked.error) return jsonResponse(400, { error: checked.error });
 
   const topics = await access.service(
-    '/rest/v1/forum_topics?select=id,section,status&id=eq.' + encodeURIComponent(id) + '&limit=1'
+    '/rest/v1/forum_topics?select=id,section,status,locked&id=eq.' + encodeURIComponent(id) + '&limit=1'
   );
   const topic = Array.isArray(topics) ? topics[0] : null;
   if (!topic || topic.status !== 'published') return jsonResponse(404, { error: FORUM_ERRORS.topicNotFound });
+  if (topic.locked) return jsonResponse(403, { error: FORUM_ERRORS.locked });
 
   if (await overLimit(access, 'forum_replies', user.id, FORUM_LIMITS.repliesPerHour)) {
     return jsonResponse(429, { error: FORUM_ERRORS.tooMany }, noStore());
   }
 
+  const profile = await profileFor(access, user.id).catch(function () { return null; });
   const rows = await access.service('/rest/v1/forum_replies?select=' + REPLY_COLUMNS, {
     method: 'POST',
     headers: { Prefer: 'return=representation' },
@@ -380,13 +428,54 @@ async function createReplyRoute(request, access, id) {
       topic_id: id,
       body: checked.value.body,
       author_id: user.id,
-      author_name: displayName(checked.value.authorName, user),
+      author_name: authorNameFor(profile, checked.value.authorName, user),
       status: 'published'
     })
   });
   const item = Array.isArray(rows) ? rows[0] : null;
   if (!item) return jsonResponse(502, { error: FORUM_ERRORS.upstream });
   return jsonResponse(201, { reply: replyView(item) }, noStore());
+}
+
+/** حالة العضو في المنتدى: اسمه الدائم، ودوره، وما يستطيع الكتابة فيه. */
+async function meRoute(request, access) {
+  const user = await access.authenticate(request);
+  if (!user) return jsonResponse(401, { error: FORUM_ERRORS.signIn, code: 'signed_out' }, noStore());
+  const profile = await profileFor(access, user.id).catch(function () { return null; });
+  const admin = await isAdminUser(access, request);
+  return jsonResponse(200, {
+    displayName: profile && profile.displayName ? profile.displayName : displayName('', user),
+    permanentName: Boolean(profile && profile.displayName),
+    role: profile ? profile.role : 'member',
+    admin: admin,
+    canWriteShubuhat: canWriteSection(SECTION_BY_SLUG.shubuhat, admin, profile ? profile.role : 'member')
+  }, noStore());
+}
+
+/** حفظ الاسم الدائم للعضو. الاسم واحد لكل مشاركاته من الآن فصاعدًا. */
+async function saveMeRoute(request, access) {
+  const user = await access.authenticate(request);
+  if (!user) return jsonResponse(401, { error: FORUM_ERRORS.signIn, code: 'signed_out' }, noStore());
+  if (!isJson(request)) return jsonResponse(415, { error: FORUM_ERRORS.json });
+  const parsed = await readJson(request);
+  if (parsed.error === 413) return jsonResponse(413, { error: FORUM_ERRORS.tooLarge });
+  if (parsed.error) return jsonResponse(400, { error: FORUM_ERRORS.badRequest });
+  const body = parsed.body || {};
+  if (Object.keys(body).some(function (key) { return key !== 'displayName'; })) {
+    return jsonResponse(400, { error: FORUM_ERRORS.unknownField });
+  }
+  if (!validName(body.displayName)) return jsonResponse(400, { error: FORUM_ERRORS.nameInvalid });
+  const name = collapse(body.displayName).replace(/\s+/g, ' ');
+  await access.service('/rest/v1/forum_profiles?on_conflict=user_id', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+    body: JSON.stringify({
+      user_id: user.id,
+      display_name: name,
+      updated_at: new Date().toISOString()
+    })
+  });
+  return jsonResponse(200, { displayName: name, saved: true }, noStore());
 }
 
 export async function forumRoute(request, env, fetchImpl) {
@@ -406,6 +495,12 @@ export async function forumRoute(request, env, fetchImpl) {
   const topicMatch = url.pathname.match(new RegExp('^/api/forum/topics/(' + UUID + ')$', 'i'));
 
   try {
+    if (url.pathname === '/api/forum/me') {
+      if (read) return await meRoute(request, access);
+      if (method === 'PUT' || method === 'POST') return await saveMeRoute(request, access);
+      return jsonResponse(405, { error: FORUM_ERRORS.method }, { Allow: 'GET, HEAD, PUT' });
+    }
+
     if (url.pathname === '/api/forum/sections') {
       if (!read) return jsonResponse(405, { error: FORUM_ERRORS.method }, { Allow: 'GET, HEAD' });
       return await sectionsRoute(request, access);

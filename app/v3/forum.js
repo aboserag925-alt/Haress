@@ -9,7 +9,7 @@
   var NAME_KEY = 'haress-forum-name';
   var THEME_KEY = 'haress-forum-theme';
   var NEW_MS = 48 * 60 * 60 * 1000;
-  var state = { groups: [], sections: [], section: null, topic: null, token: null, signedIn: false, busy: false };
+  var state = { groups: [], sections: [], section: null, topic: null, token: null, signedIn: false, me: null, busy: false };
 
   /* أيقونات الأقسام: خطوط بسيطة بلون الذهب داخل مربع داكن، بلا أي صور خارجية. */
   var ICONS = {
@@ -290,6 +290,18 @@
 
     var side = document.createElement('span');
     side.className = 'forum-topic-side';
+    if (topic.pinned) {
+      var pin = document.createElement('span');
+      pin.className = 'forum-badge is-pinned';
+      pin.textContent = 'مثبت';
+      side.appendChild(pin);
+    }
+    if (topic.locked) {
+      var lock = document.createElement('span');
+      lock.className = 'forum-badge is-locked';
+      lock.textContent = 'مقفل';
+      side.appendChild(lock);
+    }
     if (isNew(topic.createdAt)) {
       var badge = document.createElement('span');
       badge.className = 'forum-badge is-new';
@@ -334,8 +346,7 @@
     var note = el('forumComposeNote');
     var writable = section.writableBy !== 'admins';
     fillComposeSelect(state.sections.filter(function (entry) { return entry.writableBy !== 'admins'; }), section.slug);
-    var nameInput = el('forumNewName');
-    if (nameInput && !nameInput.value) nameInput.value = savedName();
+    applyName();
     if (!writable) {
       show(compose, false);
       show(hint, false);
@@ -428,10 +439,15 @@
     });
     show(el('forumRepliesEmpty'), !replies || !replies.length);
     text(el('forumReplyCount'), replies && replies.length ? '(' + replies.length + ')' : '');
-    show(el('forumReplyForm'), state.signedIn);
-    show(el('forumReplySignIn'), !state.signedIn);
-    var nameInput = el('forumReplyName');
-    if (nameInput && !nameInput.value) nameInput.value = savedName();
+    var locked = Boolean(topic.locked);
+    show(el('forumReplyForm'), state.signedIn && !locked);
+    show(el('forumReplySignIn'), !state.signedIn && !locked);
+    var lockNote = el('forumLockNote');
+    if (lockNote) {
+      lockNote.hidden = !locked;
+      lockNote.textContent = locked ? 'هذا الموضوع مقفل، ولا يُقبل فيه رد جديد.' : '';
+    }
+    applyName();
   }
 
   function loadTopic(id) {
@@ -514,6 +530,37 @@
       });
   }
 
+  function nameInputs() {
+    return [el('forumNewName'), el('forumReplyName')].filter(Boolean);
+  }
+
+  /* الاسم الدائم يظهر في الحقلين ويُقفل التعديل، فلا يُكتب اسم مختلف مع كل مشاركة. */
+  function applyName() {
+    var permanent = state.me && state.me.permanentName ? state.me.displayName : '';
+    nameInputs().forEach(function (input) {
+      if (permanent) { input.value = permanent; input.readOnly = true; }
+      else if (!input.value) input.value = savedName();
+    });
+    var line = el('forumNameLine');
+    if (line) line.hidden = !state.signedIn || Boolean(permanent);
+  }
+
+  function savePermanentName() {
+    var input = el('forumNewName');
+    var name = input ? input.value.trim() : '';
+    if (name.length < 2) { status('اكتب اسمًا من حرفين على الأقل أولًا.', true); return; }
+    request('/api/forum/me', { method: 'PUT', body: { displayName: name } }).then(function (result) {
+      if (result.status !== 200) {
+        status((result.body && result.body.error) || 'تعذر حفظ الاسم الآن.', true);
+        return;
+      }
+      state.me = { displayName: result.body.displayName, permanentName: true };
+      rememberName(result.body.displayName);
+      applyName();
+      status('حفظنا اسمك: ' + result.body.displayName + '.', false);
+    }).catch(function () { status('تعذر حفظ الاسم الآن.', true); });
+  }
+
   /* ---------- التوجيه ---------- */
 
   function route() {
@@ -535,6 +582,8 @@
     if (newTopicForm) newTopicForm.addEventListener('submit', submitTopic);
     var replyForm = el('forumReplyForm');
     if (replyForm) replyForm.addEventListener('submit', submitReply);
+    var saveName = el('forumSaveName');
+    if (saveName) saveName.addEventListener('click', savePermanentName);
     var back = el('forumBackToSections');
     if (back) back.addEventListener('click', function () { location.hash = '#/'; });
     var backToList = el('forumBackToList');
@@ -548,8 +597,13 @@
       .then(function (token) {
         state.token = token || null;
         state.signedIn = Boolean(token);
-        return loadSections();
+        if (!state.signedIn) return null;
+        return request('/api/forum/me').then(function (result) {
+          if (result.status === 200 && result.body) state.me = result.body;
+          return null;
+        }).catch(function () { return null; });
       })
+      .then(loadSections)
       .then(route);
   }
 

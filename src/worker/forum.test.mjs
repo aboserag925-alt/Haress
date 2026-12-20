@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   FORUM_SECTIONS,
+  canWriteSection,
+  authorNameFor,
   FORUM_LIMITS,
   countBySection,
   displayName,
@@ -40,6 +42,10 @@ function world(options) {
 
     if (parsed.pathname === '/auth/v1/user') {
       return opts.user === null ? new Response('{}', { status: 401 }) : json(opts.user || USER);
+    }
+    if (parsed.pathname === '/rest/v1/forum_profiles') {
+      if (method === 'POST') return json([{ user_id: body.user_id, display_name: body.display_name, role: 'member' }]);
+      return json(opts.profile ? [opts.profile] : []);
     }
     if (parsed.pathname === '/rest/v1/admin_users') {
       return json(opts.admin ? [{ user_id: USER.id }] : []);
@@ -271,7 +277,7 @@ test('counts and views are built from known fields only', () => {
   assert.equal(counts.dawah, 2);
   assert.equal(counts.ilhad, 0);
   const view = topicView({ id: TOPIC_ID, section: 'dawah', title: 'عنوان', author_name: 'سالم', reply_count: '2', created_at: 'x', last_activity_at: 'y', author_id: USER.id, status: 'published' }, true);
-  assert.deepEqual(Object.keys(view).sort(), ['authorName', 'body', 'createdAt', 'id', 'lastActivityAt', 'replyCount', 'section', 'title']);
+  assert.deepEqual(Object.keys(view).sort(), ['authorName', 'body', 'createdAt', 'editedAt', 'id', 'lastActivityAt', 'locked', 'pinned', 'replyCount', 'section', 'title']);
   assert.equal(view.replyCount, 2);
 });
 
@@ -285,4 +291,37 @@ test('an unconfigured worker answers 503 instead of pretending the forum is empt
 test('other routes are left alone', async () => {
   const w = world();
   assert.equal(await forumRoute(request('GET', '/api/answered-questions'), ENV, w.fetchImpl), null);
+});
+
+test('roles decide who writes in the shubuhat section: member no, debater and editor yes, supervisor always', () => {
+  const shubuhat = FORUM_SECTIONS.find((entry) => entry.slug === 'shubuhat');
+  const open = FORUM_SECTIONS.find((entry) => entry.slug === 'dawah');
+  assert.equal(canWriteSection(shubuhat, false, 'member'), false);
+  assert.equal(canWriteSection(shubuhat, false, 'debater'), true);
+  assert.equal(canWriteSection(shubuhat, false, 'editor'), true);
+  assert.equal(canWriteSection(shubuhat, true, 'member'), true);
+  assert.equal(canWriteSection(open, false, 'member'), true);
+});
+
+test('a permanent name on the profile wins over the name typed with the post', () => {
+  assert.equal(authorNameFor({ displayName: 'سالم الحسني', role: 'member' }, 'اسم مؤقت', USER), 'سالم الحسني');
+  assert.equal(authorNameFor(null, 'اسم مؤقت', USER), 'اسم مؤقت');
+  assert.equal(authorNameFor(null, '', USER), 'أبو عبد الله');
+});
+
+test('the member card needs a session and saving a name validates it', async () => {
+  const signedOut = world({ user: null });
+  const denied = await forumRoute(request('GET', '/api/forum/me'), ENV, signedOut.fetchImpl);
+  assert.equal(denied.status, 401);
+
+  const w = world();
+  const ok = await forumRoute(request('PUT', '/api/forum/me', { displayName: 'سالم الحسنى' }, 'session-token'), ENV, w.fetchImpl);
+  assert.equal(ok.status, 200);
+  const saved = w.calls.find((call) => call.method === 'POST' && call.path === '/rest/v1/forum_profiles');
+  assert.equal(saved.body.display_name, 'سالم الحسنى');
+
+  const bad = await forumRoute(request('PUT', '/api/forum/me', { displayName: 'x' }, 'session-token'), ENV, world().fetchImpl);
+  assert.equal(bad.status, 400);
+  const extra = await forumRoute(request('PUT', '/api/forum/me', { displayName: 'اسم صالح', role: 'editor' }, 'session-token'), ENV, world().fetchImpl);
+  assert.equal(extra.status, 400);
 });

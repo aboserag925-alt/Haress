@@ -63,6 +63,7 @@
           <label class="forum-field" for="forumNewName">الاسم الذي يظهر للناس
             <input id="forumNewName" name="authorName" type="text" maxlength="40" autocomplete="nickname" placeholder="اكتب اسمًا تعرفه به">
           </label>
+          <p class="forum-hint" id="forumNameLine"><button class="forum-link" id="forumSaveName" type="button">اجعل هذا اسمي الدائم</button> — يُستخدم في كل مشاركاتك بعد ذلك.</p>
           <label class="forum-field" for="forumNewTitle">العنوان
             <input id="forumNewTitle" name="title" type="text" maxlength="120" required placeholder="عنوان موجز يبيّن المسألة">
           </label>
@@ -99,6 +100,7 @@
         <button class="forum-primary" id="forumReplySubmit" type="submit">أرسل الرد</button>
       </form>
       <p class="forum-note" id="forumReplySignIn" hidden>الردّ يحتاج حسابًا. سجّل الدخول من <a href="/v3/account">صفحة حسابك</a>.</p>
+      <p class="forum-note" id="forumLockNote" hidden></p>
     </section>
   </main>
 
