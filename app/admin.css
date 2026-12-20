@@ -106,7 +106,17 @@ button.danger:hover .ui-icon{transform:rotate(-8deg) scale(1.08)}
 .admin-tabs button{min-height:48px;padding:8px 10px;font-size:15px;font-weight:700;border-radius:14px;white-space:normal;line-height:1.25}
 .admin-tabs button[aria-selected="true"]{background:linear-gradient(135deg,#F2E2B8,#C9A24B 55%,#A98431)!important;color:#0A2418!important;border:0!important}
 .admin-tabs .tab-exit{opacity:.85}
-body:not([data-active-tab="lectures"]) [data-tabpanel="lectures"],body:not([data-active-tab="add"]) [data-tabpanel="add"],body:not([data-active-tab="supervisors"]) [data-tabpanel="supervisors"],body:not([data-active-tab="members"]) [data-tabpanel="members"],body:not([data-active-tab="audit"]) [data-tabpanel="audit"],body:not([data-active-tab="stats"]) [data-tabpanel="stats"],body:not([data-active-tab="qa"]) [data-tabpanel="qa"]{display:none!important},body:not([data-active-tab="daily"]) [data-tabpanel="daily"]{display:none!important}
+/* كل تاب بيخفي لوحته هو. القواعد مفصولة بفاصلة سليمة: الفاصلة بعد } كانت بتلغي قاعدة «سؤال اليوم»،
+   ولوحة «أسئلة المساعد» ماكانش لها قاعدة أصلًا فكانت بتظهر تحت كل تاب. */
+body:not([data-active-tab="lectures"]) [data-tabpanel="lectures"],
+body:not([data-active-tab="add"]) [data-tabpanel="add"],
+body:not([data-active-tab="supervisors"]) [data-tabpanel="supervisors"],
+body:not([data-active-tab="members"]) [data-tabpanel="members"],
+body:not([data-active-tab="assistant"]) [data-tabpanel="assistant"],
+body:not([data-active-tab="audit"]) [data-tabpanel="audit"],
+body:not([data-active-tab="stats"]) [data-tabpanel="stats"],
+body:not([data-active-tab="qa"]) [data-tabpanel="qa"],
+body:not([data-active-tab="daily"]) [data-tabpanel="daily"]{display:none!important}
 
 /* ===== Symphony-style workspace (observed: soft grey canvas, big white rounded cards, huge numerals, pastel tags, pill counter, bottom composer) ===== */
 :root{--canvas:#ECEBE6;--card:#fff;--ink:#14211C;--ink2:#68736D;--green:#173F35;--mint:#CFE8D5;--sand:#F2E2B8;--rose:#F4C9C0;--sky:#CDE3EA;--lime:#DDF27A;--gold:#B18A43}
@@ -254,3 +264,16 @@ body:not([data-active-tab="home"]) [data-tabpanel="home"]{display:none!important
 .mt-18{margin-top:18px}
 .mt-16{margin-top:16px}
 .row-between-wrap{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+
+/* المكتبة: فحص فهرس التخزين وإعادة بنائه */
+body:not([data-active-tab="library"]) [data-tabpanel="library"]{display:none!important}
+.library-publish{display:flex;align-items:flex-start;gap:10px;margin:16px 0;color:var(--text)!important;font-weight:600;line-height:1.7}
+.library-publish input{width:20px;height:20px;min-width:20px;margin-top:3px;accent-color:#173f35}
+.library-actions{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 0}
+.library-report{display:grid;grid-template-columns:minmax(150px,1fr) 2fr;gap:10px 16px;margin:18px 0 0;padding:16px;border:1px solid #e5dcc7;border-radius:16px;background:#fbf9f3}
+.library-report[hidden]{display:none!important}
+.library-report dt{color:var(--muted);font-size:14px}
+.library-report dd{margin:0;color:#173f35;font-weight:700}
+.library-report ul{margin:6px 0 0;padding-inline-start:20px;font-weight:500;color:var(--text)}
+.library-report li{margin:2px 0}
+@media(max-width:650px){.library-report{grid-template-columns:1fr}.library-report dd{margin-bottom:6px}}

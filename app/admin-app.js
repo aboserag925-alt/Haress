@@ -15,7 +15,7 @@ function adminLoadTurnstile(){if(window.turnstile)return Promise.resolve();if(!a
 async function adminPrepareTurnstile(){if(!adminSiteKey())return true;try{await adminLoadTurnstile();if(adminTsId===null)adminTsId=window.turnstile.render($('adminTurnstile'),{sitekey:adminSiteKey(),action:'auth',language:'ar'});return true}catch(e){status('loginStatus','تعذر تحميل التحقق الأمني. حاول مجددًا.',true);return false}}
 $('loginForm').addEventListener('focusin',()=>{if(adminSiteKey()&&adminTsId===null)adminPrepareTurnstile()});
 $('loginForm').addEventListener('submit',async event=>{event.preventDefault();let token='';try{if(adminSiteKey()){if(!await adminPrepareTurnstile())return;token=window.turnstile.getResponse(adminTsId)||'';if(!token){status('loginStatus','أكمل التحقق الأمني أولًا.',true);return}}const result=await adminSignIn($('email').value,$('password').value,token);if(result.error)throw result.error;await showAdmin()}catch(error){status('loginStatus',error.message,true)}finally{if(window.turnstile&&adminTsId!==null)window.turnstile.reset(adminTsId)}});
-async function showAdmin(){try{await request(apiBase+'/api/admin/session');await load();$('loginPanel').hidden=true;$('adminPanel').hidden=false;$('homePanel').hidden=false;$('listPanel').hidden=false;$('supervisorPanel').hidden=false;$('statsPanel').hidden=false;$('auditPanel').hidden=false;status('adminStatus','تم التحقق من صلاحيات المشرف.');$('assistantPanel').hidden=false;$('membersPanel').hidden=false;$('qaPanel').hidden=false;$('dailyPanel').hidden=false;loadAssistantQuestions();loadSupervisors();loadQa();loadDaily();loadUsernames();loadMembers();loadEarly();loadAudit();startStats()}catch(error){status('loginStatus',error.message,true);await window.ahlAuth.signOut()}}
+async function showAdmin(){try{await request(apiBase+'/api/admin/session');await load();$('loginPanel').hidden=true;$('adminPanel').hidden=false;$('homePanel').hidden=false;$('listPanel').hidden=false;$('supervisorPanel').hidden=false;$('statsPanel').hidden=false;$('auditPanel').hidden=false;status('adminStatus','تم التحقق من صلاحيات المشرف.');$('assistantPanel').hidden=false;$('membersPanel').hidden=false;$('qaPanel').hidden=false;$('dailyPanel').hidden=false;$('libraryPanel').hidden=false;loadAssistantQuestions();loadSupervisors();loadQa();loadDaily();loadUsernames();loadMembers();loadEarly();loadAudit();startStats()}catch(error){status('loginStatus',error.message,true);await window.ahlAuth.signOut()}}
 $('lectureForm').addEventListener('submit',async event=>{event.preventDefault();const id=$('lectureId').value;const starts=$('startsAt').value;const payload={title:$('title').value.trim(),category:$('category').value.trim(),description:$('description').value,starts_at:starts?new Date(starts).toISOString():null,stream_url:$('streamUrl').value.trim()||null,recording_url:$('recordingUrl').value.trim()||null,sheikh:$('lectureSheikh').value.trim(),duration_seconds:$('lectureDuration').value===''?null:Number($('lectureDuration').value),content_type:$('lectureContentType').value,status:$('status').value};$('saveBtn').disabled=true;try{await request(id?api+'/'+id:api,{method:id?'PATCH':'POST',body:JSON.stringify(payload)});status('adminStatus','تم حفظ المحاضرة.');resetForm();await load()}catch(error){status('adminStatus',error.message,true)}finally{$('saveBtn').disabled=false}});
 $('lectureSearch').addEventListener('input',render);$('statusFilter').addEventListener('change',render);$('resetBtn').onclick=resetForm;$('logoutBtn').onclick=async()=>{await window.ahlAuth.signOut();location.reload()};
 
@@ -277,7 +277,7 @@ async function loadEarly(){try{const result=await request(earlyApi);renderEarly(
 async function removeEarly(item){if(!window.confirm('حذف «'+(item.title||'')+'» من الوصول المبكر؟'))return;try{await request(earlyApi+'/'+item.id,{method:'DELETE'});status('earlyStatus','حُذفت المادة.');await loadEarly()}catch(error){status('earlyStatus',error.message,true)}}
 $('earlyForm').addEventListener('submit',async function(event){event.preventDefault();const title=$('earlyTitle').value.trim();if(!title)return;$('earlySaveBtn').disabled=true;try{const when=$('earlyWhen').value;const payload={title:title,url:$('earlyUrl').value.trim()||null,kind:$('earlyKind').value,available_at:when?new Date(when).toISOString():null};await request(earlyApi,{method:'POST',body:JSON.stringify(payload)});status('earlyStatus','أُضيفت المادة للمشتركين.');$('earlyForm').reset();await loadEarly();loadAudit()}catch(error){status('earlyStatus',error.message,true)}finally{$('earlySaveBtn').disabled=false}});
 
-(function(){var KEY='adminTab',TABS=['home','lectures','add','supervisors','members','assistant','qa','daily','audit','stats'],nav=document.getElementById('adminTabs');
+(function(){var KEY='adminTab',TABS=['home','lectures','library','add','supervisors','members','assistant','qa','daily','audit','stats'],nav=document.getElementById('adminTabs');
 function saved(){try{var v=localStorage.getItem(KEY);return TABS.indexOf(v)>-1?v:'home'}catch(e){return 'home'}}
 function setTab(name,focus){if(TABS.indexOf(name)<0)name='home';document.body.setAttribute('data-active-tab',name);nav.querySelectorAll('[data-tab]').forEach(function(b){var on=b.getAttribute('data-tab')===name;b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1});try{localStorage.setItem(KEY,name)}catch(e){}if(focus){var p=document.querySelector('[data-tabpanel="'+name+'"]');if(p&&p.scrollIntoView)p.scrollIntoView({block:'start'})}}
 nav.addEventListener('click',function(e){var b=e.target.closest('[data-tab]');if(b)setTab(b.getAttribute('data-tab'),true)});
@@ -320,3 +320,88 @@ function assistantSetFilter(name){
   const id={all:'assistantFilterAll',search:'assistantFilterSearch',notfound:'assistantFilterNotFound'}[name];
   const el=$(id);if(el)el.addEventListener('click',function(){assistantSetFilter(name)});
 });
+
+/* المكتبة: فهرس التخزين — فحص أولًا (ما بيكتبش حاجة)، وبعدين إعادة بناء بموافقة صريحة.
+   الراوت نفسه (/api/admin/library/rebuild) لصاحب الحساب فقط، وبياخد نسخة احتياطية قبل الكتابة. */
+const libraryApi=apiBase+'/api/admin/library/rebuild';
+let libraryPlan=null;
+let libraryBusy=false;
+function librarySay(message,error){const box=$('libraryState');box.textContent=message;box.classList.toggle('error',!!error)}
+function libraryCount(value){return new Intl.NumberFormat('ar-EG').format(Number(value)||0)}
+function libraryRows(report){
+  return [
+    ['عناصر الفهرس قبل الفحص',libraryCount(report.before)],
+    ['عناصر الفهرس بعد البناء',libraryCount(report.after)],
+    ['ملفات موجودة في التخزين',libraryCount(report.storedObjects)],
+    ['ترجع بعنوانها وحالتها (نسخة احتياطية)',libraryCount(report.restoredFromBackup)],
+    ['تتضاف من التخزين',libraryCount(report.recovered)],
+    ['ملفات متجاهلة (خارج ترتيب المكتبة)',libraryCount(report.skipped)],
+    ['النسخة الاحتياطية المستخدمة',report.backupSource||'مفيش نسخة احتياطية غير فاضية']
+  ];
+}
+function renderLibraryReport(report){
+  const host=$('libraryReport');host.textContent='';
+  libraryRows(report).forEach(function(pair){
+    const term=document.createElement('dt');term.textContent=pair[0];
+    const value=document.createElement('dd');value.textContent=pair[1];
+    host.append(term,value);
+  });
+  if(report.addedSample&&report.addedSample.length){
+    const term=document.createElement('dt');term.textContent='أول العناصر';
+    const value=document.createElement('dd');const list=document.createElement('ul');
+    report.addedSample.forEach(function(item){
+      const li=document.createElement('li');
+      li.textContent=(item.title||'بلا عنوان')+(item.status==='approved'?' — هيتنشر':' — هيفضل مستخبي لحد المراجعة');
+      list.append(li);
+    });
+    value.append(list);host.append(term,value);
+  }
+  host.hidden=false;
+}
+function libraryQuery(dryRun){
+  const publish=$('libraryPublish').checked?'&status=approved':'';
+  return libraryApi+'?dryRun='+(dryRun?'1':'0')+publish;
+}
+async function libraryCheck(){
+  if(libraryBusy)return;
+  libraryBusy=true;
+  const check=$('libraryCheckBtn'),rebuild=$('libraryRebuildBtn');
+  check.disabled=true;rebuild.disabled=true;libraryPlan=null;
+  librarySay('جارٍ فحص فهرس المكتبة والتخزين…');
+  try{
+    const report=await request(libraryQuery(true),{method:'POST'});
+    renderLibraryReport(report);
+    if(!report.planValid){librarySay('الخطة الناتجة ما تصلحش للكتابة: '+libraryCount(report.invalidItems)+' عنصر مرفوض و'+libraryCount((report.introducedDuplicates||[]).length)+' معرّف مكرر. ما اتحفظش حاجة.',true);return}
+    if(report.truncated){librarySay('قراءة التخزين ما كملتش (قائمة مقطوعة)، فمش هنكتب حاجة. أعد الفحص بعد شوية.',true);return}
+    if(!report.after){librarySay('التخزين نفسه فاضي: مفيش ملفات نبني منها المكتبة.',true);return}
+    libraryPlan=report;rebuild.disabled=false;
+    librarySay(report.before
+      ?'الفهرس فيه '+libraryCount(report.before)+' عنصر، والخطة توصلهم لـ '+libraryCount(report.after)+'. راجع الأرقام والعناوين، وبعدين اضغط «أعد بناء الفهرس».'
+      :'الفهرس فاضي دلوقتي، وفي التخزين '+libraryCount(report.storedObjects)+' ملف. الضغطة هتبني الفهرس من '+libraryCount(report.after)+' عنصر.');
+  }catch(error){librarySay(error.message,true)}finally{check.disabled=false;libraryBusy=false}
+}
+async function libraryRebuild(){
+  if(libraryBusy||!libraryPlan)return;
+  const publish=$('libraryPublish').checked;
+  const total=libraryCount(libraryPlan.after);
+  const question=publish
+    ?'هيتكتب فهرس فيه '+total+' عنصر، وكل ملف مش في الفهرس هيتنشر للزوار على طول من غير مراجعة. تكمل؟'
+    :'هيتكتب فهرس فيه '+total+' عنصر بحالة «مراجعة»، ومش هيظهروا للزوار لحد ما تنشرهم. تكمل؟';
+  if(!window.confirm(question))return;
+  libraryBusy=true;
+  const check=$('libraryCheckBtn'),rebuild=$('libraryRebuildBtn');
+  check.disabled=true;rebuild.disabled=true;
+  librarySay('جارٍ إعادة بناء الفهرس…');
+  try{
+    const report=await request(libraryQuery(false),{method:'POST'});
+    renderLibraryReport(report);
+    libraryPlan=null;
+    if(report.wrote){
+      librarySay('اتبنى الفهرس: '+libraryCount(report.after)+' عنصر'+(publish?' منشور على الموقع.':' بحالة مراجعة، مش ظاهر للزوار لحد ما تنشره.')+' افتح المكتبة على الموقع للتأكد.');
+    }else{
+      librarySay(report.unchanged?'الفهرس فيه كل الملفات بالفعل؛ ما اتغيّرش حاجة.':'ما اتحفظش حاجة. راجع الرسالة اللي فوق.',true);
+    }
+  }catch(error){librarySay(error.message,true)}finally{check.disabled=false;libraryBusy=false}
+}
+$('libraryCheckBtn').addEventListener('click',libraryCheck);
+$('libraryRebuildBtn').addEventListener('click',libraryRebuild);
