@@ -227,26 +227,45 @@ async function overLimit(access, table, userId, limit) {
   return Array.isArray(rows) && rows.length >= limit;
 }
 
-function sectionsResponse(rows) {
-  const counts = countBySection(rows);
-  const latest = {};
+/** إحصاء كل قسم من صفوف القائمة: عدد المواضيع، مجموع الردود، وآخر موضوع فيه. */
+export function sectionStats(rows) {
+  const stats = {};
+  SECTION_SLUGS.forEach(function (slug) { stats[slug] = { topicCount: 0, replyCount: 0, lastTopic: null }; });
   (Array.isArray(rows) ? rows : []).forEach(function (row) {
-    if (!row || !Object.prototype.hasOwnProperty.call(counts, row.section)) return;
-    if (!latest[row.section] || String(row.last_activity_at) > String(latest[row.section])) {
-      latest[row.section] = row.last_activity_at;
+    if (!row || !Object.prototype.hasOwnProperty.call(stats, row.section)) return;
+    const entry = stats[row.section];
+    entry.topicCount += 1;
+    entry.replyCount += Number(row.reply_count) || 0;
+    const at = row.last_activity_at || row.created_at || null;
+    if (!entry.lastTopic || String(at) > String(entry.lastTopic.at)) {
+      entry.lastTopic = { title: row.title || '', authorName: row.author_name || '', at: at };
     }
+  });
+  return stats;
+}
+
+function sectionsResponse(rows) {
+  const stats = sectionStats(rows);
+  const totals = { topics: 0, replies: 0 };
+  SECTION_SLUGS.forEach(function (slug) {
+    totals.topics += stats[slug].topicCount;
+    totals.replies += stats[slug].replyCount;
   });
   return {
     groups: FORUM_GROUPS.map(function (group) { return { slug: group.slug, label: group.label }; }),
+    totals: totals,
     sections: FORUM_SECTIONS.map(function (section) {
+      const entry = stats[section.slug];
       return {
         slug: section.slug,
         label: section.label,
         group: section.group,
         summary: section.summary,
         writableBy: section.write,
-        topicCount: counts[section.slug] || 0,
-        lastActivityAt: latest[section.slug] || null
+        topicCount: entry.topicCount,
+        replyCount: entry.replyCount,
+        lastTopic: entry.lastTopic,
+        lastActivityAt: entry.lastTopic ? entry.lastTopic.at : null
       };
     })
   };
@@ -254,7 +273,7 @@ function sectionsResponse(rows) {
 
 async function sectionsRoute(request, access) {
   const rows = await access.service(
-    '/rest/v1/forum_topics?select=section,last_activity_at&status=eq.published&order=last_activity_at.desc&limit=' + FORUM_LIMITS.sectionScan
+    '/rest/v1/forum_topics?select=section,last_activity_at,author_name,title,reply_count&status=eq.published&order=last_activity_at.desc&limit=' + FORUM_LIMITS.sectionScan
   );
   return jsonResponse(200, sectionsResponse(rows), { 'Cache-Control': 'public, max-age=60, s-maxage=120' });
 }
@@ -270,7 +289,13 @@ async function topicsListRoute(request, access, url) {
     '&order=last_activity_at.desc&limit=' + limit + '&offset=' + offset
   );
   const items = (Array.isArray(rows) ? rows : []).map(function (row) { return topicView(row, false); });
-  return jsonResponse(200, { items: items, section: section || null, limit: limit, offset: offset }, noStore());
+  return jsonResponse(200, {
+    items: items,
+    section: section || null,
+    limit: limit,
+    offset: offset,
+    hasMore: items.length === limit
+  }, noStore());
 }
 
 async function topicDetailRoute(request, access, id, isAdmin) {

@@ -1,12 +1,28 @@
 /* «منتدى الحوار»: الأقسام والمواضيع والردود.
    القراءة من /api/forum (عامة)، والكتابة تحتاج رمز جلسة الحساب نفسه الذي يستخدمه الموقع.
-   كل نص يكتبه العضو يُدرج بـtextContent، فلا يُفسَّر نصّه كوسم في الصفحة. */
+   كل نص يكتبه العضو يُدرج بـtextContent، فلا يُفسَّر نصّه كوسم في الصفحة.
+   أيقونات الأقسام وحدها تُدرج كوسم، وهي ثابتة في هذا الملف ولا تأتي من الخادم. */
 (function () {
   'use strict';
 
   var apiBase = String(window.AHL_API_BASE_URL || '').replace(/\/+$/, '');
   var NAME_KEY = 'haress-forum-name';
+  var THEME_KEY = 'haress-forum-theme';
+  var NEW_MS = 48 * 60 * 60 * 1000;
   var state = { groups: [], sections: [], section: null, topic: null, token: null, signedIn: false, busy: false };
+
+  /* أيقونات الأقسام: خطوط بسيطة بلون الذهب داخل مربع داكن، بلا أي صور خارجية. */
+  var ICONS = {
+    nukraniyun: '<path d="M4 5.5h11M4 12h9M4 18.5h6"/><circle cx="18" cy="15.5" r="3.2"/>',
+    rawafid: '<path d="M12 3.5 5 6.5v5.2c0 4.1 2.9 7.6 7 8.8 4.1-1.2 7-4.7 7-8.8V6.5z"/><path d="m9.5 12 1.8 1.8L15 10"/>',
+    ahbash: '<circle cx="12" cy="12" r="8.2"/><path d="M12 7.6v8.8M8.4 9.8h7.2"/>',
+    sufiyya: '<path d="M12 20.5c4.2-1.6 6.6-4.8 6.6-8.4A6.6 6.6 0 0 0 12 5.5a6.6 6.6 0 0 0-6.6 6.6c0 3.6 2.4 6.8 6.6 8.4Z"/><path d="M12 9.2v5.4M9.3 11.9h5.4"/>',
+    ashaira: '<path d="M4.5 19.5 9 6.5l4.5 13M7 14.5h5"/><path d="M16.5 19.5V9.8M14.6 12l1.9-2.2 1.9 2.2"/>',
+    ilhad: '<circle cx="12" cy="12" r="8.4"/><path d="M7.4 7.4l9.2 9.2M16.6 7.4l-9.2 9.2"/>',
+    nasara: '<path d="M12 4v16M7.6 9.4h8.8"/>',
+    shubuhat: '<path d="M12 3.6 3.9 19.4h16.2z"/><path d="M12 9.4v4.6M12 16.4v.1"/>',
+    dawah: '<path d="M4 18.5V8.2l8-4.2 8 4.2v10.3"/><path d="M9 18.5v-5h6v5M4 18.5h16"/>'
+  };
 
   function api(path) { return apiBase + path; }
   function el(id) { return document.getElementById(id); }
@@ -25,6 +41,40 @@
     return dateFormat ? dateFormat.format(date) : date.toISOString().slice(0, 10);
   }
 
+  /* تاريخ نسبي: أقرب للعين من التاريخ الكامل، ويُقرأ في RTL بلا لبس. */
+  function relTime(value) {
+    if (!value) return '';
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return '';
+    var diff = Date.now() - date.getTime();
+    if (diff < 0) return when(value);
+    var minutes = Math.floor(diff / 60000);
+    if (minutes < 1) return 'الآن';
+    if (minutes < 60) return 'قبل ' + minutes + ' دقيقة';
+    var hours = Math.floor(minutes / 60);
+    if (hours < 24) return 'قبل ' + hours + ' ساعة';
+    var days = Math.floor(hours / 24);
+    if (days === 1) return 'أمس';
+    if (days < 7) return 'قبل ' + days + ' أيام';
+    return when(value);
+  }
+
+  function isNew(value) {
+    if (!value) return false;
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return false;
+    return Date.now() - date.getTime() < NEW_MS;
+  }
+
+  function avatar(name, small) {
+    var node = document.createElement('span');
+    node.className = 'forum-avatar' + (small ? ' is-sm' : '');
+    node.setAttribute('aria-hidden', 'true');
+    var letter = String(name || 'ع').trim().charAt(0) || 'ع';
+    node.textContent = letter;
+    return node;
+  }
+
   function status(message, isError) {
     var node = el('forumStatus');
     if (!node) return;
@@ -34,7 +84,7 @@
   }
 
   function sectionBySlug(slug) {
-    for (var i = 0; i < state.sections.length; i += 1) if (state.sections[i].slug === slug) return state.sections[i];
+    for (var i = 0; i < state.sections.length; i++) if (state.sections[i].slug === slug) return state.sections[i];
     return null;
   }
 
@@ -78,6 +128,35 @@
     try { window.localStorage.setItem(NAME_KEY, name); } catch (error) { /* التخزين محجوب: الاسم يبقى لهذه الصفحة فقط */ }
   }
 
+  /* ---------- المظهر ---------- */
+
+  function applyTheme(theme) {
+    var dark = theme === 'dark';
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    var button = el('forumTheme');
+    if (button) {
+      button.textContent = dark ? '☀' : '◐';
+      button.setAttribute('aria-pressed', dark ? 'true' : 'false');
+    }
+  }
+
+  function startTheme() {
+    var saved = null;
+    try { saved = window.localStorage.getItem(THEME_KEY); } catch (error) { saved = null; }
+    if (!saved) {
+      var prefersDark = false;
+      try { prefersDark = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); } catch (error) { prefersDark = false; }
+      saved = prefersDark ? 'dark' : 'light';
+    }
+    applyTheme(saved);
+    var button = el('forumTheme');
+    if (button) button.addEventListener('click', function () {
+      var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+      try { window.localStorage.setItem(THEME_KEY, next); } catch (error) { /* لا شيء */ }
+    });
+  }
+
   /* ---------- الأقسام ---------- */
 
   function sectionCard(section) {
@@ -86,28 +165,63 @@
     button.className = 'forum-section-card';
     button.setAttribute('data-section', section.slug);
 
+    var icon = document.createElement('span');
+    icon.className = 'forum-section-icon';
+    icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[section.slug] || ICONS.dawah) + '</svg>';
+    button.appendChild(icon);
+
+    var body = document.createElement('span');
+    body.className = 'forum-section-body';
     var title = document.createElement('b');
     title.textContent = section.label;
-    button.appendChild(title);
-
-    var summary = document.createElement('span');
-    summary.textContent = section.summary || '';
-    button.appendChild(summary);
-
-    var meta = document.createElement('span');
-    meta.className = 'forum-section-meta';
-    var count = document.createElement('em');
-    count.textContent = section.topicCount ? section.topicCount + ' موضوعًا' : 'لا مواضيع بعد';
-    meta.appendChild(count);
-    if (section.lastActivityAt) {
-      var last = document.createElement('em');
-      last.textContent = 'آخر نشاط: ' + when(section.lastActivityAt);
-      meta.appendChild(last);
+    if (isNew(section.lastActivityAt)) {
+      var dot = document.createElement('i');
+      dot.className = 'forum-new-dot';
+      dot.setAttribute('aria-label', 'جديد');
+      title.appendChild(dot);
     }
-    button.appendChild(meta);
+    body.appendChild(title);
+    var summary = document.createElement('p');
+    summary.textContent = section.summary || '';
+    body.appendChild(summary);
+    var last = document.createElement('span');
+    last.className = 'forum-section-last';
+    if (section.lastTopic) {
+      var who = document.createElement('b');
+      who.textContent = section.lastTopic.authorName || 'عضو';
+      last.appendChild(document.createTextNode('آخر مشاركة: '));
+      last.appendChild(who);
+      last.appendChild(document.createTextNode(' — ' + (section.lastTopic.title || '') + ' · ' + relTime(section.lastTopic.at)));
+    } else {
+      last.textContent = 'لا مواضيع بعد — كن أول من يكتب';
+    }
+    body.appendChild(last);
+    button.appendChild(body);
+
+    var counters = document.createElement('span');
+    counters.className = 'forum-section-counters';
+    var topics = document.createElement('span');
+    topics.className = 'forum-counter';
+    topics.innerHTML = '<b>' + Number(section.topicCount || 0) + '</b> موضوع';
+    counters.appendChild(topics);
+    var replies = document.createElement('span');
+    replies.className = 'forum-counter';
+    replies.innerHTML = '<b>' + Number(section.replyCount || 0) + '</b> رد';
+    counters.appendChild(replies);
+    button.appendChild(counters);
 
     button.addEventListener('click', function () { location.hash = '#/s/' + section.slug; });
     return button;
+  }
+
+  function renderStats(totals) {
+    var box = el('forumStats');
+    if (!box) return;
+    var t = totals || { topics: 0, replies: 0 };
+    text(el('forumStatTopics'), t.topics);
+    text(el('forumStatReplies'), t.replies);
+    text(el('forumStatSections'), state.sections.length || 9);
+    show(box, true);
   }
 
   function renderSections() {
@@ -138,6 +252,7 @@
       }
       state.groups = Array.isArray(result.body.groups) ? result.body.groups : [];
       state.sections = Array.isArray(result.body.sections) ? result.body.sections : [];
+      renderStats(result.body.totals);
       renderSections();
       return state.sections;
     }).catch(function () {
@@ -154,22 +269,38 @@
     var button = document.createElement('button');
     button.type = 'button';
 
-    var title = document.createElement('b');
-    title.textContent = topic.title;
-    button.appendChild(title);
+    button.appendChild(avatar(topic.authorName, false));
 
+    var main = document.createElement('span');
+    main.className = 'forum-topic-main';
+    var title = document.createElement('span');
+    title.className = 'forum-topic-title';
+    title.textContent = topic.title;
+    main.appendChild(title);
     var meta = document.createElement('span');
     meta.className = 'forum-topic-meta';
     var author = document.createElement('em');
-    author.textContent = topic.authorName || '';
+    author.textContent = topic.authorName || 'عضو';
     meta.appendChild(author);
-    var replies = document.createElement('em');
-    replies.textContent = (topic.replyCount || 0) + ' ردًّا';
-    meta.appendChild(replies);
     var date = document.createElement('em');
-    date.textContent = when(topic.lastActivityAt || topic.createdAt);
+    date.textContent = relTime(topic.lastActivityAt || topic.createdAt);
     meta.appendChild(date);
-    button.appendChild(meta);
+    main.appendChild(meta);
+    button.appendChild(main);
+
+    var side = document.createElement('span');
+    side.className = 'forum-topic-side';
+    if (isNew(topic.createdAt)) {
+      var badge = document.createElement('span');
+      badge.className = 'forum-badge is-new';
+      badge.textContent = 'جديد';
+      side.appendChild(badge);
+    }
+    var replies = document.createElement('span');
+    replies.className = 'forum-counter';
+    replies.innerHTML = '<b>' + Number(topic.replyCount || 0) + '</b> رد';
+    side.appendChild(replies);
+    button.appendChild(side);
 
     button.addEventListener('click', function () { location.hash = '#/t/' + topic.id; });
     item.appendChild(button);
@@ -248,13 +379,27 @@
     el('forumSections').hidden = true;
     show(el('forumTopicList'), false);
     show(el('forumTopic'), true);
+
     text(el('forumTopicTitle'), topic.title);
-    var meta = [];
-    if (topic.authorName) meta.push(topic.authorName);
-    if (topic.createdAt) meta.push(when(topic.createdAt));
-    var section = sectionBySlug(topic.section);
-    if (section) meta.push(section.label);
-    text(el('forumTopicMeta'), meta.join(' · '));
+
+    var head = el('forumTopicHead');
+    if (head) {
+      head.textContent = '';
+      head.appendChild(avatar(topic.authorName, false));
+      var who = document.createElement('span');
+      who.className = 'forum-post-who';
+      var name = document.createElement('b');
+      name.textContent = topic.authorName || 'عضو';
+      who.appendChild(name);
+      var sub = document.createElement('span');
+      var section = sectionBySlug(topic.section);
+      var parts = [];
+      if (section) parts.push(section.label);
+      if (topic.createdAt) parts.push(when(topic.createdAt));
+      sub.textContent = parts.join(' · ');
+      who.appendChild(sub);
+      head.appendChild(who);
+    }
     text(el('forumTopicBody'), topic.body || '');
     document.title = topic.title + ' | منتدى الحوار';
 
@@ -263,12 +408,21 @@
     (replies || []).forEach(function (reply) {
       var item = document.createElement('li');
       item.className = 'forum-reply';
-      var head = document.createElement('span');
-      head.className = 'forum-reply-meta';
-      head.textContent = (reply.authorName || '') + (reply.createdAt ? ' · ' + when(reply.createdAt) : '');
-      item.appendChild(head);
-      var body = document.createElement('p');
-      body.textContent = reply.body || '';
+      item.appendChild(avatar(reply.authorName, true));
+      var body = document.createElement('div');
+      body.className = 'forum-reply-body';
+      var meta = document.createElement('div');
+      meta.className = 'forum-reply-who';
+      var name = document.createElement('b');
+      name.textContent = reply.authorName || 'عضو';
+      meta.appendChild(name);
+      var time = document.createElement('span');
+      time.textContent = relTime(reply.createdAt);
+      meta.appendChild(time);
+      body.appendChild(meta);
+      var p = document.createElement('p');
+      p.textContent = reply.body || '';
+      body.appendChild(p);
       item.appendChild(body);
       list.appendChild(item);
     });
@@ -376,6 +530,7 @@
   }
 
   function start() {
+    startTheme();
     var newTopicForm = el('forumNewTopicForm');
     if (newTopicForm) newTopicForm.addEventListener('submit', submitTopic);
     var replyForm = el('forumReplyForm');

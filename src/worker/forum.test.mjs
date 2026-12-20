@@ -123,7 +123,12 @@ test('sections response counts published topics per section and never exposes wr
   assert.equal(rawafid.lastActivityAt, '2026-12-21T10:00:00Z');
   assert.equal(rawafid.writableBy, 'members');
   assert.equal(body.sections.find((entry) => entry.slug === 'shubuhat').writableBy, 'admins');
-  assert.ok(w.calls.every((call) => !/author_id|author_name/.test(call.search)));
+  assert.ok(w.calls.every((call) => !/author_id/.test(call.search)), 'the writer id is never requested for the sections list');
+  assert.equal(body.totals.topics, 3);
+  assert.equal(body.totals.replies, 0);
+  assert.equal(rawafid.replyCount, 0);
+  assert.equal(rawafid.lastTopic.at, '2026-12-21T10:00:00Z');
+  assert.equal('author_id' in rawafid, false);
 });
 
 test('the topic list asks for published rows of one section, newest activity first', async () => {

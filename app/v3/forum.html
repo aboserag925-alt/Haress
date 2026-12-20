@@ -24,6 +24,7 @@
       <a href="/v3/">الرئيسية</a>
       <a href="/v3/library">المكتبة</a>
       <a href="/v3/account">حسابي</a>
+      <button class="forum-theme" id="forumTheme" type="button" aria-label="تبديل المظهر" title="تبديل المظهر">◐</button>
     </nav>
   </header>
 
@@ -32,6 +33,11 @@
       <p class="forum-eyebrow">مجلس الحوار</p>
       <h1>منتدى الحوار</h1>
       <p class="forum-lede">هنا يُناقش المخالف بالدليل والأدب، وتُعرض الشبهات ويُجاب عنها، ويكتب الدعاة وطلاب العلم ما ينفع الناس. القراءة متاحة لكل زائر، والكتابة لأصحاب الحسابات في الموقع.</p>
+      <dl class="forum-stats" id="forumStats" hidden>
+        <div><dt>المواضيع</dt><dd id="forumStatTopics">٠</dd></div>
+        <div><dt>الردود</dt><dd id="forumStatReplies">٠</dd></div>
+        <div><dt>الأقسام</dt><dd id="forumStatSections">٩</dd></div>
+      </dl>
     </section>
 
     <p id="forumStatus" class="forum-status" role="status" aria-live="polite" hidden></p>
@@ -75,7 +81,7 @@
       <p class="forum-backline"><button id="forumBackToList" class="forum-link" type="button">رجوع إلى القسم ←</button></p>
       <article class="forum-card forum-post">
         <h2 id="forumTopicTitle" class="forum-section-title"></h2>
-        <p class="forum-post-meta" id="forumTopicMeta"></p>
+        <div class="forum-post-head" id="forumTopicHead"></div>
         <div class="forum-post-body" id="forumTopicBody"></div>
       </article>
 
