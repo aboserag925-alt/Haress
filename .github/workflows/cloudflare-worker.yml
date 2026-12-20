@@ -324,6 +324,9 @@ jobs:
             exit 1
           fi
 
+      - name: Install dependencies for the Worker bundle
+        run: npm ci --ignore-scripts
+
       - name: Deploy Worker with Wrangler
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
