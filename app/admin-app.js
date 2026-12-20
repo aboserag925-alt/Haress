@@ -325,6 +325,7 @@ function assistantSetFilter(name){
    الراوت نفسه (/api/admin/library/rebuild) لصاحب الحساب فقط، وبياخد نسخة احتياطية قبل الكتابة. */
 const libraryApi=apiBase+'/api/admin/library/rebuild';
 let libraryPlan=null;
+let libraryBusy=false;
 function librarySay(message,error){const box=$('libraryState');box.textContent=message;box.classList.toggle('error',!!error)}
 function libraryCount(value){return new Intl.NumberFormat('ar-EG').format(Number(value)||0)}
 function libraryRows(report){
@@ -362,6 +363,8 @@ function libraryQuery(dryRun){
   return libraryApi+'?dryRun='+(dryRun?'1':'0')+publish;
 }
 async function libraryCheck(){
+  if(libraryBusy)return;
+  libraryBusy=true;
   const check=$('libraryCheckBtn'),rebuild=$('libraryRebuildBtn');
   check.disabled=true;rebuild.disabled=true;libraryPlan=null;
   librarySay('جارٍ فحص فهرس المكتبة والتخزين…');
@@ -375,16 +378,17 @@ async function libraryCheck(){
     librarySay(report.before
       ?'الفهرس فيه '+libraryCount(report.before)+' عنصر، والخطة توصلهم لـ '+libraryCount(report.after)+'. راجع الأرقام والعناوين، وبعدين اضغط «أعد بناء الفهرس».'
       :'الفهرس فاضي دلوقتي، وفي التخزين '+libraryCount(report.storedObjects)+' ملف. الضغطة هتبني الفهرس من '+libraryCount(report.after)+' عنصر.');
-  }catch(error){librarySay(error.message,true)}finally{check.disabled=false}
+  }catch(error){librarySay(error.message,true)}finally{check.disabled=false;libraryBusy=false}
 }
 async function libraryRebuild(){
-  if(!libraryPlan)return;
+  if(libraryBusy||!libraryPlan)return;
   const publish=$('libraryPublish').checked;
   const total=libraryCount(libraryPlan.after);
   const question=publish
     ?'هيتكتب فهرس فيه '+total+' عنصر، وكل ملف مش في الفهرس هيتنشر للزوار على طول من غير مراجعة. تكمل؟'
     :'هيتكتب فهرس فيه '+total+' عنصر بحالة «مراجعة»، ومش هيظهروا للزوار لحد ما تنشرهم. تكمل؟';
   if(!window.confirm(question))return;
+  libraryBusy=true;
   const check=$('libraryCheckBtn'),rebuild=$('libraryRebuildBtn');
   check.disabled=true;rebuild.disabled=true;
   librarySay('جارٍ إعادة بناء الفهرس…');
@@ -397,7 +401,7 @@ async function libraryRebuild(){
     }else{
       librarySay(report.unchanged?'الفهرس فيه كل الملفات بالفعل؛ ما اتغيّرش حاجة.':'ما اتحفظش حاجة. راجع الرسالة اللي فوق.',true);
     }
-  }catch(error){librarySay(error.message,true)}finally{check.disabled=false}
+  }catch(error){librarySay(error.message,true)}finally{check.disabled=false;libraryBusy=false}
 }
 $('libraryCheckBtn').addEventListener('click',libraryCheck);
 $('libraryRebuildBtn').addEventListener('click',libraryRebuild);

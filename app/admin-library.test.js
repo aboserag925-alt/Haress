@@ -36,7 +36,7 @@ test('the first call is a dry run that writes nothing', () => {
 
 test('rebuilding stays disabled until a valid plan was seen', () => {
   assert.match(page, /<button id="libraryRebuildBtn" type="button" disabled>/);
-  assert.match(page, /if\(!libraryPlan\)return;/);
+  assert.match(page, /if\(libraryBusy\|\|!libraryPlan\)return;/);
   assert.match(page, /libraryPlan=report;rebuild\.disabled=false/);
   assert.match(page, /rebuild\.disabled=true;libraryPlan=null;/);
 });
@@ -46,6 +46,13 @@ test('a write needs a confirmation that says what becomes public', () => {
   assert.match(page, /وكل ملف مش في الفهرس هيتنشر للزوار على طول من غير مراجعة/);
   assert.match(page, /مش هيظهروا للزوار لحد ما تنشرهم/);
   assert.match(page, /libraryQuery\(false\)/);
+});
+
+test('a library check or rebuild cannot be submitted twice while busy', () => {
+  assert.match(page, /let libraryBusy=false;/);
+  assert.match(page, /async function libraryCheck\(\)\{[\s\S]*?if\(libraryBusy\)return;[\s\S]*?libraryBusy=true;/);
+  assert.match(page, /async function libraryRebuild\(\)\{[\s\S]*?if\(libraryBusy\|\|!libraryPlan\)return;/);
+  assert.match(page, /finally\{check\.disabled=false;libraryBusy=false\}/);
 });
 
 test('the page never runs the rebuild on load', () => {
