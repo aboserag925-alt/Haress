@@ -30,6 +30,13 @@
       "title": "مجالس ومقاطع متفرقة",
       "order": 5,
       "kind": "audio"
+    },
+    {
+      "id": "draft",
+      "title": "مسودات للمراجعة",
+      "order": 99,
+      "kind": "audio",
+      "hidden": true
     }
   ],
   "items": [

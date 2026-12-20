@@ -103,7 +103,7 @@ test('release-hosted audio: URL is built from the file name, never taken from th
 test('shipped archive index is published (user approved Dec 3 2026) and every listed item reaches the page', () => {
   const data = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'archive-audio.json'), 'utf8'));
   assert.equal(data.published, true);
-  assert.equal(data.collections.filter((c) => c.hidden === true).length, 0, 'no section stays hidden: the loose recordings were approved for publishing on Dec 10 2026');
+  assert.equal(data.collections.filter((c) => c.hidden === true && c.id !== 'draft').length, 0, 'no section stays hidden: the loose recordings were approved for publishing on Dec 10 2026 (only the Telegram sync draft bucket of unverified titles is hidden)');
   assert.equal(media.archiveAudioItems(data).length, data.items.length);
   const misc = data.collections.filter((c) => c.id === 'misc')[0];
   assert.equal(misc.title, 'مجالس ومقاطع متفرقة');
