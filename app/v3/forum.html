@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><script src="/v3/app-mode.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>منتدى الحوار | استراحة أهل الأثر</title>
+<meta name="description" content="منتدى الحوار في مجلس أهل الأثر: أقسام للحوار مع المخالف، وقسم للشبهات والردود، وملتقى للدعاة وطلاب العلم. القراءة للجميع، والكتابة لأصحاب الحسابات.">
+<link rel="canonical" href="https://horrass96.com/v3/forum.html">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="forum.css">
+<script defer src="/supabase-config.js"></script>
+<script defer src="/auth-client.js?v=20261221-forum1"></script>
+<script defer src="forum.js?v=20261221-forum1"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">تجاوز إلى المحتوى</a>
+<div class="forum-frame">
+  <header class="forum-masthead">
+    <a class="forum-wordmark" href="/v3/">
+      <span class="forum-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span><b>أهل الأثر</b><small>مجلس العلم والذكر</small></span>
+    </a>
+    <nav class="forum-nav" aria-label="التنقل">
+      <a href="/v3/">الرئيسية</a>
+      <a href="/v3/library">المكتبة</a>
+      <a href="/v3/account">حسابي</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="forum-heading">
+      <p class="forum-eyebrow">مجلس الحوار</p>
+      <h1>منتدى الحوار</h1>
+      <p class="forum-lede">هنا يُناقش المخالف بالدليل والأدب، وتُعرض الشبهات ويُجاب عنها، ويكتب الدعاة وطلاب العلم ما ينفع الناس. القراءة متاحة لكل زائر، والكتابة لأصحاب الحسابات في الموقع.</p>
+    </section>
+
+    <p id="forumStatus" class="forum-status" role="status" aria-live="polite" hidden></p>
+
+    <section id="forumSections" aria-labelledby="forumSectionsTitle">
+      <h2 id="forumSectionsTitle" class="forum-section-title">الأقسام</h2>
+      <div id="forumSectionGroups"></div>
+    </section>
+
+    <section id="forumTopicList" hidden aria-labelledby="forumListTitle">
+      <p class="forum-backline"><button id="forumBackToSections" class="forum-link" type="button">كل الأقسام ←</button></p>
+      <h2 id="forumListTitle" class="forum-section-title"></h2>
+      <p id="forumListSummary" class="forum-muted"></p>
+      <p id="forumListEmpty" class="forum-muted" hidden>لا مواضيع في هذا القسم بعد. كن أول من يكتب.</p>
+      <ol id="forumTopicItems" class="forum-topics"></ol>
+
+      <section id="forumCompose" class="forum-card" hidden aria-labelledby="forumComposeTitle">
+        <h3 id="forumComposeTitle">موضوع جديد</h3>
+        <form id="forumNewTopicForm" novalidate>
+          <label class="forum-field" for="forumNewSection">القسم
+            <select id="forumNewSection" name="section" required></select>
+          </label>
+          <label class="forum-field" for="forumNewName">الاسم الذي يظهر للناس
+            <input id="forumNewName" name="authorName" type="text" maxlength="40" autocomplete="nickname" placeholder="اكتب اسمًا تعرفه به">
+          </label>
+          <label class="forum-field" for="forumNewTitle">العنوان
+            <input id="forumNewTitle" name="title" type="text" maxlength="120" required placeholder="عنوان موجز يبيّن المسألة">
+          </label>
+          <label class="forum-field" for="forumNewBody">النص
+            <textarea id="forumNewBody" name="body" rows="8" maxlength="5000" required placeholder="اكتب مسألتك أو مقالك بأدب، وبيّن ما تعتمد عليه."></textarea>
+          </label>
+          <p class="forum-hint">بإرسالك الموضوع توافق على أن يكون الحوار بالعلم والأدب، وأن للمشرفين حذف ما خرج عن ذلك.</p>
+          <button class="forum-primary" id="forumNewSubmit" type="submit">انشر الموضوع</button>
+        </form>
+        <p id="forumComposeNote" class="forum-note" hidden></p>
+        <p class="forum-note" id="forumSignInHint" hidden>لكتابة موضوع أو رد، سجّل الدخول من <a href="/v3/account">صفحة حسابك</a> ثم ارجع إلى هنا.</p>
+      </section>
+    </section>
+
+    <section id="forumTopic" hidden aria-labelledby="forumTopicTitle">
+      <p class="forum-backline"><button id="forumBackToList" class="forum-link" type="button">رجوع إلى القسم ←</button></p>
+      <article class="forum-card forum-post">
+        <h2 id="forumTopicTitle" class="forum-section-title"></h2>
+        <p class="forum-post-meta" id="forumTopicMeta"></p>
+        <div class="forum-post-body" id="forumTopicBody"></div>
+      </article>
+
+      <h3 class="forum-replies-title">الردود <span id="forumReplyCount" class="forum-muted"></span></h3>
+      <ol id="forumReplyItems" class="forum-replies"></ol>
+      <p id="forumRepliesEmpty" class="forum-muted" hidden>لا ردود بعد.</p>
+
+      <form id="forumReplyForm" class="forum-card" hidden novalidate>
+        <label class="forum-field" for="forumReplyName">الاسم الذي يظهر للناس
+          <input id="forumReplyName" name="authorName" type="text" maxlength="40" autocomplete="nickname">
+        </label>
+        <label class="forum-field" for="forumReplyBody">ردّك
+          <textarea id="forumReplyBody" name="body" rows="5" maxlength="5000" required placeholder="اكتب ردك على الموضوع."></textarea>
+        </label>
+        <button class="forum-primary" id="forumReplySubmit" type="submit">أرسل الرد</button>
+      </form>
+      <p class="forum-note" id="forumReplySignIn" hidden>الردّ يحتاج حسابًا. سجّل الدخول من <a href="/v3/account">صفحة حسابك</a>.</p>
+    </section>
+  </main>
+
+  <footer class="forum-footer">
+    <nav aria-label="صفحات الموقع">
+      <a href="/v3/">الرئيسية</a>
+      <a href="/v3/about.html">عن المنصة</a>
+      <a href="/v3/contact.html">اتصل بنا</a>
+      <a href="/v3/terms.html">الشروط والأحكام</a>
+      <a href="/v3/privacy.html">سياسة الخصوصية</a>
+    </nav>
+    <p class="forum-muted">استراحة أهل الأثر — مجلس العلم والذكر.</p>
+  </footer>
+</div>
+</body>
+</html>

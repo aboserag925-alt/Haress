@@ -954,6 +954,10 @@ html.doc-viewer-open,html.doc-viewer-open body{overflow:hidden}
 .scene-heading h1:after{content:"";display:block;width:54px;height:4px;margin-top:10px;border-radius:4px;background:linear-gradient(90deg,#f1d37a,#c8932a)}
 @media(max-width:680px){.scene-heading h1{font-size:26px}}
 
+/* التنقل الرئيسي صار عشرة أقسام بعد إضافة «المنتدى»: بين ٦٨١ و١٢٤٠ بكسل يلتفّ إلى سطر ثانٍ
+   بدل أن يُقصّ آخر قسم خارج الشاشة. فوق ذلك العرض يتّسع له في سطر واحد كما كان. */
+@media(min-width:681px) and (max-width:1240px){.primary-links{gap:15px;flex-wrap:wrap;justify-content:flex-start}}
+
 /* home.css */
 /* Extracted from app/v3/index.html so the page needs no inline style (CSP without unsafe-inline). */
 .footer-legal{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px}.footer-legal a{text-decoration:underline}.text-books-group{margin:26px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line-soft,#2b4a3a);font-size:15px;font-weight:700;color:var(--gold-pale,#f2d9a4)}.text-books-note{font-size:12px;color:var(--muted,#a9b7ae)}.yt-debates{margin:14px 0 4px;padding:12px 14px;border:1px solid var(--line-soft,#2b4a3a);border-radius:14px}.yt-debates-heading{margin:0 0 4px;font-size:15px;font-weight:700;color:var(--gold-pale,#f2d9a4)}.yt-debates-note{margin:0 0 8px;font-size:12px}

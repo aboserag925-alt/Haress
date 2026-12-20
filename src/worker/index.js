@@ -530,6 +530,7 @@ async function telegramDocumentsRoute(request, fetchImpl) {
 import { paytabsRoute } from './paytabs.js';
 import { publicApiRoute } from './public-api.js';
 import { answeredQuestionsRoute } from './answered-questions.js';
+import { forumRoute } from './forum.js';
 import { dailyQuestionRoute } from './daily-question.js';
 import { authGateRoute } from './auth-gate.js';
 import { adminApiRoute } from './admin-api.js';
@@ -898,6 +899,10 @@ async function routeRequest(request, env, fetchImpl, ctx) {
   // «سؤال اليوم»: سؤال واحد منشور ومعتمد، بجوابه ومصدره من مكتبة الموقع.
   const dailyQuestion = await dailyQuestionRoute(request, env, fetchImpl);
   if (dailyQuestion) return dailyQuestion;
+
+  // «منتدى الحوار»: القراءة للجميع، والكتابة لحساب مسجّل يُتحقق من رمز جلسته هنا.
+  const forum = await forumRoute(request, env, fetchImpl);
+  if (forum) return forum;
 
   // قسم المشتركين: كل ما فيه يُقرأ هنا بعد التحقق من رمز الجلسة وحالة الاشتراك،
   // ولا يُكشف محتواه لغير المشترك النشط.

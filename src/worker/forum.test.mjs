@@ -1,0 +1,283 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  FORUM_SECTIONS,
+  FORUM_LIMITS,
+  countBySection,
+  displayName,
+  forumRoute,
+  topicView,
+  validateReply,
+  validateTopic
+} from './forum.js';
+
+const SUPABASE = 'https://uzepglfimareggswjzlf.supabase.co';
+const ORIGIN = 'https://hares.aboserag925.workers.dev';
+const ENV = {
+  SUPABASE_URL: SUPABASE,
+  SUPABASE_ANON_KEY: 'anon-key',
+  SUPABASE_SERVICE_ROLE_KEY: 'service-role-key'
+};
+const TOPIC_ID = '123e4567-e89b-42d3-a456-426614174000';
+const USER = { id: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d', user_metadata: { full_name: 'أبو عبد الله' } };
+
+function json(payload, status) {
+  return new Response(JSON.stringify(payload), { status: status || 200, headers: { 'Content-Type': 'application/json' } });
+}
+
+/* شبكة وهمية: كل نداء يُسجَّل، والرد يُبنى من الحالة التي يضعها الاختبار. */
+function world(options) {
+  const opts = options || {};
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    const target = String(url);
+    const parsed = new URL(target);
+    const method = ((init && init.method) || 'GET').toUpperCase();
+    const body = init && init.body ? JSON.parse(init.body) : null;
+    calls.push({ path: parsed.pathname, search: parsed.search, method, body, headers: (init && init.headers) || {} });
+
+    if (parsed.pathname === '/auth/v1/user') {
+      return opts.user === null ? new Response('{}', { status: 401 }) : json(opts.user || USER);
+    }
+    if (parsed.pathname === '/rest/v1/admin_users') {
+      return json(opts.admin ? [{ user_id: USER.id }] : []);
+    }
+    if (parsed.pathname === '/rest/v1/forum_topics') {
+      if (method === 'POST') {
+        return json([{
+          id: TOPIC_ID,
+          section: body.section,
+          title: body.title,
+          body: body.body,
+          author_id: body.author_id,
+          author_name: body.author_name,
+          reply_count: 0,
+          created_at: '2026-12-21T00:00:00Z',
+          last_activity_at: '2026-12-21T00:00:00Z'
+        }]);
+      }
+      return json(opts.topics || []);
+    }
+    if (parsed.pathname === '/rest/v1/forum_replies') {
+      if (method === 'POST') {
+        return json([{
+          id: TOPIC_ID,
+          author_name: body.author_name,
+          body: body.body,
+          created_at: '2026-12-21T01:00:00Z'
+        }]);
+      }
+      return json(opts.replies || []);
+    }
+    return new Response('not found', { status: 404 });
+  };
+  return { calls, fetchImpl };
+}
+
+function request(method, path, body, token) {
+  const init = { method, headers: { Origin: ORIGIN } };
+  if (body !== undefined) {
+    init.headers['Content-Type'] = 'application/json; charset=utf-8';
+    init.body = JSON.stringify(body);
+  }
+  if (token) init.headers.Authorization = 'Bearer ' + token;
+  return new Request(ORIGIN + path, init);
+}
+
+test('the nine sections are the ones the sheikh asked for, and only شبهات is admin-only', () => {
+  assert.equal(FORUM_SECTIONS.length, 9);
+  assert.deepEqual(FORUM_SECTIONS.map((entry) => entry.slug), [
+    'nukraniyun', 'rawafid', 'ahbash', 'sufiyya', 'ashaira', 'ilhad', 'nasara', 'shubuhat', 'dawah'
+  ]);
+  const adminOnly = FORUM_SECTIONS.filter((entry) => entry.write === 'admins').map((entry) => entry.slug);
+  assert.deepEqual(adminOnly, ['shubuhat']);
+});
+
+test('every section slug is allowed by the database check constraint', () => {
+  const migration = fs.readFileSync(path.join(process.cwd(), 'supabase', 'migrations', '20261221090000_forum.sql'), 'utf8');
+  for (const section of FORUM_SECTIONS) {
+    assert.ok(migration.includes("'" + section.slug + "'"), section.slug + ' is missing from the migration');
+  }
+  assert.match(migration, /revoke all on public\.forum_topics from public, anon, authenticated/i);
+  assert.match(migration, /revoke all on public\.forum_replies from public, anon, authenticated/i);
+  assert.match(migration, /grant select, insert, update, delete on public\.forum_topics to service_role/i);
+  assert.match(migration, /set search_path = ''/i);
+});
+
+test('sections response counts published topics per section and never exposes writers', async () => {
+  const w = world({
+    topics: [
+      { section: 'rawafid', last_activity_at: '2026-12-20T10:00:00Z' },
+      { section: 'rawafid', last_activity_at: '2026-12-21T10:00:00Z' },
+      { section: 'dawah', last_activity_at: '2026-12-19T10:00:00Z' }
+    ]
+  });
+  const response = await forumRoute(request('GET', '/api/forum/sections'), ENV, w.fetchImpl);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.sections.length, 9);
+  const rawafid = body.sections.find((entry) => entry.slug === 'rawafid');
+  assert.equal(rawafid.topicCount, 2);
+  assert.equal(rawafid.lastActivityAt, '2026-12-21T10:00:00Z');
+  assert.equal(rawafid.writableBy, 'members');
+  assert.equal(body.sections.find((entry) => entry.slug === 'shubuhat').writableBy, 'admins');
+  assert.ok(w.calls.every((call) => !/author_id|author_name/.test(call.search)));
+});
+
+test('the topic list asks for published rows of one section, newest activity first', async () => {
+  const w = world({ topics: [{ id: TOPIC_ID, section: 'ilhad', title: 'سؤال', author_name: 'سالم', reply_count: 3, created_at: '2026-12-20T00:00:00Z', last_activity_at: '2026-12-21T00:00:00Z', body: 'نص', author_id: USER.id }] });
+  const response = await forumRoute(request('GET', '/api/forum/topics?section=ilhad'), ENV, w.fetchImpl);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.items.length, 1);
+  assert.equal(body.items[0].body, undefined, 'the list must not carry the full body');
+  const listCall = w.calls.find((call) => call.path === '/rest/v1/forum_topics');
+  assert.match(listCall.search, /status=eq\.published/);
+  assert.match(listCall.search, /section=eq\.ilhad/);
+  assert.match(listCall.search, /order=last_activity_at\.desc/);
+});
+
+test('an unknown section is refused instead of returning an empty list', async () => {
+  const w = world();
+  const response = await forumRoute(request('GET', '/api/forum/topics?section=unknown'), ENV, w.fetchImpl);
+  assert.equal(response.status, 400);
+});
+
+test('a topic page returns its replies in order and hides unpublished topics from visitors', async () => {
+  const w = world({
+    topics: [{ id: TOPIC_ID, section: 'dawah', title: 'عنوان الموضوع', author_name: 'سالم', reply_count: 1, created_at: '2026-12-20T00:00:00Z', last_activity_at: '2026-12-21T00:00:00Z', body: 'نص الموضوع كامل', author_id: USER.id, status: 'published' }],
+    replies: [{ id: TOPIC_ID, author_name: 'عبد الله', body: 'رد', created_at: '2026-12-21T00:00:00Z' }]
+  });
+  const response = await forumRoute(request('GET', '/api/forum/topics/' + TOPIC_ID), ENV, w.fetchImpl);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.topic.body, 'نص الموضوع كامل');
+  assert.equal(body.replies.length, 1);
+  assert.equal(body.topic.authorId, undefined, 'the writer id never leaves the server');
+
+  const hidden = world({
+    topics: [{ id: TOPIC_ID, section: 'dawah', title: 'عنوان الموضوع', author_name: 'سالم', body: 'نص', status: 'pending' }]
+  });
+  const denied = await forumRoute(request('GET', '/api/forum/topics/' + TOPIC_ID), ENV, hidden.fetchImpl);
+  assert.equal(denied.status, 404);
+});
+
+test('writing needs a signed-in account: no token is refused before anything is written', async () => {
+  const w = world({ user: null });
+  const response = await forumRoute(request('POST', '/api/forum/topics', { section: 'dawah', title: 'عنوان موضوع', body: 'نص الموضوع الذي يزيد عن عشرين حرفًا.' }), ENV, w.fetchImpl);
+  assert.equal(response.status, 401);
+  assert.equal(w.calls.some((call) => call.method === 'POST'), false);
+});
+
+test('a signed-in member writes a topic with the name from the account', async () => {
+  const w = world();
+  const response = await forumRoute(
+    request('POST', '/api/forum/topics', { section: 'rawafid', title: 'عنوان موضوع', body: 'نص الموضوع الذي يزيد عن عشرين حرفًا.' }, 'session-token'),
+    ENV,
+    w.fetchImpl
+  );
+  assert.equal(response.status, 201);
+  const body = await response.json();
+  assert.equal(body.topic.authorName, 'أبو عبد الله');
+  const insert = w.calls.find((call) => call.method === 'POST');
+  assert.equal(insert.body.author_id, USER.id);
+  assert.equal(insert.body.status, 'published');
+  const authCall = w.calls.find((call) => call.path === '/auth/v1/user');
+  assert.equal(authCall.headers.Authorization, 'Bearer session-token');
+});
+
+test('the شبهات section is written by supervisors only', async () => {
+  const visitor = world({ admin: false });
+  const refused = await forumRoute(
+    request('POST', '/api/forum/topics', { section: 'shubuhat', title: 'شبهة وردها', body: 'نص الموضوع الذي يزيد عن عشرين حرفًا.' }, 'session-token'),
+    ENV,
+    visitor.fetchImpl
+  );
+  assert.equal(refused.status, 403);
+  assert.equal(visitor.calls.some((call) => call.method === 'POST'), false);
+
+  const supervisor = world({ admin: true });
+  const accepted = await forumRoute(
+    request('POST', '/api/forum/topics', { section: 'shubuhat', title: 'شبهة وردها', body: 'نص الموضوع الذي يزيد عن عشرين حرفًا.' }, 'session-token'),
+    ENV,
+    supervisor.fetchImpl
+  );
+  assert.equal(accepted.status, 201);
+});
+
+test('a reply is written only on a published topic, and the topic id is the one asked for', async () => {
+  const w = world({ topics: [{ id: TOPIC_ID, section: 'nasara', status: 'published' }] });
+  const response = await forumRoute(
+    request('POST', '/api/forum/topics/' + TOPIC_ID + '/replies', { body: 'رد موجز' }, 'session-token'),
+    ENV,
+    w.fetchImpl
+  );
+  assert.equal(response.status, 201);
+  const insert = w.calls.find((call) => call.method === 'POST');
+  assert.equal(insert.body.topic_id, TOPIC_ID);
+
+  const missing = world({ topics: [] });
+  const refused = await forumRoute(
+    request('POST', '/api/forum/topics/' + TOPIC_ID + '/replies', { body: 'رد موجز' }, 'session-token'),
+    ENV,
+    missing.fetchImpl
+  );
+  assert.equal(refused.status, 404);
+});
+
+test('the hourly limit stops a flood and names the reason', async () => {
+  const flood = [];
+  for (let index = 0; index < FORUM_LIMITS.topicsPerHour; index += 1) flood.push({ id: TOPIC_ID });
+  const w = world();
+  const original = w.fetchImpl;
+  const fetchImpl = async (url, init) => {
+    if (String(url).includes('/rest/v1/forum_topics?select=id&author_id=eq.')) return json(flood);
+    return original(url, init);
+  };
+  const response = await forumRoute(
+    request('POST', '/api/forum/topics', { section: 'dawah', title: 'عنوان موضوع', body: 'نص الموضوع الذي يزيد عن عشرين حرفًا.' }, 'session-token'),
+    ENV,
+    fetchImpl
+  );
+  assert.equal(response.status, 429);
+});
+
+test('validation keeps unknown fields, short titles and short bodies out', () => {
+  assert.match(validateTopic({ section: 'dawah', title: 'عنوان موضوع', body: 'نص الموضوع الذي يزيد عن عشرين حرفًا.', extra: 1 }).error, /غير معروفة/);
+  assert.match(validateTopic({ section: 'dawah', title: 'قصير', body: 'نص الموضوع الذي يزيد عن عشرين حرفًا.' }).error, /عنوان/);
+  assert.match(validateTopic({ section: 'dawah', title: 'عنوان موضوع', body: 'قصير' }).error, /نص الموضوع/);
+  assert.match(validateTopic({ section: 'unknown', title: 'عنوان موضوع', body: 'نص الموضوع الذي يزيد عن عشرين حرفًا.' }).error, /القسم/);
+  assert.match(validateReply({ body: '' }).error, /الرد/);
+  assert.match(validateReply({ body: 'رد', authorName: '<script>' }).error, /الاسم/);
+  assert.equal(validateReply({ body: 'رد' }).error, undefined);
+});
+
+test('the display name falls back to the account name and then to a neutral label', () => {
+  assert.equal(displayName('سالم', USER), 'سالم');
+  assert.equal(displayName('', USER), 'أبو عبد الله');
+  assert.equal(displayName('', { id: USER.id, user_metadata: {} }), 'عضو من أهل الأثر');
+  assert.equal(displayName('  ', null), 'عضو من أهل الأثر');
+});
+
+test('counts and views are built from known fields only', () => {
+  const counts = countBySection([{ section: 'dawah' }, { section: 'dawah' }, { section: 'other' }, null]);
+  assert.equal(counts.dawah, 2);
+  assert.equal(counts.ilhad, 0);
+  const view = topicView({ id: TOPIC_ID, section: 'dawah', title: 'عنوان', author_name: 'سالم', reply_count: '2', created_at: 'x', last_activity_at: 'y', author_id: USER.id, status: 'published' }, true);
+  assert.deepEqual(Object.keys(view).sort(), ['authorName', 'body', 'createdAt', 'id', 'lastActivityAt', 'replyCount', 'section', 'title']);
+  assert.equal(view.replyCount, 2);
+});
+
+test('an unconfigured worker answers 503 instead of pretending the forum is empty', async () => {
+  const w = world();
+  const response = await forumRoute(request('GET', '/api/forum/sections'), {}, w.fetchImpl);
+  assert.equal(response.status, 503);
+  assert.equal(w.calls.length, 0);
+});
+
+test('other routes are left alone', async () => {
+  const w = world();
+  assert.equal(await forumRoute(request('GET', '/api/answered-questions'), ENV, w.fetchImpl), null);
+});
