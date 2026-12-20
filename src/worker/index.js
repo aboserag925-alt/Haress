@@ -456,104 +456,10 @@ async function youtubeArchiveRoute(request, fetchImpl, env) {
   return response;
 }
 
-// Link-only list of books (documents) and audio posts from a public Telegram channel.
-// Reads the public web preview (t.me/s/<channel>); no files are copied or hosted.
-const TELEGRAM_LIBRARY_CHANNEL = 'horaseosona'; // recordings channel given by the owner on Dec 1 (public, verified)
-function decodeTelegramText(value) {
-  return String(value || '').replace(/<br\s*\/?>/g, ' ').replace(/<[^>]+>/g, '')
-    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'")
-    .replace(/\s+/g, ' ').trim().slice(0, 200);
-}
 // اسم واحد للشيخ في قائمة التسجيلات: صيغ القناة والاسم الثلاث كانت تظهر للزائر كأنها
 // ثلاث جهات، والصيغة الناقصة «إستراحة اهل الأثر» فيها خطأ في همزتي «استراحة» و«أهل».
 const AUDIO_AUTHOR_NAME = 'د. خالد الحارس';
-function normalizeAudioAuthor(value) {
-  const text = String(value || '').replace(/\s+/g, ' ').trim();
-  if (!text) return '';
-  if (/خالد|الحارس|حارس\s*السن|استراحة|إستراحة|اهل\s*الأثر|أهل\s*الأثر/.test(text)) return AUDIO_AUTHOR_NAME;
-  return text;
-}
-// «مجلس قراءة صحيح مسلم 40» و«(9)» و«برقم 55» و«رقم ٦١» كلها الشيء نفسه: صيغة واحدة برقم عربي هندي.
-function normalizeAudioTitle(value) {
-  const text = String(value || '').replace(/\s+/g, ' ').trim();
-  if (!text) return text;
-  if (/^تسجيل صوتي/.test(text)) return text; // عنوان مولّد للمنشور بلا اسم، لا يُعاد تشكيله
-  const match = text.match(/^(.+?)[\s(]*(?:برقم|رقم|جلسة\s*رقم)?[\s(]*([0-9\u0660-\u0669]{1,3})[)\]]?$/);
-  if (!match) return text;
-  const base = match[1].replace(/[\s(]+$/, '').trim();
-  if (!base || /^[0-9\u0660-\u0669]+$/.test(base)) return text;
-  const digits = String(match[2]).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
-  return base + ' — ' + digits;
-}
 
-export function parseTelegramLibrary(html, channel = TELEGRAM_LIBRARY_CHANNEL) {
-  const items = [];
-  const posts = String(html || '').split('tgme_widget_message_wrap').slice(1);
-  for (const post of posts) {
-    const id = (post.match(/data-post="([A-Za-z0-9_]+)\/(\d+)"/) || [])[2];
-    if (!id) continue;
-    const text = decodeTelegramText((post.match(/tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>/) || [])[1]);
-    const doc = post.match(/tgme_widget_message_document_title[^>]*>([^<]*)</);
-    const extra = (post.match(/tgme_widget_message_document_extra[^>]*>([^<]*)</) || [])[1] || '';
-    const audioIcon = /tgme_widget_message_document_icon[^"]*\baudio\b/.test(post);
-    const audio = post.match(/tgme_widget_message_audio_title[^>]*>([^<]*)</);
-    const voice = /tgme_widget_message_voice/.test(post);
-    const voiceLen = (post.match(/tgme_widget_message_voice_duration[^>]*>([^<]*)</) || [])[1] || '';
-    const docName = doc ? decodeTelegramText(doc[1]) : '';
-    const isAudioFile = /\.(mp3|m4a|ogg|opus|wav|flac|aac)\s*$/i.test(docName);
-    const generic = /^(audio|voice message|voice)?$/i.test(docName);
-    let type = '';
-    let title = '';
-    let duration = '';
-    const lenOf = (v) => { const m = String(v).trim().match(/^(\d{1,2}:)?\d{1,2}:\d{2}$/); return m ? m[0] : ''; };
-    if (doc && (audioIcon || isAudioFile)) { type = 'audio'; title = generic ? text : docName.replace(/\.(mp3|m4a|ogg|opus|wav|flac|aac)$/i, ''); duration = lenOf(extra); }
-    else if (doc) { type = /\.pdf\s*$/i.test(docName) ? 'book' : 'file'; title = docName; }
-    else if (audio) { type = 'audio'; title = decodeTelegramText(audio[1]); duration = lenOf(extra); }
-    else if (voice) { type = 'audio'; title = text || 'تسجيل صوتي'; duration = lenOf(voiceLen); }
-    if (!type || type === 'file') continue;
-    const by = type === 'audio' && !duration && extra && !/^[\d.,]+\s?(B|KB|MB|GB)$/i.test(extra.trim()) ? decodeTelegramText(extra) : '';
-    if (type === 'audio' && !title && !text) title = 'تسجيل صوتي رقم ' + id;
-    const cleanTitle = type === 'audio' ? normalizeAudioTitle(title || text || 'بدون عنوان') : (title || text || 'بدون عنوان');
-    items.push({ id: Number(id), type, title: cleanTitle, note: text && text !== cleanTitle ? text : '', duration, by: type === 'audio' ? normalizeAudioAuthor(by) : by, url: `https://t.me/${channel}/${id}` });
-  }
-  return items.reverse();
-}
-const TELEGRAM_MAX_PAGES = 10;
-
-/**
- * Read the public channel preview (newest first) and return its audio/book posts.
- * pages=N reads up to N preview pages, about 20 posts each, capped at TELEGRAM_MAX_PAGES.
- */
-export async function fetchTelegramArchive(fetchImpl, pages) {
-  const limit = Math.min(TELEGRAM_MAX_PAGES, Math.max(1, Number(pages) || 1));
-  let items = [];
-  let ok = false;
-  try {
-    let before = 0;
-    for (let n = 0; n < limit; n++) {
-      const src = `https://t.me/s/${TELEGRAM_LIBRARY_CHANNEL}` + (before ? `?before=${before}` : '');
-      const res = await fetchImpl(src, { headers: { 'Accept-Language': 'ar,en' }, signal: AbortSignal.timeout(5000) });
-      if (!res.ok) break;
-      const html = await res.text();
-      ok = true;
-      items = items.concat(parseTelegramLibrary(html));
-      const ids = [...html.matchAll(/data-post="[A-Za-z0-9_]+\/(\d+)"/g)].map((m) => Number(m[1]));
-      const lowest = ids.length ? Math.min(...ids) : 0;
-      if (!lowest || lowest <= 1 || (before && lowest >= before)) break;
-      before = lowest;
-    }
-  } catch { /* keep what was read */ }
-  const seen = new Set();
-  const unique = items.filter((i) => !seen.has(i.id) && seen.add(i.id));
-  /* المجلس نفسه قد يُرفع مرتين على القناة: يبقى أحدث منشور لكل عنوان، فلا تتكرر الصفوف. */
-  const byTitle = new Map();
-  for (const item of unique) {
-    const key = `${item.type}|${item.title}`;
-    const kept = byTitle.get(key);
-    if (!kept || item.id > kept.id) byTitle.set(key, item);
-  }
-  return { ok, items: [...byTitle.values()] };
-}
 
 /**
  * The audio archive as the members section serves it: the same recordings the public archive
@@ -594,28 +500,6 @@ export async function memberArchiveItems(env, origin) {
   return archive;
 }
 
-async function telegramLibraryRoute(request, fetchImpl) {
-  const url = new URL(request.url);
-  if (url.pathname !== '/api/telegram-library') return null;
-  const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' };
-  if (request.method !== 'GET') return new Response(JSON.stringify({ error: 'method' }), { status: 405, headers });
-  // Cache key is built from the two accepted params only, so extra query params cannot skip the cache.
-  const pages = Math.min(TELEGRAM_MAX_PAGES, Math.max(1, parseInt(url.searchParams.get('pages') || '1', 10) || 1));
-  const onlyAudio = url.searchParams.get('type') === 'audio';
-  const cacheStore = typeof caches !== 'undefined' && caches && caches.default ? caches.default : null;
-  const cacheKey = new Request(`${url.origin}/api/telegram-library?type=${onlyAudio ? 'audio' : 'all'}&pages=${pages}`, { method: 'GET' });
-  if (cacheStore) {
-    try { const hit = await cacheStore.match(cacheKey); if (hit) return hit; } catch { /* no cache */ }
-  }
-  const loaded = await fetchTelegramArchive(fetchImpl, pages);
-  const ok = loaded.ok;
-  const items = loaded.items.filter((i) => !onlyAudio || i.type === 'audio');
-  const response = new Response(JSON.stringify({ channel: TELEGRAM_LIBRARY_CHANNEL, ok, items }), { status: 200, headers });
-  if (cacheStore && ok && items.length) {
-    try { await cacheStore.put(cacheKey, response.clone()); } catch { /* cache is optional */ }
-  }
-  return response;
-}
 
 async function telegramDocumentsRoute(request, fetchImpl) {
   const url = new URL(request.url);
@@ -991,8 +875,6 @@ async function routeRequest(request, env, fetchImpl, ctx) {
   if (youtubeArchive) return youtubeArchive;
   const paytabs = await paytabsRoute(request, env, fetchImpl);
   if (paytabs) return paytabs;
-  const telegramLibrary = await telegramLibraryRoute(request, fetchImpl);
-  if (telegramLibrary) return telegramLibrary;
   const telegramDocuments = await telegramDocumentsRoute(request, fetchImpl);
   if (telegramDocuments) return telegramDocuments;
   const documentImage = await documentImageResponse(request, fetchImpl);
