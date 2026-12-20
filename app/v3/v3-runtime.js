@@ -1210,7 +1210,10 @@
   function openVideoRow(li, item, play) {
     closeVideoModal();
     var id = String(item.youtubeId || '');
-    var watchUrl = 'https://www.youtube.com/watch?v=' + encodeURIComponent(id);
+    /* A majlis whose recording opens with a long intro carries startSeconds: the player and the
+       links then open at the first second of the majlis itself, without touching the source video. */
+    var start = Math.round(Number(item.startSeconds) || 0);
+    var watchUrl = 'https://www.youtube.com/watch?v=' + encodeURIComponent(id) + (start > 0 ? '&t=' + start + 's' : '');
     var overlay = document.createElement('div'); overlay.className = 'v3-video-modal'; overlay.id = 'v3VideoModal';
     overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-label', item.title || 'فيديو');
@@ -1227,7 +1230,7 @@
     bar.append(title, share, external, close);
     var frame = document.createElement('div'); frame.className = 'v3-video-frame';
     var iframe = document.createElement('iframe');
-    iframe.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) + '?autoplay=1&rel=0';
+    iframe.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) + '?autoplay=1&rel=0' + (start > 0 ? '&start=' + start : '');
     iframe.title = item.title || 'فيديو';
     iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture');
     iframe.setAttribute('allowfullscreen', '');
