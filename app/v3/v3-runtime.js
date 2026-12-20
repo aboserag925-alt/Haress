@@ -1401,10 +1401,10 @@
       var payload={question:question}; if(category) payload.category=category; if(contact) payload.contact=contact; if(token) payload.turnstileToken=token;
       var response=await fetch(api('/api/questions'),{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8'},body:JSON.stringify(payload)});
       var result; try { result=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await response.arrayBuffer())); }
-      catch(e){throw new Error('استجابة الخادم غير صالحة. حاول لاحقًا.');}
+      catch(e){throw new Error('حدث خطأ غير متوقع. حاول لاحقًا.');}
       if(!response.ok) throw new Error(result.error||'تعذر إرسال السؤال.');
       status('qm','وصل سؤالك إلى الشيخ على Telegram. سيطّلع عليه الشيخ بنفسه.');
-    } catch(e) { status('qm',e instanceof TypeError?'تعذر الاتصال بالخادم الخلفي. حاول مجددًا.':e.message,true); }
+    } catch(e) { status('qm',e instanceof TypeError?'تعذر الاتصال بالخدمة. تحقق من الإنترنت وحاول مجددًا.':e.message,true); }
     finally { if(window.turnstile&&state.turnstileId!==null)window.turnstile.reset(state.turnstileId); button.disabled=!$('questionConsent').checked; }
   }
 
@@ -1443,7 +1443,7 @@
       });
       var result;
       try { result=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await response.arrayBuffer())); }
-      catch(e) { throw new Error('استجابة الخادم غير صالحة. حاول لاحقًا.'); }
+      catch(e) { throw new Error('حدث خطأ غير متوقع. حاول لاحقًا.'); }
       if(!response.ok) throw new Error(result.error||'تعذر إرسال الاقتراح. حاول مجددًا.');
       status('suggestionStatus','تم إرسال اقتراحك بنجاح. شكرًا لمساهمتك في تطوير المجلس.');
       $('suggestionTitle').value=''; $('suggestionDescription').value='';
@@ -1554,7 +1554,7 @@
   }
   function accountState(info) {
     var form=$('authForm'), signed=$('accountSignedIn');
-    if(!info.configured){state.account=null;$('authConfigMissing').hidden=false;form.hidden=true;signed.hidden=true;refreshAdminEntry(null);status('authMessage','أضف إعدادات Supabase لتفعيل الحسابات.');return;}
+    if(!info.configured){state.account=null;$('authConfigMissing').hidden=false;form.hidden=true;signed.hidden=true;refreshAdminEntry(null);status('authMessage','الحسابات غير مفعّلة حاليًا.');return;}
     $('authConfigMissing').hidden=true;
     /* Only a notice: the form and the signed-in block stay exactly as the last real auth event left them. */
     if(info.event==='SERVICE_CHECK_FAILED'){showAuthServiceNotice(true);return;}
