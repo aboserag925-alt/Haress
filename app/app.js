@@ -296,7 +296,7 @@ async function loadMediaLibrary() {
     renderMediaLibrary();
   } catch (error) {
     status.textContent = error instanceof TypeError
-      ? 'تعذر الاتصال بالخادم لتحميل المكتبة.'
+      ? 'تعذر الاتصال بالخدمة. تحقق من الإنترنت وحاول مجددًا.'
       : 'تعذر تحميل المكتبة الآن. حاول مرة أخرى.';
     status.classList.add('error');
   }
@@ -731,7 +731,7 @@ function setAccountState(state) {
     configMissing.hidden = false;
     form.hidden = true;
     signedIn.hidden = true;
-    setStatus(message, 'أضف إعدادات Supabase لتفعيل الحسابات.');
+    setStatus(message, 'الحسابات غير مفعّلة حاليًا.');
     return;
   }
   configMissing.hidden = true;
@@ -981,14 +981,14 @@ async function sendQuestion() {
         .decode(await response.arrayBuffer());
       result = JSON.parse(responseText);
     } catch (error) {
-      throw new Error('استجابة الخادم غير صالحة. حاول لاحقًا.');
+      throw new Error('حدث خطأ غير متوقع. حاول لاحقًا.');
     }
 
     if (!response.ok) throw new Error(result.error || 'تعذر إرسال السؤال. حاول لاحقًا.');
     setStatus(status, 'وصل سؤالك إلى الشيخ على Telegram.');
   } catch (error) {
     var message = error instanceof TypeError
-      ? 'تعذر الاتصال بالخادم الخلفي. تأكد من تشغيل الخادم ثم حاول مجددًا.'
+      ? 'تعذر الاتصال بالخدمة. تحقق من الإنترنت وحاول مجددًا.'
       : error.message;
     setStatus(status, message || 'تعذر إرسال السؤال. حاول لاحقًا.', true);
   } finally {
