@@ -503,7 +503,7 @@ function renderForumTopics(items) {
   host.textContent = '';
   if (!items.length) { host.textContent = 'لا مواضيع مطابقة.'; return; }
   items.forEach(function (topic) {
-    const flags = [topic.pinned ? 'مثبت' : '', topic.locked ? 'مقفل' : ''].filter(Boolean).join(' · ');
+    const flags = [topic.status === 'pending' ? 'بانتظار الاعتماد' : '', topic.pinned ? 'مثبت' : '', topic.locked ? 'مقفل' : ''].filter(Boolean).join(' · ');
     const meta = (topic.authorName || '') + ' · ' + (topic.replyCount || 0) + ' رد' + (flags ? ' · ' + flags : '');
     const open = forumButton('افتح', '', function () { window.open('/v3/forum#/t/' + topic.id, '_blank', 'noopener'); });
     const pin = forumButton(topic.pinned ? 'إلغاء التثبيت' : 'تثبيت', '', function () { forumModerate(topic.id, { pinned: !topic.pinned }); });
@@ -516,7 +516,10 @@ function renderForumTopics(items) {
         document.getElementById('forumTopicFind').click();
       } catch (error) { forumStatus(error.message, true); }
     });
-    host.append(forumItem(topic.title, meta, [open, pin, lock, remove]));
+    const approve = topic.status === 'pending'
+      ? [forumButton('اعتماد النشر', 'pub', function () { forumModerate(topic.id, { status: 'published' }); })]
+      : [];
+    host.append(forumItem(topic.title, meta, [open].concat(approve, [pin, lock, remove])));
   });
 }
 
