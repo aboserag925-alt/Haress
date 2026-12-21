@@ -417,9 +417,3 @@ html.doc-viewer-open,html.doc-viewer-open body{overflow:hidden}
 /* التنقل الرئيسي صار عشرة أقسام بعد إضافة «المنتدى»: بين ٦٨١ و١٢٤٠ بكسل يلتفّ إلى سطر ثانٍ
    بدل أن يُقصّ آخر قسم خارج الشاشة. فوق ذلك العرض يتّسع له في سطر واحد كما كان. */
 @media(min-width:681px) and (max-width:1240px){.primary-links{gap:15px;flex-wrap:wrap;justify-content:flex-start}}
-
-/* ترقيم صفحات المنتدى */
-.forum-more{display:flex;justify-content:center;padding:1rem 0}
-.forum-more-btn{font:inherit;cursor:pointer;border:1px solid var(--line,#d9d2c5);background:transparent;color:inherit;border-radius:999px;padding:.55rem 1.4rem}
-.forum-more-btn:hover{border-color:currentColor}
-.forum-more-btn[disabled]{opacity:.6;cursor:progress}
