@@ -12,7 +12,7 @@ test('the panel has a daily-question tab with its own panel and hide rule', () =
   assert.match(page, /data-tab="daily">سؤال اليوم</);
   assert.match(page, /id="dailyPanel" data-tabpanel="daily" hidden/);
   assert.match(page, /body:not\(\[data-active-tab="daily"\]\) \[data-tabpanel="daily"\]/);
-  assert.match(page, /TABS=\['home','lectures','library','add','supervisors','members','assistant','qa','daily','audit','stats'\]/);
+  assert.match(page, /TABS=\['home','lectures','library','add','supervisors','members','assistant','qa','daily','forum','audit','stats'\]/);
 });
 
 test('the form carries the question, the answer, the category and the source', () => {

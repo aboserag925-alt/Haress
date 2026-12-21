@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head><script src="/v3/app-mode.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>البحث في الموقع | أهل الأثر</title>
+  <link rel="stylesheet" href="/v3/fonts.css">
+  <link rel="stylesheet" href="/v3/search.css">
+</head>
+<body>
+  <header class="search-header">
+    <a class="search-brand" href="/v3/">
+      <span class="search-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span><b>أهل الأثر</b><small>مجلس العلم والذكر</small></span>
+    </a>
+    <nav class="search-nav" aria-label="التنقل">
+      <a href="/v3/">الرئيسية</a>
+      <a href="/v3/library">المكتبة</a>
+      <a href="/v3/forum">المنتدى</a>
+      <a href="/v3/account">حسابي</a>
+    </nav>
+  </header>
+
+  <main class="search-main">
+    <h1>البحث في الموقع</h1>
+    <form id="searchForm" class="search-form" role="search">
+      <input id="searchInput" type="search" inputmode="search" enterkeyhint="search" placeholder="اكتب كلمة أو أكثر: عنوان محاضرة، كتاب، سؤال، أو موضوع في المنتدى" autocomplete="off" aria-label="كلمات البحث">
+      <button type="submit">بحث</button>
+    </form>
+    <p id="searchStatus" class="search-status" role="status" aria-live="polite" hidden></p>
+    <div id="searchResults" class="search-results"></div>
+  </main>
+
+  <footer class="search-footer">
+    <span>استراحة أهل الأثر</span>
+    <nav aria-label="صفحات الموقع"><a href="/v3/about.html">عن المنصة</a><a href="/v3/contact.html">اتصل بنا</a><a href="/v3/terms.html">الشروط والأحكام</a><a href="/v3/privacy.html">سياسة الخصوصية</a></nav>
+  </footer>
+
+  <script src="/v3/library-search.js"></script>
+  <script src="/v3/search.js"></script>
+</body>
+</html>

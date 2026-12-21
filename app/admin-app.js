@@ -15,7 +15,7 @@ function adminLoadTurnstile(){if(window.turnstile)return Promise.resolve();if(!a
 async function adminPrepareTurnstile(){if(!adminSiteKey())return true;try{await adminLoadTurnstile();if(adminTsId===null)adminTsId=window.turnstile.render($('adminTurnstile'),{sitekey:adminSiteKey(),action:'auth',language:'ar'});return true}catch(e){status('loginStatus','تعذر تحميل التحقق الأمني. حاول مجددًا.',true);return false}}
 $('loginForm').addEventListener('focusin',()=>{if(adminSiteKey()&&adminTsId===null)adminPrepareTurnstile()});
 $('loginForm').addEventListener('submit',async event=>{event.preventDefault();let token='';try{if(adminSiteKey()){if(!await adminPrepareTurnstile())return;token=window.turnstile.getResponse(adminTsId)||'';if(!token){status('loginStatus','أكمل التحقق الأمني أولًا.',true);return}}const result=await adminSignIn($('email').value,$('password').value,token);if(result.error)throw result.error;await showAdmin()}catch(error){status('loginStatus',error.message,true)}finally{if(window.turnstile&&adminTsId!==null)window.turnstile.reset(adminTsId)}});
-async function showAdmin(){try{await request(apiBase+'/api/admin/session');await load();$('loginPanel').hidden=true;$('adminPanel').hidden=false;$('homePanel').hidden=false;$('listPanel').hidden=false;$('supervisorPanel').hidden=false;$('statsPanel').hidden=false;$('auditPanel').hidden=false;status('adminStatus','تم التحقق من صلاحيات المشرف.');$('assistantPanel').hidden=false;$('membersPanel').hidden=false;$('qaPanel').hidden=false;$('dailyPanel').hidden=false;$('libraryPanel').hidden=false;loadAssistantQuestions();loadSupervisors();loadQa();loadDaily();loadUsernames();loadMembers();loadEarly();loadAudit();startStats()}catch(error){status('loginStatus',error.message,true);await window.ahlAuth.signOut()}}
+async function showAdmin(){try{await request(apiBase+'/api/admin/session');await load();$('loginPanel').hidden=true;$('adminPanel').hidden=false;$('homePanel').hidden=false;$('listPanel').hidden=false;$('supervisorPanel').hidden=false;$('statsPanel').hidden=false;$('auditPanel').hidden=false;status('adminStatus','تم التحقق من صلاحيات المشرف.');$('assistantPanel').hidden=false;$('membersPanel').hidden=false;$('qaPanel').hidden=false;$('dailyPanel').hidden=false;$('libraryPanel').hidden=false;$('forumPanel').hidden=false;loadForum();loadAssistantQuestions();loadSupervisors();loadQa();loadDaily();loadUsernames();loadMembers();loadEarly();loadAudit();startStats()}catch(error){status('loginStatus',error.message,true);await window.ahlAuth.signOut()}}
 $('lectureForm').addEventListener('submit',async event=>{event.preventDefault();const id=$('lectureId').value;const starts=$('startsAt').value;const payload={title:$('title').value.trim(),category:$('category').value.trim(),description:$('description').value,starts_at:starts?new Date(starts).toISOString():null,stream_url:$('streamUrl').value.trim()||null,recording_url:$('recordingUrl').value.trim()||null,sheikh:$('lectureSheikh').value.trim(),duration_seconds:$('lectureDuration').value===''?null:Number($('lectureDuration').value),content_type:$('lectureContentType').value,status:$('status').value};$('saveBtn').disabled=true;try{await request(id?api+'/'+id:api,{method:id?'PATCH':'POST',body:JSON.stringify(payload)});status('adminStatus','تم حفظ المحاضرة.');resetForm();await load()}catch(error){status('adminStatus',error.message,true)}finally{$('saveBtn').disabled=false}});
 $('lectureSearch').addEventListener('input',render);$('statusFilter').addEventListener('change',render);$('resetBtn').onclick=resetForm;$('logoutBtn').onclick=async()=>{await window.ahlAuth.signOut();location.reload()};
 
@@ -277,7 +277,7 @@ async function loadEarly(){try{const result=await request(earlyApi);renderEarly(
 async function removeEarly(item){if(!window.confirm('حذف «'+(item.title||'')+'» من الوصول المبكر؟'))return;try{await request(earlyApi+'/'+item.id,{method:'DELETE'});status('earlyStatus','حُذفت المادة.');await loadEarly()}catch(error){status('earlyStatus',error.message,true)}}
 $('earlyForm').addEventListener('submit',async function(event){event.preventDefault();const title=$('earlyTitle').value.trim();if(!title)return;$('earlySaveBtn').disabled=true;try{const when=$('earlyWhen').value;const payload={title:title,url:$('earlyUrl').value.trim()||null,kind:$('earlyKind').value,available_at:when?new Date(when).toISOString():null};await request(earlyApi,{method:'POST',body:JSON.stringify(payload)});status('earlyStatus','أُضيفت المادة للمشتركين.');$('earlyForm').reset();await loadEarly();loadAudit()}catch(error){status('earlyStatus',error.message,true)}finally{$('earlySaveBtn').disabled=false}});
 
-(function(){var KEY='adminTab',TABS=['home','lectures','library','add','supervisors','members','assistant','qa','daily','audit','stats'],nav=document.getElementById('adminTabs');
+(function(){var KEY='adminTab',TABS=['home','lectures','library','add','supervisors','members','assistant','qa','daily','forum','audit','stats'],nav=document.getElementById('adminTabs');
 function saved(){try{var v=localStorage.getItem(KEY);return TABS.indexOf(v)>-1?v:'home'}catch(e){return 'home'}}
 function setTab(name,focus){if(TABS.indexOf(name)<0)name='home';document.body.setAttribute('data-active-tab',name);nav.querySelectorAll('[data-tab]').forEach(function(b){var on=b.getAttribute('data-tab')===name;b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1});try{localStorage.setItem(KEY,name)}catch(e){}if(focus){var p=document.querySelector('[data-tabpanel="'+name+'"]');if(p&&p.scrollIntoView)p.scrollIntoView({block:'start'})}}
 nav.addEventListener('click',function(e){var b=e.target.closest('[data-tab]');if(b)setTab(b.getAttribute('data-tab'),true)});
@@ -405,3 +405,141 @@ async function libraryRebuild(){
 }
 $('libraryCheckBtn').addEventListener('click',libraryCheck);
 $('libraryRebuildBtn').addEventListener('click',libraryRebuild);
+
+
+/* ---------- المنتدى: الإبلاغات، الأدوار، وإدارة الموضوع ---------- */
+
+const forumApi = apiBase + '/api/forum';
+function forumStatus(message, error) { status('forumStatusMessage', message, error); }
+
+function forumItem(title, meta, actions) {
+  const article = document.createElement('article');
+  article.className = 'item';
+  const content = document.createElement('div');
+  const h = document.createElement('h3');
+  h.textContent = title;
+  const p = document.createElement('p');
+  p.textContent = meta;
+  content.append(h, p);
+  const box = document.createElement('div');
+  box.className = 'actions';
+  actions.forEach(function (button) { box.append(button); });
+  article.append(content, box);
+  return article;
+}
+
+function forumButton(label, cls, onClick) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  if (cls) button.className = cls;
+  button.textContent = label;
+  button.onclick = onClick;
+  return button;
+}
+
+async function forumResolve(id, next) {
+  try {
+    await request(forumApi + '/reports/' + id, { method: 'PATCH', body: JSON.stringify({ status: next }) });
+    forumStatus(next === 'resolved' ? 'أُغلق الإبلاغ.' : 'رُفض الإبلاغ.');
+    await loadForumReports();
+  } catch (error) { forumStatus(error.message, true); }
+}
+
+function renderForumReports(items) {
+  const host = $('forumReports');
+  host.textContent = '';
+  if (!items.length) { host.textContent = 'لا إبلاغات مفتوحة.'; return; }
+  items.forEach(function (item) {
+    const when = item.created_at ? new Date(item.created_at).toLocaleString('ar-EG') : '';
+    const what = item.target_type === 'topic' ? 'موضوع' : 'رد';
+    const open = forumButton('افتح', '', function () {
+      window.open('/v3/forum#/t/' + item.topic_id, '_blank', 'noopener');
+    });
+    const resolve = forumButton('حلّ', 'pub', function () { forumResolve(item.id, 'resolved'); });
+    const dismiss = forumButton('رفض', 'danger', function () { forumResolve(item.id, 'dismissed'); });
+    host.append(forumItem('إبلاغ عن ' + what, item.reason + ' · ' + when, [open, resolve, dismiss]));
+  });
+}
+
+async function loadForumReports() {
+  try {
+    const result = await request(forumApi + '/reports?status=open');
+    renderForumReports(result.items || []);
+  } catch (error) { forumStatus(error.message, true); }
+}
+
+function renderForumProfiles(items) {
+  const host = $('forumProfiles');
+  host.textContent = '';
+  if (!items.length) { host.textContent = 'لا أعضاء بأدوار خاصة بعد.'; return; }
+  const labels = { member: 'عضو', debater: 'محاور', editor: 'محرر' };
+  items.forEach(function (item) {
+    host.append(forumItem(item.display_name || 'عضو', 'الدور: ' + (labels[item.role] || item.role), []));
+  });
+}
+
+async function loadForumProfiles() {
+  try {
+    const result = await request(forumApi + '/admin/profiles');
+    renderForumProfiles(result.items || []);
+  } catch (error) { forumStatus(error.message, true); }
+}
+
+async function loadForum() {
+  await loadForumReports();
+  await loadForumProfiles();
+}
+
+async function forumModerate(id, body) {
+  try {
+    await request(forumApi + '/topics/' + id + '/moderation', { method: 'POST', body: JSON.stringify(body) });
+    forumStatus('تم تحديث الموضوع.');
+    document.getElementById('forumTopicFind').click();
+  } catch (error) { forumStatus(error.message, true); }
+}
+
+function renderForumTopics(items) {
+  const host = $('forumTopicResults');
+  host.textContent = '';
+  if (!items.length) { host.textContent = 'لا مواضيع مطابقة.'; return; }
+  items.forEach(function (topic) {
+    const flags = [topic.pinned ? 'مثبت' : '', topic.locked ? 'مقفل' : ''].filter(Boolean).join(' · ');
+    const meta = (topic.authorName || '') + ' · ' + (topic.replyCount || 0) + ' رد' + (flags ? ' · ' + flags : '');
+    const open = forumButton('افتح', '', function () { window.open('/v3/forum#/t/' + topic.id, '_blank', 'noopener'); });
+    const pin = forumButton(topic.pinned ? 'إلغاء التثبيت' : 'تثبيت', '', function () { forumModerate(topic.id, { pinned: !topic.pinned }); });
+    const lock = forumButton(topic.locked ? 'فتح' : 'قفل', '', function () { forumModerate(topic.id, { locked: !topic.locked }); });
+    const remove = forumButton('حذف', 'danger', async function () {
+      if (!window.confirm('حذف الموضوع وردوده نهائيًا؟')) return;
+      try {
+        await request(forumApi + '/topics/' + topic.id, { method: 'DELETE' });
+        forumStatus('حُذف الموضوع.');
+        document.getElementById('forumTopicFind').click();
+      } catch (error) { forumStatus(error.message, true); }
+    });
+    host.append(forumItem(topic.title, meta, [open, pin, lock, remove]));
+  });
+}
+
+async function forumFindTopics() {
+  const term = ($('forumTopicSearch').value || '').trim();
+  if (term.length < 2) { forumStatus('اكتب كلمتين على الأقل للبحث.', true); return; }
+  try {
+    const result = await request(forumApi + '/search?q=' + encodeURIComponent(term));
+    renderForumTopics(result.items || []);
+  } catch (error) { forumStatus(error.message, true); }
+}
+
+document.getElementById('forumTopicFind').onclick = forumFindTopics;
+document.getElementById('forumRoleForm').addEventListener('submit', async function (event) {
+  event.preventDefault();
+  const email = $('forumRoleEmail').value.trim();
+  const role = $('forumRole').value;
+  $('forumRoleSave').disabled = true;
+  try {
+    const result = await request(forumApi + '/admin/profiles', { method: 'POST', body: JSON.stringify({ email: email, role: role }) });
+    forumStatus('دور «' + (result.displayName || email) + '» صار: ' + ({ member: 'عضو', debater: 'محاور', editor: 'محرر' }[role] || role) + '.');
+    $('forumRoleEmail').value = '';
+    await loadForumProfiles();
+  } catch (error) { forumStatus(error.message, true); }
+  finally { $('forumRoleSave').disabled = false; }
+});

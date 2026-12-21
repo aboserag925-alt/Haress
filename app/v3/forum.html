@@ -24,6 +24,12 @@
       <a href="/v3/">الرئيسية</a>
       <a href="/v3/library">المكتبة</a>
       <a href="/v3/account">حسابي</a>
+      <form class="forum-nav-search" id="forumSiteSearch" role="search">
+        <input id="forumSiteSearchInput" type="search" inputmode="search" enterkeyhint="search" placeholder="بحث في الموقع" aria-label="بحث في الموقع كله">
+        <button type="submit" aria-label="ابحث في الموقع">بحث</button>
+      </form>
+      <button class="forum-bell" id="forumBell" type="button" aria-label="تنبيهاتك" title="تنبيهاتك" hidden>🔔<span class="forum-bell-count" id="forumBellCount" hidden>٠</span></button>
+      <button class="forum-theme" id="forumTheme" type="button" aria-label="تبديل المظهر" title="تبديل المظهر">◐</button>
     </nav>
   </header>
 
@@ -32,9 +38,24 @@
       <p class="forum-eyebrow">مجلس الحوار</p>
       <h1>منتدى الحوار</h1>
       <p class="forum-lede">هنا يُناقش المخالف بالدليل والأدب، وتُعرض الشبهات ويُجاب عنها، ويكتب الدعاة وطلاب العلم ما ينفع الناس. القراءة متاحة لكل زائر، والكتابة لأصحاب الحسابات في الموقع.</p>
+      <dl class="forum-stats" id="forumStats" hidden>
+        <div><dt>المواضيع</dt><dd id="forumStatTopics">٠</dd></div>
+        <div><dt>الردود</dt><dd id="forumStatReplies">٠</dd></div>
+        <div><dt>الأقسام</dt><dd id="forumStatSections">٩</dd></div>
+      </dl>
     </section>
 
     <p id="forumStatus" class="forum-status" role="status" aria-live="polite" hidden></p>
+
+    <section class="forum-search" aria-label="بحث في المنتدى">
+      <form id="forumSearchForm">
+        <input id="forumSearchInput" type="search" inputmode="search" enterkeyhint="search" placeholder="ابحث في عناوين المواضيع ونصوصها" autocomplete="off">
+        <button class="forum-primary" type="submit">بحث</button>
+      </form>
+      <div id="forumSearchResults" class="forum-search-results" hidden></div>
+    </section>
+
+    <div id="forumNotifPanel" class="forum-notif-panel" hidden></div>
 
     <section id="forumSections" aria-labelledby="forumSectionsTitle">
       <h2 id="forumSectionsTitle" class="forum-section-title">الأقسام</h2>
@@ -57,6 +78,7 @@
           <label class="forum-field" for="forumNewName">الاسم الذي يظهر للناس
             <input id="forumNewName" name="authorName" type="text" maxlength="40" autocomplete="nickname" placeholder="اكتب اسمًا تعرفه به">
           </label>
+          <p class="forum-hint" id="forumNameLine"><button class="forum-link" id="forumSaveName" type="button">اجعل هذا اسمي الدائم</button> — يُستخدم في كل مشاركاتك بعد ذلك.</p>
           <label class="forum-field" for="forumNewTitle">العنوان
             <input id="forumNewTitle" name="title" type="text" maxlength="120" required placeholder="عنوان موجز يبيّن المسألة">
           </label>
@@ -75,8 +97,9 @@
       <p class="forum-backline"><button id="forumBackToList" class="forum-link" type="button">رجوع إلى القسم ←</button></p>
       <article class="forum-card forum-post">
         <h2 id="forumTopicTitle" class="forum-section-title"></h2>
-        <p class="forum-post-meta" id="forumTopicMeta"></p>
+        <div class="forum-post-head" id="forumTopicHead"></div>
         <div class="forum-post-body" id="forumTopicBody"></div>
+        <div class="forum-topic-actions" id="forumTopicActions"></div>
       </article>
 
       <h3 class="forum-replies-title">الردود <span id="forumReplyCount" class="forum-muted"></span></h3>
@@ -93,6 +116,7 @@
         <button class="forum-primary" id="forumReplySubmit" type="submit">أرسل الرد</button>
       </form>
       <p class="forum-note" id="forumReplySignIn" hidden>الردّ يحتاج حسابًا. سجّل الدخول من <a href="/v3/account">صفحة حسابك</a>.</p>
+      <p class="forum-note" id="forumLockNote" hidden></p>
     </section>
   </main>
 
