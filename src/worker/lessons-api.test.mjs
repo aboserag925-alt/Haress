@@ -245,6 +245,9 @@ describe('حالة المصادر بدل [] صامتة', () => {
     assert.equal(body.sources.youtube.state, 'ok');
     assert.equal(typeof body.lessons, 'number');
     assert.ok(!JSON.stringify(body).includes('service-role-key'));
+    /* الصفحة عامة: الحالة والعدد فقط، وتفصيل الخطأ الداخلي لا يخرج منها. */
+    assert.equal(Object.prototype.hasOwnProperty.call(body.sources.library, 'detail'), false);
+    assert.equal(Object.prototype.hasOwnProperty.call(body.sources.lectures, 'detail'), false);
   });
 
   it('المصادر السليمة تعطي health أخضر', async () => {

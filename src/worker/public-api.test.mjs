@@ -346,3 +346,32 @@ test('publicLibraryItems keeps the list shape the page expects', () => {
     'category', 'categoryName', 'fileName', 'id', 'kind', 'mimeType', 'title', 'uploadedAt', 'url'
   ]);
 });
+
+test('the shared counter decides the per-address limit for every isolate', async () => {
+  const r = recorder();
+  const calls = [];
+  const env = {
+    ...baseEnv,
+    ASSISTANT_LIMITER: {
+      idFromName: () => 'assistant',
+      get: () => ({
+        fetch: async (url, init) => {
+          calls.push({ url: String(url), body: JSON.parse(init.body) });
+          return new Response(JSON.stringify({ allowed: false, remaining: 0, resetAt: Date.now() + 60000 }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+          });
+        }
+      })
+    }
+  };
+  const response = await publicApiRoute(
+    questionsRequest({ question: 'سؤال طويل بما يكفي', turnstileToken: 't' }, { 'cf-connecting-ip': '203.0.113.77' }),
+    env,
+    r.fetchImpl
+  );
+  assert.equal(response.status, 429);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].body.address, 'questions:203.0.113.77');
+  assert.equal(calls[0].body.limit, 5);
+});

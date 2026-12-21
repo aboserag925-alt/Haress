@@ -106,12 +106,16 @@ test('a non-https webhook is ignored instead of leaking the message over plain h
  const body=await res.json();assert.equal(body.delivery,'not_connected');assert.equal(body.message.state,'saved_not_dispatched');
 });
 
-test('admin routes open on a preview worker only behind PREVIEW_ADMIN_ENABLED',()=>{
+test('admin routes open on a preview worker only behind PREVIEW_ADMIN_ENABLED and only on the test project',()=>{
+ const testProject='https://bevyztwoijjzfngutnys.supabase.co';
  assert.equal(adminRoutesEnabled({DEPLOYMENT_ENV:'production'}),true);
  assert.equal(adminRoutesEnabled({DEPLOYMENT_ENV:'preview'}),false);
- assert.equal(adminRoutesEnabled({DEPLOYMENT_ENV:'preview',PREVIEW_ADMIN_ENABLED:'true'}),true);
- assert.equal(adminRoutesEnabled({DEPLOYMENT_ENV:'preview',PREVIEW_ADMIN_ENABLED:'1'}),false);
- assert.equal(adminRoutesEnabled({PREVIEW_ADMIN_ENABLED:'true'}),false);
+ assert.equal(adminRoutesEnabled({DEPLOYMENT_ENV:'preview',PREVIEW_ADMIN_ENABLED:'true'}),false);
+ assert.equal(adminRoutesEnabled({DEPLOYMENT_ENV:'preview',PREVIEW_ADMIN_ENABLED:'true',SUPABASE_URL:testProject}),true);
+ assert.equal(adminRoutesEnabled({DEPLOYMENT_ENV:'preview',PREVIEW_ADMIN_ENABLED:'1',SUPABASE_URL:testProject}),false);
+ assert.equal(adminRoutesEnabled({PREVIEW_ADMIN_ENABLED:'true',SUPABASE_URL:testProject}),false);
+ assert.equal(adminRoutesEnabled({DEPLOYMENT_ENV:'preview',PREVIEW_ADMIN_ENABLED:'true',SUPABASE_URL:'https://uzepglfimareggswjzlf.supabase.co'}),false);
+ assert.equal(adminRoutesEnabled({DEPLOYMENT_ENV:'preview',PREVIEW_ADMIN_ENABLED:'true',SUPABASE_URL:'not a url'}),false);
  assert.equal(adminRoutesEnabled(null),false);
 });
 

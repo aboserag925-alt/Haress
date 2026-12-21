@@ -312,18 +312,24 @@ async function healthRoute(request, env, fetchImpl, options) {
   let catalog;
   try {
     catalog = await lessonCatalog(request, env, fetchImpl, options);
-  } catch (error) {
-    return json(503, { ok: false, error: 'تعذر فحص المصادر الآن.', detail: describeError(error) });
+  } catch {
+    /* نص الخطأ يبقى في اللوج: الصفحة عامة، وتفصيل الخطأ الداخلي لا يخرج لزائر. */
+    return json(503, { ok: false, error: 'تعذر فحص المصادر الآن.' });
   }
   const sources = catalog.sources;
   const healthy = ['archive', 'library', 'lectures', 'youtube'].every(function (name) {
     return ['ok', 'empty'].includes(sources[name].state);
   });
+  /* الحالة والعدد للعامة؛ تفصيل سبب الخطأ (reportSourceState) يبقى في اللوج وحده. */
+  const publicSources = {};
+  Object.keys(sources).forEach(function (name) {
+    publicSources[name] = { state: sources[name].state, count: sources[name].count };
+  });
   const body = request.method === 'HEAD' ? null : JSON.stringify({
     ok: healthy,
     checkedAt: new Date().toISOString(),
     lessons: catalog.lessons.length,
-    sources
+    sources: publicSources
   });
   return new Response(body, {
     status: 200,

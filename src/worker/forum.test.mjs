@@ -296,7 +296,9 @@ test('counts and views are built from known fields only', () => {
   assert.equal(counts.dawah, 2);
   assert.equal(counts.ilhad, 0);
   const view = topicView({ id: TOPIC_ID, section: 'dawah', title: 'عنوان', author_name: 'سالم', reply_count: '2', created_at: 'x', last_activity_at: 'y', author_id: USER.id, status: 'published' }, true);
-  assert.deepEqual(Object.keys(view).sort(), ['authorName', 'body', 'createdAt', 'editedAt', 'id', 'lastActivityAt', 'locked', 'pinned', 'replyCount', 'section', 'title']);
+  assert.deepEqual(Object.keys(view).sort(), ['authorName', 'body', 'createdAt', 'editedAt', 'id', 'lastActivityAt', 'locked', 'pinned', 'replyCount', 'section', 'status', 'title']);
+  assert.equal(view.status, 'published');
+  assert.equal(topicView({ id: TOPIC_ID, section: 'shubuhat', status: 'pending' }, false).status, 'pending');
   assert.equal(view.replyCount, 2);
 });
 
@@ -485,4 +487,50 @@ test('a supervisor gives a role by email, and the role is checked before anythin
 
   const unknown = await forumRoute(request('POST', '/api/forum/admin/profiles', { email: 'nobody@example.com', role: 'editor' }, 'session-token'), ENV, admin.fetchImpl);
   assert.equal(unknown.status, 404);
+});
+
+test('a شبهات topic waits for a supervisor instead of publishing at once', async () => {
+  const supervisor = world({ admin: true });
+  const response = await forumRoute(
+    request('POST', '/api/forum/topics', { section: 'shubuhat', title: 'شبهة وردها', body: 'نص الموضوع الذي يزيد عن عشرين حرفًا.' }, 'session-token'),
+    ENV,
+    supervisor.fetchImpl
+  );
+  assert.equal(response.status, 201);
+  const body = await response.json();
+  assert.equal(body.pendingReview, true);
+  const insert = supervisor.calls.find((call) => call.method === 'POST');
+  assert.equal(insert.body.status, 'pending');
+});
+
+test('a supervisor publishes a reviewed شبهات topic through moderation', async () => {
+  const supervisor = world({ admin: true, topics: [{ id: TOPIC_ID, section: 'shubuhat', title: 'شبهة وردها', body: 'نص', author_id: USER.id, status: 'pending' }] });
+  const response = await forumRoute(
+    request('POST', '/api/forum/topics/' + TOPIC_ID + '/moderation', { status: 'published' }, 'session-token'),
+    ENV,
+    supervisor.fetchImpl
+  );
+  assert.equal(response.status, 200);
+  const patch = supervisor.calls.find((call) => call.method === 'PATCH');
+  assert.equal(patch.body.status, 'published');
+});
+
+test('moderation refuses a status outside the schema and a non-supervisor', async () => {
+  const supervisor = world({ admin: true, topics: [{ id: TOPIC_ID, section: 'shubuhat', status: 'pending' }] });
+  const bad = await forumRoute(
+    request('POST', '/api/forum/topics/' + TOPIC_ID + '/moderation', { status: 'deleted' }, 'session-token'),
+    ENV,
+    supervisor.fetchImpl
+  );
+  assert.equal(bad.status, 400);
+  assert.equal(supervisor.calls.some((call) => call.method === 'PATCH'), false);
+
+  const member = world({ admin: false, topics: [{ id: TOPIC_ID, section: 'shubuhat', status: 'pending' }] });
+  const refused = await forumRoute(
+    request('POST', '/api/forum/topics/' + TOPIC_ID + '/moderation', { status: 'published' }, 'session-token'),
+    ENV,
+    member.fetchImpl
+  );
+  assert.equal(refused.status, 403);
+  assert.equal(member.calls.some((call) => call.method === 'PATCH'), false);
 });

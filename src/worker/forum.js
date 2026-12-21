@@ -175,6 +175,7 @@ export function topicView(row, withBody) {
     lastActivityAt: row.last_activity_at || null,
     pinned: Boolean(row.pinned),
     locked: Boolean(row.locked),
+    status: row.status === 'pending' || row.status === 'hidden' ? row.status : 'published',
     editedAt: row.edited_at || null
   };
   if (withBody) view.body = row.body || '';
@@ -336,7 +337,9 @@ async function topicsListRoute(request, access, url) {
   if (section && !SECTION_SLUGS.includes(section)) return jsonResponse(400, { error: FORUM_ERRORS.section });
   const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || FORUM_LIMITS.listLimit, 1), FORUM_LIMITS.listMax);
   const offset = Math.max(Number(url.searchParams.get('offset')) || 0, 0);
-  const filter = '&status=eq.published' + (section ? '&section=eq.' + encodeURIComponent(section) : '');
+  const admin = await isAdminUser(access, request).catch(function () { return false; });
+  const filter = (admin ? '&status=in.(published,pending)' : '&status=eq.published') +
+    (section ? '&section=eq.' + encodeURIComponent(section) : '');
   const rows = await access.service(
     '/rest/v1/forum_topics?select=' + TOPIC_COLUMNS + filter +
     '&order=last_activity_at.desc&limit=' + limit + '&offset=' + offset
@@ -393,13 +396,16 @@ async function createTopicRoute(request, access) {
     return jsonResponse(429, { error: FORUM_ERRORS.tooMany }, noStore());
   }
 
+  /* قسم «الشبهات والردود» يُراجع: الموضوع يبدأ «pending» ولا يظهر للعامة حتى يعتمده مشرف.
+     بقية الأقسام تُنشر فورًا كما كانت. */
+  const needsReview = section.write === 'admins';
   const row = {
     section: checked.value.section,
     title: checked.value.title,
     body: checked.value.body,
     author_id: user.id,
     author_name: authorNameFor(profile, checked.value.authorName, user),
-    status: 'published'
+    status: needsReview ? 'pending' : 'published'
   };
   const rows = await access.service('/rest/v1/forum_topics?select=' + TOPIC_COLUMNS, {
     method: 'POST',
@@ -408,7 +414,7 @@ async function createTopicRoute(request, access) {
   });
   const item = Array.isArray(rows) ? rows[0] : null;
   if (!item) return jsonResponse(502, { error: FORUM_ERRORS.upstream });
-  return jsonResponse(201, { topic: topicView(item, true) }, noStore());
+  return jsonResponse(201, { topic: topicView(item, true), pendingReview: needsReview }, noStore());
 }
 
 async function createReplyRoute(request, access, id) {
@@ -627,9 +633,15 @@ async function moderateTopicRoute(request, access, id) {
   if (!isJson(request)) return jsonResponse(415, { error: FORUM_ERRORS.json });
   const parsed = await readJson(request);
   if (parsed.error) return jsonResponse(400, { error: FORUM_ERRORS.badRequest });
-  const fields = patchFields(parsed.body, ['pinned', 'locked', 'section']);
+  const fields = patchFields(parsed.body, ['pinned', 'locked', 'section', 'status']);
   if (fields.error) return jsonResponse(400, { error: fields.error });
   const patch = {};
+  if (Object.hasOwn(fields.value, 'status')) {
+    /* اعتماد موضوع مُراجَع أو إخفاؤه: للمشرف وحده، وهو المسار الوحيد الذي يُخرج موضوع
+       قسم «الشبهات» من «pending». */
+    if (!['published', 'pending', 'hidden'].includes(fields.value.status)) return jsonResponse(400, { error: FORUM_ERRORS.badRequest });
+    patch.status = fields.value.status;
+  }
   if (Object.hasOwn(fields.value, 'pinned')) patch.pinned = Boolean(fields.value.pinned);
   if (Object.hasOwn(fields.value, 'locked')) patch.locked = Boolean(fields.value.locked);
   if (Object.hasOwn(fields.value, 'section')) {
@@ -761,8 +773,9 @@ async function searchRoute(request, access, url) {
   const term = raw.replace(/[%_*,()\\]/g, ' ').trim();
   if (term.length < 2) return jsonResponse(400, { error: FORUM_ERRORS.searchShort });
   const like = encodeURIComponent('*' + term + '*');
+  const admin = await isAdminUser(access, request).catch(function () { return false; });
   const rows = await access.service(
-    '/rest/v1/forum_topics?select=' + TOPIC_COLUMNS + '&status=eq.published' +
+    '/rest/v1/forum_topics?select=' + TOPIC_COLUMNS + (admin ? '&status=in.(published,pending)' : '&status=eq.published') +
     '&or=(title.ilike.' + like + ',body.ilike.' + like + ')&order=last_activity_at.desc&limit=20'
   );
   const items = (Array.isArray(rows) ? rows : []).map(function (row) { return topicView(row, false); });

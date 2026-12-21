@@ -771,10 +771,24 @@ async function statsRoute(request, access, pathname, env) {
  * against the test Supabase project. Any other value keeps them off, so a stray preview
  * deployment cannot expose admin APIs by default.
  */
+const PREVIEW_SUPABASE_HOST = 'bevyztwoijjzfngutnys.supabase.co';
+
+/** عنوان مشروع الاختبار فقط: نسخة المعاينة تحمل مفتاح خدمة، فلا تدير مشروع الإنتاج. */
+function previewProjectApproved(env) {
+  try {
+    return new URL(String((env && env.SUPABASE_URL) || '')).hostname.toLowerCase() === PREVIEW_SUPABASE_HOST;
+  } catch {
+    return false;
+  }
+}
+
 export function adminRoutesEnabled(env) {
   if (!env) return false;
   if (env.DEPLOYMENT_ENV === 'production') return true;
-  return env.DEPLOYMENT_ENV === 'preview' && env.PREVIEW_ADMIN_ENABLED === 'true';
+  if (env.DEPLOYMENT_ENV !== 'preview' || env.PREVIEW_ADMIN_ENABLED !== 'true') return false;
+  /* مسارات الأدمن على نسخة معاينة عامة تعمل على مشروع الاختبار وحده: لو غيّر أحد
+     SUPABASE_URL إلى مشروع الإنتاج، تتوقف المسارات بدل أن تخدمه بمفتاح الخدمة. */
+  return previewProjectApproved(env);
 }
 
 export async function adminApiRoute(request, env, fetchImpl) {

@@ -331,8 +331,9 @@ async function libraryFileRoute(request, config, fetchImpl, fileId) {
 
 // ---- سؤال الزائر ------------------------------------------------------------
 
-// حد لكل عنوان IP داخل نفس الـ isolate. أفضل جهد فقط: الحماية الحقيقية هي
-// Turnstile والحد اليومي المشترك في Supabase.
+// حد لكل عنوان IP. العدّاد الحقيقي في الـDurable Object (ASSISTANT_LIMITER) لأن العزلات
+// كثيرة والعدّاد في ذاكرة العزل الواحد كان يُضاعف الحد بعددها. الذاكرة المحلية بديل فقط
+// حين لا يكون الربط موجودًا (اختبارات، أو نسخة بلا الربط).
 const rateLimits = new Map();
 
 function clientAddress(request) {
@@ -340,7 +341,7 @@ function clientAddress(request) {
   return (forwarded && forwarded.trim()) || 'unknown';
 }
 
-function consumeRateLimit(address, now) {
+function memoryRateLimit(address, now) {
   if (rateLimits.size > 10000) {
     for (const [key, entry] of rateLimits) {
       if (entry.resetAt <= now) rateLimits.delete(key);
@@ -354,6 +355,30 @@ function consumeRateLimit(address, now) {
   if (entry.count >= RATE_LIMIT) return false;
   entry.count += 1;
   return true;
+}
+
+/**
+ * الحد المشترك: الـDurable Object يعدّ لكل عنوان IP مرة واحدة لكل العزلات، والذاكرة
+ * المحلية تبقى بديلًا حين لا يكون الربط موجودًا. تعذُّر العدّاد لا يفتح الباب: يسقط
+ * إلى العدّاد المحلي، وهو أضيق من لا شيء.
+ */
+async function consumeRateLimit(env, address, now) {
+  const limiter = env && env.ASSISTANT_LIMITER;
+  if (limiter && typeof limiter.get === 'function' && typeof limiter.idFromName === 'function') {
+    try {
+      const stub = limiter.get(limiter.idFromName('assistant'));
+      const response = await stub.fetch('https://assistant-limiter/consume', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ address: 'questions:' + address, now, limit: RATE_LIMIT, windowMs: RATE_WINDOW_MS })
+      });
+      if (response.ok) {
+        const result = await response.json();
+        if (result && typeof result.allowed === 'boolean') return result.allowed;
+      }
+    } catch { /* العدّاد المشترك غير متاح: العدّاد المحلي أدناه */ }
+  }
+  return memoryRateLimit(address, now);
 }
 
 export function questionsChatId(env) {
@@ -486,7 +511,7 @@ async function questionsRoute(request, env, fetchImpl) {
   if (!cleanValue(env.TELEGRAM_BOT_TOKEN) || !questionsChatId(env)) {
     return jsonResponse(503, { error: 'إعدادات Telegram غير مكتملة على الخادم.' });
   }
-  if (!consumeRateLimit(clientAddress(request), Date.now())) {
+  if (!(await consumeRateLimit(env, clientAddress(request), Date.now()))) {
     return jsonResponse(429, { error: 'وصلت إلى حد الإرسال المؤقت. حاول لاحقًا.' });
   }
   if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type') || '')) {

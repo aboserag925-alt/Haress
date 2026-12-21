@@ -569,7 +569,7 @@ async function consumeLimit(env, address, now) {
 
 /* حصة النموذج اليومية: الحماية الحقيقية من أي تكلفة. لو انتهت، يشتغل البحث بلا صياغة.
    ترجع 'ok' أو سبب الامتناع، فيُعلَن السبب في تشخيص الرد بدل التخمين. */
-async function reserveAiCall(env, day) {
+export async function reserveAiCall(env, day) {
   const limiter = env && env.ASSISTANT_LIMITER;
   /* بلا عدّاد مربوط (نسخة قارئ Play مثلًا) لا يوجد ما يُحسب: النموذج يشتغل، والتشخيص يقول كده. */
   if (!limiter || typeof limiter.get !== 'function') return 'ok';
@@ -580,17 +580,17 @@ async function reserveAiCall(env, day) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ day })
     });
-    /* العدّاد لو مش متاح على العامل (namespace مش مطبَّق مثلًا) لا يمنع الإجابة:
-       الحد الحقيقي المتبقي هو عدّاد الأسئلة لكل عنوان IP، والسبب يُكتب في السجل. */
+    /* العدّاد لو مش متاح (عطل في الـDurable Object مثلًا) لا تُصرف حصة النموذج: الرد يرجع
+       من مواد الموقع بلا صياغة، والسبب يُعلَن في تشخيص الرد ويُكتب في السجل. */
     if (!response.ok) {
       console.error('assistant budget unavailable:', response.status);
-      return 'ok';
+      return 'budget_unavailable';
     }
     const result = await response.json();
     return result.allowed === true ? 'ok' : 'budget_denied';
   } catch (error) {
     console.error('assistant budget failure:', (error && error.message) || error);
-    return 'ok';
+    return 'budget_unavailable';
   }
 }
 
@@ -691,6 +691,9 @@ export async function assistantRoute(request, env, fetchImpl) {
   /* تقييم الزائر: رقم السطر فقط، بلا أي بيانات عنه. */
   if (url.pathname === FEEDBACK_PATH) {
     if (request.method !== 'POST') return json(405, { error: 'الطريقة غير مدعومة.' });
+    /* «سيء» كتابة عامة بلا حساب: حد لكل عنوان IP حتى لا تُلوَّث السجلات ولا يُضرب المخزن. */
+    const feedbackLimit = await consumeLimit(env, 'feedback:' + clientAddress(request), Date.now());
+    if (!feedbackLimit.allowed) return json(429, { error: 'محاولات كثيرة في وقت قصير. جرّب بعد شوية.' });
     let body = null;
     try { body = JSON.parse(await request.text() || '{}'); } catch { return json(400, { error: 'طلب غير صالح.' }); }
     const id = Number(body && body.id);

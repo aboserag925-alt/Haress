@@ -27,7 +27,8 @@ import {
   composeMessages,
   loadCatalog,
   resetCatalogCache,
-  subscriptionSources
+  subscriptionSources,
+  reserveAiCall
 } from './assistant.js';
 
 const require = createRequire(import.meta.url);
@@ -486,4 +487,27 @@ test('الفهرس يتجاوز الملفات الناقصة: ملف فشل ل�
   assert.ok(catalog.some((item) => item.kind === 'صفحة'), 'صفحات الموقع تدخل دائمًا');
   assert.ok(SITE_FACTS.every((fact) => fact.url.startsWith('/v3/')), 'كل معلومة عن الموقع لها صفحة');
   assert.ok(questionTokens('فين تسجيل مجلس صحيح مسلم').length >= 2);
+});
+
+test('عدّاد الحصة اليومية لو سقط لا يصرف حصة النموذج: الفشل مغلق', async () => {
+  const broken = {
+    ASSISTANT_LIMITER: { idFromName: () => 'assistant', get: () => ({ fetch: async () => { throw new Error('do down'); } }) }
+  };
+  assert.equal(await reserveAiCall(broken, '2026-12-21'), 'budget_unavailable');
+
+  const erroring = {
+    ASSISTANT_LIMITER: { idFromName: () => 'assistant', get: () => ({ fetch: async () => new Response('no', { status: 503 }) }) }
+  };
+  assert.equal(await reserveAiCall(erroring, '2026-12-21'), 'budget_unavailable');
+
+  const allowing = {
+    ASSISTANT_LIMITER: {
+      idFromName: () => 'assistant',
+      get: () => ({ fetch: async () => new Response(JSON.stringify({ allowed: true }), { status: 200, headers: { 'Content-Type': 'application/json' } }) })
+    }
+  };
+  assert.equal(await reserveAiCall(allowing, '2026-12-21'), 'ok');
+
+  /* نسخة قارئ بلا عدّاد مربوط: لا حصة تُحسب، والسلوك كما كان. */
+  assert.equal(await reserveAiCall({}, '2026-12-21'), 'ok');
 });

@@ -14,6 +14,9 @@
 
 const WINDOW_MS = 15 * 60 * 1000;
 const WINDOW_LIMIT = 10;
+/* سقوف السياسة التي يطلبها المستدعي: لا يفتح مسار عام نافذة بلا حد ولا نافذة طويلة. */
+const WINDOW_MS_MAX = 60 * 60 * 1000;
+const WINDOW_LIMIT_MAX = 100;
 const AI_DAY_LIMIT = 150;
 const MAX_ADDRESS = 64;
 const MAX_QUESTION = 400;
@@ -21,6 +24,12 @@ const MAX_ROWS = 2000;
 const MAX_ASKED = 5000;
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_REASON = 32;
+
+function clampInt(value, min, max, fallback) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(Math.max(Math.floor(parsed), min), max);
+}
 
 function json(status, payload) {
   return new Response(JSON.stringify(payload), {
@@ -54,6 +63,9 @@ export class AssistantLimiter {
       const address = String((body && body.address) || '').trim().slice(0, MAX_ADDRESS);
       if (!address) return json(400, { error: 'address' });
       const now = Number(body && body.now) || Date.now();
+      /* كل مسار يعلن سياسته (مثلًا ٥ أسئلة كل ربع ساعة)، والسقوف هنا تمنع سياسة مفتوحة. */
+      const limit = clampInt(body && body.limit, 1, WINDOW_LIMIT_MAX, WINDOW_LIMIT);
+      const windowMs = clampInt(body && body.windowMs, 60 * 1000, WINDOW_MS_MAX, WINDOW_MS);
       // جملة واحدة: عزلان يسألان في نفس اللحظة لا يقرآن العدّاد القديم معًا.
       const row = this.sql.exec(
         `INSERT INTO attempts (address, count, reset_at) VALUES (?, 1, ?)
@@ -61,14 +73,14 @@ export class AssistantLimiter {
            count = CASE WHEN attempts.reset_at <= ? THEN 1 ELSE attempts.count + 1 END,
            reset_at = CASE WHEN attempts.reset_at <= ? THEN ? ELSE attempts.reset_at END
          RETURNING count, reset_at`,
-        address, now + WINDOW_MS, now, now, now + WINDOW_MS
+        address, now + windowMs, now, now, now + windowMs
       ).one();
       const count = Number(row && row.count) || 1;
-      const resetAt = Number(row && row.reset_at) || now + WINDOW_MS;
+      const resetAt = Number(row && row.reset_at) || now + windowMs;
       this.sql.exec('DELETE FROM attempts WHERE reset_at <= ?', now);
       return json(200, {
-        allowed: count <= WINDOW_LIMIT,
-        remaining: Math.max(0, WINDOW_LIMIT - count),
+        allowed: count <= limit,
+        remaining: Math.max(0, limit - count),
         resetAt
       });
     }
