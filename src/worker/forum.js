@@ -85,6 +85,8 @@ export const FORUM_ERRORS = Object.freeze({
   notFound: 'العنصر غير موجود.',
   reason: 'اكتب سببًا مختصرًا للإبلاغ (٤ إلى ٥٠٠ حرف).',
   searchShort: 'اكتب كلمتين على الأقل للبحث.',
+  roleInvalid: 'الدور يجب أن يكون عضوًا أو محاورًا أو محررًا.',
+  noAccount: 'لا يوجد حساب بهذا البريد.',
   section: 'القسم المطلوب غير معروف.',
   title: 'عنوان الموضوع يجب أن يكون بين ٦ و١٢٠ حرفًا.',
   body: 'نص الموضوع يجب أن يكون بين ٢٠ و٥٠٠٠ حرف.',
@@ -767,6 +769,59 @@ async function searchRoute(request, access, url) {
   return jsonResponse(200, { items: items, query: term }, noStore());
 }
 
+/** بحث المشرف عن حساب بالبريد داخل خدمة الحسابات، صفحة بصفحة. */
+async function findUserByEmail(access, email) {
+  const wanted = String(email || '').trim().toLowerCase();
+  if (!wanted || !wanted.includes('@')) return null;
+  for (let page = 1; page <= 10; page += 1) {
+    const rows = await access.service('/auth/v1/admin/users?page=' + page + '&per_page=200');
+    const users = rows && Array.isArray(rows.users) ? rows.users : [];
+    const found = users.find(function (user) {
+      return String(user && user.email || '').toLowerCase() === wanted;
+    });
+    if (found) return found;
+    if (users.length < 200) return null;
+  }
+  return null;
+}
+
+/** أدوار المنتدى: عرض وتعيين. للمشرف وحده، والدور لا يمسّ صلاحيات لوحة الإدارة. */
+async function adminProfilesRoute(request, access) {
+  const admin = await isAdminUser(access, request);
+  if (!admin) return jsonResponse(403, { error: FORUM_ERRORS.notAdmin });
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    const rows = await access.service(
+      '/rest/v1/forum_profiles?select=user_id,display_name,role,updated_at&order=updated_at.desc&limit=200'
+    );
+    return jsonResponse(200, { items: Array.isArray(rows) ? rows : [] }, noStore());
+  }
+  if (!isJson(request)) return jsonResponse(415, { error: FORUM_ERRORS.json });
+  const parsed = await readJson(request);
+  if (parsed.error) return jsonResponse(400, { error: FORUM_ERRORS.badRequest });
+  const body = parsed.body || {};
+  if (Object.keys(body).some(function (key) { return !['email', 'role', 'displayName'].includes(key); })) {
+    return jsonResponse(400, { error: FORUM_ERRORS.unknownField });
+  }
+  if (!FORUM_ROLES.includes(body.role)) return jsonResponse(400, { error: FORUM_ERRORS.roleInvalid });
+  const user = await findUserByEmail(access, body.email);
+  if (!user) return jsonResponse(404, { error: FORUM_ERRORS.noAccount });
+  const existing = await profileFor(access, user.id).catch(function () { return null; });
+  const name = existing && existing.displayName
+    ? existing.displayName
+    : displayName(body.displayName || '', user);
+  await access.service('/rest/v1/forum_profiles?on_conflict=user_id', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+    body: JSON.stringify({
+      user_id: user.id,
+      display_name: name,
+      role: body.role,
+      updated_at: new Date().toISOString()
+    })
+  });
+  return jsonResponse(200, { user_id: user.id, displayName: name, role: body.role }, noStore());
+}
+
 export async function forumRoute(request, env, fetchImpl) {
   let url;
   try {
@@ -788,6 +843,13 @@ export async function forumRoute(request, env, fetchImpl) {
       if (read) return await meRoute(request, access);
       if (method === 'PUT' || method === 'POST') return await saveMeRoute(request, access);
       return jsonResponse(405, { error: FORUM_ERRORS.method }, { Allow: 'GET, HEAD, PUT' });
+    }
+
+    if (url.pathname === '/api/forum/admin/profiles') {
+      if (!['GET', 'HEAD', 'POST'].includes(method)) {
+        return jsonResponse(405, { error: FORUM_ERRORS.method }, { Allow: 'GET, HEAD, POST' });
+      }
+      return await adminProfilesRoute(request, access);
     }
 
     if (url.pathname === '/api/forum/notifications') {

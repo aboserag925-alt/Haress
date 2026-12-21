@@ -340,6 +340,34 @@
     show(el('forumListEmpty'), items.length === 0);
   }
 
+  function appendMore(section, nextOffset, hasMore) {
+    var list = el('forumTopicItems');
+    if (!list || !hasMore) return;
+    var row = document.createElement('div');
+    row.className = 'forum-more';
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'forum-more-btn';
+    button.textContent = 'المزيد من المواضيع';
+    button.addEventListener('click', function () {
+      button.disabled = true;
+      request('/api/forum/topics?section=' + encodeURIComponent(section.slug) + '&offset=' + nextOffset)
+        .then(function (result) {
+          if (result.status !== 200 || !result.body) throw new Error('failed');
+          var items = Array.isArray(result.body.items) ? result.body.items : [];
+          items.forEach(function (topic) { list.insertBefore(topicRow(topic), row); });
+          row.remove();
+          appendMore(section, nextOffset + items.length, result.body.hasMore);
+        })
+        .catch(function () {
+          button.disabled = false;
+          status('تعذر تحميل المزيد الآن.', true);
+        });
+    });
+    row.appendChild(button);
+    list.appendChild(row);
+  }
+
   function updateCompose(section) {
     var compose = el('forumCompose');
     var hint = el('forumSignInHint');
@@ -376,7 +404,9 @@
         return;
       }
       status('', false);
-      renderTopicList(section, Array.isArray(result.body.items) ? result.body.items : []);
+      var items = Array.isArray(result.body.items) ? result.body.items : [];
+      renderTopicList(section, items);
+      appendMore(section, items.length, result.body.hasMore);
     }).catch(function () {
       status('تعذر تحميل المواضيع الآن.', true);
       renderTopicList(section, []);

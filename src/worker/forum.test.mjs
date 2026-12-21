@@ -47,6 +47,10 @@ function world(options) {
       if (method === 'POST') return json([{ user_id: body.user_id, display_name: body.display_name, role: 'member' }]);
       return json(opts.profile ? [opts.profile] : []);
     }
+    if (parsed.pathname === '/auth/v1/admin/users') {
+      const accounts = opts.accounts || [{ id: USER.id, email: 'member@example.com', user_metadata: { full_name: 'أبو عبد الله' } }];
+      return json({ users: accounts });
+    }
     if (parsed.pathname === '/rest/v1/admin_users') {
       return json(opts.admin ? [{ user_id: USER.id }] : []);
     }
@@ -451,4 +455,34 @@ test('forum search needs two letters and neutralises query syntax', async () => 
   const call2 = sneaky.calls.find((entry) => entry.path === '/rest/v1/forum_topics');
   assert.ok(call2, 'the query still runs after neutralising the syntax');
   assert.ok(!/or=\(.*,.*,/.test(decodeURIComponent(call2.search)), 'the comma never splits the or filter');
+});
+
+test('forum roles are listed and set by supervisors only', async () => {
+  const member = world({ admin: false });
+  const listed = await forumRoute(request('GET', '/api/forum/admin/profiles', undefined, 'session-token'), ENV, member.fetchImpl);
+  assert.equal(listed.status, 403);
+  const set = await forumRoute(request('POST', '/api/forum/admin/profiles', { email: 'member@example.com', role: 'editor' }, 'session-token'), ENV, member.fetchImpl);
+  assert.equal(set.status, 403);
+
+  const admin = world({ admin: true });
+  const ok = await forumRoute(request('GET', '/api/forum/admin/profiles', undefined, 'session-token'), ENV, admin.fetchImpl);
+  assert.equal(ok.status, 200);
+});
+
+test('a supervisor gives a role by email, and the role is checked before anything is written', async () => {
+  const admin = world({ admin: true });
+  const saved = await forumRoute(request('POST', '/api/forum/admin/profiles', { email: 'member@example.com', role: 'debater' }, 'session-token'), ENV, admin.fetchImpl);
+  assert.equal(saved.status, 200);
+  const body = await saved.json();
+  assert.equal(body.role, 'debater');
+  assert.equal(body.displayName, 'أبو عبد الله');
+  const write = admin.calls.find((entry) => entry.method === 'POST' && entry.path === '/rest/v1/forum_profiles');
+  assert.equal(write.body.role, 'debater');
+  assert.equal(write.body.user_id, USER.id);
+
+  const badRole = await forumRoute(request('POST', '/api/forum/admin/profiles', { email: 'member@example.com', role: 'admin' }, 'session-token'), ENV, admin.fetchImpl);
+  assert.equal(badRole.status, 400);
+
+  const unknown = await forumRoute(request('POST', '/api/forum/admin/profiles', { email: 'nobody@example.com', role: 'editor' }, 'session-token'), ENV, admin.fetchImpl);
+  assert.equal(unknown.status, 404);
 });
