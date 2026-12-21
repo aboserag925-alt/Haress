@@ -50,7 +50,14 @@ function world(options) {
     if (parsed.pathname === '/rest/v1/admin_users') {
       return json(opts.admin ? [{ user_id: USER.id }] : []);
     }
+    if (parsed.pathname === '/rest/v1/forum_reports') {
+      if (method === 'POST') return json([{ id: TOPIC_ID, created_at: '2026-12-21T02:00:00Z' }]);
+      if (method === 'PATCH') return json([{ id: TOPIC_ID, status: (body && body.status) || 'resolved' }]);
+      return json(opts.reports || []);
+    }
     if (parsed.pathname === '/rest/v1/forum_topics') {
+      if (method === 'PATCH') return json([{ id: TOPIC_ID, section: 'dawah', title: 'عنوان معدّل', body: 'نص معدّل', author_id: USER.id, status: 'published', reply_count: 0, pinned: Boolean(body.pinned), locked: Boolean(body.locked), created_at: '2026-12-21T00:00:00Z', last_activity_at: '2026-12-21T00:00:00Z' }]);
+      if (method === 'DELETE') return json(null, 200);
       if (method === 'POST') {
         return json([{
           id: TOPIC_ID,
@@ -67,6 +74,8 @@ function world(options) {
       return json(opts.topics || []);
     }
     if (parsed.pathname === '/rest/v1/forum_replies') {
+      if (method === 'PATCH') return json([{ id: TOPIC_ID, author_name: 'سالم', body: body.body, created_at: '2026-12-21T01:00:00Z', edited_at: '2026-12-21T02:00:00Z' }]);
+      if (method === 'DELETE') return json(null, 200);
       if (method === 'POST') {
         return json([{
           id: TOPIC_ID,
@@ -324,4 +333,66 @@ test('the member card needs a session and saving a name validates it', async () 
   assert.equal(bad.status, 400);
   const extra = await forumRoute(request('PUT', '/api/forum/me', { displayName: 'اسم صالح', role: 'editor' }, 'session-token'), ENV, world().fetchImpl);
   assert.equal(extra.status, 400);
+});
+
+function ownedTopic(authorId) {
+  return [{ id: TOPIC_ID, section: 'dawah', title: 'عنوان الموضوع', body: 'نص الموضوع الذي يزيد عن عشرين حرفًا.', author_id: authorId || USER.id, status: 'published', pinned: false, locked: false, created_at: '2026-12-21T00:00:00Z', last_activity_at: '2026-12-21T00:00:00Z' }];
+}
+
+test('only the writer or a supervisor edits or deletes a topic', async () => {
+  const mine = world({ topics: ownedTopic() });
+  const edited = await forumRoute(request('PATCH', '/api/forum/topics/' + TOPIC_ID, { body: 'نص الموضوع بعد التعديل وهو أطول من عشرين حرفًا.' }, 'session-token'), ENV, mine.fetchImpl);
+  assert.equal(edited.status, 200);
+  const patchCall = mine.calls.find((call) => call.method === 'PATCH');
+  assert.ok(patchCall.body.edited_at, 'the edit time is recorded');
+
+  const other = world({ topics: ownedTopic('99999999-9999-4999-8999-999999999999') });
+  const refused = await forumRoute(request('PATCH', '/api/forum/topics/' + TOPIC_ID, { body: 'محاولة تعديل موضوع غيري بنص طويل.' }, 'session-token'), ENV, other.fetchImpl);
+  assert.equal(refused.status, 403);
+
+  const supervisor = world({ topics: ownedTopic('99999999-9999-4999-8999-999999999999'), admin: true });
+  const allowed = await forumRoute(request('PATCH', '/api/forum/topics/' + TOPIC_ID, { title: 'عنوان من المشرف' }, 'session-token'), ENV, supervisor.fetchImpl);
+  assert.equal(allowed.status, 200);
+
+  const removed = await forumRoute(request('DELETE', '/api/forum/topics/' + TOPIC_ID, undefined, 'session-token'), ENV, world({ topics: ownedTopic() }).fetchImpl);
+  assert.equal(removed.status, 200);
+});
+
+test('pinning, locking and moving a topic is for supervisors only', async () => {
+  const member = world({ topics: ownedTopic() });
+  const denied = await forumRoute(request('POST', '/api/forum/topics/' + TOPIC_ID + '/moderation', { pinned: true }, 'session-token'), ENV, member.fetchImpl);
+  assert.equal(denied.status, 403);
+
+  const admin = world({ topics: ownedTopic(), admin: true });
+  const ok = await forumRoute(request('POST', '/api/forum/topics/' + TOPIC_ID + '/moderation', { pinned: true, locked: true }, 'session-token'), ENV, admin.fetchImpl);
+  assert.equal(ok.status, 200);
+  const call = admin.calls.find((entry) => entry.method === 'PATCH');
+  assert.equal(call.body.pinned, true);
+  assert.equal(call.body.locked, true);
+
+  const badSection = await forumRoute(request('POST', '/api/forum/topics/' + TOPIC_ID + '/moderation', { section: 'unknown' }, 'session-token'), ENV, world({ topics: ownedTopic(), admin: true }).fetchImpl);
+  assert.equal(badSection.status, 400);
+});
+
+test('a member reports a post, and only supervisors read or resolve the reports', async () => {
+  const w = world({ topics: ownedTopic() });
+  const reported = await forumRoute(request('POST', '/api/forum/reports', { targetType: 'topic', targetId: TOPIC_ID, reason: 'سبّ وطعن في عرض المسلم' }, 'session-token'), ENV, w.fetchImpl);
+  assert.equal(reported.status, 201);
+  const insert = w.calls.find((call) => call.method === 'POST' && call.path === '/rest/v1/forum_reports');
+  assert.equal(insert.body.target_type, 'topic');
+  assert.equal(insert.body.topic_id, TOPIC_ID);
+
+  const short = await forumRoute(request('POST', '/api/forum/reports', { targetType: 'topic', targetId: TOPIC_ID, reason: 'سب' }, 'session-token'), ENV, world({ topics: ownedTopic() }).fetchImpl);
+  assert.equal(short.status, 400);
+
+  const memberList = await forumRoute(request('GET', '/api/forum/reports', undefined, 'session-token'), ENV, world({ reports: [] }).fetchImpl);
+  assert.equal(memberList.status, 403);
+
+  const adminList = await forumRoute(request('GET', '/api/forum/reports', undefined, 'session-token'), ENV, world({ admin: true, reports: [{ id: TOPIC_ID, target_type: 'topic', target_id: TOPIC_ID, reason: 'سبّ', status: 'open', created_at: '2026-12-21T02:00:00Z' }] }).fetchImpl);
+  assert.equal(adminList.status, 200);
+  const body = await adminList.json();
+  assert.equal(body.items.length, 1);
+
+  const resolved = await forumRoute(request('PATCH', '/api/forum/reports/' + TOPIC_ID, { status: 'resolved' }, 'session-token'), ENV, world({ admin: true }).fetchImpl);
+  assert.equal(resolved.status, 200);
 });

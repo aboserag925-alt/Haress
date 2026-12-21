@@ -79,6 +79,11 @@ export const FORUM_ERRORS = Object.freeze({
   nameSaved: 'تم حفظ الاسم.',
   nameInvalid: 'الاسم يجب أن يكون بين حرفين و٤٠ حرفًا، وبلا أقواس زاوية.',
   locked: 'هذا الموضوع مقفل، ولا يُقبل فيه رد جديد.',
+  notOwner: 'هذه المشاركة ليست لك.',
+  notAdmin: 'هذه العملية للمشرفين فقط.',
+  replyNotFound: 'الرد غير موجود.',
+  notFound: 'العنصر غير موجود.',
+  reason: 'اكتب سببًا مختصرًا للإبلاغ (٤ إلى ٥٠٠ حرف).',
   section: 'القسم المطلوب غير معروف.',
   title: 'عنوان الموضوع يجب أن يكون بين ٦ و١٢٠ حرفًا.',
   body: 'نص الموضوع يجب أن يكون بين ٢٠ و٥٠٠٠ حرف.',
@@ -343,7 +348,7 @@ async function topicsListRoute(request, access, url) {
   }, noStore());
 }
 
-async function topicDetailRoute(request, access, id, isAdmin) {
+async function topicDetailRoute(request, access, id, isAdmin, viewer) {
   const rows = await access.service(
     '/rest/v1/forum_topics?select=' + TOPIC_FULL_COLUMNS + '&id=eq.' + encodeURIComponent(id) + '&limit=1'
   );
@@ -351,13 +356,17 @@ async function topicDetailRoute(request, access, id, isAdmin) {
   if (!row) return jsonResponse(404, { error: FORUM_ERRORS.topicNotFound });
   if (row.status && row.status !== 'published' && !isAdmin) return jsonResponse(404, { error: FORUM_ERRORS.topicNotFound });
   const replies = await access.service(
-    '/rest/v1/forum_replies?select=' + REPLY_COLUMNS + '&topic_id=eq.' + encodeURIComponent(id) +
+    '/rest/v1/forum_replies?select=' + REPLY_COLUMNS + ',author_id&topic_id=eq.' + encodeURIComponent(id) +
     '&status=eq.published&order=created_at.asc&limit=' + FORUM_LIMITS.replyLimit
   );
-  return jsonResponse(200, {
-    topic: topicView(row, true),
-    replies: (Array.isArray(replies) ? replies : []).map(replyView)
-  }, noStore());
+  const topic = topicView(row, true);
+  topic.mine = Boolean(viewer && row.author_id === viewer.id);
+  const list = (Array.isArray(replies) ? replies : []).map(function (reply) {
+    const view = replyView(reply);
+    view.mine = Boolean(viewer && reply.author_id === viewer.id);
+    return view;
+  });
+  return jsonResponse(200, { topic: topic, replies: list, canModerate: Boolean(isAdmin) }, noStore());
 }
 
 async function createTopicRoute(request, access) {
@@ -478,6 +487,212 @@ async function saveMeRoute(request, access) {
   return jsonResponse(200, { displayName: name, saved: true }, noStore());
 }
 
+/* ---------- تعديل وحذف المشاركة، والإدارة، والإبلاغ ---------- */
+
+/** صاحب المشاركة أو مشرف: القرار واحد في كل المسارات. */
+function canManage(row, user, admin) {
+  return Boolean(admin) || Boolean(row && row.author_id && row.author_id === user.id);
+}
+
+async function topicRow(access, id) {
+  const rows = await access.service(
+    '/rest/v1/forum_topics?select=id,section,title,body,author_id,status,pinned,locked&id=eq.' + encodeURIComponent(id) + '&limit=1'
+  );
+  return Array.isArray(rows) ? rows[0] || null : null;
+}
+
+async function replyRow(access, id) {
+  const rows = await access.service(
+    '/rest/v1/forum_replies?select=id,topic_id,body,author_id,status&id=eq.' + encodeURIComponent(id) + '&limit=1'
+  );
+  return Array.isArray(rows) ? rows[0] || null : null;
+}
+
+function patchFields(body, allow) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return { error: FORUM_ERRORS.badRequest };
+  const keys = Object.keys(body);
+  if (!keys.length) return { error: FORUM_ERRORS.badRequest };
+  if (keys.some(function (key) { return !allow.includes(key); })) return { error: FORUM_ERRORS.unknownField };
+  return { value: body };
+}
+
+async function editTopicRoute(request, access, id) {
+  const user = await access.authenticate(request);
+  if (!user) return jsonResponse(401, { error: FORUM_ERRORS.signIn, code: 'signed_out' }, noStore());
+  const admin = await isAdminUser(access, request);
+  const row = await topicRow(access, id);
+  if (!row || row.status !== 'published') return jsonResponse(404, { error: FORUM_ERRORS.topicNotFound });
+  if (!canManage(row, user, admin)) return jsonResponse(403, { error: FORUM_ERRORS.notOwner });
+  if (!isJson(request)) return jsonResponse(415, { error: FORUM_ERRORS.json });
+  const parsed = await readJson(request);
+  if (parsed.error === 413) return jsonResponse(413, { error: FORUM_ERRORS.tooLarge });
+  if (parsed.error) return jsonResponse(400, { error: FORUM_ERRORS.badRequest });
+  const fields = patchFields(parsed.body, ['title', 'body']);
+  if (fields.error) return jsonResponse(400, { error: fields.error });
+  const patch = { edited_at: new Date().toISOString() };
+  if (Object.hasOwn(fields.value, 'title')) {
+    const title = collapse(fields.value.title);
+    if (title.length < FORUM_LIMITS.minTitle || title.length > FORUM_LIMITS.maxTitle) return jsonResponse(400, { error: FORUM_ERRORS.title });
+    patch.title = title;
+  }
+  if (Object.hasOwn(fields.value, 'body')) {
+    const text = collapse(fields.value.body);
+    if (text.length < FORUM_LIMITS.minBody || text.length > FORUM_LIMITS.maxBody) return jsonResponse(400, { error: FORUM_ERRORS.body });
+    patch.body = text;
+  }
+  const rows = await access.service('/rest/v1/forum_topics?id=eq.' + encodeURIComponent(id) + '&select=' + TOPIC_FULL_COLUMNS, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify(patch)
+  });
+  const item = Array.isArray(rows) ? rows[0] : null;
+  if (!item) return jsonResponse(502, { error: FORUM_ERRORS.upstream });
+  return jsonResponse(200, { topic: topicView(item, true) }, noStore());
+}
+
+async function deleteTopicRoute(request, access, id) {
+  const user = await access.authenticate(request);
+  if (!user) return jsonResponse(401, { error: FORUM_ERRORS.signIn, code: 'signed_out' }, noStore());
+  const admin = await isAdminUser(access, request);
+  const row = await topicRow(access, id);
+  if (!row) return jsonResponse(404, { error: FORUM_ERRORS.topicNotFound });
+  if (!canManage(row, user, admin)) return jsonResponse(403, { error: FORUM_ERRORS.notOwner });
+  await access.service('/rest/v1/forum_topics?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+  return jsonResponse(200, { deleted: true }, noStore());
+}
+
+async function editReplyRoute(request, access, id) {
+  const user = await access.authenticate(request);
+  if (!user) return jsonResponse(401, { error: FORUM_ERRORS.signIn, code: 'signed_out' }, noStore());
+  const admin = await isAdminUser(access, request);
+  const row = await replyRow(access, id);
+  if (!row) return jsonResponse(404, { error: FORUM_ERRORS.replyNotFound });
+  if (!canManage(row, user, admin)) return jsonResponse(403, { error: FORUM_ERRORS.notOwner });
+  if (!isJson(request)) return jsonResponse(415, { error: FORUM_ERRORS.json });
+  const parsed = await readJson(request);
+  if (parsed.error) return jsonResponse(400, { error: FORUM_ERRORS.badRequest });
+  const fields = patchFields(parsed.body, ['body']);
+  if (fields.error) return jsonResponse(400, { error: fields.error });
+  const text = collapse(fields.value.body);
+  if (text.length < FORUM_LIMITS.minReply || text.length > FORUM_LIMITS.maxBody) return jsonResponse(400, { error: FORUM_ERRORS.reply });
+  const rows = await access.service('/rest/v1/forum_replies?id=eq.' + encodeURIComponent(id) + '&select=' + REPLY_COLUMNS, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({ body: text, edited_at: new Date().toISOString() })
+  });
+  const item = Array.isArray(rows) ? rows[0] : null;
+  if (!item) return jsonResponse(502, { error: FORUM_ERRORS.upstream });
+  return jsonResponse(200, { reply: replyView(item) }, noStore());
+}
+
+async function deleteReplyRoute(request, access, id) {
+  const user = await access.authenticate(request);
+  if (!user) return jsonResponse(401, { error: FORUM_ERRORS.signIn, code: 'signed_out' }, noStore());
+  const admin = await isAdminUser(access, request);
+  const row = await replyRow(access, id);
+  if (!row) return jsonResponse(404, { error: FORUM_ERRORS.replyNotFound });
+  if (!canManage(row, user, admin)) return jsonResponse(403, { error: FORUM_ERRORS.notOwner });
+  await access.service('/rest/v1/forum_replies?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+  return jsonResponse(200, { deleted: true }, noStore());
+}
+
+/** تثبيت وقفل ونقل موضوع: للمشرف وحده. */
+async function moderateTopicRoute(request, access, id) {
+  const admin = await isAdminUser(access, request);
+  if (!admin) return jsonResponse(403, { error: FORUM_ERRORS.notAdmin });
+  const row = await topicRow(access, id);
+  if (!row) return jsonResponse(404, { error: FORUM_ERRORS.topicNotFound });
+  if (!isJson(request)) return jsonResponse(415, { error: FORUM_ERRORS.json });
+  const parsed = await readJson(request);
+  if (parsed.error) return jsonResponse(400, { error: FORUM_ERRORS.badRequest });
+  const fields = patchFields(parsed.body, ['pinned', 'locked', 'section']);
+  if (fields.error) return jsonResponse(400, { error: fields.error });
+  const patch = {};
+  if (Object.hasOwn(fields.value, 'pinned')) patch.pinned = Boolean(fields.value.pinned);
+  if (Object.hasOwn(fields.value, 'locked')) patch.locked = Boolean(fields.value.locked);
+  if (Object.hasOwn(fields.value, 'section')) {
+    if (!SECTION_SLUGS.includes(fields.value.section)) return jsonResponse(400, { error: FORUM_ERRORS.section });
+    patch.section = fields.value.section;
+  }
+  if (!Object.keys(patch).length) return jsonResponse(400, { error: FORUM_ERRORS.badRequest });
+  const rows = await access.service('/rest/v1/forum_topics?id=eq.' + encodeURIComponent(id) + '&select=' + TOPIC_FULL_COLUMNS, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify(patch)
+  });
+  const item = Array.isArray(rows) ? rows[0] : null;
+  if (!item) return jsonResponse(502, { error: FORUM_ERRORS.upstream });
+  return jsonResponse(200, { topic: topicView(item, true) }, noStore());
+}
+
+/** إبلاغ عضو عن مشاركة: لا يحذف شيئًا، ويظهر للمشرفين في قائمة واحدة. */
+async function createReportRoute(request, access) {
+  const user = await access.authenticate(request);
+  if (!user) return jsonResponse(401, { error: FORUM_ERRORS.signIn, code: 'signed_out' }, noStore());
+  if (!isJson(request)) return jsonResponse(415, { error: FORUM_ERRORS.json });
+  const parsed = await readJson(request);
+  if (parsed.error) return jsonResponse(400, { error: FORUM_ERRORS.badRequest });
+  const body = parsed.body || {};
+  if (Object.keys(body).some(function (key) { return !['targetType', 'targetId', 'reason'].includes(key); })) {
+    return jsonResponse(400, { error: FORUM_ERRORS.unknownField });
+  }
+  const targetType = body.targetType;
+  const targetId = String(body.targetId || '');
+  const reason = collapse(body.reason);
+  if (!['topic', 'reply'].includes(targetType) || !new RegExp('^' + UUID + '$', 'i').test(targetId)) {
+    return jsonResponse(400, { error: FORUM_ERRORS.badRequest });
+  }
+  if (reason.length < 4 || reason.length > 500) return jsonResponse(400, { error: FORUM_ERRORS.reason });
+  const target = targetType === 'topic' ? await topicRow(access, targetId) : await replyRow(access, targetId);
+  if (!target) return jsonResponse(404, { error: FORUM_ERRORS.topicNotFound });
+  const topicId = targetType === 'topic' ? target.id : target.topic_id;
+  const rows = await access.service('/rest/v1/forum_reports?select=id,created_at', {
+    method: 'POST',
+    headers: { Prefer: 'return=representation,resolution=ignore-duplicates' },
+    body: JSON.stringify({
+      target_type: targetType,
+      target_id: targetId,
+      topic_id: topicId,
+      reporter_id: user.id,
+      reason: reason
+    })
+  });
+  const item = Array.isArray(rows) ? rows[0] : null;
+  return jsonResponse(201, { reported: true, id: item ? item.id : null }, noStore());
+}
+
+async function listReportsRoute(request, access, url) {
+  const admin = await isAdminUser(access, request);
+  if (!admin) return jsonResponse(403, { error: FORUM_ERRORS.notAdmin });
+  const status = (url.searchParams.get('status') || 'open').trim();
+  if (!['open', 'resolved', 'dismissed', 'all'].includes(status)) return jsonResponse(400, { error: FORUM_ERRORS.badRequest });
+  const filter = status === 'all' ? '' : '&status=eq.' + status;
+  const rows = await access.service(
+    '/rest/v1/forum_reports?select=id,target_type,target_id,topic_id,reason,status,created_at' + filter +
+    '&order=created_at.desc&limit=100'
+  );
+  return jsonResponse(200, { items: Array.isArray(rows) ? rows : [] }, noStore());
+}
+
+async function resolveReportRoute(request, access, id) {
+  const admin = await isAdminUser(access, request);
+  if (!admin) return jsonResponse(403, { error: FORUM_ERRORS.notAdmin });
+  if (!isJson(request)) return jsonResponse(415, { error: FORUM_ERRORS.json });
+  const parsed = await readJson(request);
+  if (parsed.error) return jsonResponse(400, { error: FORUM_ERRORS.badRequest });
+  const fields = patchFields(parsed.body, ['status']);
+  if (fields.error) return jsonResponse(400, { error: fields.error });
+  if (!['resolved', 'dismissed'].includes(fields.value.status)) return jsonResponse(400, { error: FORUM_ERRORS.badRequest });
+  const rows = await access.service('/rest/v1/forum_reports?id=eq.' + encodeURIComponent(id) + '&select=id,status', {
+    method: 'PATCH',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({ status: fields.value.status, resolved_at: new Date().toISOString() })
+  });
+  const item = Array.isArray(rows) ? rows[0] : null;
+  if (!item) return jsonResponse(404, { error: FORUM_ERRORS.notFound });
+  return jsonResponse(200, { report: item }, noStore());
+}
+
 export async function forumRoute(request, env, fetchImpl) {
   let url;
   try {
@@ -513,9 +728,39 @@ export async function forumRoute(request, env, fetchImpl) {
     }
 
     if (topicMatch) {
-      if (!read) return jsonResponse(405, { error: FORUM_ERRORS.method }, { Allow: 'GET, HEAD' });
-      const admin = await access.authenticateAdmin(request).catch(function () { return null; });
-      return await topicDetailRoute(request, access, topicMatch[1], Boolean(admin));
+      if (read) {
+        const admin = await access.authenticateAdmin(request).catch(function () { return null; });
+        const viewer = admin || await access.authenticate(request).catch(function () { return null; });
+        return await topicDetailRoute(request, access, topicMatch[1], Boolean(admin), viewer);
+      }
+      if (method === 'PATCH') return await editTopicRoute(request, access, topicMatch[1]);
+      if (method === 'DELETE') return await deleteTopicRoute(request, access, topicMatch[1]);
+      return jsonResponse(405, { error: FORUM_ERRORS.method }, { Allow: 'GET, HEAD, PATCH, DELETE' });
+    }
+
+    const moderateMatch = url.pathname.match(new RegExp('^/api/forum/topics/(' + UUID + ')/moderation$', 'i'));
+    if (moderateMatch) {
+      if (method !== 'POST') return jsonResponse(405, { error: FORUM_ERRORS.method }, { Allow: 'POST' });
+      return await moderateTopicRoute(request, access, moderateMatch[1]);
+    }
+
+    const replyMatchId = url.pathname.match(new RegExp('^/api/forum/replies/(' + UUID + ')$', 'i'));
+    if (replyMatchId) {
+      if (method === 'PATCH') return await editReplyRoute(request, access, replyMatchId[1]);
+      if (method === 'DELETE') return await deleteReplyRoute(request, access, replyMatchId[1]);
+      return jsonResponse(405, { error: FORUM_ERRORS.method }, { Allow: 'PATCH, DELETE' });
+    }
+
+    if (url.pathname === '/api/forum/reports') {
+      if (method === 'POST') return await createReportRoute(request, access);
+      if (read) return await listReportsRoute(request, access, url);
+      return jsonResponse(405, { error: FORUM_ERRORS.method }, { Allow: 'GET, POST' });
+    }
+
+    const reportMatch = url.pathname.match(new RegExp('^/api/forum/reports/(' + UUID + ')$', 'i'));
+    if (reportMatch) {
+      if (method !== 'PATCH') return jsonResponse(405, { error: FORUM_ERRORS.method }, { Allow: 'PATCH' });
+      return await resolveReportRoute(request, access, reportMatch[1]);
     }
 
     if (replyMatch) {

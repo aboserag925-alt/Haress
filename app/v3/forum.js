@@ -385,7 +385,154 @@
 
   /* ---------- موضوع واحد ---------- */
 
-  function renderTopic(topic, replies) {
+  /* ---------- أزرار المشاركة: تعديل، حذف، إبلاغ، وإدارة ---------- */
+
+  function actButton(label, onClick) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'forum-link forum-action';
+    button.textContent = label;
+    button.addEventListener('click', onClick);
+    return button;
+  }
+
+  function actionRow(actions) {
+    var row = document.createElement('div');
+    row.className = 'forum-actions-row';
+    actions.forEach(function (button) { row.appendChild(button); });
+    return row;
+  }
+
+  /* محرر داخل الصفحة بدل نافذة منبثقة: يحفظ التعديل أو يرجّع النص كما كان. */
+  function inlineEditor(host, value, onSave) {
+    var box = document.createElement('div');
+    box.className = 'forum-inline';
+    var area = document.createElement('textarea');
+    area.rows = 5;
+    area.maxLength = 5000;
+    area.value = value || '';
+    box.appendChild(area);
+    var row = document.createElement('div');
+    row.className = 'forum-actions-row';
+    var save = actButton('حفظ', function () {
+      var text = area.value.trim();
+      if (text.length < 2) { status('النص قصير جدًا.', true); return; }
+      onSave(text, function (message) { if (message) status(message, true); });
+    });
+    var cancel = actButton('إلغاء', function () { box.remove(); });
+    row.appendChild(save);
+    row.appendChild(cancel);
+    box.appendChild(row);
+    host.appendChild(box);
+    area.focus();
+  }
+
+  function inlineReport(host, targetType, targetId) {
+    var box = document.createElement('div');
+    box.className = 'forum-inline';
+    var area = document.createElement('textarea');
+    area.rows = 3;
+    area.maxLength = 500;
+    area.placeholder = 'اكتب سبب الإبلاغ للمشرفين (٤ أحرف على الأقل).';
+    box.appendChild(area);
+    var row = document.createElement('div');
+    row.className = 'forum-actions-row';
+    row.appendChild(actButton('أرسل الإبلاغ', function () {
+      var reason = area.value.trim();
+      if (reason.length < 4) { status('اكتب سببًا للإبلاغ أولًا.', true); return; }
+      request('/api/forum/reports', { method: 'POST', body: { targetType: targetType, targetId: targetId, reason: reason } })
+        .then(function (result) {
+          if (result.status === 201) { box.remove(); status('وصل الإبلاغ إلى المشرفين، جزاك الله خيرًا.', false); }
+          else status((result.body && result.body.error) || 'تعذر إرسال الإبلاغ الآن.', true);
+        })
+        .catch(function () { status('تعذر إرسال الإبلاغ الآن.', true); });
+    }));
+    row.appendChild(actButton('إلغاء', function () { box.remove(); }));
+    box.appendChild(row);
+    host.appendChild(box);
+    area.focus();
+  }
+
+  function removePost(path, backToSection) {
+    if (!window.confirm('تأكيد الحذف؟ لا يمكن الرجوع بعد الحفظ.')) return;
+    request(path, { method: 'DELETE' }).then(function (result) {
+      if (result.status === 200) {
+        status('تم الحذف.', false);
+        if (backToSection && state.section) location.hash = '#/s/' + state.section.slug;
+        else if (state.topic) loadTopic(state.topic.id);
+      } else {
+        status((result.body && result.body.error) || 'تعذر الحذف الآن.', true);
+      }
+    }).catch(function () { status('تعذر الحذف الآن.', true); });
+  }
+
+  function moderate(body) {
+    if (!state.topic) return;
+    request('/api/forum/topics/' + encodeURIComponent(state.topic.id) + '/moderation', { method: 'POST', body: body })
+      .then(function (result) {
+        if (result.status === 200) { status('تم.', false); return loadTopic(state.topic.id); }
+        status((result.body && result.body.error) || 'تعذر تنفيذ العملية.', true);
+        return null;
+      })
+      .catch(function () { status('تعذر تنفيذ العملية.', true); });
+  }
+
+  function topicActions(topic, canModerate, host) {
+    var actions = [];
+    if (topic.mine || canModerate) {
+      actions.push(actButton('تعديل', function () {
+        inlineEditor(host, topic.body, function (text, fail) {
+          request('/api/forum/topics/' + encodeURIComponent(topic.id), { method: 'PATCH', body: { body: text } })
+            .then(function (result) {
+              if (result.status === 200) { status('تم تعديل الموضوع.', false); loadTopic(topic.id); }
+              else fail((result.body && result.body.error) || 'تعذر التعديل الآن.');
+            }).catch(function () { fail('تعذر التعديل الآن.'); });
+        });
+      }));
+      actions.push(actButton('حذف', function () { removePost('/api/forum/topics/' + encodeURIComponent(topic.id), true); }));
+    } else if (state.signedIn) {
+      actions.push(actButton('إبلاغ', function () { inlineReport(host, 'topic', topic.id); }));
+    }
+    if (canModerate) {
+      actions.push(actButton(topic.pinned ? 'إلغاء التثبيت' : 'تثبيت', function () { moderate({ pinned: !topic.pinned }); }));
+      actions.push(actButton(topic.locked ? 'فتح الموضوع' : 'قفل الموضوع', function () { moderate({ locked: !topic.locked }); }));
+      actions.push(actButton('نقل…', function () {
+        var select = document.createElement('select');
+        select.className = 'forum-move-select';
+        state.sections.forEach(function (section) {
+          var option = document.createElement('option');
+          option.value = section.slug;
+          option.textContent = section.label;
+          if (section.slug === topic.section) option.selected = true;
+          select.appendChild(option);
+        });
+        select.addEventListener('change', function () { moderate({ section: select.value }); });
+        host.appendChild(select);
+      }));
+    }
+    if (actions.length) host.appendChild(actionRow(actions));
+  }
+
+  function replyActions(reply, canModerate, host) {
+    var actions = [];
+    if (reply.mine || canModerate) {
+      actions.push(actButton('تعديل', function () {
+        inlineEditor(host, reply.body, function (text, fail) {
+          request('/api/forum/replies/' + encodeURIComponent(reply.id), { method: 'PATCH', body: { body: text } })
+            .then(function (result) {
+              if (result.status === 200) { status('تم تعديل الرد.', false); loadTopic(state.topic.id); }
+              else fail((result.body && result.body.error) || 'تعذر التعديل الآن.');
+            }).catch(function () { fail('تعذر التعديل الآن.'); });
+        });
+      }));
+      actions.push(actButton('حذف', function () { removePost('/api/forum/replies/' + encodeURIComponent(reply.id), false); }));
+    } else if (state.signedIn) {
+      actions.push(actButton('إبلاغ', function () { inlineReport(host, 'reply', reply.id); }));
+    }
+    if (actions.length) host.appendChild(actionRow(actions));
+  }
+
+  function renderTopic(topic, replies, canModerate) {
     state.topic = topic;
     el('forumSections').hidden = true;
     show(el('forumTopicList'), false);
@@ -412,6 +559,11 @@
       head.appendChild(who);
     }
     text(el('forumTopicBody'), topic.body || '');
+    var actionsHost = el('forumTopicActions');
+    if (actionsHost) {
+      actionsHost.textContent = '';
+      topicActions(topic, Boolean(canModerate), actionsHost);
+    }
     document.title = topic.title + ' | منتدى الحوار';
 
     var list = el('forumReplyItems');
@@ -434,6 +586,13 @@
       var p = document.createElement('p');
       p.textContent = reply.body || '';
       body.appendChild(p);
+      if (reply.editedAt) {
+        var edited = document.createElement('span');
+        edited.className = 'forum-edited';
+        edited.textContent = 'عُدّل ' + relTime(reply.editedAt);
+        body.appendChild(edited);
+      }
+      replyActions(reply, Boolean(canModerate), body);
       item.appendChild(body);
       list.appendChild(item);
     });
@@ -458,7 +617,7 @@
         return;
       }
       status('', false);
-      renderTopic(result.body.topic, Array.isArray(result.body.replies) ? result.body.replies : []);
+      renderTopic(result.body.topic, Array.isArray(result.body.replies) ? result.body.replies : [], Boolean(result.body.canModerate));
     }).catch(function () {
       status('تعذر تحميل الموضوع الآن.', true);
     });

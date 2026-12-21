@@ -247,3 +247,20 @@ body {
   .forum-card { padding: 14px; }
   .forum-post-body { font-size: 15px; }
 }
+
+/* ---------- أزرار المشاركة والإدارة ---------- */
+
+.forum-topic-actions { margin-top: 12px; }
+.forum-actions-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.forum-action { font-size: 12px; color: var(--muted); }
+.forum-action:hover { color: var(--royal); }
+.forum-inline { margin-top: 10px; display: grid; gap: 8px; }
+.forum-inline textarea {
+  width: 100%; padding: 10px 12px; font: inherit; font-size: 14px; line-height: 1.9;
+  color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; resize: vertical;
+}
+.forum-move-select {
+  margin-top: 8px; padding: 8px 10px; font: inherit; font-size: 13px; color: var(--ink);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+}
+.forum-edited { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); }
