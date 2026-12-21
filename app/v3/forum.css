@@ -302,3 +302,9 @@ body {
 }
 .forum-search .forum-primary { padding: 11px 20px; }
 .forum-search-results { margin-top: 12px; }
+
+/* ترقيم صفحات المنتدى */
+.forum-more{display:flex;justify-content:center;padding:1rem 0}
+.forum-more-btn{font:inherit;cursor:pointer;border:1px solid var(--line,#d9d2c5);background:transparent;color:inherit;border-radius:999px;padding:.55rem 1.4rem}
+.forum-more-btn:hover{border-color:currentColor}
+.forum-more-btn[disabled]{opacity:.6;cursor:progress}
