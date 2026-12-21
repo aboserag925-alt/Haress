@@ -43,6 +43,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html { background: var(--paper); }
 
@@ -264,3 +265,40 @@ body {
   background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
 }
 .forum-edited { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); }
+
+/* ---------- التنبيهات والبحث ---------- */
+
+.forum-bell {
+  position: relative; width: 36px; height: 36px; border-radius: 50%; cursor: pointer;
+  border: 1px solid rgba(232, 196, 106, .55); background: rgba(255, 255, 255, .06);
+  color: var(--gold); font-size: 15px; line-height: 1;
+}
+.forum-bell:hover { background: rgba(255, 255, 255, .14); }
+.forum-bell-count {
+  position: absolute; top: -5px; inset-inline-end: -5px; min-width: 17px; padding: 0 4px;
+  border-radius: 999px; background: var(--hot); color: #fff; font: 700 10px/17px var(--sans); text-align: center;
+}
+
+.forum-notif-panel {
+  margin: 0 0 18px; padding: 14px; border: 1.5px solid var(--line); border-radius: 18px;
+  background: var(--panel); box-shadow: var(--shadow); display: grid; gap: 8px;
+}
+.forum-notif-head { display: flex; justify-content: space-between; align-items: center; }
+.forum-notif {
+  display: grid; gap: 2px; text-align: start; width: 100%; cursor: pointer; font: inherit; color: var(--ink);
+  padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: 12px; background: transparent;
+}
+.forum-notif.is-unseen { border-color: var(--gold-2); background: var(--surface); }
+.forum-notif b { font-size: 13px; color: var(--navy); }
+:root[data-theme="dark"] .forum-notif b { color: var(--ink); }
+.forum-notif span { font-size: 11px; color: var(--muted); }
+.forum-notif em { font-style: normal; font-size: 12px; color: var(--muted); }
+
+.forum-search { margin: 0 0 20px; }
+.forum-search form { display: flex; gap: 8px; }
+.forum-search input {
+  flex: 1 1 auto; min-width: 0; padding: 11px 14px; font: inherit; font-size: 15px; color: var(--ink);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+}
+.forum-search .forum-primary { padding: 11px 20px; }
+.forum-search-results { margin-top: 12px; }

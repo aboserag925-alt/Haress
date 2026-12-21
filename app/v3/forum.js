@@ -720,6 +720,114 @@
     }).catch(function () { status('تعذر حفظ الاسم الآن.', true); });
   }
 
+  /* ---------- التنبيهات ---------- */
+
+  function renderNotifications(payload) {
+    var panel = el('forumNotifPanel');
+    var bell = el('forumBell');
+    var count = el('forumBellCount');
+    if (!panel || !bell) return;
+    var items = payload && Array.isArray(payload.items) ? payload.items : [];
+    var unseen = payload && typeof payload.unseen === 'number' ? payload.unseen : 0;
+    if (count) {
+      count.textContent = unseen > 0 ? String(unseen) : '';
+      count.hidden = unseen === 0;
+    }
+    show(bell, state.signedIn);
+    panel.textContent = '';
+    var head = document.createElement('div');
+    head.className = 'forum-notif-head';
+    var title = document.createElement('b');
+    title.textContent = 'تنبيهاتك';
+    head.appendChild(title);
+    panel.appendChild(head);
+    if (!items.length) {
+      var empty = document.createElement('p');
+      empty.className = 'forum-muted';
+      empty.textContent = 'لا تنبيهات بعد. لما حد يرد على موضوعك هيوصلك هنا.';
+      panel.appendChild(empty);
+      return;
+    }
+    items.forEach(function (item) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'forum-notif' + (item.seen ? '' : ' is-unseen');
+      var who = document.createElement('b');
+      who.textContent = item.actorName || 'عضو';
+      button.appendChild(who);
+      var line = document.createElement('span');
+      line.textContent = 'ردّ على موضوعك · ' + relTime(item.createdAt);
+      button.appendChild(line);
+      if (item.snippet) {
+        var snip = document.createElement('em');
+        snip.textContent = item.snippet;
+        button.appendChild(snip);
+      }
+      button.addEventListener('click', function () {
+        panel.hidden = true;
+        location.hash = '#/t/' + item.topicId;
+      });
+      panel.appendChild(button);
+    });
+  }
+
+  function loadNotifications() {
+    if (!state.signedIn) { show(el('forumBell'), false); return Promise.resolve(null); }
+    return request('/api/forum/notifications').then(function (result) {
+      if (result.status === 200 && result.body) renderNotifications(result.body);
+      return null;
+    }).catch(function () { return null; });
+  }
+
+  function toggleNotifications() {
+    var panel = el('forumNotifPanel');
+    if (!panel) return;
+    var willOpen = panel.hidden;
+    panel.hidden = !willOpen;
+    if (!willOpen) return;
+    request('/api/forum/notifications/seen', { method: 'POST' }).then(function () {
+      var count = el('forumBellCount');
+      if (count) { count.textContent = ''; count.hidden = true; }
+    }).catch(function () { return null; });
+  }
+
+  /* ---------- البحث ---------- */
+
+  function renderSearchResults(payload) {
+    var host = el('forumSearchResults');
+    if (!host) return;
+    host.textContent = '';
+    var items = payload && Array.isArray(payload.items) ? payload.items : [];
+    if (!items.length) {
+      var none = document.createElement('p');
+      none.className = 'forum-muted';
+      none.textContent = 'لا نتائج في المنتدى لهذه الكلمة.';
+      host.appendChild(none);
+      host.hidden = false;
+      return;
+    }
+    var list = document.createElement('ol');
+    list.className = 'forum-topics';
+    items.forEach(function (topic) { list.appendChild(topicRow(topic)); });
+    host.appendChild(list);
+    host.hidden = false;
+  }
+
+  function submitSearch(event) {
+    event.preventDefault();
+    var input = el('forumSearchInput');
+    var term = input ? input.value.trim() : '';
+    if (term.length < 2) { status('اكتب كلمتين على الأقل للبحث.', true); return; }
+    request('/api/forum/search?q=' + encodeURIComponent(term)).then(function (result) {
+      if (result.status !== 200 || !result.body) {
+        status((result.body && result.body.error) || 'تعذر البحث الآن.', true);
+        return;
+      }
+      status('', false);
+      renderSearchResults(result.body);
+    }).catch(function () { status('تعذر البحث الآن.', true); });
+  }
+
   /* ---------- التوجيه ---------- */
 
   function route() {
@@ -741,6 +849,10 @@
     if (newTopicForm) newTopicForm.addEventListener('submit', submitTopic);
     var replyForm = el('forumReplyForm');
     if (replyForm) replyForm.addEventListener('submit', submitReply);
+    var bell = el('forumBell');
+    if (bell) bell.addEventListener('click', toggleNotifications);
+    var searchForm = el('forumSearchForm');
+    if (searchForm) searchForm.addEventListener('submit', submitSearch);
     var saveName = el('forumSaveName');
     if (saveName) saveName.addEventListener('click', savePermanentName);
     var back = el('forumBackToSections');
@@ -763,6 +875,7 @@
         }).catch(function () { return null; });
       })
       .then(loadSections)
+      .then(function (sections) { loadNotifications(); return sections; })
       .then(route);
   }
 

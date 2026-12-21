@@ -50,6 +50,11 @@ function world(options) {
     if (parsed.pathname === '/rest/v1/admin_users') {
       return json(opts.admin ? [{ user_id: USER.id }] : []);
     }
+    if (parsed.pathname === '/rest/v1/forum_notifications') {
+      if (method === 'POST') return json(null, 201);
+      if (method === 'PATCH') return json(null, 200);
+      return json(opts.notifications || []);
+    }
     if (parsed.pathname === '/rest/v1/forum_reports') {
       if (method === 'POST') return json([{ id: TOPIC_ID, created_at: '2026-12-21T02:00:00Z' }]);
       if (method === 'PATCH') return json([{ id: TOPIC_ID, status: (body && body.status) || 'resolved' }]);
@@ -79,6 +84,7 @@ function world(options) {
       if (method === 'POST') {
         return json([{
           id: TOPIC_ID,
+          author_id: body.author_id,
           author_name: body.author_name,
           body: body.body,
           created_at: '2026-12-21T01:00:00Z'
@@ -395,4 +401,54 @@ test('a member reports a post, and only supervisors read or resolve the reports'
 
   const resolved = await forumRoute(request('PATCH', '/api/forum/reports/' + TOPIC_ID, { status: 'resolved' }, 'session-token'), ENV, world({ admin: true }).fetchImpl);
   assert.equal(resolved.status, 200);
+});
+
+const OTHER_USER = '99999999-9999-4999-8999-999999999999';
+
+test('a reply notifies the topic writer, but never notifies you about your own reply', async () => {
+  const other = world({ topics: [{ id: TOPIC_ID, section: 'dawah', status: 'published', locked: false, author_id: OTHER_USER, title: 'عنوان' }] });
+  const ok = await forumRoute(request('POST', '/api/forum/topics/' + TOPIC_ID + '/replies', { body: 'رد على موضوع غيري' }, 'session-token'), ENV, other.fetchImpl);
+  assert.equal(ok.status, 201);
+  const note = other.calls.find((call) => call.method === 'POST' && call.path === '/rest/v1/forum_notifications');
+  assert.ok(note, 'the topic writer gets a notification');
+  assert.equal(note.body.user_id, OTHER_USER);
+  assert.equal(note.body.kind, 'topic_reply');
+  assert.equal(note.body.topic_id, TOPIC_ID);
+
+  const mine = world({ topics: [{ id: TOPIC_ID, section: 'dawah', status: 'published', locked: false, author_id: USER.id, title: 'عنوان' }] });
+  await forumRoute(request('POST', '/api/forum/topics/' + TOPIC_ID + '/replies', { body: 'رد على موضوعي' }, 'session-token'), ENV, mine.fetchImpl);
+  assert.equal(mine.calls.some((call) => call.path === '/rest/v1/forum_notifications'), false);
+});
+
+test('notifications belong to the session holder and the list needs a session', async () => {
+  const signedOut = world({ user: null });
+  const denied = await forumRoute(request('GET', '/api/forum/notifications'), ENV, signedOut.fetchImpl);
+  assert.equal(denied.status, 401);
+
+  const w = world({ notifications: [{ id: TOPIC_ID, kind: 'topic_reply', topic_id: TOPIC_ID, actor_name: 'سالم', snippet: 'رد', created_at: '2026-12-21T02:00:00Z', seen_at: null }] });
+  const list = await forumRoute(request('GET', '/api/forum/notifications', undefined, 'session-token'), ENV, w.fetchImpl);
+  assert.equal(list.status, 200);
+  const body = await list.json();
+  assert.equal(body.items.length, 1);
+  assert.equal(body.unseen, 1);
+  const call = w.calls.find((entry) => entry.path === '/rest/v1/forum_notifications');
+  assert.match(call.search, /user_id=eq\./);
+});
+
+test('forum search needs two letters and neutralises query syntax', async () => {
+  const w = world();
+  const short = await forumRoute(request('GET', '/api/forum/search?q=a'), ENV, w.fetchImpl);
+  assert.equal(short.status, 400);
+
+  const ok = await forumRoute(request('GET', '/api/forum/search?q=' + encodeURIComponent('الغدير')), ENV, w.fetchImpl);
+  assert.equal(ok.status, 200);
+  const call = w.calls.find((entry) => entry.path === '/rest/v1/forum_topics');
+  assert.match(call.search, /status=eq\.published/);
+  assert.ok(!/\*\*/.test(decodeURIComponent(call.search)), 'a typed asterisk must not become a wildcard pattern');
+
+  const sneaky = world();
+  await forumRoute(request('GET', '/api/forum/search?q=' + encodeURIComponent('a*,b')), ENV, sneaky.fetchImpl);
+  const call2 = sneaky.calls.find((entry) => entry.path === '/rest/v1/forum_topics');
+  assert.ok(call2, 'the query still runs after neutralising the syntax');
+  assert.ok(!/or=\(.*,.*,/.test(decodeURIComponent(call2.search)), 'the comma never splits the or filter');
 });

@@ -24,6 +24,7 @@
       <a href="/v3/">الرئيسية</a>
       <a href="/v3/library">المكتبة</a>
       <a href="/v3/account">حسابي</a>
+      <button class="forum-bell" id="forumBell" type="button" aria-label="تنبيهاتك" title="تنبيهاتك" hidden>🔔<span class="forum-bell-count" id="forumBellCount" hidden>٠</span></button>
       <button class="forum-theme" id="forumTheme" type="button" aria-label="تبديل المظهر" title="تبديل المظهر">◐</button>
     </nav>
   </header>
@@ -41,6 +42,16 @@
     </section>
 
     <p id="forumStatus" class="forum-status" role="status" aria-live="polite" hidden></p>
+
+    <section class="forum-search" aria-label="بحث في المنتدى">
+      <form id="forumSearchForm">
+        <input id="forumSearchInput" type="search" inputmode="search" enterkeyhint="search" placeholder="ابحث في عناوين المواضيع ونصوصها" autocomplete="off">
+        <button class="forum-primary" type="submit">بحث</button>
+      </form>
+      <div id="forumSearchResults" class="forum-search-results" hidden></div>
+    </section>
+
+    <div id="forumNotifPanel" class="forum-notif-panel" hidden></div>
 
     <section id="forumSections" aria-labelledby="forumSectionsTitle">
       <h2 id="forumSectionsTitle" class="forum-section-title">الأقسام</h2>

@@ -84,6 +84,7 @@ export const FORUM_ERRORS = Object.freeze({
   replyNotFound: 'الرد غير موجود.',
   notFound: 'العنصر غير موجود.',
   reason: 'اكتب سببًا مختصرًا للإبلاغ (٤ إلى ٥٠٠ حرف).',
+  searchShort: 'اكتب كلمتين على الأقل للبحث.',
   section: 'القسم المطلوب غير معروف.',
   title: 'عنوان الموضوع يجب أن يكون بين ٦ و١٢٠ حرفًا.',
   body: 'نص الموضوع يجب أن يكون بين ٢٠ و٥٠٠٠ حرف.',
@@ -419,7 +420,7 @@ async function createReplyRoute(request, access, id) {
   if (checked.error) return jsonResponse(400, { error: checked.error });
 
   const topics = await access.service(
-    '/rest/v1/forum_topics?select=id,section,status,locked&id=eq.' + encodeURIComponent(id) + '&limit=1'
+    '/rest/v1/forum_topics?select=id,section,status,locked,author_id,title&id=eq.' + encodeURIComponent(id) + '&limit=1'
   );
   const topic = Array.isArray(topics) ? topics[0] : null;
   if (!topic || topic.status !== 'published') return jsonResponse(404, { error: FORUM_ERRORS.topicNotFound });
@@ -443,7 +444,26 @@ async function createReplyRoute(request, access, id) {
   });
   const item = Array.isArray(rows) ? rows[0] : null;
   if (!item) return jsonResponse(502, { error: FORUM_ERRORS.upstream });
+  await notifyReply(access, topic, item, checked.value.body).catch(function () { return null; });
   return jsonResponse(201, { reply: replyView(item) }, noStore());
+}
+
+/** تنبيه صاحب الموضوع بأن ردًّا جديدًا وصل. لا يُنبَّه من كتب الرد نفسه. */
+async function notifyReply(access, topic, reply, body) {
+  if (!topic || !topic.author_id || topic.author_id === reply.author_id) return null;
+  const snippet = collapse(body).slice(0, 160);
+  return access.service('/rest/v1/forum_notifications', {
+    method: 'POST',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({
+      user_id: topic.author_id,
+      kind: 'topic_reply',
+      topic_id: topic.id,
+      reply_id: reply.id,
+      actor_name: reply.author_name || 'عضو',
+      snippet: snippet
+    })
+  });
 }
 
 /** حالة العضو في المنتدى: اسمه الدائم، ودوره، وما يستطيع الكتابة فيه. */
@@ -693,6 +713,60 @@ async function resolveReportRoute(request, access, id) {
   return jsonResponse(200, { report: item }, noStore());
 }
 
+/** تنبيهات العضو: آخر عشرين، وعدد غير المقروء. */
+async function notificationsRoute(request, access) {
+  const user = await access.authenticate(request);
+  if (!user) return jsonResponse(401, { error: FORUM_ERRORS.signIn, code: 'signed_out' }, noStore());
+  const rows = await access.service(
+    '/rest/v1/forum_notifications?select=id,kind,topic_id,reply_id,actor_name,snippet,created_at,seen_at' +
+    '&user_id=eq.' + encodeURIComponent(user.id) + '&order=created_at.desc&limit=20'
+  );
+  const items = (Array.isArray(rows) ? rows : []).map(function (row) {
+    return {
+      id: row.id,
+      kind: row.kind,
+      topicId: row.topic_id,
+      replyId: row.reply_id || null,
+      actorName: row.actor_name || '',
+      snippet: row.snippet || '',
+      createdAt: row.created_at || null,
+      seen: Boolean(row.seen_at)
+    };
+  });
+  return jsonResponse(200, { items: items, unseen: items.filter(function (item) { return !item.seen; }).length }, noStore());
+}
+
+async function seenNotificationsRoute(request, access) {
+  const user = await access.authenticate(request);
+  if (!user) return jsonResponse(401, { error: FORUM_ERRORS.signIn, code: 'signed_out' }, noStore());
+  await access.service(
+    '/rest/v1/forum_notifications?user_id=eq.' + encodeURIComponent(user.id) + '&seen_at=is.null',
+    {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ seen_at: new Date().toISOString() })
+    }
+  );
+  return jsonResponse(200, { seen: true }, noStore());
+}
+
+/** بحث المنتدى: عنوان أو نص، في المنشور وحده، بلا كشف أي شيء غير منشور. */
+async function searchRoute(request, access, url) {
+  const raw = String(url.searchParams.get('q') || '').trim();
+  if (raw.length < 2) return jsonResponse(400, { error: FORUM_ERRORS.searchShort });
+  if (raw.length > 60) return jsonResponse(400, { error: FORUM_ERRORS.searchShort });
+  /* PostgREST يقرأ * و , كصياغة: نحيّدها حتى لا يتحول البحث إلى حقن في الاستعلام. */
+  const term = raw.replace(/[%_*,()\\]/g, ' ').trim();
+  if (term.length < 2) return jsonResponse(400, { error: FORUM_ERRORS.searchShort });
+  const like = encodeURIComponent('*' + term + '*');
+  const rows = await access.service(
+    '/rest/v1/forum_topics?select=' + TOPIC_COLUMNS + '&status=eq.published' +
+    '&or=(title.ilike.' + like + ',body.ilike.' + like + ')&order=last_activity_at.desc&limit=20'
+  );
+  const items = (Array.isArray(rows) ? rows : []).map(function (row) { return topicView(row, false); });
+  return jsonResponse(200, { items: items, query: term }, noStore());
+}
+
 export async function forumRoute(request, env, fetchImpl) {
   let url;
   try {
@@ -714,6 +788,21 @@ export async function forumRoute(request, env, fetchImpl) {
       if (read) return await meRoute(request, access);
       if (method === 'PUT' || method === 'POST') return await saveMeRoute(request, access);
       return jsonResponse(405, { error: FORUM_ERRORS.method }, { Allow: 'GET, HEAD, PUT' });
+    }
+
+    if (url.pathname === '/api/forum/notifications') {
+      if (!read) return jsonResponse(405, { error: FORUM_ERRORS.method }, { Allow: 'GET, HEAD' });
+      return await notificationsRoute(request, access);
+    }
+
+    if (url.pathname === '/api/forum/notifications/seen') {
+      if (method !== 'POST') return jsonResponse(405, { error: FORUM_ERRORS.method }, { Allow: 'POST' });
+      return await seenNotificationsRoute(request, access);
+    }
+
+    if (url.pathname === '/api/forum/search') {
+      if (!read) return jsonResponse(405, { error: FORUM_ERRORS.method }, { Allow: 'GET, HEAD' });
+      return await searchRoute(request, access, url);
     }
 
     if (url.pathname === '/api/forum/sections') {
