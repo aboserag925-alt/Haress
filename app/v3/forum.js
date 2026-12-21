@@ -413,6 +413,18 @@
     });
   }
 
+  /* بحث الموقع من رأس المنتدى: ينتقل إلى صفحة البحث الموحّد بنفس الكلمة. */
+  (function () {
+    var form = el('forumSiteSearch');
+    if (!form) return;
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var input = el('forumSiteSearchInput');
+      var term = input ? input.value.trim() : '';
+      location.href = '/v3/search' + (term ? '?q=' + encodeURIComponent(term) : '');
+    });
+  })();
+
   /* ---------- موضوع واحد ---------- */
 
   /* ---------- أزرار المشاركة: تعديل، حذف، إبلاغ، وإدارة ---------- */

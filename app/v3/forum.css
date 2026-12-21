@@ -308,3 +308,11 @@ body {
 .forum-more-btn{font:inherit;cursor:pointer;border:1px solid var(--line,#d9d2c5);background:transparent;color:inherit;border-radius:999px;padding:.55rem 1.4rem}
 .forum-more-btn:hover{border-color:currentColor}
 .forum-more-btn[disabled]{opacity:.6;cursor:progress}
+
+/* بحث الموقع في رأس المنتدى */
+.forum-nav-search{display:flex;align-items:center;gap:.35rem}
+.forum-nav-search input{font:inherit;font-size:.85rem;padding:.35rem .7rem;border:1px solid rgba(255,255,255,.35);border-radius:999px;background:rgba(255,255,255,.1);color:inherit;width:9.5rem}
+.forum-nav-search input::placeholder{color:inherit;opacity:.7}
+.forum-nav-search input:focus{outline:2px solid rgba(255,255,255,.6);outline-offset:1px}
+.forum-nav-search button{font:inherit;font-size:.82rem;cursor:pointer;border:0;border-radius:999px;padding:.35rem .8rem;background:rgba(255,255,255,.92);color:#14355c}
+@media (max-width:560px){.forum-nav-search input{width:7rem}}
