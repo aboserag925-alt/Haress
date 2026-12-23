@@ -3702,6 +3702,19 @@
       "date": "2026-12-14",
       "telegramId": 99,
       "collection": "muslim"
+    },
+    {
+      "release": true,
+      "file": "recrdings-101.mp3",
+      "title": "مجلس صحيح مسلم رقم 75 · استراحة أهل الأثر",
+      "sheikh": "الدكتور خالد الحارس",
+      "group": "مجلس قراءة صحيح مسلم",
+      "groupOrder": 2,
+      "number": 75,
+      "durationSeconds": 5548,
+      "date": "2026-12-22",
+      "telegramId": 101,
+      "collection": "muslim"
     }
   ]
 }
