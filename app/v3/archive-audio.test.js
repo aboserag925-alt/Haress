@@ -37,10 +37,10 @@ test('coverage lists present and missing numbers; groups follow groupOrder', () 
 test('real index: published, every archived recording plus the video rows, five sections', () => {
   assert.equal(real.published, true);
   const audio = real.items.filter((i) => i.file);
-  assert.equal(audio.length, 281);
+  assert.equal(audio.length, 282);
   // A bare file name can exist both as a release asset and inside an archive.org item; the source
   // prefix is what keeps two different recordings apart.
-  assert.equal(new Set(audio.map((i) => (i.release === true ? 'release:' : 'archive:') + i.file)).size, 281);
+  assert.equal(new Set(audio.map((i) => (i.release === true ? 'release:' : 'archive:') + i.file)).size, 282);
   const groups = new Set(real.items.map((i) => i.group));
   assert.equal(groups.size, 5);
   // الإجمالي = كل تسجيل صوتي + صفوف الفيديو، فلا يتعطّل الاختبار كلما أُضيف مجلس فيديو جديد
