@@ -28,25 +28,17 @@ export function isSubscriptionPath(pathname) {
 }
 
 export function subscriptionPausedPage(method, securityHeaders) {
+  /* التنسيق من /not-found.css نفسه: سياسة الأمان (CSP) تمنع <style> داخلي، وهي السبب نفسه
+     الذي جعل صفحة 404 تربط هذا الملف بدل أن تكتب أنماطها في الصفحة. */
   const html = `<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>الاشتراك غير متاح حاليًا | استراحة أهل الأثر</title>
-<style>
-  :root{color-scheme:light}
-  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f7f2e7;color:#1f2a24;
-    font-family:"Noto Naskh Arabic","Amiri",Georgia,serif;padding:24px}
-  main{max-width:34rem;text-align:center}
-  h1{font-size:1.6rem;margin:0 0 .8rem}
-  p{line-height:1.9;margin:0 0 1.2rem}
-  a{display:inline-block;margin:0 .4rem;padding:.55rem 1.1rem;border-radius:.5rem;text-decoration:none;
-    border:1px solid #1f6b4a;color:#1f6b4a}
-  a.alt{background:#1f6b4a;color:#fff;border-color:#1f6b4a}
-</style></head>
+<link rel="stylesheet" href="/not-found.css"></head>
 <body><main>
   <h1>الاشتراك غير متاح حاليًا</h1>
   <p>صفحة الاشتراك متوقفة مؤقتًا. المكتبة والدروس والتسجيلات مفتوحة كما هي.</p>
-  <p><a class="alt" href="/v3/">العودة إلى الرئيسية</a><a href="/v3/library">المكتبة</a></p>
+  <p><a href="/v3/">العودة إلى الرئيسية</a><a class="alt" href="/v3/library">المكتبة</a></p>
 </main></body></html>`;
   return new Response(method === 'HEAD' ? null : html, {
     status: 200,
