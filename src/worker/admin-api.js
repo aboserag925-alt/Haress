@@ -152,7 +152,11 @@ export function supabaseAccess(env, fetchImpl) {
       },
       signal: AbortSignal.timeout(12000)
     });
-    if (!response.ok) throw new Error('Supabase request failed: ' + response.status);
+    if (!response.ok) {
+      const failure = new Error('Supabase request failed: ' + response.status);
+      failure.status = response.status;
+      throw failure;
+    }
     if (response.status === 204) return null;
     return response.json();
   }
@@ -587,10 +591,16 @@ export async function recordAudit(env, admin, action, target, detail) {
     const directory = env && env.ADMIN_DIRECTORY;
     if (!directory || !admin) return;
     const stub = directory.get(directory.idFromName('admin'));
+    /* الفاعل يُرسل في هيدر يضعه الـWorker من الجلسة المتحقَّقة، لا في جسم الطلب: الجسم يمكن أن
+       يُمرَّر من عميل، والهيدر هنا يُبنى في هذا السطر وحده. الكائن يقرأ الفاعل من الهيدر فقط. */
     await stub.fetch('https://admin-directory/audit', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, target: target || '', detail: detail || '', actorId: admin.id, actorEmail: admin.email || '' })
+      headers: {
+        'Content-Type': 'application/json',
+        'x-haress-actor-id': String(admin.id || ''),
+        'x-haress-actor-email': String(admin.email || '')
+      },
+      body: JSON.stringify({ action, target: target || '', detail: detail || '' })
     });
   } catch { /* the action already happened; a missing log line must not undo it */ }
 }

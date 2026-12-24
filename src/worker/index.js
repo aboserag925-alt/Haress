@@ -632,7 +632,31 @@ function sliceStream(body, start, length) {
   });
 }
 
-export async function bookPdfRoute(request, env) {
+/* يقرأ جسم الاستجابة في الذاكرة حتى سقف محدَّد، ويرجع null لو تجاوزه (والقارئ يُلغى).
+   بديل arrayBuffer() الذي يقرأ أي حجم يعطيه الأصل. */
+const BOOK_PDF_MAX_BUFFER_BYTES = 32 * 1024 * 1024;
+
+export async function readBodyUpTo(body, maxBytes) {
+  const reader = body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      try { await reader.cancel(); } catch { /* ignore */ }
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { out.set(chunk, offset); offset += chunk.byteLength; }
+  return out;
+}
+
+export async function bookPdfRoute(request, env, options) {
   const url = new URL(request.url);
   if (!['GET', 'HEAD'].includes(request.method) || !BOOK_PDF_PATH.test(url.pathname) || !env?.ASSETS?.fetch) return null;
   const upstream = await env.ASSETS.fetch(new Request(url.href, { method: 'GET' }));
@@ -640,9 +664,20 @@ export async function bookPdfRoute(request, env) {
   let size = Number(upstream.headers.get('content-length'));
   let bytes = null;
   // Production asset responses can arrive without Content-Length. Without a size no range can be
-  // answered, so read the file (10-13 MB) and slice it from memory.
+  // answered, so the file is read and sliced from memory — but only up to a cap: an asset that
+  // keeps streaming must not be able to fill the isolate's memory. The largest book part the
+  // build allows is 20 MB (see the PDF step in cloudflare-worker.yml), so 32 MB leaves room and
+  // still bounds the read.
   if (!Number.isFinite(size) || size <= 0) {
-    bytes = new Uint8Array(await upstream.arrayBuffer());
+    const cap = Number(options && options.maxBufferBytes) || BOOK_PDF_MAX_BUFFER_BYTES;
+    bytes = await readBodyUpTo(upstream.body, cap);
+    if (!bytes) {
+      upstream.body.cancel().catch(() => {});
+      return new Response(JSON.stringify({ error: 'تعذّر تجهيز الملف الآن.' }), {
+        status: 500,
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
+      });
+    }
     size = bytes.byteLength;
     if (!size) return null;
   }
@@ -759,20 +794,30 @@ export async function audioStreamRoute(request, env, fetchImpl = globalThis.fetc
 const QURAN_RADIO_PATH = '/api/quran-radio';
 const QURAN_RADIO_UPSTREAM = 'http://stream.radiojar.com/8s5u5tpdtwzuv';
 
-export async function quranRadioRoute(request, env, fetchImpl = globalThis.fetch) {
+/* مهلة الوصول إلى المحطة: النداء بلا مهلة يترك الطلب معلّقًا لو لم يردّ الراديو.
+   المهلة تُلغي النداء قبل وصول الترويسات فقط؛ بعد وصولها يُلغى المؤقّت ويستمر البث عاديًا. */
+const QURAN_RADIO_CONNECT_TIMEOUT_MS = 8000;
+
+export async function quranRadioRoute(request, env, fetchImpl = globalThis.fetch, options) {
   if (new URL(request.url).pathname !== QURAN_RADIO_PATH) return null;
   if (!['GET', 'HEAD'].includes(request.method)) {
     return new Response(null, { status: 405, headers: { ...SECURITY_HEADERS, Allow: 'GET, HEAD' } });
   }
   let upstream = null;
+  const timeoutMs = Number(options && options.timeoutMs) || QURAN_RADIO_CONNECT_TIMEOUT_MS;
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
     upstream = await fetchImpl(QURAN_RADIO_UPSTREAM, {
       method: 'GET',
       redirect: 'follow',
-      headers: { accept: 'audio/mpeg,*/*', 'accept-encoding': 'identity', 'user-agent': 'HaressRadio/1.0' }
+      headers: { accept: 'audio/mpeg,*/*', 'accept-encoding': 'identity', 'user-agent': 'HaressRadio/1.0' },
+      ...(controller ? { signal: controller.signal } : {})
     });
   } catch (error) {
     upstream = null;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
   const headers = new Headers();
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);

@@ -107,3 +107,24 @@ describe('bookPdfRoute when the asset response has no Content-Length (production
     assert.equal((await r.arrayBuffer()).byteLength, 0);
   });
 });
+
+describe('bookPdfRoute when the asset has no Content-Length and keeps streaming', () => {
+  const big = (chunks, chunkSize = 65536) => ({ ASSETS: { async fetch(req) {
+    if (new URL(req.url).pathname !== '/books/a-part-1.pdf') return new Response('nf', { status: 404 });
+    let left = chunks;
+    const body = new ReadableStream({ pull(c) { if (left <= 0) return c.close(); left -= 1; c.enqueue(new Uint8Array(chunkSize)); } });
+    return new Response(body, { status: 200, headers: { 'content-type': 'application/pdf' } });
+  } } });
+  it('stops at the cap instead of reading an unbounded body into memory', async () => {
+    const r = await bookPdfRoute(new Request('https://site.example/books/a-part-1.pdf'), big(100), { maxBufferBytes: 200000 });
+    assert.equal(r.status, 500);
+    assert.equal(r.headers.get('cache-control'), 'no-store');
+    const body = await r.json();
+    assert.match(body.error, /تعذّر/);
+  });
+  it('still serves a body that fits under the cap', async () => {
+    const r = await bookPdfRoute(new Request('https://site.example/books/a-part-1.pdf'), big(2, 1000), { maxBufferBytes: 200000 });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('content-length'), '2000');
+  });
+});

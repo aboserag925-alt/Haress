@@ -58,11 +58,13 @@ export class AdminDirectory {
         try { body = await request.json(); } catch { return json(400, { error: 'body' }); }
         const action = String((body && body.action) || '').slice(0, 60);
         if (!action) return json(400, { error: 'action' });
+        /* الفاعل من هيدر يضعه الـWorker بعد التحقق من الجلسة، ولا يُقرأ من الجسم أبدًا:
+           أي جسم يمرَّر إلى هنا لا يستطيع أن ينسب فعلًا لغيره. */
         this.sql.exec(
           'INSERT INTO audit (ts, actor_id, actor_email, action, target, detail) VALUES (?, ?, ?, ?, ?, ?)',
           new Date().toISOString(),
-          String((body && body.actorId) || '').slice(0, 80),
-          String((body && body.actorEmail) || '').slice(0, 160),
+          String(request.headers.get('x-haress-actor-id') || '').slice(0, 80),
+          String(request.headers.get('x-haress-actor-email') || '').slice(0, 160),
           action,
           String((body && body.target) || '').slice(0, 160),
           String((body && body.detail) || '').slice(0, 300)

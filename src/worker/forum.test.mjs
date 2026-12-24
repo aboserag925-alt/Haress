@@ -44,7 +44,9 @@ function world(options) {
       return opts.user === null ? new Response('{}', { status: 401 }) : json(opts.user || USER);
     }
     if (parsed.pathname === '/rest/v1/forum_profiles') {
+      if (method === 'POST' && opts.profileNameTaken) return json({ code: '23505', message: 'duplicate key value' }, 409);
       if (method === 'POST') return json([{ user_id: body.user_id, display_name: body.display_name, role: 'member' }]);
+      if (parsed.search.includes('display_name=ilike.')) return json(opts.nameHeldBy ? [{ user_id: opts.nameHeldBy }] : []);
       return json(opts.profile ? [opts.profile] : []);
     }
     if (parsed.pathname === '/auth/v1/admin/users') {
@@ -343,6 +345,28 @@ test('the member card needs a session and saving a name validates it', async () 
   assert.equal(bad.status, 400);
   const extra = await forumRoute(request('PUT', '/api/forum/me', { displayName: 'اسم صالح', role: 'editor' }, 'session-token'), ENV, world().fetchImpl);
   assert.equal(extra.status, 400);
+});
+
+test('a member without a profile cannot post under a name another member holds', async () => {
+  const body = { section: 'dawah', title: 'عنوان الموضوع الجديد', body: 'نص الموضوع الذي يزيد عن عشرين حرفًا.', authorName: 'سالم الحسنى' };
+  const held = world({ nameHeldBy: 'someone-else' });
+  const refused = await forumRoute(request('POST', '/api/forum/topics', body, 'session-token'), ENV, held.fetchImpl);
+  assert.equal(refused.status, 409);
+  assert.equal((await refused.json()).code, 'name_taken');
+  assert.equal(held.calls.some((call) => call.method === 'POST' && call.path === '/rest/v1/forum_topics'), false, 'nothing was written');
+
+  const free = world();
+  const accepted = await forumRoute(request('POST', '/api/forum/topics', body, 'session-token'), ENV, free.fetchImpl);
+  assert.equal(accepted.status, 201);
+});
+
+test('a name another member already holds is refused with 409, not saved', async () => {
+  const taken = world({ profileNameTaken: true });
+  const res = await forumRoute(request('PUT', '/api/forum/me', { displayName: 'سالم الحسنى' }, 'session-token'), ENV, taken.fetchImpl);
+  assert.equal(res.status, 409);
+  const body = await res.json();
+  assert.equal(body.code, 'name_taken');
+  assert.match(body.error, /مستخدم/);
 });
 
 function ownedTopic(authorId) {
