@@ -21,14 +21,21 @@
 
   function authReady() { return !!(window.ahlAuth && typeof window.ahlAuth.getAccessToken === 'function'); }
 
+  /* الجلسة تُحفظ في تخزين التبويب (sessionStorage) منذ ٢٤ ديسمبر ٢٠٢٦، وتبقى قراءة localStorage
+     لتغطية جلسة قديمة لم تُنقل بعد. أي مكان منهما فيه مفتاح جلسة يعني أن هناك من سجّل الدخول. */
   function storedSession() {
-    try {
-      var storage = window.localStorage;
-      for (var i = 0; i < storage.length; i += 1) {
-        var key = storage.key(i);
-        if (key && key.indexOf('ahl-athar-auth') === 0) return true;
-      }
-    } catch (error) { /* storage blocked: no saved session we can see */ }
+    var stores = [];
+    try { stores.push(window.sessionStorage); } catch (error) { /* محجوب */ }
+    try { stores.push(window.localStorage); } catch (error) { /* محجوب */ }
+    for (var s = 0; s < stores.length; s += 1) {
+      try {
+        var storage = stores[s];
+        for (var i = 0; i < storage.length; i += 1) {
+          var key = storage.key(i);
+          if (key && key.indexOf('ahl-athar-auth') === 0) return true;
+        }
+      } catch (error) { /* تخزين محجوب: نجرّب اللي بعده */ }
+    }
     return false;
   }
 
