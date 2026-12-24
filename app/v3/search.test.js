@@ -26,7 +26,9 @@ test('four sources, each with its own public endpoint', () => {
   assert.deepEqual(search.SOURCES.map((entry) => entry.key), ['lectures', 'books', 'answers', 'topics']);
   assert.equal(search.url('lectures', 'الصلاة'), '/api/lessons/search?limit=25&q=' + encodeURIComponent('الصلاة'));
   assert.equal(search.url('topics', 'الصلاة'), '/api/forum/search?q=' + encodeURIComponent('الصلاة'));
-  assert.equal(search.url('books', 'الصلاة'), '/api/library');
+  /* الكتب تُقرأ من فهرسيها في المتصفح، لا من /api/library (مانيفست مواد المخزن). */
+  assert.equal(search.url('books', 'الصلاة'), '/v3/texts/index.json');
+  assert.deepEqual(search.BOOK_INDEXES, ['/v3/texts/index.json', '/books.json']);
   assert.equal(search.url('answers', 'الصلاة'), '/api/answered-questions');
 });
 
@@ -41,10 +43,51 @@ test('every source row becomes a card with a real link', () => {
 
 test('rows are read from the shape each endpoint actually returns', () => {
   assert.equal(search.rowsOf('lectures', { results: [{ title: 'أ' }] }).length, 1);
-  assert.equal(search.rowsOf('books', [{ title: 'ب' }]).length, 1);
+  assert.equal(search.rowsOf('books', [{ id: 'b1', title: 'ب' }]).length, 1);
   assert.equal(search.rowsOf('answers', { items: [{ question: 'ج' }] }).length, 1);
   assert.equal(search.rowsOf('topics', { items: [{ title: 'د' }] }).length, 1);
   assert.deepEqual(search.rowsOf('topics', null), []);
+});
+
+test('books come from both indexes: readable texts and PDF books, Shia section left out', () => {
+  const texts = {
+    books: [
+      { id: 'sahih-bukhari', title: 'صحيح البخاري', author: 'البخاري', subject: 'الحديث', section: 'hadith' },
+      { id: 'sahih-muslim', title: 'صحيح مسلم', author: 'مسلم', subject: 'الحديث', section: 'hadith' },
+      { id: 'al-kafi', title: 'الكافي', author: 'الكليني', subject: 'الحديث', section: 'shia' }
+    ]
+  };
+  const pdfs = [{ id: 'columbia_aco001785', title: 'منهاج السنة النبوية', author: 'ابن تيمية', scope: 'المجلدان ١–٢' }];
+  const rows = search.bookRows(texts, pdfs);
+  assert.deepEqual(rows.map((row) => row.id), ['sahih-bukhari', 'sahih-muslim', 'columbia_aco001785']);
+  assert.equal(rows[0].href, '/v3/text-reader.html?book=sahih-bukhari');
+  assert.equal(rows[2].href, '/books-reader.html?id=columbia_aco001785');
+  assert.equal(search.cards.bookCard(rows[2]).meta, 'ابن تيمية · كتب PDF');
+});
+
+test('a real query finds books from the two indexes and links each to its reader', async () => {
+  const fetchImpl = fakeFetch({
+    '/v3/texts/index.json': { books: [
+      { id: 'sahih-bukhari', title: 'صحيح البخاري', author: 'البخاري', subject: 'الحديث', section: 'hadith' },
+      { id: 'al-kafi', title: 'الكافي في الفروع', author: 'الكليني', subject: 'الحديث', section: 'shia' }
+    ] },
+    '/books.json': [{ id: 'pdf-bukhari', title: 'صحيح البخاري مع حاشية السندي', author: 'البخاري' }]
+  });
+  const result = await search.search('بخاري', fetchImpl);
+  const books = result.sections.find((section) => section.key === 'books');
+  assert.equal(books.total, 2);
+  assert.deepEqual(books.items.map((item) => item.href), [
+    '/v3/text-reader.html?book=sahih-bukhari',
+    '/books-reader.html?id=pdf-bukhari'
+  ]);
+});
+
+test('a missing text index still leaves the PDF books in the section', async () => {
+  const fetchImpl = fakeFetch({ '/books.json': [{ id: 'pdf-1', title: 'صحيح مسلم، الجزء الأول' }] });
+  const result = await search.search('مسلم', fetchImpl);
+  const books = result.sections.find((section) => section.key === 'books');
+  assert.equal(books.total, 1);
+  assert.equal(books.items[0].href, '/books-reader.html?id=pdf-1');
 });
 
 test('Arabic forms match: diacritics, alef shapes and taa marbuta are ignored', () => {

@@ -11,10 +11,17 @@
 
   var SOURCES = [
     { key: 'lectures', label: 'المحاضرات', path: '/api/lessons/search?limit=25&q=' },
-    { key: 'books', label: 'الكتب', path: '/api/library' },
+    { key: 'books', label: 'الكتب', path: '/v3/texts/index.json' },
     { key: 'answers', label: 'الأسئلة والأجوبة', path: '/api/answered-questions' },
     { key: 'topics', label: 'المنتدى', path: '/api/forum/search?q=' }
   ];
+
+  /* فهرسا الكتب الحقيقيان: النصوص المقروءة (/v3/texts/index.json) وكتب PDF (/books.json).
+     كان قسم الكتب يقرأ /api/library، وهو مانيفست مواد المخزن (صوت وفيديو يرفعها البوت)
+     لا فهرس كتب، فيرجع فارغًا في كل الأحوال ويظهر قسم الكتب صفرًا دائمًا. */
+  var BOOK_INDEXES = ['/v3/texts/index.json', '/books.json'];
+  /* القسم الشيعي لا يدخل البحث الموحّد: له قسمه وحقل بحثه الخاص في صفحة المكتبة. */
+  var SHIA_SECTION = 'shia';
 
   function engine() {
     if (typeof globalThis !== 'undefined' && globalThis.HaressLibrarySearch) return globalThis.HaressLibrarySearch;
@@ -47,12 +54,48 @@
 
   var KINDS = { audio: 'صوتي', video: 'مرئي', document: 'ملف', image: 'صورة' };
 
+  /* كتب النصوص: كل كتاب في صفحة القارئ الخاص به، والقسم الشيعي مستبعد. */
+  function textBookRows(index) {
+    var books = index && Array.isArray(index.books) ? index.books : [];
+    return books.filter(function (book) {
+      return book && book.id && String(book.section || '') !== SHIA_SECTION;
+    }).map(function (book) {
+      return {
+        id: book.id,
+        title: book.title || '',
+        author: book.author || '',
+        categoryName: book.subject || '',
+        snippet: book.scope || book.description || '',
+        href: '/v3/text-reader.html?book=' + encodeURIComponent(book.id)
+      };
+    });
+  }
+
+  /* كتب PDF المصوّرة: صفحة العرض داخل المكتبة. */
+  function pdfBookRows(list) {
+    var books = Array.isArray(list) ? list : [];
+    return books.filter(function (book) { return book && book.id; }).map(function (book) {
+      return {
+        id: book.id,
+        title: book.title || '',
+        author: book.author || '',
+        categoryName: 'كتب PDF',
+        snippet: book.scope || book.description || '',
+        href: '/books-reader.html?id=' + encodeURIComponent(book.id)
+      };
+    });
+  }
+
+  function bookRows(texts, pdfs) {
+    return textBookRows(texts).concat(pdfBookRows(pdfs));
+  }
+
   function bookCard(row) {
     return card({
       title: row && (row.title || row.name) || 'كتاب',
       meta: [row && (row.author || row.sheikh), row && (row.categoryName || row.category), row && KINDS[row.kind]].filter(Boolean).join(' · '),
-      snippet: row && (row.description || row.summary) || '',
-      href: row && row.kind ? '/api/library/files/' + row.id : '/v3/text-reader.html?book=' + encodeURIComponent(row && row.id)
+      snippet: row && (row.description || row.summary || row.snippet) || '',
+      href: row && row.href ? row.href : (row && row.kind ? '/api/library/files/' + row.id : '/v3/text-reader.html?book=' + encodeURIComponent(row && row.id))
     });
   }
 
@@ -80,7 +123,11 @@
   function rowsOf(key, body) {
     if (!body) return [];
     if (key === 'lectures') return Array.isArray(body.results) ? body.results : (Array.isArray(body.items) ? body.items : []);
-    if (key === 'books') return Array.isArray(body) ? body : (Array.isArray(body.items) ? body.items : []);
+    if (key === 'books') {
+      if (Array.isArray(body)) return pdfBookRows(body);
+      if (Array.isArray(body.books)) return bookRows(body, null);
+      return Array.isArray(body.items) ? body.items : [];
+    }
     if (key === 'answers') return Array.isArray(body) ? body : (Array.isArray(body.items) ? body.items : []);
     return Array.isArray(body.items) ? body.items : [];
   }
@@ -129,11 +176,22 @@
     return source.path.indexOf('?') >= 0 ? source.path + encodeURIComponent(query) : source.path;
   }
 
+  function fetchJson(doFetch, address) {
+    return doFetch(address, { credentials: 'omit', headers: { Accept: 'application/json' } })
+      .then(function (response) { return response && response.ok ? response.json() : null; })
+      .catch(function () { return null; });
+  }
+
   function load(key, query, fetchImpl) {
     var doFetch = fetchImpl || (typeof fetch === 'function' ? fetch : null);
     if (!doFetch) return Promise.resolve({ key: key, rows: [] });
-    return doFetch(url(key, query), { credentials: 'omit', headers: { Accept: 'application/json' } })
-      .then(function (response) { return response && response.ok ? response.json() : null; })
+    /* الكتب فهرسان معًا: أي ملف يفشل أو يغيب يُتجاوَز وحده فلا يسقط القسم كله. */
+    if (key === 'books') {
+      return Promise.all(BOOK_INDEXES.map(function (address) { return fetchJson(doFetch, address); }))
+        .then(function (parts) { return { key: key, rows: bookRows(parts[0], parts[1]) }; })
+        .catch(function () { return { key: key, rows: [], failed: true }; });
+    }
+    return fetchJson(doFetch, url(key, query))
       .then(function (body) { return { key: key, rows: rowsOf(key, body) }; })
       .catch(function () { return { key: key, rows: [], failed: true }; });
   }
@@ -152,7 +210,7 @@
       });
   }
 
-  return { SOURCES: SOURCES, search: search, buildSection: buildSection, rowsOf: rowsOf, url: url, withoutArticle: withoutArticle, cards: { lectureCard: lectureCard, bookCard: bookCard, answerCard: answerCard, topicCard: topicCard } };
+  return { SOURCES: SOURCES, BOOK_INDEXES: BOOK_INDEXES, search: search, buildSection: buildSection, rowsOf: rowsOf, url: url, withoutArticle: withoutArticle, bookRows: bookRows, cards: { lectureCard: lectureCard, bookCard: bookCard, answerCard: answerCard, topicCard: topicCard } };
 });
 
 /* التشغيل في الصفحة: الرابط يحمل الكلمة (‎?q=) حتى يُشارك البحث بنتيجته. */
