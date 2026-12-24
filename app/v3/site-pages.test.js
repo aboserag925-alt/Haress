@@ -57,6 +57,12 @@ test('no page links to the paused subscription page', () => {
     assert.doesNotMatch(read(p), /href="\/v3\/subscription\.html"/, p + ' still links the paused page');
   });
 });
+test('no visible control opens the payment card while payments are paused', () => {
+  /* الصفحة وحدها، لا سكربتاتها: ملفات JS تذكر اسم الإجراء لأنها تعالجه. */
+  const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  assert.doesNotMatch(html, /data-csp-action="support-dialog"/, 'a support/payment button is still rendered');
+  assert.match(html, /<dialog[^>]*\shidden[^>]*id="supportDialog"/, 'the support dialog must stay closed');
+});
 test('footer links every live page; card logos stay out of the footer until card payments work', () => {
   const html = read('index.html');
   linked('index.html').forEach((p) => assert.ok(html.includes('href="/v3/' + p + '"'), p));
