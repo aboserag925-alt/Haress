@@ -93,7 +93,7 @@ jobs:
           cur=$(jq -r '.result.deployments[0].versions | if length==1 then .[0].version_id else "" end' /tmp/deployments.json)
           test -n "$cur" && [ "$cur" != "null" ] || { echo "FAIL cannot identify a single currently deployed version"; exit 1; }
           echo "CURRENT version (rollback target): $cur"
-          echo "ROLLBACK: npx wrangler@4 rollback $cur --config wrangler.play.jsonc"
+          echo "ROLLBACK: npx wrangler@4.176.0 rollback $cur --config wrangler.play.jsonc"
           echo "rollback_version=$cur" >> "$GITHUB_OUTPUT"
           echo "PASS version recorded"
 
@@ -143,7 +143,7 @@ jobs:
         run: node scripts/build/build-cloudflare.mjs
 
       - name: Validate Worker configuration (dry run only)
-        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.play.jsonc
+        run: npx --yes wrangler@4.176.0 deploy --dry-run --config wrangler.play.jsonc
 
       - name: Run test suite
         run: npm test
@@ -199,7 +199,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           echo "Rollback id if this fails: ${{ needs.infrastructure.outputs.rollback_version }}"
-          npx --yes wrangler@4 deploy --config wrangler.play.jsonc --keep-vars
+          npx --yes wrangler@4.176.0 deploy --config wrangler.play.jsonc --keep-vars
 
   content:
     name: "3. PUBLISHED CONTENT on play.horrass96.com"

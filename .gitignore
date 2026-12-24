@@ -20,6 +20,9 @@ dist/
 
 # Local automation artifacts
 .wrangler/
+# Deploy-time configs the workflows write from secrets and delete afterwards.
+.wrangler.deploy.jsonc
+.wrangler.preview.deploy.jsonc
 wrangler-dry-run.log
 wrangler-error.txt
 hares-preview.zip
