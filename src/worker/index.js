@@ -430,7 +430,9 @@ async function youtubeArchiveRoute(request, fetchImpl, env) {
   const cacheStore = typeof caches !== 'undefined' && caches && caches.default ? caches.default : null;
   // نسخة في مفتاح الكاش: رفع الرقم بيبطّل الردّ القديم المخزّن عند أول طلب بعد النشر،
   // فالتغيير في شكل الأرشيف (زي المدد) بيبان على طول بدل ما يستنى ست ساعات.
-  const cacheKey = new Request('https://cache.haress.invalid/api/youtube-archive/v2');
+  // v3: نسخ v2 المخزّنة قبل النشر كانت تحمل ردودًا ناقصة (٥٠ فيديو) عاشت ست ساعات
+  // بعد النشر، فظلّت بعض النسخ ترى القناة ناقصة. الرقم الجديد يتجاوزها كلها.
+  const cacheKey = new Request('https://cache.haress.invalid/api/youtube-archive/v3');
   if (cacheStore) {
     try { const hit = await cacheStore.match(cacheKey); if (hit) return hit; } catch { /* ignore */ }
   }
@@ -447,26 +449,28 @@ async function youtubeArchiveRoute(request, fetchImpl, env) {
   const seen = new Set();
   const unique = all.filter((v) => (seen.has(v.id) ? false : (seen.add(v.id), true)));
   /*
-   * اللقطة المنشورة تكمّل الـAPI حين لا يكتمل: انقطاع الصفحة الثانية كان يُخزَّن ست
-   * ساعات كأنه القناة كلها، فيختفي من الخريطة ومن صفحات الدروس مئات الفيديوهات القائمة.
-   * الردّ الناقص لا يُخزَّن الآن، ويُضم إليه ما في اللقطة، واللقطة وحدها تكفي حين يفشل الـAPI كله.
+   * اللقطة المنشورة أرضية دائمة للقناة، والـAPI تحديث فوقها:
+   * - انقطاع صفحة من الـAPI كان يُخزَّن ست ساعات كأنه القناة كلها، فيختفي من الخريطة
+   *   ومن صفحات الدروس مئات الفيديوهات القائمة؛ الردّ الناقص لا يُخزَّن الآن.
+   * - والفيديو الذي يخرج من قائمة الـAPI (خاص/محذوف) تبقى صفحته وصفحته في الخريطة
+   *   حتى يُحدَّث ملف اللقطة، فلا تختفي صفحة قائمة من فهرس جوجل بلا قرار.
+   * الخريطة تُبنى من هذه القائمة نفسها، وصفحة الدرس تحلّ من اللقطة أولًا، فالمجموعتان
+   * تتفقان دائمًا.
    */
-  const snapshot = complete ? { state: 'skipped', items: [], body: null } : await readYoutubeSnapshot(env, url.origin);
+  const snapshot = await readYoutubeSnapshot(env, url.origin);
   const snapshotDurations = {};
-  if (!complete) {
-    snapshot.items.forEach((item) => {
-      if (snapshotDurations[item.id] == null && item.durationSeconds > 0) snapshotDurations[item.id] = item.durationSeconds;
-      if (seen.has(item.id)) return;
-      seen.add(item.id);
-      unique.push({ id: item.id, title: item.title, published: item.published });
-    });
-  }
+  snapshot.items.forEach((item) => {
+    if (snapshotDurations[item.id] == null && item.durationSeconds > 0) snapshotDurations[item.id] = item.durationSeconds;
+    if (seen.has(item.id)) return;
+    seen.add(item.id);
+    unique.push({ id: item.id, title: item.title, published: item.published });
+  });
   if (!unique.length) {
     return new Response(JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: false, error: 'youtube_api_unavailable', items: [], series: [] }), { status: 200, headers: { ...base, 'Cache-Control': 'no-store' } });
   }
   const grouped = groupArchive(unique);
   const lengths = complete ? await youtubeDurations(env, fetchImpl, grouped.items.map((v) => v.id)) : {};
-  const body = JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: true, source: complete ? 'api' : 'api+snapshot', stale: !complete, total: grouped.items.length, series: grouped.series, items: grouped.items.map(({ id, title, published, duration, series, episode }) => ({ id, title, published, duration: duration || '', durationSeconds: lengths[id] || snapshotDurations[id] || 0, series, episode, url: `https://www.youtube.com/watch?v=${id}` })) });
+  const body = JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: true, source: 'api+snapshot', stale: !complete, total: grouped.items.length, series: grouped.series, items: grouped.items.map(({ id, title, published, duration, series, episode }) => ({ id, title, published, duration: duration || '', durationSeconds: lengths[id] || snapshotDurations[id] || 0, series, episode, url: `https://www.youtube.com/watch?v=${id}` })) });
   const response = new Response(body, { status: 200, headers: { ...base, 'Cache-Control': complete ? `public, max-age=${ARCHIVE_TTL}` : 'public, max-age=300' } });
   if (cacheStore && complete) { try { await cacheStore.put(cacheKey, response.clone()); } catch { /* ignore */ } }
   return response;
