@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   AUTH_STORAGE_KEY,
+  clearSessionUrl,
   createSessionStorageAdapter,
   isAllowedRedirect,
   migrateLegacySession,
@@ -110,4 +111,27 @@ test('every session-bearing redirect goes through the allowlist helper', () => {
 test('the members badge looks for the session in the tab store as well', () => {
   assert.match(membersSource, /stores\.push\(window\.sessionStorage\)/);
   assert.match(membersSource, /stores\.push\(window\.localStorage\)/);
+});
+
+test('clearSessionUrl strips session keys from hash and query but keeps the rest', () => {
+  const win = fakeWindow();
+  win.location = { href: 'https://horrass96.com/v3/?mode=app&code=abc&state=xyz#access_token=a&refresh_token=r&type=recovery' };
+  win.history = { state: null, calls: [], replaceState(state, title, url) { this.calls.push(url); } };
+  assert.equal(clearSessionUrl(win), true);
+  assert.equal(win.history.calls.length, 1);
+  assert.equal(win.history.calls[0], '/v3/?mode=app');
+});
+
+test('clearSessionUrl leaves an unrelated address alone', () => {
+  const win = fakeWindow();
+  win.location = { href: 'https://horrass96.com/v3/?book=1&c=2#booksHeading' };
+  win.history = { state: null, calls: [], replaceState(state, title, url) { this.calls.push(url); } };
+  assert.equal(clearSessionUrl(win), false);
+  assert.equal(win.history.calls.length, 0);
+});
+
+test('the client clears the address after the session resolves and sends a return address on sign-up', () => {
+  assert.match(clientSource, /if \(session\) clearSessionUrl\(window\);/);
+  assert.match(clientSource, /const emailRedirectTo = redirectTarget\(new URL\('\/v3\/', window\.location\.origin\)\.toString\(\)\);/);
+  assert.match(clientSource, /options = \{ emailRedirectTo: emailRedirectTo \}/);
 });

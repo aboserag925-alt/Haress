@@ -148,3 +148,41 @@ export function migrateLegacySession(win, key = AUTH_STORAGE_KEY) {
   }
   return cleared;
 }
+
+/**
+ * A session can arrive in the address bar: implicit-flow tokens in the hash, or a PKCE `code`
+ * plus `state` in the query. Once the client has read the session, the address bar and the
+ * browser history should not keep a copy. Only the auth keys are removed, so unrelated
+ * parameters (?mode=app, ?book=, ?c=) survive.
+ */
+export const AUTH_URL_KEYS = [
+  'access_token', 'refresh_token', 'expires_in', 'expires_at', 'token_type',
+  'provider_token', 'provider_refresh_token', 'code', 'state', 'type',
+  'error', 'error_code', 'error_description'
+];
+
+/** Strip session parameters from location.hash and location.search, in place. */
+export function clearSessionUrl(win) {
+  const historyApi = win.history;
+  if (!historyApi || typeof historyApi.replaceState !== 'function') return false;
+  let url;
+  try {
+    url = new URL(win.location.href);
+  } catch {
+    return false;
+  }
+  let changed = false;
+  if (url.hash && url.hash.length > 1) {
+    const hash = new URLSearchParams(url.hash.slice(1));
+    for (const key of AUTH_URL_KEYS) {
+      if (hash.has(key)) { hash.delete(key); changed = true; }
+    }
+    const rest = hash.toString();
+    url.hash = rest ? '#' + rest : '';
+  }
+  for (const key of AUTH_URL_KEYS) {
+    if (url.searchParams.has(key)) { url.searchParams.delete(key); changed = true; }
+  }
+  if (changed) historyApi.replaceState(historyApi.state, '', url.pathname + url.search + url.hash);
+  return changed;
+}
