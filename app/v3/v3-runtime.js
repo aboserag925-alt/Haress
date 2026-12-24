@@ -184,6 +184,7 @@
     document.querySelectorAll('.side-nav .nav-item[data-v3-target]').forEach(function (button) {
       var active = button.getAttribute('data-v3-target') === id;
       button.classList.toggle('is-active', active); button.setAttribute('aria-pressed', String(active));
+      if (button.closest('.v4-mobile-nav')) { if (active) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current'); }
     });
     var heading = document.querySelector('.section-heading'), next = document.querySelector('.next');
     var managed = $('managedLectures');
