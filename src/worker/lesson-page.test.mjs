@@ -22,6 +22,8 @@ import {
   SITE_ORIGIN
 } from './lesson-page.js';
 
+import { resetYoutubeSnapshotCache } from './youtube-snapshot.js';
+
 /* القالب الحقيقي: الاختبار يقيس ما يخرج للزاحف من نفس الملف الذي يُنشر. */
 const REAL_SHELL = readFileSync(new URL('../../app/v3/index.html', import.meta.url), 'utf8');
 
@@ -182,7 +184,7 @@ describe('مسار صفحة الدرس', () => {
     assert.ok((await response.text()).includes('شرح صحيح مسلم 38'));
   });
 
-  it('المصدر المتعطل لا يحوّل الصفحة إلى 404', async () => {
+  it('المصدر المتعطل لا يحوّل الصفحة إلى 404، ويردّ 503 مؤقتًا بدل صفحة مستبعدة', async () => {
     const broken = {
       ASSETS: {
         async fetch(request) {
@@ -193,8 +195,37 @@ describe('مسار صفحة الدرس', () => {
       }
     };
     const response = await lessonPageRoute(new Request('https://horrass96.com/v3/lesson/majlis-008'), broken, async () => new Response('x'));
-    assert.equal(response.status, 200);
+    assert.equal(response.status, 503, 'الصفحة القائمة لا تختفي من الفهرسة لأن مصدرًا تعطل' );
+    assert.equal(response.headers.get('Retry-After'), '300');
+    assert.equal(response.headers.get('cache-control'), 'no-store');
     assert.ok((await response.text()).includes('<body class="is-lesson-page">الصفحة'));
+  });
+
+  it('فيديو القناة يُفتح من اللقطة المنشورة حين يفشل نداء يوتيوب', async () => {
+    resetYoutubeSnapshotCache();
+    const snapshot = {
+      channelId: 'UCV5OsYvO1DU44VcmhYSIe7w',
+      series: [{ id: 'muslim', name: 'قراءة وشرح صحيح مسلم' }],
+      items: [{ id: 'WTSeLwu3qI8', title: 'شرح صحيح مسلم 38', published: '2026-08-09', durationSeconds: 2954, series: 'muslim', episode: 38 }]
+    };
+    const withSnapshot = {
+      ASSETS: {
+        async fetch(request) {
+          const path = new URL(request.url).pathname;
+          if (path === '/v3/') return new Response(PAGE, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+          if (path === '/v3/archive-audio.json') return new Response(JSON.stringify(ARCHIVE), { status: 200, headers: { 'Content-Type': 'application/json' } });
+          if (path === '/v3/youtube-archive.json') return new Response(JSON.stringify(snapshot), { status: 200, headers: { 'Content-Type': 'application/json' } });
+          return new Response('not found', { status: 404 });
+        }
+      }
+    };
+    const failing = async () => { throw new Error('youtube down'); };
+    const response = await lessonPageRoute(new Request('https://horrass96.com/v3/lesson/youtube-WTSeLwu3qI8'), withSnapshot, failing);
+    assert.equal(response.status, 200, 'الفيديو في اللقطة صفحته قائمة ولو فشل نداء يوتيوب');
+    const html = await response.text();
+    assert.ok(html.includes('شرح صحيح مسلم 38'));
+    assert.ok(!/noindex/.test(html), 'صفحة فيها مادة لا تُستبعد من الفهرسة');
+    resetYoutubeSnapshotCache();
   });
 });
 

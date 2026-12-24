@@ -21,7 +21,7 @@ import {
   SITE_NAME
 } from './lesson-page.js';
 import { publicLibraryCatalog } from './public-api.js';
-import { hasPlayableMedia, lessonIndexSitemapEntries } from './lesson-index.js';
+import { hasPlayableMedia, indexableLessonEntries, lessonIndexSitemapEntries } from './lesson-index.js';
 
 const LESSON_API_PATH = /^\/api\/lesson\/([A-Za-z0-9][A-Za-z0-9._-]{0,119})\/?$/;
 const SEARCH_PATH = '/api/lessons/search';
@@ -506,33 +506,44 @@ function isoDate(value) {
 /* قاعدة الوسائط واحدة للفهرس وخريطة الموقع، وتعريفها في lesson-index.js. */
 export { hasPlayableMedia };
 
-/* خريطة الموقع: الصفحات الثابتة ثم كل درس له صفحة ووسائط. تُبنى من نفس البيانات التي تُبنى منها الصفحات. */
+/*
+ * خريطة الموقع: الصفحات الثابتة ثم كل درس له صفحة ووسائط.
+ *
+ * القائمة واحدة مع فهرس الدروس (indexableLessonEntries): نفس شرط الوسائط، نفس إزالة
+ * التكرار، ونفس الترتيب. قبل ذلك كانت الخريطة تعدّ كل عنصر له وسائط ثم تنزع التكرار
+ * بعد العدّ، فيعلن عدد صفحات فهرس أكبر من الموجود وتعود بعضها 404.
+ * والخريطة لا تُخزَّن طويلًا حين يكون مصدر ناقص: خريطة ناقصة مخزّنة تُخرج صفحات قائمة
+ * من فهرس جوجل.
+ */
 export async function sitemapRoute(request, env, fetchImpl, options) {
   const url = new URL(request.url);
   if (url.pathname !== '/sitemap.xml') return null;
   if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
   let lessons = [];
+  let complete = false;
   try {
     const catalog = await lessonCatalog(request, env, fetchImpl, options);
     lessons = catalog.lessons;
-  } catch { lessons = []; }
+    complete = Object.keys(catalog.sources || {}).every(function (name) {
+      return ['ok', 'empty'].includes(catalog.sources[name].state);
+    });
+  } catch { lessons = []; complete = false; }
+  const entries = indexableLessonEntries(lessons);
   const lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'];
   SITE_PAGES.forEach(function (page) {
     lines.push('  <url><loc>' + escapeXml(SITE_ORIGIN + page[0]) + '</loc><changefreq>' + page[1] + '</changefreq><priority>' + page[2] + '</priority></url>');
   });
   /* صفحات فهرس الدروس: كل صفحة درس تُزحف من رابط داخلي، والخريطة تعلن صفحات الفهرس نفسها. */
-  lessonIndexSitemapEntries(lessons.filter(hasPlayableMedia).length).forEach(function (page) {
+  lessonIndexSitemapEntries(entries.length).forEach(function (page) {
     lines.push('  <url><loc>' + escapeXml(SITE_ORIGIN + page[0]) + '</loc><changefreq>' + page[1] + '</changefreq><priority>' + page[2] + '</priority></url>');
   });
-  const seen = {};
   let skippedNoMedia = 0;
   lessons.forEach(function (item) {
-    const slug = slugForItem(item);
-    if (!slug || seen[slug]) return;
-    if (!hasPlayableMedia(item)) { skippedNoMedia += 1; return; }
-    seen[slug] = true;
-    const lastmod = isoDate(item.date);
-    lines.push('  <url><loc>' + escapeXml(lessonUrl(slug)) + '</loc>' +
+    if (!hasPlayableMedia(item)) skippedNoMedia += 1;
+  });
+  entries.forEach(function (entry) {
+    const lastmod = isoDate(entry.date);
+    lines.push('  <url><loc>' + escapeXml(lessonUrl(entry.slug)) + '</loc>' +
       (lastmod ? '<lastmod>' + lastmod + '</lastmod>' : '') +
       '<changefreq>monthly</changefreq><priority>0.6</priority></url>');
   });
@@ -542,8 +553,9 @@ export async function sitemapRoute(request, env, fetchImpl, options) {
     status: 200,
     headers: {
       'Content-Type': 'application/xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=3600',
+      'Cache-Control': complete ? 'public, max-age=3600' : 'public, max-age=120',
       'X-Content-Type-Options': 'nosniff',
+      'X-Sitemap-Complete': complete ? '1' : '0',
       'X-Sitemap-Skipped-No-Media': String(skippedNoMedia)
     }
   });
