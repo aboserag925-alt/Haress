@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { AUTH_STORAGE_KEY, createSessionStorageAdapter, migrateLegacySession, safeRedirectTarget } from './auth-security.js';
 
 const config = window.AHL_SUPABASE_CONFIG || {};
 let projectUrl = null;
@@ -13,6 +14,13 @@ const isLocalUrl = projectUrl &&
 const isSecureUrl = projectUrl &&
   (projectUrl.protocol === 'https:' || isLocalUrl);
 const configured = Boolean(isSecureUrl && config.anonKey);
+
+// Sessions used to sit in localStorage, where any script on any page of the domain could read one
+// and keep refreshing it off-site. Move that copy into this tab and delete it before the client
+// starts, so an old session survives the change but a persistent token does not.
+migrateLegacySession(window, AUTH_STORAGE_KEY);
+const authStorage = createSessionStorageAdapter(window, AUTH_STORAGE_KEY);
+
 const client = configured
   ? createClient(config.url, config.anonKey, {
     global: {
@@ -22,10 +30,20 @@ const client = configured
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
-        storageKey: 'ahl-athar-auth'
+        // PKCE: the browser proves it started the sign-in, so a code in a URL is useless without
+        // the verifier this tab holds, and the session never travels in a URL fragment.
+        flowType: 'pkce',
+        storageKey: AUTH_STORAGE_KEY,
+        storage: authStorage
       }
     })
   : null;
+
+// Every redirect that can carry a session goes through the allowlist: this site's origin, plus
+// any extra origin the site configuration names.
+function redirectTarget(value) {
+  return safeRedirectTarget(value, window.location.origin, config.allowedRedirectOrigins);
+}
 
 function requireClient() {
   if (!client) {
@@ -114,7 +132,7 @@ window.ahlAuth = {
   },
   requestDeletionVerification: function (email, captchaToken) {
     if (!captchaToken) throw new Error('Verification token required');
-    const emailRedirectTo = new URL('/v3/delete-account', window.location.origin).toString();
+    const emailRedirectTo = redirectTarget(new URL('/v3/delete-account', window.location.origin).toString());
     return requireClient().auth.signInWithOtp({
       email, options: { shouldCreateUser: false, emailRedirectTo, captchaToken }
     });
@@ -123,7 +141,7 @@ window.ahlAuth = {
     return requireClient().auth.verifyOtp({ email, token, type: 'email' });
   },
   requestPasswordReset: function (email, captchaToken) {
-    const redirectTo = new URL(window.location.pathname, window.location.origin).toString();
+    const redirectTo = redirectTarget(new URL(window.location.pathname, window.location.origin).toString());
     return requireClient().auth.resetPasswordForEmail(email, { redirectTo: redirectTo, ...(captchaToken ? { captchaToken: captchaToken } : {}) });
   },
   updatePassword: function (password) {
@@ -134,7 +152,7 @@ window.ahlAuth = {
   // stays harmless otherwise. Supabase sends the browser back to redirectTo with the session in
   // the URL, and init() above already picks that up.
   signInWithProvider: function (provider, redirectTo) {
-    var target = redirectTo || new URL('/v3/', window.location.origin).toString();
+    var target = redirectTarget(redirectTo || new URL('/v3/', window.location.origin).toString());
     return requireClient().auth.signInWithOAuth({
       provider: provider,
       options: { redirectTo: target }
