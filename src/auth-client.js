@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { AUTH_STORAGE_KEY, createSessionStorageAdapter, migrateLegacySession, safeRedirectTarget } from './auth-security.js';
+import { AUTH_STORAGE_KEY, clearSessionUrl, createSessionStorageAdapter, migrateLegacySession, safeRedirectTarget } from './auth-security.js';
 
 const config = window.AHL_SUPABASE_CONFIG || {};
 let projectUrl = null;
@@ -64,6 +64,8 @@ function subscribe(onStateChange) {
   if (subscribed || !client) return;
   subscribed = true;
   client.auth.onAuthStateChange(function (event, session) {
+    // الجلسة تُقرأ أولًا من العنوان، وبعدها لا يبقى الرمز في شريط العنوان ولا في السجل.
+    if (session) clearSessionUrl(window);
     if (!lastListener) return;
     lastListener({
       configured: true,
@@ -93,6 +95,7 @@ function probe() {
 window.ahlAuth = {
   configured,
   probe: probe,
+  clearSessionUrl: function () { return clearSessionUrl(window); },
   init: function (onStateChange) {
     if (!client) {
       onStateChange({ configured: false, user: null, event: 'UNCONFIGURED' });
@@ -114,7 +117,9 @@ window.ahlAuth = {
     return requireClient().auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
   },
   signUp: function (email, password, captchaToken) {
-    const options = captchaToken ? { captchaToken: captchaToken } : undefined;
+    const emailRedirectTo = redirectTarget(new URL('/v3/', window.location.origin).toString());
+    const options = { emailRedirectTo: emailRedirectTo };
+    if (captchaToken) options.captchaToken = captchaToken;
     return requireClient().auth.signUp({ email: email, password: password, options: options });
   },
   // Compatibility aliases for callers migrated from the Worker gate.
