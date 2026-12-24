@@ -567,6 +567,7 @@ import { groupArchive } from './youtube-series.js';
 import { readYoutubeSnapshot } from './youtube-snapshot.js';
 import { lessonPageRoute, lessonOgImageRoute, lessonHref, loadArchiveLessons, durationLabel } from './lesson-page.js';
 import { v3ViewHeadRoute } from './v3-view-head.js';
+import { subscriptionPausedRoute } from './subscription-paused.js';
 import { lessonCatalog, lessonsApiRoute, sitemapRoute } from './lessons-api.js';
 import { lessonIndexRoute } from './lesson-index.js';
 import { reelsRoute } from './reels-api.js';
@@ -1000,6 +1001,10 @@ async function routeRequest(request, env, fetchImpl, ctx) {
   // and /api/broadcast land here on purpose: the first two belong to the admin work that defines
   // them, and /api/broadcast is a realtime client default path, not one of our routes.
   if (apiPathFrom(new URL(request.url).pathname)) return apiNotFound();
+
+  // الاشتراك متوقف مؤقتًا (مراجعة Google Play): المسار يرد صفحة «غير متاح حاليًا»، لا الأسعار.
+  const subscriptionPaused = subscriptionPausedRoute(request, { securityHeaders: SECURITY_HEADERS });
+  if (subscriptionPaused) return subscriptionPaused;
 
   // كل درس له عنوانه: الصفحة نفسها، ورأسها يحمل عنوان الدرس وبطاقة مشاركته.
   const lessonPage = await lessonPageRoute(request, env, fetchImpl, { channelId: LIVE_CHANNEL_ID, securityHeaders: SECURITY_HEADERS });

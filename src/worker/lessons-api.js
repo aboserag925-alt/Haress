@@ -92,8 +92,7 @@ const SITE_PAGES = [
   ['/v3/contact', 'monthly', '0.3'],
   ['/v3/terms', 'yearly', '0.2'],
   ['/v3/privacy', 'yearly', '0.2'],
-  ['/v3/refund', 'yearly', '0.2'],
-  ['/v3/subscription', 'monthly', '0.4']
+  ['/v3/refund', 'yearly', '0.2']
 ];
 
 function json(status, payload, cacheSeconds) {

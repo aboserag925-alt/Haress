@@ -197,18 +197,17 @@ test('سؤال حكم: الجملة الثابتة، ولا استدعاء لل�
   assert.equal(unanswered[0].body.reason, 'ruling');
 });
 
-test('سؤال الاشتراك: خطة وسعر وصفحة اشتراك، وبلا أي طلب لبيانات كارت', async () => {
+test('سؤال الاشتراك أثناء إيقاف الدفع: جملة محايدة، بلا سعر وبلا رابط اشتراك', async () => {
   resetCatalogCache();
   const data = await payload(await ask(fakeEnv(), { question: 'إزاي أشترك في حارس؟' }));
   assert.equal(data.mode, 'subscription');
-  assert.match(data.answer, /٥ دولارات/);
-  assert.match(data.answer, /٥٠ دولارًا/);
-  assert.match(data.answer, /مش بياخد بيانات كارت/);
-  assert.equal(data.answer, SUBSCRIPTION_ANSWER);
+  assert.equal(data.answer, APP_NEUTRAL_ANSWER);
+  assert.ok(!isPaymentTalk(data.answer), 'لا كلام مالي في الرد');
   const urls = data.sources.map((source) => source.url);
-  assert.ok(urls.includes('/v3/subscription.html'));
-  assert.ok(urls.includes('/v3/refund.html'));
-  assert.deepEqual(subscriptionSources().map((source) => source.url), urls);
+  assert.ok(!urls.includes('/v3/subscription.html'), 'لا رابط لصفحة الاشتراك');
+  assert.deepEqual(urls, []);
+  /* النص القديم باقٍ في الكود للإرجاع بعد مراجعة Google Play، لكنه لا يُستخدم الآن. */
+  assert.match(SUBSCRIPTION_ANSWER, /٥ دولارات/);
 });
 
 test('سؤال في المحتوى: إجابة من النموذج مع مصادر من الفهرس وحده', async () => {
@@ -339,7 +338,7 @@ test('مفيش بريد إلكتروني ولا رقم شخصي في أي رد �
 test('التواصل في الردود عبر صفحات الموقع فقط، وأي بريد من النموذج يُحذف', () => {
   const contact = SITE_FACTS.find((fact) => fact.id === 'contact');
   assert.ok(contact && contact.url === '/v3/contact.html');
-  assert.ok(subscriptionSources().some((source) => source.url === '/v3/subscription.html'));
+  assert.ok(!subscriptionSources().some((source) => source.url === '/v3/subscription.html'), 'صفحة الاشتراك متوقفة');
   const cleaned = sanitizeAnswer('كلمنا على support@example.com أو 01001234567');
   assert.ok(!EMAIL.test(cleaned), cleaned);
   assert.ok(!PHONE.test(cleaned), cleaned);
@@ -358,7 +357,7 @@ test('داخل التطبيق: ممنوع أي كلام عن الاشتراك أ
   const inApp = retrieve('الاشتراك والسعر', catalog, { scope: 'site', app: true });
   assert.ok(inApp.every((item) => !/subscription|refund|terms/.test(item.url)), 'صفحات الدفع مستبعدة');
   const onWeb = retrieve('الاشتراك والسعر', catalog, { scope: 'site' });
-  assert.ok(onWeb.some((item) => /subscription/.test(item.url)), 'وعلى الويب تفضل موجودة');
+  assert.ok(onWeb.every((item) => !/subscription/.test(item.url)), 'وعلى الويب أيضًا مستبعدة ما دام الدفع موقوفًا');
 
   // وكلام مالي يطلع من النموذج يُستبدل بالجملة المحايدة
   const env = fakeEnv({ AI: { run: async () => ({ response: 'الاشتراك الشهري ٥ دولارات والدفع من صفحة الاشتراك.' }) } });
