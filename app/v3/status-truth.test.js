@@ -108,6 +108,6 @@ test('changed scripts carry a new version and the shell precache matches the pag
     assert.ok(html.includes(ref), ref + ' in index.html');
   }
   assert.ok(sw.includes('/v3/v3-runtime.js?v=20261213-greats1'), 'the shell precache follows the page');
-  assert.match(runtime, /var AUTH_SRC='\/auth-client\.js\?v=20261212-status1';/);
-  assert.ok(read('..' + path.sep + 'admin.html').includes('auth-client.js?v=20261212-status1'));
+  assert.match(runtime, /var AUTH_SRC='\/auth-client\.js\?v=20261224-session1';/);
+  assert.ok(read('..' + path.sep + 'admin.html').includes('auth-client.js?v=20261224-session1'));
 });

@@ -1572,7 +1572,7 @@
   }
   /* The auth bundle (~224 KB) is loaded only when needed: a saved session, an auth link
      (recovery / confirmation) or the visitor opening the account tab. */
-  var AUTH_SRC='/auth-client.js?v=20261212-status1';
+  var AUTH_SRC='/auth-client.js?v=20261224-session1';
   function loadAuthClient() {
     if(window.ahlAuth)return Promise.resolve(window.ahlAuth);
     if(state.authLoad)return state.authLoad;
