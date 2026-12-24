@@ -134,7 +134,7 @@ describe('اللقطة المنشورة تثبّت الأرشيف', () => {
     assert.equal(body.ok, true);
     assert.equal(body.stale, true);
     assert.equal(body.source, 'api+snapshot');
-    assert.equal(body.total, 4, 'الفيلم الواحد من الـAPI + الثلاثة في اللقطة');
+    assert.equal(body.total, 4, 'فيديو واحد من الـAPI + ثلاثة في اللقطة');
     assert.deepEqual(body.items.map((i) => i.id).sort(), ['aaaaaaaaaaa', 'ccccccccccc', 'ddddddddddd', 'eeeeeeeeeee']);
     assert.equal(res.headers.get('Cache-Control'), 'public, max-age=300');
     const stored = body.items.find((i) => i.id === 'ccccccccccc');
@@ -151,14 +151,15 @@ describe('اللقطة المنشورة تثبّت الأرشيف', () => {
     assert.equal(body.items[0].url.startsWith('https://www.youtube.com/watch?v='), true);
   });
 
-  it('الردّ الكامل يُخزَّن كالسابق ولا يضم إليه اللقطة', async () => {
+  it('الردّ الكامل يُخزَّن ست ساعات، واللقطة تبقى أرضية تحته', async () => {
     resetYoutubeSnapshotCache();
     const f = async () => page(['aaaaaaaaaaa', 'bbbbbbbbbbb']);
     const res = await handleRequest(new Request('https://x.test/api/youtube-archive'), snapshotEnv('k'), f);
     const body = await res.json();
-    assert.equal(body.source, 'api');
+    assert.equal(body.source, 'api+snapshot');
     assert.equal(body.stale, false);
-    assert.equal(body.total, 2);
+    assert.equal(body.total, 5, 'اثنان من الـAPI وثلاثة في اللقطة لا يظهرون في قائمته');
+    assert.deepEqual(body.items.map((i) => i.id).sort(), ['aaaaaaaaaaa', 'bbbbbbbbbbb', 'ccccccccccc', 'ddddddddddd', 'eeeeeeeeeee']);
     assert.equal(res.headers.get('Cache-Control'), 'public, max-age=21600');
   });
 });
