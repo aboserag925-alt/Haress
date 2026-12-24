@@ -313,3 +313,49 @@ describe('sitemap لا يدرج درسًا بلا وسائط', () => {
     assert.equal(hasPlayableMedia({ audioUrl: '/audio/a.mp3' }), true);
   });
 });
+
+describe('خريطة الموقع: عدد صفحات الفهرس وقابلية التخزين', () => {
+  const emptyEnv = {
+    SUPABASE_URL: 'https://project.supabase.co',
+    SUPABASE_ANON_KEY: 'anon-key',
+    SUPABASE_SERVICE_ROLE_KEY: 'service-key',
+    ASSETS: {
+      async fetch(request) {
+        const path = new URL(request.url).pathname;
+        if (path === '/v3/archive-audio.json') return new Response(JSON.stringify({ published: true, items: [] }), { status: 200 });
+        return new Response('not found', { status: 404 });
+      }
+    }
+  };
+  /* قراءة المكتبة تطلب manifest من التخزين، والمحاضرات من REST؛ الاثنان فارغان هنا. */
+  const supabaseEmpty = async (url) => new Response(String(url).includes('/rest/v1/lectures') ? '[]' : '{"items":[]}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+  const videos = (count, duplicate) => {
+    const items = [];
+    for (let i = 0; i < count; i += 1) {
+      items.push({ id: 'v' + String(i).padStart(10, '0'), title: 'درس رقم ' + i, published: '2026-01-01', series: 'muslim' });
+    }
+    if (duplicate) items.push({ ...items[0] });
+    return items;
+  };
+
+  it('صفحات الفهرس تُعدّ بعد إزالة التكرار، فلا تُعلن صفحة غير موجودة', async () => {
+    const list = videos(100, true);
+    const opts = { channelId: 'UCV5OsYvO1DU44VcmhYSIe7w', loadYoutube: async () => ({ items: list, series: [{ id: 'muslim', name: 'صحيح مسلم' }] }) };
+    const response = await sitemapRoute(new Request('https://horrass96.com/sitemap.xml'), emptyEnv, supabaseEmpty, opts);
+    const xml = await response.text();
+    const locs = xml.match(/<loc>[^<]*<\/loc>/g) || [];
+    const lessonLocs = locs.filter((loc) => loc.includes('/v3/lesson/'));
+    assert.equal(lessonLocs.length, 100, 'الرابط المكرر يظهر مرة واحدة');
+    assert.equal(new Set(lessonLocs).size, 100);
+    assert.ok(xml.includes('<loc>https://horrass96.com/v3/lessons</loc>'), 'صفحة فهرس واحدة فقط');
+    assert.ok(!xml.includes('/v3/lessons/page/2'), 'مفيش صفحة فهرس تانية لدرس واحد مكرر');
+    assert.equal(response.headers.get('x-sitemap-complete'), '1');
+  });
+
+  it('مصدر ناقص لا يُخزَّن طويلًا، فلا تُثبَّت خريطة ناقصة في كاش جوجل', async () => {
+    const opts = { channelId: 'UCV5OsYvO1DU44VcmhYSIe7w', loadYoutube: async () => { throw new Error('quota'); } };
+    const response = await sitemapRoute(new Request('https://horrass96.com/sitemap.xml'), emptyEnv, supabaseEmpty, opts);
+    assert.equal(response.headers.get('x-sitemap-complete'), '0');
+    assert.match(response.headers.get('cache-control'), /max-age=120/);
+  });
+});

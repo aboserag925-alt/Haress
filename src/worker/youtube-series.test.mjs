@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { seriesOf, episodeOf, groupArchive } from './youtube-series.js';
 import { handleRequest, parseIsoDuration } from './index.js';
+import { resetYoutubeSnapshotCache } from './youtube-snapshot.js';
 
 describe('youtube series grouping', () => {
   it('groups only titles that name a series', () => {
@@ -100,5 +101,64 @@ describe('/api/youtube-archive', () => {
   it('rejects POST', async () => {
     const res = await handleRequest(new Request('https://x.test/api/youtube-archive', { method: 'POST' }), {}, async () => null);
     assert.equal(res.status, 405);
+  });
+});
+
+describe('اللقطة المنشورة تثبّت الأرشيف', () => {
+  const SNAPSHOT = {
+    channelId: 'UCV5OsYvO1DU44VcmhYSIe7w',
+    series: [{ id: 'muslim', name: 'قراءة وشرح صحيح مسلم' }],
+    items: [
+      { id: 'ccccccccccc', title: 'مجلس قراءة صحيح مسلم 51', published: '2026-11-20', durationSeconds: 3600, series: 'muslim', episode: 51 },
+      { id: 'ddddddddddd', title: 'مجلس قراءة صحيح مسلم 52', published: '2026-11-21', durationSeconds: 3700, series: 'muslim', episode: 52 },
+      { id: 'eeeeeeeeeee', title: 'مجلس قراءة صحيح مسلم 53', published: '2026-11-22', durationSeconds: 3800, series: 'muslim', episode: 53 }
+    ]
+  };
+  const snapshotEnv = (key) => ({
+    YOUTUBE_API_KEY: key,
+    ASSETS: {
+      async fetch(request) {
+        const path = new URL(request.url).pathname;
+        if (path === '/v3/youtube-archive.json') return new Response(JSON.stringify(SNAPSHOT), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        return new Response('not found', { status: 404 });
+      }
+    }
+  });
+  const page = (ids, next) => new Response(JSON.stringify({ nextPageToken: next, items: ids.map((id, n) => ({ snippet: { title: 'مجلس قراءة صحيح مسلم ' + (n + 1), publishedAt: '2026-01-01T00:00:00Z', resourceId: { videoId: id } } })) }), { status: 200 });
+
+  it('الردّ الناقص يُكمل من اللقطة ولا يُخزَّن ست ساعات', async () => {
+    resetYoutubeSnapshotCache();
+    const f = async (u) => (String(u).includes('pageToken=T2') ? new Response('{}', { status: 403 }) : page(['aaaaaaaaaaa'], 'T2'));
+    const res = await handleRequest(new Request('https://x.test/api/youtube-archive'), snapshotEnv('k'), f);
+    const body = await res.json();
+    assert.equal(body.ok, true);
+    assert.equal(body.stale, true);
+    assert.equal(body.source, 'api+snapshot');
+    assert.equal(body.total, 4, 'الفيلم الواحد من الـAPI + الثلاثة في اللقطة');
+    assert.deepEqual(body.items.map((i) => i.id).sort(), ['aaaaaaaaaaa', 'ccccccccccc', 'ddddddddddd', 'eeeeeeeeeee']);
+    assert.equal(res.headers.get('Cache-Control'), 'public, max-age=300');
+    const stored = body.items.find((i) => i.id === 'ccccccccccc');
+    assert.equal(stored.durationSeconds, 3600, 'المدة تُقرأ من اللقطة بلا نداء إضافي');
+  });
+
+  it('حين يفشل الـAPI كله تبقى القناة كلها من اللقطة', async () => {
+    resetYoutubeSnapshotCache();
+    const res = await handleRequest(new Request('https://x.test/api/youtube-archive'), snapshotEnv('k'), async () => new Response('{}', { status: 403 }));
+    const body = await res.json();
+    assert.equal(body.ok, true);
+    assert.equal(body.stale, true);
+    assert.equal(body.total, 3);
+    assert.equal(body.items[0].url.startsWith('https://www.youtube.com/watch?v='), true);
+  });
+
+  it('الردّ الكامل يُخزَّن كالسابق ولا يضم إليه اللقطة', async () => {
+    resetYoutubeSnapshotCache();
+    const f = async () => page(['aaaaaaaaaaa', 'bbbbbbbbbbb']);
+    const res = await handleRequest(new Request('https://x.test/api/youtube-archive'), snapshotEnv('k'), f);
+    const body = await res.json();
+    assert.equal(body.source, 'api');
+    assert.equal(body.stale, false);
+    assert.equal(body.total, 2);
+    assert.equal(res.headers.get('Cache-Control'), 'public, max-age=21600');
   });
 });

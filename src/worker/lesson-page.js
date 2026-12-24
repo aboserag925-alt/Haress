@@ -17,6 +17,7 @@ export const OG_IMAGE_PATH = /^\/api\/og\/lesson\/([A-Za-z0-9][A-Za-z0-9._-]{0,1
 export const SITE_NAME = 'استراحة أهل الأثر';
 
 import { publicLibraryItem } from './public-api.js';
+import { readYoutubeSnapshot, snapshotVideo } from './youtube-snapshot.js';
 import {
   stripHomeBlocks,
   setBodyClass,
@@ -192,7 +193,8 @@ export function pickLesson(slug, sources) {
       youtubeId: youtube.id,
       date: youtube.published,
       section: youtube.series,
-      series: youtube.series
+      series: youtube.series,
+      durationSeconds: youtube.durationSeconds
     }, wanted);
   }
   return null;
@@ -340,9 +342,17 @@ async function readLecture(env, fetchImpl, id) {
   }
 }
 
-/* فيديوهات القناة: بالمعرّف أولًا (وحدة حصة واحدة)، وإن لم يوجد مفتاح فمن تغذية القناة العامة. */
-async function readYouTubeVideo(env, fetchImpl, videoId, channelId) {
+/*
+ * فيديوهات القناة: اللقطة المنشورة أولًا (/v3/youtube-archive.json)، ثم الـAPI بالمعرّف
+ * (وحدة حصة واحدة)، ثم تغذية القناة العامة. اللقطة أولًا لأنها الجزء الثابت: نداء يوتيوب
+ * قد يفشل بمهلة أو بحد استخدام، وكان الفشل يُقرأ «الفيديو غير موجود» فترد الصفحة 404
+ * لفيديو قائم. الفيديو الجديد الذي لم تدخل اللقطة بعد يُحلّ من الـAPI كالسابق.
+ */
+async function readYouTubeVideo(env, fetchImpl, videoId, channelId, origin) {
   if (!YOUTUBE_ID.test(String(videoId || ''))) return { state: 'missing', video: null };
+  const snapshot = await readYoutubeSnapshot(env, origin);
+  const known = snapshotVideo(snapshot.body, videoId);
+  if (known) return { state: 'ok', video: known };
   const key = String((env && env.YOUTUBE_API_KEY) || '').trim();
   if (key) {
     try {
@@ -405,7 +415,7 @@ export async function resolveLesson(slug, options) {
     const videoId = String(slug).slice(8);
     const fromArchive = pickLesson(slug, { archive: lessons });
     if (fromArchive) return { state: 'found', meta: fromArchive, lessons };
-    const youtube = await readYouTubeVideo(env, fetchImpl, videoId, options.channelId);
+    const youtube = await readYouTubeVideo(env, fetchImpl, videoId, options.channelId, origin);
     const meta = pickLesson(slug, { youtube: youtube.video });
     if (meta) return { state: 'found', meta, lessons };
     return { state: youtube.state === 'unknown' ? 'unknown' : 'missing', meta: null, lessons };
@@ -698,6 +708,13 @@ export async function lessonPageRoute(request, env, fetchImpl, options) {
   /* درس غير موجود أو مصدر متعطل: رأسه يقول ذلك ويُعلَّم noindex، فلا تُفهرس صفحة الرئيسية
      تحت رابط درس ولا يُزاحم العنوان دروسًا فيها مادة. */
   const headMeta = result.meta || { slug, title: result.state === 'missing' ? 'الدرس غير موجود' : 'تعذر تحميل الدرس' };
+  /*
+   * مصدر متعطل مؤقتًا (state=unknown): الصفحة ترد 503 وRetry-After بدل 200 بـnoindex.
+   * الصفحة التي ترد 200 بـnoindex تُقرأ عند جوجل «موجودة لكن مستبعدة» وتُخرج من الفهرسة،
+   * أما 503 فتُقرأ «تعذّر الآن» فتعيد جوجل الزيارة وتُبقي الرابط. لا يقع هذا إلا حين
+   * يتعذر الحلّ من كل المصادر، وهو نادر بعد قراءة اللقطة.
+   */
+  const transient = result.state === 'unknown' && !result.meta;
   const withHead = injectLessonHead(html, headMeta, { noindex: mediaLess || !result.meta });
   /* المحتوى يُكتب هنا لا في المتصفح: الزاحف يرى عنوان الدرس ومشغّله، لا نص الرئيسية. */
   const withBody = renderLessonPageHtml(withHead, result.meta, result.lessons, result.state);
@@ -705,8 +722,12 @@ export async function lessonPageRoute(request, env, fetchImpl, options) {
   const headers = pageHeaders();
   for (const [name, value] of Object.entries((options && options.securityHeaders) || {})) headers[name] = value;
   if (result.state === 'missing') headers['Cache-Control'] = 'public, max-age=60';
+  if (transient) {
+    headers['Retry-After'] = '300';
+    headers['Cache-Control'] = 'no-store';
+  }
   return new Response(request.method === 'HEAD' ? null : body, {
-    status: result.state === 'missing' ? 404 : 200,
+    status: transient ? 503 : result.state === 'missing' ? 404 : 200,
     headers
   });
 }

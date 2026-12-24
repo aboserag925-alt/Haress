@@ -436,23 +436,39 @@ async function youtubeArchiveRoute(request, fetchImpl, env) {
   }
   const all = [];
   let page = '';
+  let complete = false;
   for (let i = 0; i < 40; i++) {
     const res = await youtubeApiList(env, fetchImpl, page);
-    if (!res) {
-      if (!all.length) return new Response(JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: false, error: 'youtube_api_unavailable', items: [], series: [] }), { status: 200, headers: { ...base, 'Cache-Control': 'no-store' } });
-      break;
-    }
+    if (!res) break;
     all.push(...res.items);
     page = res.nextPageToken;
-    if (!page) break;
+    if (!page) { complete = true; break; }
   }
   const seen = new Set();
   const unique = all.filter((v) => (seen.has(v.id) ? false : (seen.add(v.id), true)));
+  /*
+   * اللقطة المنشورة تكمّل الـAPI حين لا يكتمل: انقطاع الصفحة الثانية كان يُخزَّن ست
+   * ساعات كأنه القناة كلها، فيختفي من الخريطة ومن صفحات الدروس مئات الفيديوهات القائمة.
+   * الردّ الناقص لا يُخزَّن الآن، ويُضم إليه ما في اللقطة، واللقطة وحدها تكفي حين يفشل الـAPI كله.
+   */
+  const snapshot = complete ? { state: 'skipped', items: [], body: null } : await readYoutubeSnapshot(env, url.origin);
+  const snapshotDurations = {};
+  if (!complete) {
+    snapshot.items.forEach((item) => {
+      if (snapshotDurations[item.id] == null && item.durationSeconds > 0) snapshotDurations[item.id] = item.durationSeconds;
+      if (seen.has(item.id)) return;
+      seen.add(item.id);
+      unique.push({ id: item.id, title: item.title, published: item.published });
+    });
+  }
+  if (!unique.length) {
+    return new Response(JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: false, error: 'youtube_api_unavailable', items: [], series: [] }), { status: 200, headers: { ...base, 'Cache-Control': 'no-store' } });
+  }
   const grouped = groupArchive(unique);
-  const lengths = await youtubeDurations(env, fetchImpl, grouped.items.map((v) => v.id));
-  const body = JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: true, source: 'api', total: grouped.items.length, series: grouped.series, items: grouped.items.map(({ id, title, published, duration, series, episode }) => ({ id, title, published, duration: duration || '', durationSeconds: lengths[id] || 0, series, episode, url: `https://www.youtube.com/watch?v=${id}` })) });
-  const response = new Response(body, { status: 200, headers: { ...base, 'Cache-Control': `public, max-age=${ARCHIVE_TTL}` } });
-  if (cacheStore) { try { await cacheStore.put(cacheKey, response.clone()); } catch { /* ignore */ } }
+  const lengths = complete ? await youtubeDurations(env, fetchImpl, grouped.items.map((v) => v.id)) : {};
+  const body = JSON.stringify({ channelId: LIVE_CHANNEL_ID, ok: true, source: complete ? 'api' : 'api+snapshot', stale: !complete, total: grouped.items.length, series: grouped.series, items: grouped.items.map(({ id, title, published, duration, series, episode }) => ({ id, title, published, duration: duration || '', durationSeconds: lengths[id] || snapshotDurations[id] || 0, series, episode, url: `https://www.youtube.com/watch?v=${id}` })) });
+  const response = new Response(body, { status: 200, headers: { ...base, 'Cache-Control': complete ? `public, max-age=${ARCHIVE_TTL}` : 'public, max-age=300' } });
+  if (cacheStore && complete) { try { await cacheStore.put(cacheKey, response.clone()); } catch { /* ignore */ } }
   return response;
 }
 
@@ -544,6 +560,7 @@ import { cairoDay, dayOffset, trackNameProblem } from './site-stats.js';
 import { approvalApiRoute } from './approval-api.js';
 import { mediaWebhookRoute } from './media-bot.js';
 import { groupArchive } from './youtube-series.js';
+import { readYoutubeSnapshot } from './youtube-snapshot.js';
 import { lessonPageRoute, lessonOgImageRoute, lessonHref, loadArchiveLessons, durationLabel } from './lesson-page.js';
 import { v3ViewHeadRoute } from './v3-view-head.js';
 import { lessonCatalog, lessonsApiRoute, sitemapRoute } from './lessons-api.js';
