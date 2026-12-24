@@ -77,6 +77,7 @@ export const FORUM_ERRORS = Object.freeze({
   signIn: 'سجّل الدخول أولًا لتكتب في المنتدى.',
   notAdminSection: 'الكتابة في هذا القسم للمشرفين والمحاورين المعتمدين.',
   nameSaved: 'تم حفظ الاسم.',
+  nameTaken: 'هذا الاسم مستخدم بالفعل. اختر اسمًا غيره.',
   nameInvalid: 'الاسم يجب أن يكون بين حرفين و٤٠ حرفًا، وبلا أقواس زاوية.',
   locked: 'هذا الموضوع مقفل، ولا يُقبل فيه رد جديد.',
   notOwner: 'هذه المشاركة ليست لك.',
@@ -284,6 +285,23 @@ export async function profileFor(access, userId) {
 }
 
 /** الاسم الذي يُكتب به المنشور: الاسم الدائم إن وُجد، وإلا ما كتبه العضو، وإلا اسم الحساب. */
+/* اسم محجوز لعضو آخر: الاسم الدائم في forum_profiles فريد (فهرس القاعدة)، لكن عضوًا بلا
+   ملف كان يقدر يكتب باسم عضو آخر مع كل موضوع. هنا يُرفض الاسم المحجوز قبل الكتابة.
+   ilike بلا حروف بدل تُطبَّع المسافات والفواصل، فتُهرَّب رموز النمط أولًا. */
+function escapeLike(value) {
+  return String(value).replace(/[\\%_]/g, function (ch) { return '\\' + ch; });
+}
+
+async function nameHeldByAnother(access, name, userId) {
+  const clean = String(name || '').trim();
+  if (!clean) return false;
+  const rows = await access
+    .service('/rest/v1/forum_profiles?select=user_id&display_name=ilike.' + encodeURIComponent(escapeLike(clean)) + '&limit=1')
+    .catch(function () { return []; });
+  const row = Array.isArray(rows) ? rows[0] : null;
+  return Boolean(row && row.user_id && row.user_id !== userId);
+}
+
 export function authorNameFor(profile, provided, user) {
   if (profile && profile.displayName) return profile.displayName;
   return displayName(provided, user);
@@ -393,12 +411,16 @@ async function createTopicRoute(request, access) {
     return jsonResponse(429, { error: FORUM_ERRORS.tooMany }, noStore());
   }
 
+  const authorName = authorNameFor(profile, checked.value.authorName, user);
+  if (!profile && await nameHeldByAnother(access, authorName, user.id)) {
+    return jsonResponse(409, { error: FORUM_ERRORS.nameTaken, code: 'name_taken' }, noStore());
+  }
   const row = {
     section: checked.value.section,
     title: checked.value.title,
     body: checked.value.body,
     author_id: user.id,
-    author_name: authorNameFor(profile, checked.value.authorName, user),
+    author_name: authorName,
     status: 'published'
   };
   const rows = await access.service('/rest/v1/forum_topics?select=' + TOPIC_COLUMNS, {
@@ -433,6 +455,10 @@ async function createReplyRoute(request, access, id) {
   }
 
   const profile = await profileFor(access, user.id).catch(function () { return null; });
+  const replyName = authorNameFor(profile, checked.value.authorName, user);
+  if (!profile && await nameHeldByAnother(access, replyName, user.id)) {
+    return jsonResponse(409, { error: FORUM_ERRORS.nameTaken, code: 'name_taken' }, noStore());
+  }
   const rows = await access.service('/rest/v1/forum_replies?select=' + REPLY_COLUMNS, {
     method: 'POST',
     headers: { Prefer: 'return=representation' },
@@ -440,7 +466,7 @@ async function createReplyRoute(request, access, id) {
       topic_id: id,
       body: checked.value.body,
       author_id: user.id,
-      author_name: authorNameFor(profile, checked.value.authorName, user),
+      author_name: replyName,
       status: 'published'
     })
   });
@@ -497,15 +523,23 @@ async function saveMeRoute(request, access) {
   }
   if (!validName(body.displayName)) return jsonResponse(400, { error: FORUM_ERRORS.nameInvalid });
   const name = collapse(body.displayName).replace(/\s+/g, ' ');
-  await access.service('/rest/v1/forum_profiles?on_conflict=user_id', {
-    method: 'POST',
-    headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
-    body: JSON.stringify({
-      user_id: user.id,
-      display_name: name,
-      updated_at: new Date().toISOString()
-    })
-  });
+  try {
+    await access.service('/rest/v1/forum_profiles?on_conflict=user_id', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+      body: JSON.stringify({
+        user_id: user.id,
+        display_name: name,
+        updated_at: new Date().toISOString()
+      })
+    });
+  } catch (error) {
+    /* فهرس القاعدة يمنع تكرار الاسم (بعد التطبيع): 409 من PostgREST يعني الاسم مأخوذ. */
+    if (error && error.status === 409) {
+      return jsonResponse(409, { error: FORUM_ERRORS.nameTaken, code: 'name_taken' }, noStore());
+    }
+    return jsonResponse(502, { error: FORUM_ERRORS.upstream }, noStore());
+  }
   return jsonResponse(200, { displayName: name, saved: true }, noStore());
 }
 

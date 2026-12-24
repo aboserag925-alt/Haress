@@ -65,3 +65,28 @@ describe('quranRadioRoute', () => {
     assert.equal(res.headers.get('content-type'), 'audio/mpeg');
   });
 });
+
+describe('quranRadioRoute connect timeout', () => {
+  it('gives up with 502 when the station never answers, and aborts the call', async () => {
+    let aborted = false;
+    const fetchImpl = (url, init) => new Promise((resolve, reject) => {
+      const signal = init && init.signal;
+      if (!signal) return reject(new Error('no signal'));
+      signal.addEventListener('abort', () => { aborted = true; reject(new Error('aborted')); });
+    });
+    const res = await quranRadioRoute(new Request('https://horrass96.com/api/quran-radio'), {}, fetchImpl, { timeoutMs: 20 });
+    assert.equal(res.status, 502);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    assert.equal(aborted, true);
+  });
+
+  it('keeps the stream open after the headers arrive: the timeout is cleared', async () => {
+    const calls = [];
+    const fetchImpl = async (url, init) => { calls.push(init); return new Response(BYTES, { status: 200, headers: { 'content-type': 'audio/mpeg' } }); };
+    const res = await quranRadioRoute(new Request('https://horrass96.com/api/quran-radio'), {}, fetchImpl, { timeoutMs: 20 });
+    assert.equal(res.status, 200);
+    assert.ok(calls[0].signal, 'the upstream call carries a signal');
+    assert.equal(calls[0].signal.aborted, false);
+    assert.equal((await new Uint8Array(await res.arrayBuffer())).length, BYTES.length);
+  });
+});
