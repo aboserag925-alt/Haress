@@ -113,12 +113,6 @@ export function classifyQuestion(question) {
    كل بند هنا له صفحة على الموقع، والرابط هو المصدر الذي يراه الزائر. */
 export const SITE_FACTS = [
   {
-    id: 'subscription',
-    title: 'الاشتراك والسعر',
-    url: '/v3/subscription.html',
-    text: 'الاشتراك في المواد العلمية المخصّصة للمشتركين: شهري ٥ دولارات أمريكية، وسنوي ٥٠ دولارًا، من غير أي رسوم إضافية. الاشتراك لا يتجدد تلقائيًا، والاسترجاع متاح خلال ٩٠ يومًا.'
-  },
-  {
     id: 'schedule',
     title: 'مواعيد الدروس',
     url: '/v3/',
@@ -177,14 +171,13 @@ export function isPaymentTalk(value) {
 
 export function subscriptionSources() {
   return [
-    { title: 'الاشتراك والسعر', url: '/v3/subscription.html', kind: 'صفحة' },
     { title: 'الاسترجاع والإلغاء', url: '/v3/refund.html', kind: 'صفحة' },
     { title: 'الشروط والأحكام', url: '/v3/terms.html', kind: 'صفحة' }
   ];
 }
 
 export function greetingAnswer() {
-  return 'وعليكم السلام ورحمة الله. أنا مساعد حارس، بجاوب من محتوى الموقع بس: الكتب والمكتبة والتسجيلات والدروس ومواعيدها، وطريقة الاشتراك. '
+  return 'وعليكم السلام ورحمة الله. أنا مساعد حارس، بجاوب من محتوى الموقع بس: الكتب والمكتبة والتسجيلات والدروس ومواعيدها. '
     + 'اسألني عن أي حاجة من دي، ولو السؤال عن حكم شرعي هرجّعك للشيخ.';
 }
 
@@ -750,9 +743,10 @@ export async function assistantRoute(request, env, fetchImpl) {
     });
   }
 
+  /* الاشتراك متوقف مؤقتًا على الموقع كله (مراجعة Google Play): الرد المحايد نفسه الذي
+     يراه التطبيق، بلا سعر وبلا رابط. الإرجاع: PAYMENTS_PAUSED في subscription-paused.js. */
   if (kind === 'subscription') {
-    if (app) return await respond({ mode: 'subscription', answer: APP_NEUTRAL_ANSWER, sources: [] });
-    return await respond({ mode: 'subscription', answer: SUBSCRIPTION_ANSWER, sources: subscriptionSources() });
+    return await respond({ mode: 'subscription', answer: APP_NEUTRAL_ANSWER, sources: [] });
   }
 
   if (kind === 'greeting') {

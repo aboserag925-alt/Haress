@@ -248,15 +248,15 @@
       wrap.appendChild(box);
     }
 
-    /* خطوة واحدة واضحة: الاشتراك يفتح صفحته، والسؤال بلا إجابة يفتح طريق الشيخ. */
+    /* خطوة واحدة واضحة: السؤال بلا إجابة يفتح طريق الشيخ.
+       (الاشتراك متوقف مؤقتًا أثناء مراجعة Google Play: لا زر يفتح صفحته.) */
     function attachAction(wrap, mode) {
-      var target = mode === 'subscription' ? '/v3/subscription.html'
-        : (mode === 'notfound' || mode === 'ruling' ? '/v3/questions' : '');
+      var target = (mode === 'notfound' || mode === 'ruling') ? '/v3/questions' : '';
       if (!target) return;
       var action = doc.createElement('a');
       action.className = 'haress-assist-cta';
       action.href = target;
-      action.textContent = mode === 'subscription' ? TEXT.openSubscription : TEXT.askSheikh;
+      action.textContent = TEXT.askSheikh;
       wrap.appendChild(action);
     }
 

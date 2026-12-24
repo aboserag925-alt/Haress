@@ -41,16 +41,32 @@ test('contact page has the temporary Telegram handle and the official email as a
   assert.doesNotMatch(h, /يُضاف قريبًا/);
   assert.match(h, /البريد الإلكتروني/);
 });
+/* صفحة الاشتراك متوقفة مؤقتًا أثناء مراجعة Google Play (src/worker/subscription-paused.js):
+   ملفها باقٍ كما هو، لكن لا صفحة تشير إليها. الإرجاع: أعد الرابط إلى هذه القائمة. */
+const PAUSED_PAGES = ['subscription.html'];
+const linked = (p) => pages.filter((o) => o !== p && !PAUSED_PAGES.includes(o));
 test('pages link to each other and carry no price, IBAN or payment number', () => {
   pages.forEach((p) => {
     const h = read(p);
-    pages.filter((o) => o !== p).forEach((o) => assert.ok(h.includes('/v3/' + o), p + ' links ' + o));
+    linked(p).forEach((o) => assert.ok(h.includes('/v3/' + o), p + ' links ' + o));
     assert.doesNotMatch(h, /iban|01001965665/i);
   });
 });
-test('footer links all five pages; card logos stay out of the footer until card payments work', () => {
+test('no page links to the paused subscription page', () => {
+  pages.forEach((p) => {
+    assert.doesNotMatch(read(p), /href="\/v3\/subscription\.html"/, p + ' still links the paused page');
+  });
+});
+test('no visible control opens the payment card while payments are paused', () => {
+  /* الصفحة وحدها، لا سكربتاتها: ملفات JS تذكر اسم الإجراء لأنها تعالجه. */
+  const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  assert.doesNotMatch(html, /data-csp-action="support-dialog"/, 'a support/payment button is still rendered');
+  assert.match(html, /<dialog[^>]*\shidden[^>]*id="supportDialog"/, 'the support dialog must stay closed');
+});
+test('footer links every live page; card logos stay out of the footer until card payments work', () => {
   const html = read('index.html');
-  pages.forEach((p) => assert.ok(html.includes('href="/v3/' + p + '"'), p));
+  linked('index.html').forEach((p) => assert.ok(html.includes('href="/v3/' + p + '"'), p));
+  assert.doesNotMatch(html, /href="\/v3\/subscription\.html"/);
   assert.doesNotMatch(html, /pay-visa|pay-mastercard|footer-pay/);
   ['pay-visa.svg', 'pay-mastercard.svg'].forEach((f) => {
     const s = read(f);
@@ -126,7 +142,8 @@ test('terms page covers service nature, subscription, conduct, IP, liability, ch
   assert.match(terms, /لا نضيف عليه أي رسوم/);
   assert.match(terms, /لا تصل إلى الموقع ولا نحفظها/);
   assert.match(terms, /href="\/v3\/refund.html"/);
-  assert.match(terms, /href="\/v3\/subscription.html"/);
+  /* صفحة الاشتراك متوقفة مؤقتًا: نص الشروط باقٍ، والرابط إليها مرفوع. */
+  assert.doesNotMatch(terms, /href="\/v3\/subscription.html"/);
   assert.match(terms, /href="\/v3\/privacy.html"/);
   assert.doesNotMatch(terms, /جنيه|EGP|٢٤٩|249/);
 });

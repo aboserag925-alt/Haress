@@ -36,11 +36,21 @@ test('direct requests to web-only routes and checkout stay closed on reader host
 });
 
 test('ordinary site serves original assets, even if caller sends mode/app Referer', async () => {
-  const req = new Request('https://horrass96.com/v3/subscription.html?mode=app',
+  const req = new Request('https://horrass96.com/v3/about.html?mode=app',
     {headers: {Referer: 'android-app://com.horass96.haress'}});
   const res = await handleRequest(req, config, noNetwork);
   assert.equal(res.status, 200);
   assert.equal(await res.text(), '<html><main>site</main></html>');
+});
+
+test('the ordinary site also hides the subscription page while payments are paused', async () => {
+  const req = new Request('https://horrass96.com/v3/subscription.html?mode=app',
+    {headers: {Referer: 'android-app://com.horass96.haress'}});
+  const res = await handleRequest(req, config, noNetwork);
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.match(html, /الاشتراك غير متاح حاليًا/);
+  assert.doesNotMatch(html, /<main>site<\/main>/);
 });
 
 test('unconfigured reader host and missing rewriter never fall back to raw sale UI', async () => {
