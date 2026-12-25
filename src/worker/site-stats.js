@@ -138,7 +138,8 @@ export class SiteStats {
       ).toArray();
       const byDay = new Map(rows.map((row) => [row.day, Number(row.hits) || 0]));
       const out = [];
-      const base = DAY.test(from) ? new Date(from + 'T12:00:00Z') : new Date();
+      // `from` is the first day of the range, so the last one is days - 1 later.
+      const base = DAY.test(from) ? new Date(Date.parse(from + 'T12:00:00Z') + (days - 1) * 86400000) : new Date();
       for (let i = days - 1; i >= 0; i -= 1) {
         const d = new Date(base.getTime() - i * 86400000);
         const key = d.toISOString().slice(0, 10);
