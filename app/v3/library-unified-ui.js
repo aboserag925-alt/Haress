@@ -13,7 +13,6 @@
   var PAGE_SIZE = 10;          /* أول ١٠ نتائج في كل شريحة، والباقي بزر «عرض المزيد» */
   var GROUP_SIZE = 3;          /* نصيب كل نوع داخل «الكل» */
   var DEBOUNCE_MS = 250;
-  var CHUNK_BUDGET = 10;       /* أجزاء الكتاب التي ينزّلها البحث الداخلي في الضغطة الواحدة */
   var TRANSCRIPT_DIR = '/v3/transcripts/';
 
   var els = {};
@@ -25,6 +24,8 @@
     local: null,
     lessons: { status: 'idle', hits: [], total: 0, error: false },
     lessonSeq: 0,
+    inside: { status: 'idle', hits: [], total: 0, index: null },
+    insideSeq: 0,
     lessonAbort: null,
     timers: {},
     offsets: { book: 0, audio: 0, lesson: 0 }
@@ -206,6 +207,8 @@
     if (U.tokenize(query).length === 0 || U.normalize(query).length < U.MIN_QUERY) {
       state.local = null;
       state.lessons = { status: 'idle', hits: [], total: 0, error: false };
+      state.inside = { status: 'idle', hits: [], total: 0, index: null };
+      state.insideSeq += 1;
       state.lessonSeq += 1;
       if (state.lessonAbort) state.lessonAbort.abort();
       els.results.hidden = true;
@@ -226,6 +229,7 @@
       paintChips();
       render();
       loadLessons(query, seq);
+      loadInside(query);
     });
   }
 
@@ -240,9 +244,11 @@
   function render() {
     if (!state.local) return;
     els.results.replaceChildren();
+    pendingHighlights = [];
     var query = state.query;
     var lessons = lessonCount();
-    var total = lessons === null ? null : state.local.counts.book + state.local.counts.audio + lessons;
+    var inside = insideHits();
+    var total = lessons === null ? null : state.local.counts.book + state.local.counts.audio + lessons + inside.length;
     if (total === 0) {
       els.results.hidden = true;
       els.status.textContent = 'لا نتائج في المكتبة عن «' + query + '». جرّب كلمة من العنوان أو اسم المؤلف أو السلسلة.';
@@ -250,6 +256,7 @@
     }
     els.results.hidden = false;
     els.status.textContent = 'نتائج «' + query + '»: ' + (total === null ? '…' : ar(total));
+    if (inside.length) els.results.appendChild(insideBlock(inside, query));
     if (state.type === 'all') {
       U.overview({ groups: { book: hitsFor('book'), audio: hitsFor('audio'), lesson: hitsFor('lesson') }, counts: {} }, GROUP_SIZE)
         .forEach(function (group) {
@@ -257,6 +264,8 @@
         });
       if (state.lessons.status === 'loading') els.results.appendChild(loadingRow('دروس'));
       if (state.lessons.status === 'error') els.results.appendChild(errorRow('الدروس'));
+      if (state.inside.status === 'loading') els.results.appendChild(loadingRow('نصوص الكتب'));
+      if (state.inside.status === 'error') els.results.appendChild(errorRow('نصوص الكتب'));
     } else {
       var hits = hitsFor(state.type);
       var offset = state.offsets[state.type] || 0;
@@ -276,7 +285,10 @@
         });
         els.results.appendChild(more);
       }
+      if (state.type === 'book' && state.inside.status === 'loading') els.results.appendChild(loadingRow('نصوص الكتب'));
+      if (state.type === 'book' && state.inside.status === 'error') els.results.appendChild(errorRow('نصوص الكتب'));
     }
+    paintHighlights();
   }
 
   function groupBlock(type, label, items, total, more) {
@@ -413,7 +425,7 @@
       if (doc.source === 'text' && doc.chunks) {
         var find = el('button', 'outline-action compact', 'أين وردت الكلمة؟');
         find.type = 'button';
-        find.addEventListener('click', function () { findInside(doc, query, card, find, 1); });
+        find.addEventListener('click', function () { findInBook(doc, query, card); });
         row.appendChild(find);
       }
     } else if (doc.type === 'audio') {
@@ -496,99 +508,191 @@
     return ar(minutes) + ':' + (rest < 10 ? '٠' : '') + ar(rest);
   }
 
-  /* ── الكتب: البحث داخل النص عند الطلب ─────────────────────────────── */
+  /* ── البحث داخل نصوص الكتب (/api/books/search) ─────────────────────── */
 
-  /* الفهرس المعكوس أولًا (/v3/texts/<id>/index.json): كلمة ← أرقام كتل، ثم نص الكتلة
-     يُقرأ عند الطلب لتحديد المقطع والمقتطف. إن لم يوجد الفهرس يعود لفحص الأجزاء. */
-  function shardFor(index, token) {
-    var shards = Array.isArray(index && index.shards) ? index.shards : [];
-    var chosen = shards[0] || null;
-    for (var i = 0; i < shards.length; i += 1) {
-      if (String(shards[i].from || '') && String(shards[i].from) <= token) chosen = shards[i];
-      else break;
-    }
-    return chosen;
+  /* التظليل على النصّ نفسه: نطاقات على عقد النصّ عبر CSS Custom Highlight API،
+     و<mark> بديلًا في متصفحات لا تعرفه. لا صورة ولا تخمين موضع. */
+  var pendingHighlights = [];
+
+  function insideHits() {
+    if (state.type !== 'all' && state.type !== 'book') return [];
+    return state.inside.status === 'ok' ? state.inside.hits : [];
   }
 
-  function findInIndex(doc, query, card, box) {
-    var base = '/v3/texts/' + encodeURIComponent(doc.bookId) + '/';
-    box.replaceChildren(el('p', 'status', 'جارٍ البحث في فهرس الكتاب…'));
-    getJson(base + 'index.json').then(function (index) {
-      if (!index || !Array.isArray(index.shards) || !index.shards.length) { doc._noIndex = true; findInside(doc, query, card, null, 1); return; }
-      var tokens = U.tokenize(query);
-      var wanted = [];
-      tokens.forEach(function (token) {
-        var shard = shardFor(index, token);
-        if (shard && wanted.indexOf(shard.name) < 0) wanted.push(shard.name);
-      });
-      return Promise.all(wanted.map(function (name) { return getJson(base + 'tokens/' + name); })).then(function (parts) {
-        var merged = {};
-        parts.forEach(function (part) { if (part) Object.keys(part).forEach(function (key) { merged[key] = part[key]; }); });
-        var found = U.candidateBlocks({ tokens: merged }, query);
-        if (!found.blocks.length) { box.replaceChildren(el('p', 'status', 'لم أجد الكلمة داخل نص هذا الكتاب.')); return; }
-        var blockId = found.blocks[0];
-        return getJson(base + 'blocks/' + blockId + '.json').then(function (rows) {
-          if (!Array.isArray(rows)) { box.replaceChildren(el('p', 'status', 'تعذر تحميل مقطع الكتاب.')); return; }
-          var segments = rows.map(function (row) { return { c: row[0], p: row[1], o: row[2], l: row[3], t: row[4] }; });
-          var hit = U.scanSegments(segments, query);
-          if (!hit) { box.replaceChildren(el('p', 'status', 'لم أجد الكلمة في المقطع المرشح. جرّب كلمة أخرى.')); return; }
-          var cut = U.excerpt(hit.text, query, { before: 90, after: 220 });
-          box.replaceChildren(quoteView(doc, query, {
-            text: cut.text || hit.text,
-            segments: cut.segments.length ? cut.segments : U.segments(hit.text, query),
-            page: hit.page,
-            chunk: hit.chunk,
-            offset: hit.offset
-          }));
-        });
-      });
+  function loadInside(query) {
+    var seq = state.insideSeq + 1;
+    state.insideSeq = seq;
+    state.inside = { status: 'loading', hits: [], total: 0, index: null };
+    fetch('/api/books/search?limit=5&q=' + encodeURIComponent(query), {
+      credentials: 'omit', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15000)
+    }).then(function (response) {
+      if (!response || !response.ok) throw new Error('book search failed');
+      return response.json();
+    }).then(function (data) {
+      if (seq !== state.insideSeq) return;
+      if (!data || !Array.isArray(data.hits)) throw new Error('invalid book search');
+      state.inside = { status: 'ok', hits: data.hits, total: Number(data.total) || data.hits.length, index: data.index || null };
     }).catch(function () {
-      doc._noIndex = true;
-      findInside(doc, query, card, null, 1);
+      if (seq !== state.insideSeq) return;
+      state.inside = { status: 'error', hits: [], total: 0, index: null };
+    }).then(function () {
+      if (seq !== state.insideSeq) return;
+      render();
     });
   }
 
-  function findInside(doc, query, card, button, fromChunk) {
-    var box = card.querySelector('.usearch-inside');
-    if (!box) {
-      box = el('div', 'usearch-inside');
-      card.appendChild(box);
-    }
-    if (fromChunk === 1 && !doc._noIndex) { findInIndex(doc, query, card, box); return; }
-    var chunks = Number(doc.chunks) || 0;
-    var last = Math.min(chunks, fromChunk + CHUNK_BUDGET - 1);
-    var controller = typeof AbortController === 'function' ? new AbortController() : null;
-    var stop = el('button', 'outline-action compact', 'إيقاف');
-    stop.type = 'button';
-    box.replaceChildren(el('p', 'status', 'جارٍ البحث داخل الكتاب: الأجزاء ' + ar(fromChunk) + '–' + ar(last) + ' من ' + ar(chunks) + '…'), stop);
-    if (controller) stop.addEventListener('click', function () { controller.abort(); });
+  /* مقتطف الصفحة حول المقطع: صفحة نسخة المصدر، والمقطع في وسطها، وكلمات البحث معلَّمة. */
+  function excerptNode(hit) {
+    var text = String(hit.pageText || hit.text || '');
+    var start = Number(hit.start) || 0;
+    var end = Number(hit.end) || Math.min(text.length, start + 1);
+    var from = Math.max(0, start - 180);
+    var to = Math.min(text.length, Math.max(end, start + 1) + 180);
+    var lead = from > 0 ? '… ' : '';
+    var tail = to < text.length ? ' …' : '';
+    var node = document.createTextNode(lead + text.slice(from, to) + tail);
+    var host = el('p', 'usearch-inside-text');
+    host.appendChild(node);
+    var shift = lead.length - from;
+    (hit.terms || []).forEach(function (term) {
+      var s = Number(term.start) + shift;
+      var e = Number(term.end) + shift;
+      if (!(e > 0) || s >= node.length) return;
+      pendingHighlights.push({ node: node, start: Math.max(0, s), end: Math.min(node.length, e) });
+    });
+    return host;
+  }
 
-    function step(n) {
-      if (n > last) {
-        if (last >= chunks) { box.replaceChildren(el('p', 'status', 'لم أجد الكلمة داخل نص هذا الكتاب.')); return; }
-        var rest = el('button', 'outline-action compact', 'كمّل البحث من الجزء ' + ar(last + 1));
-        rest.type = 'button';
-        rest.addEventListener('click', function () { findInside(doc, query, card, button, last + 1); });
-        box.replaceChildren(el('p', 'status', 'لم أجد الكلمة في الأجزاء ' + ar(fromChunk) + '–' + ar(last) + '.'), rest);
-        return;
-      }
-      getJson('/v3/texts/' + encodeURIComponent(doc.bookId) + '/' + n + '.json', controller ? controller.signal : undefined).then(function (blocks) {
-        if (!blocks) { step(n + 1); return; }
-        var found = U.scanBlocks(blocks, query, { chunk: n });
-        if (!found) { step(n + 1); return; }
-        var cut = U.excerpt(found.text, query, { before: 90, after: 220 });
-        box.replaceChildren(quoteView(doc, query, {
-          text: cut.text || found.text,
-          segments: cut.segments.length ? cut.segments : U.segments(found.text, query),
-          page: found.page,
-          chunk: n,
-          offset: found.offset
-        }));
-      }).catch(function () {
-        box.replaceChildren(el('p', 'status', 'تعذر تحميل أجزاء الكتاب. جرّب تاني.'));
+  function paintHighlights() {
+    if (!pendingHighlights.length) return;
+    if (typeof CSS !== 'undefined' && CSS.highlights && typeof Highlight === 'function') {
+      var ranges = [];
+      pendingHighlights.forEach(function (item) {
+        if (item.end <= item.start) return;
+        var range = document.createRange();
+        try { range.setStart(item.node, item.start); range.setEnd(item.node, item.end); } catch (error) { return; }
+        ranges.push(range);
       });
+      if (ranges.length) CSS.highlights.set('haress-result', new Highlight(...ranges));
+      return;
     }
-    step(fromChunk);
+    /* بديل: <mark> حول المطابقة، من آخر موضع إلى أوله حتى لا تتغير المواضع. */
+    pendingHighlights.slice().sort(function (a, b) { return b.start - a.start; }).forEach(function (item) {
+      var node = item.node;
+      if (!node || !node.parentNode) return;
+      if (item.start > 0) node = node.splitText(item.start);
+      var rest = node.splitText(Math.max(0, item.end - item.start));
+      var mark = el('mark', '', node.nodeValue);
+      node.parentNode.replaceChild(mark, node);
+      void rest;
+    });
+  }
+
+  function bookPageUrl(hit, query) {
+    return '/book/' + encodeURIComponent(hit.book) + '/' + (hit.pageMarker || '1:1') +
+      '?q=' + encodeURIComponent(query);
+  }
+
+  function absoluteUrl(path) {
+    try { return new URL(path, location.origin).href; } catch (error) { return path; }
+  }
+
+  /* نصّ النسخ: المقطع حرفيًّا، ونسبته إلى مؤلف الكتاب، وصفحته، ورابط الصفحة. */
+  function pageCitation(hit, link) {
+    var who = hit.author ? 'قال ' + hit.author + ' في «' + hit.title + '»' : 'من «' + hit.title + '»';
+    var where = hit.page ? hit.page : 'موضع في النص';
+    return '«' + String(hit.text || '').trim() + '»\n' + who + ' — ' + where + '\n' + absoluteUrl(link);
+  }
+
+  function copyText(text, button, doneLabel) {
+    var done = function () {
+      if (!button) return;
+      var original = button.textContent;
+      button.textContent = doneLabel;
+      setTimeout(function () { button.textContent = original; }, 1600);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () { fallbackCopy(text, done); });
+      return;
+    }
+    fallbackCopy(text, done);
+  }
+
+  function fallbackCopy(text, done) {
+    try {
+      var area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand('copy');
+      document.body.removeChild(area);
+      done();
+    } catch (error) { /* النسخ غير متاح: لا نُعلن نجاحًا */ }
+  }
+
+  function insideCard(hit, query) {
+    var card = el('article', 'usearch-hit is-book usearch-inside-hit');
+    var head = el('div', 'usearch-hit-head');
+    head.appendChild(el('span', 'usearch-badge is-book', 'داخل النص'));
+    head.appendChild(el('h4', 'usearch-hit-title', hit.title || 'كتاب'));
+    card.appendChild(head);
+    var where = [hit.author, hit.page ? 'صفحة ' + hit.page : 'موضع في النص', 'صفحة نسخة المصدر'].filter(Boolean).join(' · ');
+    card.appendChild(el('p', 'usearch-hit-meta', where));
+    card.appendChild(excerptNode(hit));
+    var link = bookPageUrl(hit, query);
+    var row = el('div', 'usearch-actions');
+    var open = el('a', 'gold-action compact', 'افتح الصفحة');
+    open.href = link;
+    row.appendChild(open);
+    var copy = el('button', 'outline-action compact', 'انسخ الصفحة');
+    copy.type = 'button';
+    copy.addEventListener('click', function () { copyText(pageCitation(hit, link), copy, 'نُسخت الصفحة'); });
+    row.appendChild(copy);
+    var share = el('button', 'outline-action compact', 'رابط');
+    share.type = 'button';
+    share.addEventListener('click', function () { copyText(absoluteUrl(link), share, 'نُسخ الرابط'); });
+    row.appendChild(share);
+    card.appendChild(row);
+    return card;
+  }
+
+  function insideBlock(hits, query) {
+    var block = el('section', 'usearch-group');
+    block.setAttribute('data-type', 'inside');
+    var head = el('div', 'usearch-group-head');
+    head.append(el('h3', '', 'داخل الكتب · ' + ar(hits.length)));
+    block.appendChild(head);
+    hits.forEach(function (hit) { block.appendChild(insideCard(hit, query)); });
+    var books = state.inside.index && Number(state.inside.index.books);
+    if (books > 0) {
+      block.appendChild(el('p', 'usearch-where', 'البحث النصّي داخل ' + ar(books) + ' كتابًا من كتب المكتبة، والصفحة بترقيم نسخة المصدر.'));
+    }
+    return block;
+  }
+
+  /* «أين وردت الكلمة؟» داخل كتاب واحد: نفس المسار محصورًا في الكتاب. */
+  function findInBook(doc, query, card) {
+    var box = card.querySelector('.usearch-inside');
+    if (!box) { box = el('div', 'usearch-inside'); card.appendChild(box); }
+    box.replaceChildren(el('p', 'status', 'جارٍ البحث في نصّ الكتاب…'));
+    fetch('/api/books/search?limit=2&book=' + encodeURIComponent(doc.bookId) + '&q=' + encodeURIComponent(query), {
+      credentials: 'omit', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15000)
+    }).then(function (response) {
+      if (!response || !response.ok) throw new Error('book search failed');
+      return response.json();
+    }).then(function (data) {
+      var hits = data && Array.isArray(data.hits) ? data.hits : [];
+      if (!hits.length) { box.replaceChildren(el('p', 'status', 'لم أجد الكلمة داخل نص هذا الكتاب.')); return; }
+      pendingHighlights = [];
+      box.replaceChildren();
+      hits.forEach(function (hit) { box.appendChild(insideCard(hit, query)); });
+      paintHighlights();
+    }).catch(function () {
+      box.replaceChildren(el('p', 'status', 'تعذّر البحث داخل نصّ الكتاب الآن. جرّب تاني.'));
+    });
   }
 
   buildShell();
