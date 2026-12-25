@@ -549,6 +549,7 @@ async function telegramDocumentsRoute(request, fetchImpl) {
 
 import { paytabsRoute } from './paytabs.js';
 import { publicApiRoute } from './public-api.js';
+import { bookSearchRoute } from './book-search.js';
 import { answeredQuestionsRoute } from './answered-questions.js';
 import { forumRoute } from './forum.js';
 import { dailyQuestionRoute } from './daily-question.js';
@@ -960,6 +961,10 @@ async function routeRequest(request, env, fetchImpl, ctx) {
   // وإن نقصت إعداداتها ينتهي الطلب بـ 404 عربي، فلا يوجد وكيل خارجي بعد الآن.
   const nativePublic = await publicApiRoute(request, env, fetchImpl);
   if (nativePublic) return nativePublic;
+
+  // البحث داخل نصوص الكتب: كلمة ← الكتاب والصفحة والمقطع، من فهرس مبنيّ وقت البناء.
+  const bookSearch = await bookSearchRoute(request, env, fetchImpl);
+  if (bookSearch) return bookSearch;
 
   // «الأسئلة والأجوبة»: قراءة عامة للأسئلة التي وافق الفريق على نشرها فقط، بلا أي بيانات سائل.
   const answeredQuestions = await answeredQuestionsRoute(request, env, fetchImpl);
