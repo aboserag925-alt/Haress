@@ -81,7 +81,7 @@ test('catalog describes existing read routes, with honest failure responses and 
  const catalog=await response.json();assert.equal(catalog.linkset.length,1);
  assert.equal(catalog.linkset[0].anchor,'https://hares.aboserag925.workers.dev/api/library');
  const spec=await (await get('/openapi.json')).json();
- assert.deepEqual(Object.keys(spec.paths).sort(),['/api/health','/api/lesson/{slug}','/api/lessons/search','/api/library']);
+ assert.deepEqual(Object.keys(spec.paths).sort(),['/api/books/search','/api/health','/api/lesson/{slug}','/api/lessons/search','/api/library']);
  for(const value of Object.values(spec.paths)){
   assert.deepEqual(Object.keys(value),['get']);assert.ok(value.get.responses['503']);
  }

@@ -549,6 +549,7 @@ async function telegramDocumentsRoute(request, fetchImpl) {
 
 import { paytabsRoute } from './paytabs.js';
 import { publicApiRoute } from './public-api.js';
+import { bookSearchRoute, bookPageTarget } from './book-search.js';
 import { answeredQuestionsRoute } from './answered-questions.js';
 import { forumRoute } from './forum.js';
 import { dailyQuestionRoute } from './daily-question.js';
@@ -961,6 +962,10 @@ async function routeRequest(request, env, fetchImpl, ctx) {
   const nativePublic = await publicApiRoute(request, env, fetchImpl);
   if (nativePublic) return nativePublic;
 
+  // البحث داخل نصوص الكتب: كلمة ← الكتاب والصفحة والمقطع، من فهرس مبنيّ وقت البناء.
+  const bookSearch = await bookSearchRoute(request, env, fetchImpl);
+  if (bookSearch) return bookSearch;
+
   // «الأسئلة والأجوبة»: قراءة عامة للأسئلة التي وافق الفريق على نشرها فقط، بلا أي بيانات سائل.
   const answeredQuestions = await answeredQuestionsRoute(request, env, fetchImpl);
   if (answeredQuestions) return answeredQuestions;
@@ -1069,6 +1074,19 @@ async function routeRequest(request, env, fetchImpl, ctx) {
     const viewUrl = new URL(request.url);
     viewUrl.pathname = '/v3/';
     request = new Request(viewUrl.href, request);
+  }
+
+  // صفحة الكتاب: /book/<slug>/<page>?q= عنوان الصفحة نفسها، يفتح القارئ عند الصفحة ويظلّل الكلمة.
+  if (['GET', 'HEAD'].includes(request.method)) {
+    const bookPage = bookPageTarget(new URL(request.url));
+    if (bookPage) {
+      const readerUrl = new URL(request.url);
+      readerUrl.pathname = '/v3/text-reader';
+      readerUrl.searchParams.set('book', bookPage.id);
+      readerUrl.searchParams.set('p', bookPage.page);
+      if (bookPage.query) readerUrl.searchParams.set('q', bookPage.query);
+      request = new Request(readerUrl.href, request);
+    }
   }
 
   // فيد الريلز صفحة مستقلة: /reels عنوان قصير إلى /v3/reels، والأصل يخدمه Assets كبقية

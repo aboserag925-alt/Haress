@@ -63,6 +63,57 @@
         }
       }
     },
+    "/api/books/search": {
+      "get": {
+        "summary": "بحث داخل نصوص الكتب: كل نتيجة تحمل الكتاب والصفحة والمقطع المطابق.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "كلمة أو عبارة، حرفان على الأقل"
+          },
+          {
+            "name": "book",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "معرّف كتاب لحصر البحث فيه، مثل sahih-bukhari"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            },
+            "description": "عدد النتائج، الافتراضي 6"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "نتائج البحث داخل النصوص: الكتاب والصفحة والمقطع، أو قائمة فارغة مع سبب صريح",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "فهرس البحث غير متاح الآن؛ الفشل فشل، وليس نتيجة فارغة"
+          }
+        }
+      }
+    },
     "/api/lesson/{slug}": {
       "get": {
         "summary": "درس واحد برابطه: العنوان والوصف والمدة والتصنيف والشيخ والصورة ورابط الوسائط والدروس ذات الصلة، ومعها كائن share لبطاقة المشاركة.",
