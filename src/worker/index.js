@@ -561,6 +561,7 @@ import { readerRequestMode, readerPathBlocked, readerUnavailable, readerPage } f
 import { ASSETLINKS } from './assetlinks.js';
 import { adminLoginRoute } from './admin-login.js';
 import { cairoDay, dayOffset, trackNameProblem } from './site-stats.js';
+import { visitsRoute } from './visits-api.js';
 import { approvalApiRoute } from './approval-api.js';
 import { mediaWebhookRoute } from './media-bot.js';
 import { groupArchive } from './youtube-series.js';
@@ -1021,6 +1022,10 @@ async function routeRequest(request, env, fetchImpl, ctx) {
     } catch { /* counting must never surface an error to the visitor */ }
     return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
   }
+
+  // Day totals of the counter above, for the supervisors' server alone.
+  const visits = await visitsRoute(request, env);
+  if (visits) return visits;
 
   // Username sign-in for the admin pages: the Worker takes the username and the password,
   // signs in to Supabase itself, and returns the session. The account's email address is never
