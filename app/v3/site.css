@@ -1660,6 +1660,10 @@ body.is-lesson-page .scene:not(#lesson){display:none!important}
   color: var(--muted, #b9c7bc);
 }
 
+/* تظليل المطابقة داخل نصّ الصفحة في نتائج البحث (CSS Custom Highlight API). */
+::highlight(haress-result) { background: #ffe08a; color: #2a1c00; }
+.usearch-inside-hit .usearch-inside-text { margin: .35rem 0 .1rem; }
+
 /* manuscript.css */
 /* هوية «ورق المخطوط»: نظام واحد بسطحين.
    الورق الفاتح للكتب والدروس والصفحات، و«ليل المجلس» للتسجيلات والمشغّل والفيديو.

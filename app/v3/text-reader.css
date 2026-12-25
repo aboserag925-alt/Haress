@@ -16,3 +16,8 @@ body{margin:0;background:#fffbf0;color:#1c2a22;font-family:"Amiri","Noto Naskh A
 .tr-text .tr-num{display:inline-block;font-size:13px;color:#7a5410;border:1px solid #c8932a;border-radius:8px;padding:0 8px;margin:6px 0}
 .tr-text .tr-page{display:block;font-size:12px;color:#8a8f84;border-top:1px dashed #d9cfb5;margin:14px 0 4px;padding-top:2px}
 .tr-source{border-top:1px solid #e3d7b8;margin-top:22px;padding-top:10px}
+
+/* التظليل على النصّ نفسه (CSS Custom Highlight API)، والبديل <mark> للمتصفحات القديمة. */
+::highlight(haress-search){background:#ffe08a;color:#2a1c00}
+.tr-text mark.tr-hit{background:#ffe08a;color:#2a1c00;padding:0}
+.tr-text .tr-page.is-target{border-top-color:#c8932a;color:#7a5410;font-weight:700}
