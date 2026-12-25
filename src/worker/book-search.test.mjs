@@ -16,7 +16,11 @@ import {
   splitText,
   segmentsOf,
   SEARCH_DIR,
-  SEGMENT_CHARS
+  SEGMENT_CHARS,
+  pageMapOf,
+  pageTextOf,
+  termOffsets,
+  bookPageTarget
 } from './book-search.js';
 
 const require = createRequire(import.meta.url);
@@ -187,6 +191,49 @@ test('بلا فهرس: نتيجة فارغة بسباب واضح لا استثن
   const result = await searchInsideBooks({ load: async () => null, query: 'الصبر' });
   assert.equal(result.reason, 'index-missing');
   assert.equal(result.hits.length, 0);
+});
+
+test('نتيجة البحث تحمل نصّ الصفحة وموضع المقطع ومواضع الكلمات', async () => {
+  const { files } = fixture();
+  const result = await searchInsideBooks({ load: loaderFor(files), query: 'الصبر' });
+  const hit = result.hits[0];
+  assert.ok(hit.pageText.includes('الصبر ضياء'));
+  assert.equal(hit.pageText.slice(hit.start, hit.end), hit.text);
+  assert.ok(Array.isArray(hit.terms) && hit.terms.length >= 1);
+  hit.terms.forEach((term) => {
+    assert.ok(term.start >= 0 && term.end > term.start);
+    assert.ok(hit.pageText.slice(term.start, term.end).trim().length > 0);
+  });
+  assert.equal(result.index.books, 2);
+});
+
+test('نصّ الصفحة يتوقف عند علامة الصفحة التالية', () => {
+  const blocks = [[0, '1:3'], [2, 'أول الصفحة'], [0, '1:4'], [2, 'صفحة أخرى']];
+  assert.equal(pageTextOf(blocks, '1:3'), 'أول الصفحة');
+  assert.equal(pageTextOf(blocks, '1:4'), 'صفحة أخرى');
+});
+
+test('مواضع الكلمات تُحسب على الكلمة نفسها لا على جزء منها', () => {
+  const text = 'والصبر مفتاح والصابرين';
+  const offsets = termOffsets(text, ['الصبر']);
+  assert.equal(offsets.length, 1);
+  /* التظليل على الكلمة كما كُتبت (بالواو الملتصقة)، لا على جزء منها. */
+  assert.equal(text.slice(offsets[0].start, offsets[0].end), 'والصبر');
+});
+
+test('خريطة الصفحات تربط كل صفحة بجزئها', () => {
+  const map = pageMapOf([[[0, '1:3'], [2, 'نص']], [[0, '1:4'], [2, 'نص آخر']]]);
+  assert.deepEqual(map, { '1:3': 1, '1:4': 2 });
+});
+
+test('عنوان الصفحة /book/<slug>/<page> يُفكّ ويُرفض غير الصحيح', () => {
+  const parsed = bookPageTarget(new URL('https://x.test/book/sahih-bukhari/1:35?q=%D8%A7%D9%84%D8%B5%D8%A8%D8%B1'));
+  assert.equal(parsed.id, 'sahih-bukhari');
+  assert.equal(parsed.page, '1:35');
+  assert.equal(parsed.query, 'الصبر');
+  assert.equal(bookPageTarget(new URL('https://x.test/book/sahih-bukhari/1-35')).page, '1:35');
+  assert.equal(bookPageTarget(new URL('https://x.test/book/sahih-bukhari')), null);
+  assert.equal(bookPageTarget(new URL('https://x.test/v3/library')), null);
 });
 
 test('مقطع الصفحة يُتتبَّع داخل الجزء قبل المقطع المطابق', () => {

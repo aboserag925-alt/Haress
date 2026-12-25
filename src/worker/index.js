@@ -549,7 +549,7 @@ async function telegramDocumentsRoute(request, fetchImpl) {
 
 import { paytabsRoute } from './paytabs.js';
 import { publicApiRoute } from './public-api.js';
-import { bookSearchRoute } from './book-search.js';
+import { bookSearchRoute, bookPageTarget } from './book-search.js';
 import { answeredQuestionsRoute } from './answered-questions.js';
 import { forumRoute } from './forum.js';
 import { dailyQuestionRoute } from './daily-question.js';
@@ -1074,6 +1074,19 @@ async function routeRequest(request, env, fetchImpl, ctx) {
     const viewUrl = new URL(request.url);
     viewUrl.pathname = '/v3/';
     request = new Request(viewUrl.href, request);
+  }
+
+  // صفحة الكتاب: /book/<slug>/<page>?q= عنوان الصفحة نفسها، يفتح القارئ عند الصفحة ويظلّل الكلمة.
+  if (['GET', 'HEAD'].includes(request.method)) {
+    const bookPage = bookPageTarget(new URL(request.url));
+    if (bookPage) {
+      const readerUrl = new URL(request.url);
+      readerUrl.pathname = '/v3/text-reader';
+      readerUrl.searchParams.set('book', bookPage.id);
+      readerUrl.searchParams.set('p', bookPage.page);
+      if (bookPage.query) readerUrl.searchParams.set('q', bookPage.query);
+      request = new Request(readerUrl.href, request);
+    }
   }
 
   // فيد الريلز صفحة مستقلة: /reels عنوان قصير إلى /v3/reels، والأصل يخدمه Assets كبقية

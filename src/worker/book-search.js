@@ -182,6 +182,21 @@ export function segmentsOf(chunks, options = {}) {
   return segments;
 }
 
+/* خريطة الصفحة ← الجزء: تُبنى مع النصّ، فيفتح رابط /book/<slug>/<page> جزأه بلا مسح. */
+export function pageMapOf(chunks) {
+  const map = {};
+  (chunks || []).forEach((blocks, index) => {
+    (blocks || []).forEach((block) => {
+      if (!Array.isArray(block) || Number(block[0]) !== 0) return;
+      const match = PAGE_MARKER.exec(String(block[1] == null ? '' : block[1]));
+      if (!match || !(Number(match[2]) > 0)) return;
+      const marker = Number(match[1]) + ':' + Number(match[2]);
+      if (!(marker in map)) map[marker] = index + 1;
+    });
+  });
+  return map;
+}
+
 /* ── الترميز: أرقام كتل تصاعدية ← نص base36 بالفروق ─────────────────── */
 
 export function encodePostings(list) {
@@ -319,8 +334,58 @@ function formatPage(marker) {
   return volume > 0 ? 'ج ' + arabic(volume) + ' / ص ' + arabic(page) : 'ص ' + arabic(page);
 }
 
-/* أفضل مقطع في جزء من الكتاب: العبارة كما كُتبت إن وُجدت، وإلا مقطع يحمل كل كلمات البحث.
-   الصفحة تُتتبَّع من علامات [0, "الجزء:الصفحة"] كما في قارئ الكتب نفسه. */
+/* نصّ الصفحة: كل بلوكات النصّ من علامة الصفحة إلى العلامة التالية، بلا علامات ولا عناوين. */
+export function pageTextOf(blocks, pageMarker) {
+  let page = '';
+  let started = false;
+  const parts = [];
+  (blocks || []).forEach((block) => {
+    if (!Array.isArray(block)) return;
+    const type = Number(block[0]);
+    const text = String(block[1] == null ? '' : block[1]);
+    if (type === 0) {
+      const match = PAGE_MARKER.exec(text);
+      if (match && Number(match[2]) > 0) {
+        const marker = Number(match[1]) + ':' + Number(match[2]);
+        if (started && marker !== pageMarker) { page = marker; return; }
+        page = marker;
+        if (marker === pageMarker) started = true;
+      }
+      return;
+    }
+    if (!started) return;
+    if (type !== 2) return;
+    if (page !== pageMarker) return;
+    if (!text.trim()) return;
+    parts.push(text);
+  });
+  return parts.join('\n');
+}
+
+/* مواضع كلمات البحث داخل نصّ الصفحة: بداية ونهاية كل كلمة مطابقة، بمقارنة مطبَّعة
+   والحدود على الكلمة نفسها — هذه المواضع هي ما يُظلَّل في المتصفح (::highlight). */
+export function termOffsets(pageText, tokens) {
+  const out = [];
+  const text = String(pageText || '');
+  if (!text || !Array.isArray(tokens) || !tokens.length) return out;
+  const wordPattern = /[\p{L}\p{N}]+/gu;
+  let match;
+  while ((match = wordPattern.exec(text)) !== null) {
+    const raw = match[0];
+    const normalized = normalize(raw);
+    if (!normalized) continue;
+    const bare = stripPrefixes(normalized);
+    const hit = tokens.some((token) => {
+      const target = stripPrefixes(token);
+      return normalized === token || normalized === target || bare === target || bare.indexOf(target) === 0;
+    });
+    if (hit) out.push({ start: match.index, end: match.index + raw.length, term: raw });
+  }
+  return out;
+}
+
+/* أفضل مقطع في جزء من الكتاب: العبارة كما كُتبت إن وُجدت، وإلا أول مقطع يحمل كل كلمات البحث.
+   ومع المقطع: نصّ صفحته كاملًا وموضع المقطع فيها، فيُظلَّل النصّ في المتصفح بلا صورة ولا تخمين. */
 export function bestSegmentInChunk(blocks, chunkNumber, tokens, phrase) {
   let page = '';
   let best = null;
@@ -345,7 +410,19 @@ export function bestSegmentInChunk(blocks, chunkNumber, tokens, phrase) {
       best = { chunk: chunkNumber, pageMarker: page, offset: piece.offset, length: piece.length, text: piece.text, rank };
     });
   });
-  return best;
+  if (!best) return null;
+  const pageText = pageTextOf(blocks, best.pageMarker);
+  const start = pageText.indexOf(best.text);
+  return {
+    chunk: best.chunk,
+    pageMarker: best.pageMarker,
+    offset: best.offset,
+    length: best.length,
+    text: best.text,
+    pageText,
+    start: start >= 0 ? start : 0,
+    end: start >= 0 ? start + best.text.length : 0
+  };
 }
 
 /**
@@ -449,7 +526,11 @@ export async function searchInsideBooks(options) {
       chunk: best.chunk,
       offset: best.offset,
       length: best.length,
-      text: best.text
+      text: best.text,
+      pageText: best.pageText,
+      start: best.start,
+      end: best.end,
+      terms: termOffsets(best.pageText, tokens)
     });
   }
 
@@ -555,4 +636,22 @@ export async function bookSearchRoute(request, env, fetchImpl) {
       Vary: 'Accept-Encoding'
     }
   });
+}
+
+/* ── عنوان الصفحة: /book/<slug>/<page>?q=<كلمة> ─────────────────────── */
+
+/**
+ * يفكّ عنوان الصفحة نفسه: /book/sahih-bukhari/1:35?q=الصبر
+ * الصفحة بترقيم نسخة المصدر («الجزء:الصفحة»)، وتُقبل أيضًا بصيغة 1-35.
+ */
+export function bookPageTarget(value) {
+  let url;
+  try { url = value instanceof URL ? value : new URL(String(value)); } catch { return null; }
+  const match = /^\/book\/([a-z0-9-]{1,80})\/([0-9]{1,4}(?::|-)[0-9]{1,5})\/?$/i.exec(url.pathname);
+  if (!match) return null;
+  const page = match[2].replace('-', ':');
+  const parts = page.split(':');
+  if (!Number(parts[0]) || !Number(parts[1])) return null;
+  const query = String(url.searchParams.get('q') || '').slice(0, MAX_QUERY_CHARS);
+  return { id: match[1].toLowerCase(), page, query };
 }

@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseOpenITI, chunkBlocks, buildToc } from './openiti-parse.mjs';
-import { createIndexBuilder } from '../../src/worker/book-search.js';
+import { createIndexBuilder, pageMapOf } from '../../src/worker/book-search.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const manifestPath = join(root, 'content', 'openiti-books.json');
@@ -40,7 +40,7 @@ await mkdir(outDir, { recursive: true });
 const index = [];
 const failed = [];
 const searchIndex = createIndexBuilder();
-const searchBooksDir = join(outDir, 'search', 'books');
+const searchPagesDir = join(outDir, 'search', 'pages');
 let indexedBooks = 0;
 let bytes = 0;
 for (const entry of manifest.entries) {
@@ -80,8 +80,9 @@ for (const entry of manifest.entries) {
         id: info.id, title: info.title, author: info.author, section: info.section
       }, chunks);
       if (added) {
-        await mkdir(searchBooksDir, { recursive: true });
-        await writeFile(join(searchBooksDir, info.id + '.json'), JSON.stringify(added.rows));
+        /* خريطة الصفحات: رابط /book/<slug>/<page> يعرف جزأه من هنا بدل مسح الكتاب. */
+        await mkdir(searchPagesDir, { recursive: true });
+        await writeFile(join(searchPagesDir, info.id + '.json'), JSON.stringify(pageMapOf(chunks)));
         indexedBooks += 1;
       }
     }
