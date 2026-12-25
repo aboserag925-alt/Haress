@@ -21,7 +21,7 @@ describe('scripts/build-cloudflare.mjs', () => {
     await rm(join(root, 'dist'), { recursive: true, force: true });
   });
 
-  it('ينشئ dist/ من app/ والعامل دون حذف ملفات المصدر', async () => {
+  it('ينشئ dist/ من app/ دون حذف ملفات المصدر ودون نشر مصدر العامل', async () => {
     await buildCloudflare({ cleanDist: true });
 
     const appStill = await stat(appIndex);
@@ -33,15 +33,22 @@ describe('scripts/build-cloudflare.mjs', () => {
     const distStat = await stat(join(root, 'dist'));
     assert.ok(distStat.isDirectory(), 'dist/ يجب أن يُنشأ');
 
-    const workerModules = (await readdir(join(root, 'dist', 'src', 'worker'))).sort();
-    assert.ok(workerModules.includes('index.js'), 'مدخل العامل يجب أن يُنسخ إلى dist/');
-    assert.ok(workerModules.includes('public-api.js'), 'وحدات العامل المستوردة يجب أن تُنسخ إلى dist/');
-    assert.equal(workerModules.some((name) => name.endsWith('.test.mjs')), false, 'ملفات الاختبار لا تُنسخ إلى dist/');
+    // مصدر العامل يُحزم من جذر المستودع (wrangler.jsonc main)، وdist/ أصول علنية:
+    // نسخ src/worker إليه كان ينشر مصدر الخادم على الموقع الحي.
+    const distSrc = await stat(join(root, 'dist', 'src')).catch(() => null);
+    assert.equal(distSrc, null, 'مصدر Worker يجب ألا يُنسخ إلى dist/');
 
-    const assets = (await readdir(join(root, 'dist'), { recursive: true })).map((p) => String(p));
+    const assets = (await readdir(join(root, 'dist'), { recursive: true })).map((p) => String(p).replaceAll('\\', '/'));
     assert.equal(assets.some((p) => p.endsWith('.test.js')), false, 'ملفات اختبار الواجهة لا تُنسخ إلى dist/');
     assert.equal(assets.some((p) => p.endsWith('.test.mjs')), false, 'ملفات اختبار Worker لا تُنسخ إلى dist/');
-    assert.equal(assets.some((p) => p.endsWith('.md')), false, 'ملفات الماركداون لا تُنسخ إلى dist/');
+    assert.equal(assets.some((p) => p.startsWith('src/')), false, 'لا ملفات مصدر عامل تحت src/ في dist/');
+    // الماركداون المعلَن في رؤوس Link وفي /.well-known/api-catalog يُخدم فعلًا من dist/،
+    // وأي ماركداون غيره (DESIGN.md وأمثاله) يبقى غير منشور.
+    assert.deepEqual(
+      assets.filter((p) => p.endsWith('.md')).sort(),
+      ['docs/api.md', 'index.md'],
+      'ملفا الماركداون المعلَنان وحدهما في dist/'
+    );
     assert.ok(assets.includes('v3/index.html'), 'واجهة v3 لازم تكون في dist/');
     assert.ok(assets.includes('index.html'), 'الصفحة الرئيسية لازم تكون في dist/');
   });

@@ -103,7 +103,9 @@ export const FORUM_ERRORS = Object.freeze({
 
 const UUID = '[0-9a-f-]{36}';
 const TOPIC_COLUMNS = 'id,section,title,author_name,reply_count,created_at,last_activity_at,pinned,locked';
-const TOPIC_FULL_COLUMNS = TOPIC_COLUMNS + ',body,author_id';
+/* status لازم في select التفاصيل: PostgREST يعيد الأعمدة المختارة فقط، فحارس
+   row.status من غير العمود في select حارس ميت، ويصير الموضوع غير المنشور مقروءًا للجميع. */
+const TOPIC_FULL_COLUMNS = TOPIC_COLUMNS + ',body,author_id,status';
 const REPLY_COLUMNS = 'id,author_name,body,created_at,edited_at';
 
 function noStore(extra) {
@@ -375,7 +377,9 @@ async function topicDetailRoute(request, access, id, isAdmin, viewer) {
   );
   const row = Array.isArray(rows) ? rows[0] : null;
   if (!row) return jsonResponse(404, { error: FORUM_ERRORS.topicNotFound });
-  if (row.status && row.status !== 'published' && !isAdmin) return jsonResponse(404, { error: FORUM_ERRORS.topicNotFound });
+  /* الفشل مغلق لا مفتوح: أي صف حالته غير published (أو حالتها ساقطة) لا يقرأه غير المشرف،
+     والمشرف وحده يرى ما ينتظر المراجعة — مثل مساري الرد والتعديل. */
+  if (row.status !== 'published' && !isAdmin) return jsonResponse(404, { error: FORUM_ERRORS.topicNotFound });
   const replies = await access.service(
     '/rest/v1/forum_replies?select=' + REPLY_COLUMNS + ',author_id&topic_id=eq.' + encodeURIComponent(id) +
     '&status=eq.published&order=created_at.asc&limit=' + FORUM_LIMITS.replyLimit
