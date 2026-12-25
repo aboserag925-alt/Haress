@@ -29,6 +29,21 @@ function json(payload, status) {
   return new Response(JSON.stringify(payload), { status: status || 200, headers: { 'Content-Type': 'application/json' } });
 }
 
+/* PostgREST يعيد فقط الأعمدة المكتوبة في select. الـmock لازم يسقط الباقي في القراءات
+   مثل PostgREST تمامًا، وإلا أي حارس على عمود ساقط من select ينجح في الاختبار وهو ميت في الإنتاج. */
+function projected(rows, search) {
+  const select = new URLSearchParams(search).get('select');
+  if (!select || !Array.isArray(rows)) return rows;
+  const columns = select.split(',');
+  return rows.map(function (row) {
+    const picked = {};
+    columns.forEach(function (column) {
+      if (row && Object.prototype.hasOwnProperty.call(row, column)) picked[column] = row[column];
+    });
+    return picked;
+  });
+}
+
 /* شبكة وهمية: كل نداء يُسجَّل، والرد يُبنى من الحالة التي يضعها الاختبار. */
 function world(options) {
   const opts = options || {};
@@ -82,7 +97,7 @@ function world(options) {
           last_activity_at: '2026-12-21T00:00:00Z'
         }]);
       }
-      return json(opts.topics || []);
+      return json(projected(opts.topics || [], parsed.search));
     }
     if (parsed.pathname === '/rest/v1/forum_replies') {
       if (method === 'PATCH') return json([{ id: TOPIC_ID, author_name: 'سالم', body: body.body, created_at: '2026-12-21T01:00:00Z', edited_at: '2026-12-21T02:00:00Z' }]);
@@ -96,7 +111,7 @@ function world(options) {
           created_at: '2026-12-21T01:00:00Z'
         }]);
       }
-      return json(opts.replies || []);
+      return json(projected(opts.replies || [], parsed.search));
     }
     return new Response('not found', { status: 404 });
   };
@@ -194,6 +209,29 @@ test('a topic page returns its replies in order and hides unpublished topics fro
   });
   const denied = await forumRoute(request('GET', '/api/forum/topics/' + TOPIC_ID), ENV, hidden.fetchImpl);
   assert.equal(denied.status, 404);
+});
+
+test('an unpublished topic is not readable publicly even signed-in, and stays readable for a supervisor', async () => {
+  for (const status of ['pending', 'hidden']) {
+    const row = [{ id: TOPIC_ID, section: 'dawah', title: 'تحت المراجعة', author_name: 'سالم', body: 'نص لم يُنشر بعد', status: status }];
+
+    const visitor = world({ topics: row });
+    const denied = await forumRoute(request('GET', '/api/forum/topics/' + TOPIC_ID), ENV, visitor.fetchImpl);
+    assert.equal(denied.status, 404, 'a visitor never reads a ' + status + ' topic');
+    const detailCall = visitor.calls.find((call) => call.path === '/rest/v1/forum_topics');
+    assert.match(detailCall.search, /select=[^&]*status/, 'if select drops status, PostgREST drops it from the row and the guard is dead');
+
+    const member = world({ topics: row });
+    const deniedMember = await forumRoute(request('GET', '/api/forum/topics/' + TOPIC_ID, undefined, 'session-token'), ENV, member.fetchImpl);
+    assert.equal(deniedMember.status, 404, 'a signed-in member never reads a ' + status + ' topic');
+
+    const supervisor = world({ topics: row, admin: true });
+    const allowed = await forumRoute(request('GET', '/api/forum/topics/' + TOPIC_ID, undefined, 'session-token'), ENV, supervisor.fetchImpl);
+    assert.equal(allowed.status, 200, 'the supervisor reviews unpublished topics by design');
+    const body = await allowed.json();
+    assert.equal(body.topic.title, 'تحت المراجعة');
+    assert.equal(body.canModerate, true);
+  }
 });
 
 test('writing needs a signed-in account: no token is refused before anything is written', async () => {
